@@ -29,6 +29,17 @@
     <ListRow title={doc.name}>
       {#snippet titleContent()}<InlineEdit value={doc.name} bind:editing oncommit={rename} label="Name" />{/snippet}
     </ListRow>
+  A card, as Evernote and Bear draw a note: the date above the title, a title that may take two
+  lines, and the note's opening words in whatever room is left. `lines` is how many lines the title,
+  the preview and the second line share: the title takes what it wraps to (up to `titleLines`), the
+  second line one when there is one, and the preview the rest, or none. So a note with tags shows
+  fewer (or no) preview lines, and every card stays one height, which a ListPane needs. Placeholders
+  for empty values don't belong in a card: one always has something to show, so it would always
+  take the preview's line. Leave `sub` out when there's nothing real to show in it.
+
+    <ListRow title={n.title} meta="Dec 15" metaAbove titleLines={2} preview={n.snippet} lines={3}>
+      {#snippet sub()}…the tags, only when it has some…{/snippet}
+    </ListRow>
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte'
@@ -47,6 +58,10 @@
 		wrap = false,
 		fixed = false,
 		prefetch,
+		metaAbove = false,
+		titleLines = 1,
+		preview,
+		lines,
 	}: {
 		/** The row's name, shown as its title. */
 		title: string
@@ -78,23 +93,53 @@
 		trailing?: Snippet
 		/** Starts loading what the row opens when the pointer rests on it or it's pressed, before the click (prefetchIntent). */
 		prefetch?: () => void
+		/** The meta on a line of its own above the title, at the start (a card's date), instead of at the title line's end. */
+		metaAbove?: boolean
+		/** How many lines a long title may wrap to before it ends in "…". */
+		titleLines?: 1 | 2
+		/** Quiet text under the title: the opening words of what the row is. One line, or with `lines` the room left. */
+		preview?: string
+		/** A card: the lines the title, the preview and the second line share (see the top of this file). */
+		lines?: number
 	} = $props()
+
+	// How many lines the title wrapped to, for the preview's share of a card.
+	let titleEl = $state<HTMLElement | null>(null)
+	let titleRows = $state(1)
+	$effect(() => {
+		const el = titleEl
+		if (!el || titleLines < 2 || lines === undefined) {
+			titleRows = 1
+			return
+		}
+		const measure = () => {
+			const lh = parseFloat(getComputedStyle(el).lineHeight)
+			titleRows = lh > 0 ? Math.min(titleLines, Math.max(1, Math.round(el.getBoundingClientRect().height / lh))) : 1
+		}
+		measure()
+		const ro = new ResizeObserver(measure)
+		ro.observe(el)
+		return () => ro.disconnect()
+	})
+	const previewRows = $derived(!preview ? 0 : lines === undefined ? 1 : Math.max(0, lines - titleRows - (sub ? 1 : 0)))
 </script>
 
-<span class="parasol-list-item" data-fixed={fixed || undefined} {@attach prefetch ? prefetchIntent(prefetch) : undefined}>
+<span class="parasol-list-item" data-fixed={fixed || undefined} data-card={lines !== undefined || undefined} {@attach prefetch ? prefetchIntent(prefetch) : undefined}>
 	{#if leading}<span class="parasol-list-item-lead">{@render leading()}</span>{/if}
 	<span class="parasol-list-item-text">
+		{#if meta && metaAbove}<span class="parasol-list-item-meta" data-above>{meta}</span>{/if}
 		<span class="parasol-list-item-line">
 			<span class="parasol-list-item-name">
 				{#if titleContent}
 					<span class="parasol-list-item-title" data-content>{@render titleContent()}</span>
 				{:else}
-					<span class="parasol-list-item-title">{slug ? humanize(title) : title}</span>
+					<span class="parasol-list-item-title" data-lines={titleLines > 1 ? titleLines : undefined} bind:this={titleEl}>{slug ? humanize(title) : title}</span>
 				{/if}
 				{#if mark}<span class="parasol-list-item-mark">{@render mark()}</span>{/if}
 			</span>
-			{#if meta}<span class="parasol-list-item-meta">{meta}</span>{/if}
+			{#if meta && !metaAbove}<span class="parasol-list-item-meta">{meta}</span>{/if}
 		</span>
+		{#if previewRows}<span class="parasol-list-item-preview" style:--parasol-list-preview-lines={previewRows}>{preview}</span>{/if}
 		{#if sub}<span class="parasol-list-item-sub" data-wrap={wrap || undefined}>{@render sub()}</span>{/if}
 	</span>
 	{#if trailing}<span class="parasol-list-item-trail">{@render trailing()}</span>{/if}
@@ -154,6 +199,39 @@
 		white-space: nowrap;
 		font-weight: 500;
 		color: var(--foreground-strong);
+	}
+	/* Up to `titleLines`, then "…": a card's title. */
+	.parasol-list-item-title[data-lines] {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		line-height: var(--parasol-leading-body);
+	}
+	.parasol-list-item-line:has(> .parasol-list-item-name > [data-lines]) {
+		align-items: flex-start;
+	}
+	/* A card's date sits above, at the start. */
+	.parasol-list-item-meta[data-above] {
+		min-width: 0;
+		text-align: start;
+	}
+	.parasol-list-item-preview {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: var(--parasol-list-preview-lines, 1);
+		line-clamp: var(--parasol-list-preview-lines, 1);
+		overflow: hidden;
+		overflow-wrap: anywhere;
+		font-size: var(--parasol-type-caption);
+		line-height: var(--parasol-leading-caption);
+		color: var(--muted-foreground);
+	}
+	/* A card reads top down: its lines start at the top, not the middle. */
+	.parasol-list-item[data-card] {
+		align-items: flex-start;
 	}
 	/* Drawn by the caller: it clips its own text, and a field over it keeps its focus ring. */
 	.parasol-list-item-title[data-content] {

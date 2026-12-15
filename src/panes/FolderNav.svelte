@@ -16,6 +16,7 @@
 	import { splitId, type Folder, type Tag, type Workspace } from '../lib/workspace/workspace.svelte'
 	import { NOTE_DRAG } from './drag'
 	import { bookmarks } from '../lib/workspace/bookmarks.svelte'
+	import { sections, setSection } from '../lib/workspace/sidebar-sections.svelte'
 
 	let {
 		ws,
@@ -186,7 +187,7 @@
 		{@const target = ws.folders.find((f) => f.id === folderMenuFor)}
 		{@const targetRoot = target && target.parent === null ? ws.roots.find((r) => r.id === target.root) : undefined}
 		<div {@attach sidebarTree({ canDrop, drop, open: (id) => ws.setOpen(id, true) })}>
-			<SidebarSection label="Folders">
+			<SidebarSection label="Folders" collapsible bind:open={() => sections.current.folders, (v) => setSection('folders', v)}>
 				{#each ws.foldersIn(null) as f (f.id)}{@render tree(f)}{/each}
 				{#if !rail}
 					<SidebarItem icon="lucide:folder-input" label="Open Folder…" class="pw-row pw-add" onclick={onopenfolder} data-testid="sidebar-open-folder" />
@@ -214,7 +215,7 @@
 
 	{#if ws.tags.length}
 		<ContextMenu.Root bind:value={tagMenuFor}>
-			<SidebarSection label="Tags">
+			<SidebarSection label="Tags" collapsible bind:open={() => sections.current.tags, (v) => setSection('tags', v)}>
 				{#each ws.tags as t (t.id)}{@render tagRow(t)}{/each}
 			</SidebarSection>
 			<ContextMenu.Content class="min-w-48">

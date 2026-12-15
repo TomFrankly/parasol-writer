@@ -9,7 +9,7 @@ async function start(page: Page) {
 	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
 	return { errors }
 }
-const titles = (page: Page) => page.getByTestId('note').allInnerTexts().then((x) => x.map((s) => s.split('\n')[0]))
+const titles = (page: Page) => page.getByTestId('note').locator('.parasol-list-item-title').allInnerTexts()
 
 test('the palette’s note search previews the highlighted note', async ({ page }) => {
 	const { errors } = await start(page)
@@ -111,4 +111,17 @@ test('another folder in the list leaves the open note open', async ({ page }) =>
 	await expect(page.getByTestId('crumbs')).toContainText('Untitled')
 	await expect(page.locator('[data-testid="note"][aria-selected="true"], [aria-selected="true"] [data-testid="note"]')).toContainText('Untitled')
 	expect(errors).toEqual([])
+})
+
+test('a sidebar section folds away from its heading, and stays folded', async ({ page }) => {
+	await page.goto('/')
+	await page.getByTestId('welcome-private').click()
+	const folders = page.getByTestId('sidebar-fold').filter({ hasText: 'Folders' })
+	await expect(folders).toHaveAttribute('aria-expanded', 'true')
+	await expect(page.getByText('Open Folder…')).toBeVisible()
+	await folders.click()
+	await expect(folders).toHaveAttribute('aria-expanded', 'false')
+	await expect(page.getByText('Open Folder…')).toHaveCount(0)
+	await page.reload()
+	await expect(page.getByTestId('sidebar-fold').filter({ hasText: 'Folders' })).toHaveAttribute('aria-expanded', 'false')
 })

@@ -39,6 +39,12 @@ async function insertSamples(page: Page, ed: ReturnType<Page['locator']>) {
 
 test('tags are set from the notes list, as one undo step', async ({ page }) => {
 	const { errors } = await start(page)
+	// The Tags placeholder shows with Preview at None and Empty Properties on (View Options).
+	await page.getByTestId('view-options').click()
+	await page.getByTestId('view-preview').click()
+	await page.getByRole('option', { name: 'None' }).click()
+	await page.getByTestId('view-empty').click()
+	await page.keyboard.press('Escape')
 	await page.getByTestId('new-note').click()
 	const row = page.getByTestId('note').first()
 	await row.getByTestId('tags-placeholder').click()

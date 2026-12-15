@@ -5,7 +5,7 @@
   their order in the bookmarks themselves).
 -->
 <script lang="ts">
-	import { EmptyState, ListHeader, ListPane, ListRow, ListSearch, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
+	import { EmptyState, ListHeader, ListPane, ListRow, ListSearch, ListToolbar, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
 	import { searchNotes } from '../lib/workspace/note-search'
 	import { tick } from 'svelte'
 	import { Button } from '@parasolui/ui/button'
@@ -28,6 +28,8 @@
 	import { bookmarks } from '../lib/workspace/bookmarks.svelte'
 	import { dropLine, type DropLine } from '@parasolui/ui/drag'
 	import { PanelButton } from '@parasolui/ui/panel-button'
+	import ViewOptions from './ViewOptions.svelte'
+	import { cardLines, listLook, rowHeightOf, showsEmpty } from '../lib/workspace/list-look.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
 
 	let {
@@ -94,6 +96,7 @@
 	const headIcon = $derived<IconValue | null>(special ? { type: 'icon', name: special.icon } : tag ? icons.tag(tag.id) : folder ? folderIcon(ws, folder) : null)
 	const headTitle = $derived(special ? special.title : tag ? tag.label : (folder?.name ?? 'Notes'))
 	/** Where the list's search and sort say they look. */
+	const look = $derived(listLook.current)
 	const scope = $derived(special ? special.title : tag ? `notes tagged ${tag.label}` : (folder?.name ?? 'notes'))
 	function setHeadIcon(icon: IconValue | null) {
 		if (tag) icons.setTag(tag.id, icon)
@@ -223,18 +226,28 @@
 			{/if}
 		{/snippet}
 		{#snippet actions()}
-			<!-- With sorts, the count and the primary color, as a database's Sort button (no sorts is Manual). -->
-			<PanelButton icon="lucide:arrow-down-up" label="Sort" count={sorter.vm.view.sorts.length} countText={(n) => (n === 1 ? '1 sort' : `${n} sorts`)} labels="hide" align="end" class="w-80" data-testid="sort-notes">
-				<SortPanel vm={sorter.vm} />
-			</PanelButton>
-			<Button variant="ghost" size="icon-sm" aria-label="Search Notes" aria-pressed={searching} onclick={toggleSearch} data-testid="search-notes" {@attach shellTooltip({ text: special ? `Search ${special.title}` : tag ? 'Search this tag’s notes' : 'Search this folder' })}>
-				<ParasolIcon name="lucide:search" class="size-4" />
-			</Button>
 			<Button size="icon-sm" aria-label="New Note" disabled={!cannew} onclick={onnew} data-testid="new-note" {@attach shellTooltip(newTip)}>
 				<ParasolIcon name="lucide:plus" class="size-4" />
 			</Button>
 		{/snippet}
 	</ListHeader>
+	<!-- The list's tools on a line of their own under its name, so a long folder name still shows. -->
+	<ListToolbar label="Notes tools">
+		{#snippet children(step)}
+			<!-- With sorts, the count and the primary color, as a database's Sort button (no sorts is Manual). -->
+			<PanelButton icon="lucide:arrow-down-up" label="Sort" count={sorter.vm.view.sorts.length} countText={(n) => (n === 1 ? '1 sort' : `${n} sorts`)} labels={step >= 2 ? 'hide' : 'show'} align="start" class="w-80" data-testid="sort-notes">
+					<SortPanel vm={sorter.vm} />
+				</PanelButton>
+			<PanelButton icon="lucide:sliders-horizontal" label="View Options" labels={step >= 2 ? 'hide' : 'show'} align="start" class="w-72" data-testid="view-options">
+					<ViewOptions />
+				</PanelButton>
+		{/snippet}
+		{#snippet end()}
+				<Button variant="ghost" size="icon-sm" aria-label="Search Notes" aria-pressed={searching} onclick={toggleSearch} data-testid="search-notes" {@attach shellTooltip({ text: special ? `Search ${special.title}` : tag ? 'Search this tag’s notes' : 'Search this folder' })}>
+					<ParasolIcon name="lucide:search" class="size-4" />
+				</Button>
+		{/snippet}
+	</ListToolbar>
 	{#if searching}
 		<ListSearch bind:value={query} bind:input={searchInput} list={list ?? undefined} listId="pw-notes" activeIndex={notes.findIndex((n) => n.id === ws.note)} label="Search notes" placeholder={`Search ${scope}`} shortcut={null} />
 	{/if}
@@ -242,30 +255,30 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="flex min-h-0 flex-1 flex-col" ondragover={overList} ondragleave={leaveList} ondrop={dropOnList} onkeydowncapture={enterKey} onkeydown={keys} onpointerdowncapture={(e) => (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action'))}>
 			<!-- It opens the first note only when none is open: another folder leaves the open note open. -->
-			<ListPane bind:this={list} items={notes} key={(n) => n.id} listId="pw-notes" {query} bind:selected={() => ws.note, (id) => (ws.note = id)} label="Notes" rowHeight="5rem" actions={rowActions} loading={!ws.ready} autoSelect={ws.note === null} onopen={(n) => onopen(n.id, entering)}>
+			<ListPane bind:this={list} items={notes} key={(n) => n.id} listId="pw-notes" {query} bind:selected={() => ws.note, (id) => (ws.note = id)} label="Notes" rowHeight={rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={ws.note === null} onopen={(n) => onopen(n.id, entering)}>
 				{#snippet row(n)}
 					<ContextMenu.Trigger value={n.id}>
 						{#snippet child({ props })}
-							<div {...props} class="flex h-full w-full min-w-0 flex-1 items-center" draggable="true" ondragstart={(e) => dragStart(e, n)} ondragend={endDrag} data-note-id={n.id} data-testid="note">
-								<ListRow title={n.title || 'Untitled'} meta={n.modified ? shortDate(n.modified) : ''}>
-									{#snippet sub()}
-										<!-- Two lines under the title: the note's opening words, then its tags (or a placeholder that sets them). -->
-										<span class="pw-sub">
-											<span class="pw-snippet">{excerpts.get(n.id) ?? (n.snippet || 'No additional text')}</span>
-											<span class="pw-tags">
-												{#if tag || special}
-													<span class="pw-place">{placeOf(n.folder)}</span>
-												{:else if n.tags.length}
-													<CellValue field={tags.field} value={tags.of(n.id)} />
-												{:else}
-													<!-- Out of the tab order, as a list row's values are: the row is one stop (Note Info sets tags from the keys). -->
-													<Button variant="ghost" size="xs" class="pw-tags-placeholder" tabindex={-1} aria-label="Set Tags" onclick={(e: MouseEvent) => pickTags(e, n.id)} data-testid="tags-placeholder">
-														<ParasolIcon name={fieldIcon(tags.field)} class="size-3.5 shrink-0" />Tags
-													</Button>
-												{/if}
-											</span>
-										</span>
-									{/snippet}
+							{@const excerpt = excerpts.get(n.id)}
+							{@const hasTags = !tag && !special && n.tags.length > 0}
+							{@const sub = tag || special || hasTags || showsEmpty(look)}
+							{#snippet tagsLine()}
+								<span class="pw-tags">
+									{#if tag || special}
+										<span class="pw-place">{placeOf(n.folder)}</span>
+									{:else if hasTags}
+										<CellValue field={tags.field} value={tags.of(n.id)} />
+									{:else}
+										<!-- Out of the tab order, as a list row's values are: the row is one stop (Note Info sets tags from the keys). -->
+										<Button variant="ghost" size="xs" class="pw-tags-placeholder" tabindex={-1} aria-label="Set Tags" onclick={(e: MouseEvent) => pickTags(e, n.id)} data-testid="tags-placeholder">
+											<ParasolIcon name={fieldIcon(tags.field)} class="size-3.5 shrink-0" />Tags
+										</Button>
+									{/if}
+								</span>
+							{/snippet}
+							<div {...props} class="pw-note-row flex h-full w-full min-w-0 flex-1" draggable="true" ondragstart={(e) => dragStart(e, n)} ondragend={endDrag} data-note-id={n.id} data-testid="note">
+								<!-- A card (View Options): the date, the title (up to two lines), then the note's opening words in the room its tags leave. -->
+								<ListRow title={n.title || 'Untitled'} meta={n.modified ? shortDate(n.modified) : ''} metaAbove={look.dateAbove} titleLines={look.wrapTitles ? 2 : 1} preview={look.preview || excerpt ? (excerpt ?? n.snippet) : undefined} lines={look.preview ? cardLines(look) : undefined} sub={sub ? tagsLine : undefined}>
 								</ListRow>
 							</div>
 						{/snippet}
@@ -357,25 +370,20 @@
 	.pw-notes :global(.parasol-list-row:is(:hover, :focus-within, :has([data-state='open'])) .parasol-list-row-actions) {
 		opacity: 1;
 	}
-	.pw-notes :global(.parasol-list-row:is(:hover, :focus-within, :has([data-state='open'])) .parasol-list-item-meta) {
+	.pw-notes :global(.parasol-list-row:is(:hover, :focus-within, :has([data-state='open'])) .parasol-list-item-meta:not([data-above])) {
 		visibility: hidden;
 	}
-	/* A row's second and third lines: its opening words (one line), then its tags. */
-	.pw-sub {
-		display: flex;
-		flex-direction: column;
-		gap: var(--parasol-space-1);
-		min-width: 0;
-		flex: 1;
+	/* A row reads top down, as a card does. */
+	.pw-note-row {
+		align-items: flex-start;
+		padding-block-start: var(--parasol-space-2);
 	}
-	.pw-snippet,
 	.pw-place {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		font-size: var(--parasol-type-caption);
-		color: var(--subtle-foreground);
 	}
 	.pw-tags {
 		display: flex;

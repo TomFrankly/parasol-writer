@@ -400,3 +400,20 @@ Snags:
 - **docs gap**: there's no settings section heading component. Writer copies the writing settings' heading style.
 - **kit bug**: the kit copy still names a private earlier project in comments (writing settings, timer, tooltip rules, command bar). Sent to the kit thread.
 - All of these were sent to the kit with exact files.
+
+## Round 4 (continued): list cards, sort badge, paper picker
+
+- Notes list rows are cards, as Evernote's: the date above the title, titles up to two lines, then the note's opening words in the room left. Tags take a line when a note has some, and the preview gives it up. View Options (under the folder name) sets Date (Beside Title or Above Title), Wrap Titles, Preview (None to 3 Lines) and Empty Properties (the Tags placeholder, only with Preview at None).
+- The list's tools (Sort, View Options, Search) sit on a line under the folder name, so a long name shows. New Note stays beside the name.
+- Sort shows its count and the primary color when the list has sorts. Dragging a note in a sorted list asks "Remove the sort?" first.
+- Picking another folder, tag, All Notes, Bookmarks or a breadcrumb keeps the open note open.
+- Left edges line up: the list header with the rows' text, the sidebar's labels and New Note with its rows' icons.
+- Exit Focus Mode takes the Focus button's place. A folder's ⋯ menu no longer has Open Folder… (it added a folder, never replaced one; a web page can't reveal a folder in Finder or Explorer).
+- The ⋯ menu's Paper Background… opens the picture picker, with Use Default for a note that has its own.
+
+Snags:
+
+- **kit bug**: `pictureHref` (`parasol/sources/src/core/clean.ts`) asked every http picture over https, so the app's own paintings broke on a dev server (plain http). An `own` source's pictures on the page's own origin now load as they are.
+- **kit bug**: ListHeader's title started at the list's box edge, 8px left of the rows' text; sidebar labels started 4px left of the rows' icons. Fixed in `ListHeader.svelte` and `SidebarSection.svelte`.
+- **docs gap**: ListRow had no card form. Added `metaAbove`, `titleLines`, `preview` and `lines` to `parasol/ui/src/desktop/ListRow.svelte`.
+- **docs gap**: the views' list (ListRows) has no card settings yet; handed to the kit with the ListRow change.
