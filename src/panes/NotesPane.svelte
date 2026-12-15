@@ -1,6 +1,8 @@
 <!--
   The second pane: the notes in the picked folder (or with the picked tag), newest first, each with
-  its opening words and tags. A row drags onto a folder in the sidebar to move the note there.
+  its opening words and tags. A row drags onto a folder in the sidebar to move the note there, or
+  up and down the list to put it in place (the list becomes Manual, as in Notion; Bookmarks keep
+  their order in the bookmarks themselves).
 -->
 <script lang="ts">
 	import { EmptyState, ListHeader, ListPane, ListRow, ListSearch, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
@@ -23,6 +25,8 @@
 	import type { Note, Workspace } from '../lib/workspace/workspace.svelte'
 	import { shortDate } from '../lib/dates'
 	import { NOTE_DRAG } from './drag'
+	import { bookmarks } from '../lib/workspace/bookmarks.svelte'
+	import { dropLine, type DropLine } from '@parasolui/ui/drag'
 
 	let {
 		ws,
@@ -64,8 +68,8 @@
 		void JSON.stringify(sorter.vm.view.sorts)
 		sorter.keep()
 	})
-	// Bookmarks keep their own order (dragged), unless sorted.
-	const notes = $derived(found ? found.map((f) => f.note) : ws.special === 'bookmarks' && !sorter.custom ? ws.shown() : sorter.sort(ws.shown()))
+	// Bookmarks in Manual keep the bookmarks' own order.
+	const notes = $derived(found ? found.map((f) => f.note) : ws.special === 'bookmarks' && sorter.manual ? ws.shown() : sorter.sort(ws.shown()))
 	async function toggleSearch() {
 		searching = !searching
 		if (!searching) query = ''
@@ -105,6 +109,59 @@
 		e.dataTransfer.setData(NOTE_DRAG, n.id)
 		e.dataTransfer.setData('text/plain', n.title)
 		e.dataTransfer.effectAllowed = 'move'
+		dragging = n.id
+	}
+
+	// ---- Dragging a note up or down the list puts it in place (not while searching).
+	let dragging = $state<string | null>(null)
+	let line: DropLine | null = null
+	/** Where the dragged note would land: before this note, or at the end (null). */
+	let landing: { before: string | null } | null = null
+	const rowsShown = (box: HTMLElement) => [...box.querySelectorAll<HTMLElement>('[data-note-id]')]
+	function overList(e: DragEvent) {
+		if (!dragging || found || !e.dataTransfer?.types.includes(NOTE_DRAG)) return
+		const box = e.currentTarget as HTMLElement
+		const rows = rowsShown(box).filter((r) => r.dataset.noteId !== dragging)
+		if (!rows.length) return
+		e.preventDefault()
+		e.dataTransfer.dropEffect = 'move'
+		const at = rows.findIndex((r) => {
+			const b = r.getBoundingClientRect()
+			return e.clientY < b.top + b.height / 2
+		})
+		const last = at === -1
+		const row = rows[last ? rows.length - 1 : at]
+		const b = row.getBoundingClientRect()
+		// Past the last row shown: after it (the end, unless more rows are scrolled out of view below).
+		const after = last ? notes[notes.findIndex((n) => n.id === row.dataset.noteId) + 1]?.id : undefined
+		landing = { before: last ? (after && after !== dragging ? after : null) : row.dataset.noteId! }
+		line ??= dropLine(box, box)
+		line.show({ x: b.left, y: (last ? b.bottom : b.top) - 1, w: b.width, h: 2 })
+	}
+	function leaveList(e: DragEvent) {
+		const box = e.currentTarget as HTMLElement
+		if (e.relatedTarget instanceof Node && box.contains(e.relatedTarget)) return
+		line?.remove()
+		line = null
+		landing = null
+	}
+	function dropOnList(e: DragEvent) {
+		const id = dragging
+		const to = landing
+		endDrag()
+		if (!id || !to) return
+		e.preventDefault()
+		const ids = notes.map((n) => n.id).filter((x) => x !== id)
+		const at = to.before ? ids.indexOf(to.before) : ids.length
+		ids.splice(at < 0 ? ids.length : at, 0, id)
+		if (ws.special === 'bookmarks' && sorter.manual) bookmarks.order(ids)
+		else sorter.place(ids)
+	}
+	function endDrag() {
+		dragging = null
+		landing = null
+		line?.remove()
+		line = null
 	}
 	// A row's Tags placeholder opens the views' chip picker under it.
 	let tagsFor = $state<string | null>(null)
@@ -182,12 +239,12 @@
 	{/if}
 	<ContextMenu.Root bind:value={menuFor}>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="flex min-h-0 flex-1 flex-col" onkeydowncapture={enterKey} onkeydown={keys} onpointerdowncapture={(e) => (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action'))}>
+		<div class="flex min-h-0 flex-1 flex-col" ondragover={overList} ondragleave={leaveList} ondrop={dropOnList} onkeydowncapture={enterKey} onkeydown={keys} onpointerdowncapture={(e) => (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action'))}>
 			<ListPane bind:this={list} items={notes} key={(n) => n.id} listId="pw-notes" {query} bind:selected={() => ws.note, (id) => (ws.note = id)} label="Notes" rowHeight="5rem" actions={rowActions} loading={!ws.ready} autoSelect onopen={(n) => onopen(n.id, entering)}>
 				{#snippet row(n)}
 					<ContextMenu.Trigger value={n.id}>
 						{#snippet child({ props })}
-							<div {...props} class="flex h-full w-full min-w-0 flex-1 items-center" draggable="true" ondragstart={(e) => dragStart(e, n)} data-testid="note">
+							<div {...props} class="flex h-full w-full min-w-0 flex-1 items-center" draggable="true" ondragstart={(e) => dragStart(e, n)} ondragend={endDrag} data-note-id={n.id} data-testid="note">
 								<ListRow title={n.title || 'Untitled'} meta={n.modified ? shortDate(n.modified) : ''}>
 									{#snippet sub()}
 										<!-- Two lines under the title: the note's opening words, then its tags (or a placeholder that sets them). -->

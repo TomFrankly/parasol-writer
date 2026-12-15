@@ -85,11 +85,20 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--subtle-foreground);
 	}
+	/* Even to the eye: a ghost icon button's own padding is the room round its icon, so two sit
+	   flush (icon to icon is that padding twice); a filled button (New) keeps the gap, which with
+	   the ghost's padding beside it comes to the same distance. */
 	.parasol-list-header-actions {
 		margin-inline-start: auto;
 		display: flex;
 		align-items: center;
 		gap: 0.375rem;
 		flex: none;
+	}
+	.parasol-list-header-actions:has(:global(> [data-variant='ghost'] + [data-variant='ghost'])) {
+		gap: 0;
+	}
+	.parasol-list-header-actions > :global(:not([data-variant='ghost']):not(:first-child)) {
+		margin-inline-start: 0.375rem;
 	}
 </style>

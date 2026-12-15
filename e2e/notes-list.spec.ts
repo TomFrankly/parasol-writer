@@ -65,3 +65,26 @@ test('a folder keeps its own sort', async ({ page }) => {
 	await expect.poll(() => titles(page)).toEqual(['Welcome', 'Untitled'])
 	expect(errors).toEqual([])
 })
+
+test('dragging a note up the list puts it there; the folder becomes Manual', async ({ page }) => {
+	const { errors } = await start(page)
+	for (let i = 0; i < 2; i++) {
+		await page.getByTestId('new-note').click()
+		await page.waitForTimeout(400)
+	}
+	await expect.poll(() => titles(page)).toEqual(['Untitled 2', 'Untitled', 'Welcome'])
+	// Welcome onto the top half of Note 2.
+	const top = (await page.getByTestId('note').first().boundingBox())!
+	await page.getByTestId('note').filter({ hasText: 'Welcome' }).dragTo(page.getByTestId('note').first(), { targetPosition: { x: top.width / 2, y: 4 } })
+	await expect.poll(() => titles(page)).toEqual(['Welcome', 'Untitled 2', 'Untitled'])
+	// Then down to the end.
+	const last = (await page.getByTestId('note').last().boundingBox())!
+	await page.getByTestId('note').first().dragTo(page.getByTestId('note').last(), { targetPosition: { x: last.width / 2, y: last.height - 4 } })
+	await expect.poll(() => titles(page)).toEqual(['Untitled 2', 'Untitled', 'Welcome'])
+	// Kept across a reload.
+	await page.getByTestId('note').filter({ hasText: 'Untitled 2' }).dragTo(page.getByTestId('note').last(), { targetPosition: { x: last.width / 2, y: last.height - 4 } })
+	await expect.poll(() => titles(page)).toEqual(['Untitled', 'Welcome', 'Untitled 2'])
+	await page.reload()
+	await expect.poll(() => titles(page)).toEqual(['Untitled', 'Welcome', 'Untitled 2'])
+	expect(errors).toEqual([])
+})

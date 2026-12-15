@@ -54,6 +54,7 @@
 	import { speller } from './lib/spelling/speller.svelte'
 	import TrashConfirm, { type TrashAsk } from './panes/TrashConfirm.svelte'
 	import TrashDialog from './panes/TrashDialog.svelte'
+	import { movedInOrders } from './lib/workspace/note-sort.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
 	import { PaperBackgroundPicker } from '@parasolui/ui/paper'
 	import { bookmarks } from './lib/workspace/bookmarks.svelte'
@@ -160,6 +161,7 @@
 				pageText.drop(id)
 			}
 		}
+		movedInOrders(move)
 		for (const id of Object.keys(pageDesk.saved())) {
 			const to = move(id)
 			if (to && to !== id) pageDesk.move(id, to)
