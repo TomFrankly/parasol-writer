@@ -47,6 +47,9 @@ export function preloadPaper(bg: PaperBackground | string | null | undefined): P
 		p = new Promise<HTMLImageElement>((resolve, reject) => {
 			const img = new Image()
 			img.decoding = 'async'
+			// A picture from another site (a museum's) is drawn into WebGL for motion: it must be
+			// asked for with CORS, or the canvas is tainted and the texture refused.
+			if (/^https?:/.test(src) && typeof location !== 'undefined' && new URL(src, location.href).origin !== location.origin) img.crossOrigin = 'anonymous'
 			img.onload = () => {
 				const done = () => {
 					if (loads.get(src) === mine) decoded.set(src, img)

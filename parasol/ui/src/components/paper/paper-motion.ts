@@ -34,7 +34,14 @@ export type PaperMotionSettings = {
 	fpsCap: number
 	/** The canvas's resolution as a share of devicePixelRatio, 0.35–1. */
 	dprScale: number
+	/** Only colors near `maskHue` move (a sky, the sea), the rest of the painting stays still. */
+	mask: boolean
+	/** The hue that moves, in degrees, 0–360. */
+	maskHue: number
+	/** How wide a band of hues around it moves, in degrees, 10–180 (the whole band, not each side). */
+	maskHueWidth: number
 }
+type Numbers = Exclude<keyof PaperMotionSettings, 'mask'>
 
 export const PAPER_MOTION_DEFAULTS: Readonly<PaperMotionSettings> = Object.freeze({
 	intensity: 0.6,
@@ -44,9 +51,12 @@ export const PAPER_MOTION_DEFAULTS: Readonly<PaperMotionSettings> = Object.freez
 	vignette: 0.12,
 	fpsCap: 30,
 	dprScale: 0.75,
+	mask: false,
+	maskHue: 198,
+	maskHueWidth: 60,
 })
 
-const LIMITS: Record<keyof PaperMotionSettings, [number, number]> = {
+const LIMITS: Record<Numbers, [number, number]> = {
 	intensity: [0, 1],
 	speed: [0, 2],
 	displacementPx: [0, 24],
@@ -54,12 +64,20 @@ const LIMITS: Record<keyof PaperMotionSettings, [number, number]> = {
 	vignette: [0, 0.8],
 	fpsCap: [12, 60],
 	dprScale: [0.35, 1],
+	maskHue: [0, 360],
+	maskHueWidth: [10, 180],
 }
+/** The mask's fixed gates: grays (too little color) and near-black or near-white never move, and its edges are soft. */
+const MASK_SAT_MIN = 0.18
+const MASK_LUMA_MIN = 0.08
+const MASK_LUMA_MAX = 0.78
+const MASK_SOFTNESS = 0.08
 
 /** Settings with defaults filled in and every number held to its range. */
 export function paperMotionSettings(partial?: Partial<PaperMotionSettings> | null): PaperMotionSettings {
 	const out = { ...PAPER_MOTION_DEFAULTS }
-	for (const key of Object.keys(LIMITS) as (keyof PaperMotionSettings)[]) {
+	if (typeof partial?.mask === 'boolean') out.mask = partial.mask
+	for (const key of Object.keys(LIMITS) as Numbers[]) {
 		const v = partial?.[key]
 		if (typeof v !== 'number' || !Number.isFinite(v)) continue
 		const [min, max] = LIMITS[key]
@@ -123,6 +141,13 @@ uniform float u_intensity;
 uniform float u_displacement;
 uniform float u_noise_scale;
 uniform float u_vignette;
+uniform float u_mask;
+uniform float u_mask_hue;
+uniform float u_mask_width;
+const float SAT_MIN = ${MASK_SAT_MIN};
+const float LUMA_MIN = ${MASK_LUMA_MIN};
+const float LUMA_MAX = ${MASK_LUMA_MAX};
+const float SOFT = ${MASK_SOFTNESS};
 
 float hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -152,6 +177,27 @@ float fbm(vec2 p) {
 	return value;
 }
 
+vec3 hsv(vec3 c) {
+	vec4 k = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+	vec4 p = mix(vec4(c.bg, k.wz), vec4(c.gb, k.xy), step(c.b, c.g));
+	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+	float d = q.x - min(q.w, q.y);
+	return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x);
+}
+
+// How much a pixel of this color moves: 1 in the hue band, fading out over SOFT at its edges, and
+// none for grays, near-black or near-white.
+float maskOf(vec3 c) {
+	vec3 h = hsv(c);
+	float d = abs(h.x - u_mask_hue);
+	d = min(d, 1.0 - d);
+	float band = 1.0 - smoothstep(u_mask_width * 0.5, u_mask_width * 0.5 + SOFT, d);
+	float sat = smoothstep(SAT_MIN - SOFT, SAT_MIN + SOFT, h.y);
+	float luma = dot(c, vec3(0.299, 0.587, 0.114));
+	float light = smoothstep(LUMA_MIN - SOFT, LUMA_MIN + SOFT, luma) * (1.0 - smoothstep(LUMA_MAX - SOFT, LUMA_MAX + SOFT, luma));
+	return band * sat * light;
+}
+
 void main() {
 	float t = u_time;
 	vec2 uv = v_uv;
@@ -160,6 +206,7 @@ void main() {
 	float nx = fbm(noiseUv + vec2(t * 0.18, t * 0.09));
 	float ny = fbm(noiseUv + vec2(-t * 0.14, t * 0.11) + vec2(19.3, 7.7));
 	vec2 disp = (vec2(nx, ny) - 0.5) * u_displacement * u_intensity;
+	if (u_mask > 0.5) disp *= maskOf(texture2D(u_texture, clamp(baseUv, vec2(0.0), vec2(1.0))).rgb);
 	vec4 color = texture2D(u_texture, clamp(baseUv + disp, vec2(0.0), vec2(1.0)));
 
 	if (u_vignette > 0.0) {
@@ -176,7 +223,7 @@ type Program = {
 	program: WebGLProgram
 	buffer: WebGLBuffer
 	position: number
-	u: Record<'texture' | 'resolution' | 'cover' | 'time' | 'intensity' | 'displacement' | 'noiseScale' | 'vignette', WebGLUniformLocation | null>
+	u: Record<'texture' | 'resolution' | 'cover' | 'time' | 'intensity' | 'displacement' | 'noiseScale' | 'vignette' | 'mask' | 'maskHue' | 'maskWidth', WebGLUniformLocation | null>
 }
 
 const CONTEXT: WebGLContextAttributes = {
@@ -251,6 +298,9 @@ function build(gl: GL): Program | null {
 			displacement: at('u_displacement'),
 			noiseScale: at('u_noise_scale'),
 			vignette: at('u_vignette'),
+			mask: at('u_mask'),
+			maskHue: at('u_mask_hue'),
+			maskWidth: at('u_mask_width'),
 		},
 	}
 }
@@ -371,6 +421,9 @@ export function createPaperMotion(
 		gl.uniform1f(u.displacement, displacementUv(settings.displacementPx, cw || width, ch || height))
 		gl.uniform1f(u.noiseScale, settings.noiseScale)
 		gl.uniform1f(u.vignette, settings.vignette)
+		gl.uniform1f(u.mask, settings.mask ? 1 : 0)
+		gl.uniform1f(u.maskHue, settings.maskHue / 360)
+		gl.uniform1f(u.maskWidth, settings.maskHueWidth / 360)
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 		setReady(true)
 	}

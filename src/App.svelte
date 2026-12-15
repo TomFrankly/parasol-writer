@@ -29,7 +29,7 @@
 	import { canPickFolders } from './lib/fs/handle-fs'
 	import NotePage from './NotePage.svelte'
 	import SidePane from './panes/SidePane.svelte'
-	import { FloatingTimer, FocusExitButton, TextMenu, pageText, PaperMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
+	import { FloatingTimer, FocusExitButton, TextMenu, pageDesk, pageText, PaperMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import type { EditorMenuItem, WordCount } from '@parasolui/editor'
 	import { PluginHost, type PluginApp } from './lib/plugins/plugin.svelte'
 	import { BUILT_IN } from './plugins'
@@ -54,6 +54,8 @@
 	import { speller } from './lib/spelling/speller.svelte'
 	import TrashConfirm, { type TrashAsk } from './panes/TrashConfirm.svelte'
 	import TrashDialog from './panes/TrashDialog.svelte'
+	import * as Dialog from '@parasolui/ui/dialog'
+	import { PaperBackgroundPicker } from '@parasolui/ui/paper'
 	import { bookmarks } from './lib/workspace/bookmarks.svelte'
 	import { spelling } from './lib/spelling/spell-extension'
 	import SpellMenu from './lib/spelling/SpellMenu.svelte'
@@ -108,6 +110,8 @@
 	let root = $state<HTMLElement | null>(null)
 
 	const note = $derived(ws.notes.find((n) => n.id === ws.note) ?? null)
+	/** More Backgrounds… (the ⋯ menu's Paper Background): the picture picker for this note's desk. */
+	let deskOpen = $state(false)
 	const folder = $derived(ws.folders.find((f) => f.id === ws.folder) ?? null)
 	const writable = (id: string | null | undefined) => !!id && !!ws.rootOf(id)?.fs
 
@@ -155,6 +159,10 @@
 				pageText.set(to, own)
 				pageText.drop(id)
 			}
+		}
+		for (const id of Object.keys(pageDesk.saved())) {
+			const to = move(id)
+			if (to && to !== id) pageDesk.move(id, to)
 		}
 		if (session) {
 			const to = move(session.id)
@@ -687,6 +695,18 @@
 				<Teleprompter open content={prompter.content} title={prompter.title} bind:settings={writingSetting.teleprompter} onclose={() => (prompter = null)} />
 			{/if}
 			<TrashConfirm bind:ask={trashAsk} />
+			<Dialog.Root bind:open={deskOpen}>
+				<Dialog.Content look="surface" size="lg" growCard={false} class="h-[min(36rem,80vh)] overflow-hidden p-0" data-testid="desk-dialog">
+					<Dialog.Header class="sr-only"><Dialog.Title>Paper Background</Dialog.Title></Dialog.Header>
+					{#if deskOpen && note}<PaperBackgroundPicker
+							desk={pageDesk.desk(note.id)}
+							onpick={(d) => {
+								if (note) pageDesk.set(note.id, d)
+								deskOpen = false
+							}}
+							data-testid="desk-picker" />{/if}
+				</Dialog.Content>
+			</Dialog.Root>
 			<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />
 			<SpellMenu {speller} onsettings={() => openSettings('spelling')} />
 			<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => ws.note && void exportNote(ws, ws.note)} onexportall={() => void exportAllNotes()} />
@@ -783,7 +803,7 @@
 					<DropdownMenu.Sub>
 						<DropdownMenu.SubTrigger data-testid="paper-options"><ParasolIcon name="lucide:sliders-horizontal" />Paper Mode Options</DropdownMenu.SubTrigger>
 						<DropdownMenu.SubContent class="min-w-60">
-							<PaperMenu />
+							<PaperMenu page={note?.id ?? null} onmore={() => (deskOpen = true)} />
 						</DropdownMenu.SubContent>
 					</DropdownMenu.Sub>
 				{/if}

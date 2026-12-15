@@ -7,11 +7,27 @@
   flat page menu (Bifocal's) places them itself. Place it inside a DropdownMenu.Content.
 
     {#if paper}<PaperMenu />{/if}
+
+  With `page` (a page's id), Paper Background is that page's own (pageDesk), with Default at the top
+  to follow the app's again. `onmore` adds More Backgrounds… at the end: the app opens the picture
+  picker (PaperBackgroundPicker) for the rest (a museum's, Commons').
+
+    <PaperMenu page={note.id} onmore={() => (picking = true)} />
 -->
 <script lang="ts">
 	import ParasolIcon from '../../icon.svelte'
 	import * as DropdownMenu from '../dropdown-menu'
-	import { writingSetting, type PaperTone } from './setting.svelte'
+	import { pageDesk, writingSetting, type PaperTone } from './setting.svelte'
+
+	let {
+		page = null,
+		onmore,
+	}: {
+		/** The page whose own background this picks (pageDesk); without it, the app's (writingSetting.paper). */
+		page?: string | null
+		/** More Backgrounds…: the app opens the picture picker. Without it there's no such item. */
+		onmore?: () => void
+	} = $props()
 	import { PAPER_DESK_COLORS, paperBackground, paperBackgrounds } from '../paper/backgrounds.svelte'
 	import { preloadPaper } from '../paper/preload'
 
@@ -28,13 +44,21 @@
 	]
 	const allColors = [...PAPER_DESK_COLORS.light, ...PAPER_DESK_COLORS.dark]
 	const desk = $derived(writingSetting.paper)
-	const deskImage = $derived(desk.image ? paperBackground(desk.image) : undefined)
-	/** The desk as one radio value: a picture's id, or `color:<hex>`. */
-	const deskValue = $derived(deskImage ? deskImage.id : `color:${desk.color.toLowerCase()}`)
-	const deskName = $derived(deskImage?.label ?? allColors.find((c) => c.value.toLowerCase() === desk.color.toLowerCase())?.label ?? 'Color')
+	/** The background shown: the page's own, else the app's. */
+	const shown = $derived(page ? pageDesk.desk(page) : desk)
+	const own = $derived(page ? pageDesk.of(page) : null)
+	const deskImage = $derived(shown.image ? paperBackground(shown.image) : undefined)
+	/** The desk as one radio value: 'default', a picture's id, or `color:<hex>`. */
+	const deskValue = $derived(page && !own ? 'default' : deskImage ? deskImage.id : `color:${shown.color.toLowerCase()}`)
+	const deskName = $derived(page && !own ? 'Default' : (deskImage?.label ?? allColors.find((c) => c.value.toLowerCase() === shown.color.toLowerCase())?.label ?? 'Color'))
 	const toneName = $derived(TONES.find((t) => t.value === desk.tone)?.label ?? 'White')
 
 	function pickDesk(value: string) {
+		if (page) {
+			if (value === 'default') pageDesk.set(page, null)
+			else pageDesk.set(page, value.startsWith('color:') ? { color: value.slice('color:'.length), image: null } : { color: shown.color, image: value })
+			return
+		}
 		if (value.startsWith('color:')) {
 			desk.color = value.slice('color:'.length)
 			desk.image = null
@@ -67,6 +91,10 @@
 	>
 	<DropdownMenu.SubContent class="min-w-80" data-testid="writing-paper-desks">
 		<DropdownMenu.RadioGroup value={deskValue} onValueChange={(v) => v && pickDesk(v)}>
+			{#if page}
+				<DropdownMenu.RadioItem value="default" livePreview={TRY} data-testid="writing-paper-desk-default">Default</DropdownMenu.RadioItem>
+				<DropdownMenu.Separator />
+			{/if}
 			{#each COLOR_GROUPS as g (g.group)}
 				<DropdownMenu.Label>{g.group}</DropdownMenu.Label>
 				{#each g.colors as c (c.value)}
@@ -85,6 +113,10 @@
 				{/each}
 			{/each}
 		</DropdownMenu.RadioGroup>
+		{#if onmore}
+			<DropdownMenu.Separator />
+			<DropdownMenu.Item onSelect={onmore} data-testid="writing-paper-desk-more"><ParasolIcon name="lucide:images" />More Backgrounds…</DropdownMenu.Item>
+		{/if}
 	</DropdownMenu.SubContent>
 </DropdownMenu.Sub>
 

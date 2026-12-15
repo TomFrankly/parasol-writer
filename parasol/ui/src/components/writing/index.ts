@@ -74,6 +74,8 @@ export {
 	writingSetting,
 	writingModes,
 	pageText,
+	pageDesk,
+	WRITING_PAGE_DESK_KEY,
 	pageTextValue,
 	pageTextOver,
 	withPageText,
@@ -93,5 +95,6 @@ export {
 	type TeleprompterOptions,
 	type PageMode,
 	type PageText,
+	type PageDesk,
 	type PageTextStore,
 } from './setting.svelte'

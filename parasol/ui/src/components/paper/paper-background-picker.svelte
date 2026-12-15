@@ -1,0 +1,47 @@
+<!--
+  Paper mode's desk, picked in the picture picker (Cover's): Colors and Paintings first, then the
+  app's own picture sources (setSources: a museum, Commons; Gradients are left out, being pictures
+  made on the device too big to keep in a setting). A pick hands back the desk: a color, a painting's
+  id or a web picture's address. Content only: put it in a host with a height (a Popover).
+
+    <PaperBackgroundPicker desk={{ color, image }} onpick={(d) => ((color = d.color), (image = d.image))} />
+-->
+<script lang="ts">
+	import { onMount, untrack } from 'svelte'
+	import { picturePicker } from '../picture-picker/picker-code.svelte'
+	import { pictureSources } from '../../picture/sources'
+	import { chosenOf, deskOf, paperColors, paperPaintings, type Desk } from './paper-sources'
+
+	let {
+		desk,
+		onpick,
+		'data-testid': testid = 'paper-background-picker',
+	}: {
+		/** The desk now: marked as chosen. */
+		desk: Desk
+		/** Called with the picked desk. */
+		onpick: (desk: Desk) => void
+		'data-testid'?: string
+	} = $props()
+
+	const sources = $derived([paperColors, paperPaintings, ...pictureSources().filter((s) => s.id !== 'gradients')])
+	// Opens on what the desk is now: Colors for a color, Paintings for a picture.
+	let source = $state(untrack(() => (desk.image ? 'paper-paintings' : 'paper-colors')))
+	const Picker = $derived(picturePicker.current)
+	onMount((): void => void picturePicker.preload())
+</script>
+
+{#if Picker}
+	<Picker {sources} bind:source label="Paper Background" chosen={chosenOf(desk)} onpick={(p) => onpick(deskOf(p, desk.color))} data-testid={testid} />
+{:else}
+	<p class="parasol-paper-picker-wait" aria-busy="true">Loading…</p>
+{/if}
+
+<style>
+	.parasol-paper-picker-wait {
+		margin: 0;
+		padding: var(--parasol-space-4);
+		font-size: var(--parasol-type-body);
+		color: var(--muted-foreground);
+	}
+</style>

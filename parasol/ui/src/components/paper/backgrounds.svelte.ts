@@ -141,5 +141,8 @@ export function addPaperBackgrounds(list: PaperBackground[]): () => void {
 /** The background with this id (the kit's or the app's), or null. */
 export function paperBackground(id: string | null | undefined): PaperBackground | null {
 	if (!id) return null
-	return PAINTINGS.find((b) => b.id === id) ?? added.find((b) => b.id === id) ?? null
+	const own = PAINTINGS.find((b) => b.id === id) ?? added.find((b) => b.id === id)
+	if (own) return own
+	// A picture picked from the web (a museum's, Commons'): its address is its id.
+	return /^https:\/\//.test(id) ? { id, label: 'Image', src: id, thumb: id, group: 'Web' } : null
 }

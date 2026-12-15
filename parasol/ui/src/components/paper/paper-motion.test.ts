@@ -74,7 +74,11 @@ describe('paperMotionSettings', () => {
 	})
 
 	it('has the defaults Bifocal tuned', () => {
-		expect(PAPER_MOTION_DEFAULTS).toEqual({ intensity: 0.6, speed: 0.55, displacementPx: 3.2, noiseScale: 1.6, vignette: 0.12, fpsCap: 30, dprScale: 0.75 })
+		expect(PAPER_MOTION_DEFAULTS).toEqual({ intensity: 0.6, speed: 0.55, displacementPx: 3.2, noiseScale: 1.6, vignette: 0.12, fpsCap: 30, dprScale: 0.75, mask: false, maskHue: 198, maskHueWidth: 60 })
+	})
+	it('keeps Color Range off unless it is turned on, and its hue and range in range', () => {
+		expect(paperMotionSettings({ mask: 'yes' as unknown as boolean }).mask).toBe(false)
+		expect(paperMotionSettings({ mask: true, maskHue: 400, maskHueWidth: 2 })).toMatchObject({ mask: true, maskHue: 360, maskHueWidth: 10 })
 	})
 })
 

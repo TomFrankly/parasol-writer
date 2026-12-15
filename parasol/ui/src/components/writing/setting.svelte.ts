@@ -296,3 +296,41 @@ export const pageText: PageTextStore & {
 		if (texts.current[id]) delete texts.current[id]
 	},
 }
+
+/** A page's own desk (its ⋯ menu's Paper Background), over the app's default (Settings' Default Paper Background). */
+export type PageDesk = { color: string; image: string | null }
+export const WRITING_PAGE_DESK_KEY = 'parasol:writing-page-desk'
+const isDesk = (v: unknown): v is PageDesk => plain(v) && typeof v.color === 'string' && (v.image === null || typeof v.image === 'string')
+const desks = persisted<Record<string, PageDesk>>(WRITING_PAGE_DESK_KEY, {}, { valid: (v): v is Record<string, PageDesk> => plain(v) && Object.values(v).every(isDesk), store: 'changes' })
+
+/**
+ * Paper Background per page, kept in this browser by page id like pageText: a page that picked its
+ * own keeps it; one that didn't (or went back to Default) shows the app's, writingSetting.paper.
+ */
+export const pageDesk = {
+	/** The page's own desk, or null when it follows the default. */
+	of(id: string | null | undefined): PageDesk | null {
+		return (id && desks.current[id]) || null
+	},
+	/** The desk the page shows: its own, else the default. */
+	desk(id: string | null | undefined): PageDesk {
+		const own = id ? desks.current[id] : undefined
+		return own ?? { color: saved.current.paper.color, image: saved.current.paper.image }
+	},
+	/** Sets the page's own desk; null goes back to the default. */
+	set(id: string, desk: PageDesk | null) {
+		if (desk) desks.current[id] = { color: desk.color, image: desk.image }
+		else delete desks.current[id]
+	},
+	/** Every page with a desk of its own. */
+	saved(): Record<string, PageDesk> {
+		return { ...desks.current }
+	},
+	/** A page's desk moves with it (renamed, moved to another folder). */
+	move(from: string, to: string) {
+		const own = desks.current[from]
+		if (!own) return
+		desks.current[to] = own
+		delete desks.current[from]
+	},
+}

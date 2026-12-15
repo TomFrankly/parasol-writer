@@ -121,6 +121,7 @@
 		empty,
 		toc = true,
 		paper = false,
+		desk: ownDesk,
 		paperMenus = 'paper',
 		focus = false,
 		barHidden = false,
@@ -193,6 +194,8 @@
 		toc?: boolean
 		/** Paper mode: the column on a sheet of paper over a desk (writingSetting.paper). */
 		paper?: boolean
+		/** Paper mode's desk for this page (its own Paper Background, pageDesk.desk(id)). Default the app's, writingSetting.paper. */
+		desk?: { color: string; image: string | null }
 		/** In Paper mode, menus opened from the sheet's text: the paper's look (default) or the app's theme. */
 		paperMenus?: 'app' | 'paper'
 		/** Focus mode: the bar and the table of contents step away; the bar returns near the top. */
@@ -233,7 +236,7 @@
 	let column = $state<HTMLElement>()
 	const tocSide = $derived(toc && !empty && !focus ? tocSetting.placement : 'off')
 	const paperOn = $derived(paper && !empty)
-	const desk = $derived(writingSetting.paper)
+	const desk = $derived(ownDesk ? { ...writingSetting.paper, ...ownDesk } : writingSetting.paper)
 	const deskImage = $derived(desk.image ? (paperBackground(desk.image) ?? null) : null)
 	// The text width (and Paper's sheet round it) and the editor's text, from the app's settings.
 	const textNow = $derived(text ?? writingSetting.text)

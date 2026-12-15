@@ -13,7 +13,7 @@
 	import type { EditorMenuItem, Extension, WordCount } from '@parasolui/editor'
 	import { EmptyState } from '@parasolui/ui/desktop'
 	import { Button } from '@parasolui/ui/button'
-	import { pageText, writingSetting } from '@parasolui/ui/writing'
+	import { pageDesk, pageText, writingSetting } from '@parasolui/ui/writing'
 	import type { NoteSession } from './lib/editor/note-session.svelte'
 	import { noteSchema } from './lib/markdown/schema'
 
@@ -134,6 +134,7 @@
 		{bar}
 		text={session ? pageText.text(session.id) : undefined}
 		{paper}
+		desk={session ? pageDesk.desk(session.id) : undefined}
 		{focus}
 		data-testid="page"
 	>
