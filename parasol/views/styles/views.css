@@ -1,0 +1,51 @@
+/*
+  Everything the data views draw beyond their own components: the toolbar panels, the drag ghost
+  and drop line, and the page editor's styles. Load it once from the app's stylesheet, after the kit:
+
+    @import '@parasolui/views/styles/views.css';
+*/
+@source '../src';
+@source not '../src/**/*.test.ts';
+@source not '../src/**/*.test.svelte';
+@import '@parasolui/editor/styles/editor.css';
+@import './panel.css';
+@import './drag.css';
+
+/*
+  How strongly a selected item, and the open one (its page showing), take the accent
+  (--parasol-selected-mix, --parasol-opened-mix) comes from each theme's tokens, solved per theme
+  so a selected row is always stronger than the open one and the open one stronger than a hover
+  (packages/tokens/build/theme/states.ts; the token checks hold every theme to it).
+*/
+
+/*
+  A row the filters leave out, shown only as the parent of a sub-item that passes (ViewConfig.subitems):
+  how much of it shows, in a table and a list alike. Lighter than a hidden row's 0.55, so its text
+  keeps its contrast.
+*/
+:root {
+	--parasol-dim-row-opacity: 0.7;
+}
+
+/*
+  A card in a well (a board column, --color-parasol-drawer-well): the page's card colour in a light
+  theme, where the well is a shade darker; in a dark one the well is already lighter than the page's
+  card, so the card is the well plus a step of the text colour, lighter than it (rule 82).
+*/
+:root {
+	--dv-well-card: var(--card);
+}
+.dark,
+.dark-mode {
+	--dv-well-card: color-mix(in oklab, var(--foreground) 7%, var(--color-parasol-drawer-well));
+}
+
+/* Box selection (parts/marquee.ts): drawn over the view while dragging from empty space. */
+.dv-marquee {
+	position: fixed;
+	z-index: var(--parasol-z-menu, 70);
+	pointer-events: none;
+	border: 1px solid color-mix(in oklab, var(--primary) 70%, transparent);
+	border-radius: var(--parasol-radius-2);
+	background: color-mix(in oklab, var(--primary) 12%, transparent);
+}

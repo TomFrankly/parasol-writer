@@ -1,0 +1,120 @@
+<!--
+  Paper Mode's two submenus for a ⋯ menu, shown under Paper Mode while it's on: Paper Color (White,
+  Sepia) and Paper Background (the desk: its colors, then its pictures in groups, each row with its
+  swatch or thumbnail), each with its icon and showing what's picked. They change writingSetting.paper, the app's one
+  set. Picking leaves the menu open, so desks can be tried in place. Opening the menu starts loading
+  the desk's picture (preloadPaper). WritingMenu shows them in its Writing submenu; an app with a
+  flat page menu (Bifocal's) places them itself. Place it inside a DropdownMenu.Content.
+
+    {#if paper}<PaperMenu />{/if}
+-->
+<script lang="ts">
+	import ParasolIcon from '../../icon.svelte'
+	import * as DropdownMenu from '../dropdown-menu'
+	import { writingSetting, type PaperTone } from './setting.svelte'
+	import { PAPER_DESK_COLORS, paperBackground, paperBackgrounds } from '../paper/backgrounds.svelte'
+	import { preloadPaper } from '../paper/preload'
+
+	/** Paper Color and Background stay open on a pick (design rule 80's one exception). */
+	const TRY = 'the paper behind the menu changes as you pick, to compare'
+
+	const TONES: { value: PaperTone; label: string }[] = [
+		{ value: 'white', label: 'White' },
+		{ value: 'sepia', label: 'Sepia' },
+	]
+	const COLOR_GROUPS = [
+		{ group: 'Light colors', colors: PAPER_DESK_COLORS.light },
+		{ group: 'Dark colors', colors: PAPER_DESK_COLORS.dark },
+	]
+	const allColors = [...PAPER_DESK_COLORS.light, ...PAPER_DESK_COLORS.dark]
+	const desk = $derived(writingSetting.paper)
+	const deskImage = $derived(desk.image ? paperBackground(desk.image) : undefined)
+	/** The desk as one radio value: a picture's id, or `color:<hex>`. */
+	const deskValue = $derived(deskImage ? deskImage.id : `color:${desk.color.toLowerCase()}`)
+	const deskName = $derived(deskImage?.label ?? allColors.find((c) => c.value.toLowerCase() === desk.color.toLowerCase())?.label ?? 'Color')
+	const toneName = $derived(TONES.find((t) => t.value === desk.tone)?.label ?? 'White')
+
+	function pickDesk(value: string) {
+		if (value.startsWith('color:')) {
+			desk.color = value.slice('color:'.length)
+			desk.image = null
+		} else {
+			desk.image = value
+		}
+	}
+
+	// Intent: the menu is open, so the desk's picture starts loading now.
+	$effect(() => {
+		preloadPaper(deskImage)
+	})
+</script>
+
+<DropdownMenu.Sub>
+	<DropdownMenu.SubTrigger data-testid="writing-paper-tone"
+		><ParasolIcon name="lucide:palette" /><span class="whitespace-nowrap">Paper Color</span><span class="parasol-writing-menu-value">{toneName}</span></DropdownMenu.SubTrigger
+	>
+	<DropdownMenu.SubContent class="min-w-40">
+		<DropdownMenu.RadioGroup value={desk.tone} onValueChange={(v) => v && (desk.tone = v as PaperTone)}>
+			{#each TONES as t (t.value)}
+				<DropdownMenu.RadioItem value={t.value} livePreview={TRY} data-testid="writing-paper-tone-{t.value}">{t.label}</DropdownMenu.RadioItem>
+			{/each}
+		</DropdownMenu.RadioGroup>
+	</DropdownMenu.SubContent>
+</DropdownMenu.Sub>
+<DropdownMenu.Sub>
+	<DropdownMenu.SubTrigger data-testid="writing-paper-desk"
+		><ParasolIcon name="lucide:image" /><span class="whitespace-nowrap">Paper Background</span><span class="parasol-writing-menu-value">{deskName}</span></DropdownMenu.SubTrigger
+	>
+	<DropdownMenu.SubContent class="min-w-80" data-testid="writing-paper-desks">
+		<DropdownMenu.RadioGroup value={deskValue} onValueChange={(v) => v && pickDesk(v)}>
+			{#each COLOR_GROUPS as g (g.group)}
+				<DropdownMenu.Label>{g.group}</DropdownMenu.Label>
+				{#each g.colors as c (c.value)}
+					<DropdownMenu.RadioItem value="color:{c.value.toLowerCase()}" livePreview={TRY} data-testid="writing-paper-desk-color">
+						<span class="parasol-writing-menu-swatch" style:background={c.value} aria-hidden="true"></span>{c.label}
+					</DropdownMenu.RadioItem>
+				{/each}
+			{/each}
+			{#each paperBackgrounds() as g (g.group)}
+				<DropdownMenu.Separator />
+				<DropdownMenu.Label>{g.group}</DropdownMenu.Label>
+				{#each g.backgrounds as bg (bg.id)}
+					<DropdownMenu.RadioItem value={bg.id} livePreview={TRY} onpointerenter={() => preloadPaper(bg)} onfocus={() => preloadPaper(bg)} data-testid="writing-paper-desk-image">
+						<img class="parasol-writing-menu-thumb" src={bg.thumb} alt="" loading="lazy" decoding="async" />{bg.label}
+					</DropdownMenu.RadioItem>
+				{/each}
+			{/each}
+		</DropdownMenu.RadioGroup>
+	</DropdownMenu.SubContent>
+</DropdownMenu.Sub>
+
+<style>
+	/* What a row's submenu has picked, at its end before the chevron. */
+	.parasol-writing-menu-value {
+		margin-inline-start: auto;
+		padding-inline-start: var(--parasol-space-3);
+		max-width: 9rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--muted-foreground);
+	}
+	.parasol-writing-menu-value + :global(svg) {
+		margin-inline-start: 0;
+	}
+	.parasol-writing-menu-swatch {
+		flex: 0 0 auto;
+		width: var(--parasol-menu-icon);
+		height: var(--parasol-menu-icon);
+		border-radius: 999px;
+		box-shadow: inset 0 0 0 1px var(--border);
+	}
+	.parasol-writing-menu-thumb {
+		flex: 0 0 auto;
+		width: calc(var(--parasol-menu-icon) * 2.5);
+		height: calc(var(--parasol-menu-icon) * 1.5);
+		object-fit: cover;
+		border-radius: var(--parasol-radius-4);
+		box-shadow: inset 0 0 0 1px var(--border);
+	}
+</style>

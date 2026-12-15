@@ -1,0 +1,50 @@
+/*
+ * Marks shared by every @parasolui/ui chart (Chart styles 4 · Soft gradient). Colours are tokens from
+ * packages/tokens (hues.json → charts): --parasol-chart-1…8 and their -tint, axis, baseline, compare.
+ */
+.parasol-chart {
+	position: relative;
+	width: 100%;
+	min-width: 0;
+	font-variant-numeric: tabular-nums;
+}
+.parasol-chart > svg {
+	display: block;
+	overflow: visible;
+	touch-action: pan-y;
+}
+.parasol-chart-tick {
+	fill: var(--parasol-chart-axis);
+	font-size: var(--parasol-type-caption);
+}
+.parasol-chart-base {
+	stroke: var(--parasol-chart-baseline);
+	stroke-width: 1;
+}
+.parasol-chart-line {
+	fill: none;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+}
+.parasol-chart-line.dashed {
+	stroke-dasharray: 4 4;
+}
+.parasol-chart-crosshair {
+	stroke: var(--parasol-chart-baseline);
+	stroke-width: 1;
+}
+.parasol-chart-dot {
+	stroke: var(--card, var(--background));
+	stroke-width: 2;
+}
+.parasol-chart-mark {
+	transition: opacity 120ms ease;
+}
+.parasol-chart-dim .parasol-chart-mark:not(.on) {
+	opacity: 0.35;
+}
+@media (prefers-reduced-motion: reduce) {
+	.parasol-chart-mark {
+		transition: none;
+	}
+}

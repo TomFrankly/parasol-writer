@@ -1,0 +1,202 @@
+/**
+ * Shared maths for @parasolui/ui/chart: nice axis steps, number formats, and the mark shapes the chart
+ * style calls for (Chart styles 4 · Soft gradient, docs/row-openers-and-charts-plan.md): 2 px lines,
+ * bars at 60% of their slot, data-ends rounded 4 px and square at the baseline.
+ */
+import { getContext, setContext } from 'svelte'
+
+/** How a value reads: a preset or your own function. */
+export type ChartFormat = 'number' | 'compact' | 'currency' | 'percent' | 'duration' | ((v: number) => string)
+
+/** One series of a line, area or bar chart. `color` defaults to the series' place in the order. */
+export type ChartSeries = { name: string; values: number[]; color?: string }
+
+/** One row of a ChartTooltip: a series' colour key, name and value. */
+export type ChartTooltipRow = { name: string; value: string; color?: string }
+
+/** The kit's chart style, in numbers. */
+export const STYLE = {
+	line: 2,
+	barShare: 0.6,
+	end: 4,
+	gap: 2,
+	axisFont: 12,
+} as const
+
+/** The CSS colour of series `i` (0-based): `--parasol-chart-1…8`. Never cycled; past 8 is gray. */
+export const seriesColor = (i: number, own?: string) => own ?? (i < 8 ? `var(--parasol-chart-${i + 1})` : 'var(--parasol-chart-axis)')
+
+/** A round step near `v`: 1, 2, 2.5 or 5 times a power of ten. */
+export function niceStep(v: number): number {
+	if (!(v > 0)) return 1
+	const p = 10 ** Math.floor(Math.log10(v))
+	const m = v / p
+	return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p
+}
+
+/** The axis top (a round number just above `max`: 1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 times a power of ten) and `steps` equal ticks up to it. */
+export function ticks(max: number, steps = 4): { top: number; ticks: number[] } {
+	const v = max > 0 ? max : 1
+	const p = 10 ** Math.floor(Math.log10(v))
+	const top = ([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((m) => m * p >= v - 1e-9) ?? 10) * p
+	return { top, ticks: Array.from({ length: steps + 1 }, (_, i) => +((top / steps) * i).toPrecision(12)) }
+}
+
+const compact = (v: number) => {
+	const a = Math.abs(v)
+	if (a >= 1e9) return `${+(v / 1e9).toFixed(1)}B`
+	if (a >= 1e6) return `${+(v / 1e6).toFixed(1)}M`
+	if (a >= 1e3) return `${+(v / 1e3).toFixed(1)}K`
+	return String(+v.toFixed(1))
+}
+
+/** `v` as text in `format`. `short` makes a long number compact (axis labels). */
+export function formatValue(v: number, format: ChartFormat = 'number', short = false): string {
+	if (typeof format === 'function') return format(v)
+	switch (format) {
+		case 'compact':
+			return compact(v)
+		case 'currency':
+			return short || Math.abs(v) >= 1e5 ? `$${compact(v)}` : `$${Math.round(v).toLocaleString('en-US')}`
+		case 'percent':
+			return `${+v.toFixed(1)}%`
+		case 'duration': {
+			const s = Math.round(v)
+			return s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`
+		}
+		default:
+			return short && Math.abs(v) >= 1e4 ? compact(v) : Math.round(v).toLocaleString('en-US')
+	}
+}
+
+/**
+ * `v` in full, for a tooltip over a number `formatValue` shortened or rounded (1.3M, $1.2M, 3.84
+ * shown as 4): every digit, up to two decimals. A duration or your own format reads the same.
+ */
+export function exactValue(v: number, format: ChartFormat = 'number'): string {
+	if (typeof format === 'function' || format === 'duration') return formatValue(v, format)
+	const full = (d: number) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: 2 })
+	if (format === 'currency') return `$${full(Number.isInteger(v) ? 0 : 2)}`
+	if (format === 'percent') return `${full(0)}%`
+	return full(0)
+}
+
+/** A vertical bar: its data-end (top) rounded, square at the baseline. */
+export function barUp(x: number, y: number, w: number, h: number, r: number = STYLE.end): string {
+	if (h <= 0.5 || w <= 0) return ''
+	r = Math.max(0, Math.min(r, w / 2, h))
+	return `M${x},${y + h}V${y + r}A${r},${r} 0 0 1 ${x + r},${y}H${x + w - r}A${r},${r} 0 0 1 ${x + w},${y + r}V${y + h}Z`
+}
+
+/** A horizontal bar: its data-end (right) rounded, square at the start. */
+export function barRight(x: number, y: number, w: number, h: number, r: number = STYLE.end): string {
+	if (w <= 0.5 || h <= 0) return ''
+	r = Math.max(0, Math.min(r, h / 2, w))
+	return `M${x},${y}H${x + w - r}A${r},${r} 0 0 1 ${x + w},${y + r}V${y + h - r}A${r},${r} 0 0 1 ${x + w - r},${y + h}H${x}Z`
+}
+
+/** A polyline through points, as a path. */
+export const linePath = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('')
+
+/** True when the person asked for less motion. */
+export const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** A chart's numbers as rows, for a ChartCard's Table view: a header row, then one row per label. */
+export type ChartTable = { head: string[]; rows: string[][] }
+
+/**
+ * What a ChartCard shares with the chart inside it. The chart writes the focused mark's value and
+ * name (the Metric and sub line follow them) and its numbers as a table (the Table view); the card
+ * writes which series its Legend has hidden (the chart leaves them out and rescales). On its own a
+ * chart has nobody to tell.
+ */
+export class ChartFocus {
+	value = $state<number | null>(null)
+	label = $state<string | null>(null)
+	/** Names of the series the Legend has hidden. */
+	hidden = $state<string[]>([])
+	table = $state<ChartTable | null>(null)
+	set(value: number | null, label: string | null = null) {
+		this.value = value
+		this.label = label
+	}
+	/** Hides or shows the series `name`. The last series still shown stays: a chart is never empty. */
+	toggle(name: string, all: string[]) {
+		if (this.hidden.includes(name)) this.hidden = this.hidden.filter((h) => h !== name)
+		else if (all.some((a) => a !== name && !this.hidden.includes(a))) this.hidden = [...this.hidden, name]
+	}
+}
+
+/** A series a chart draws: its colour fixed by its place in the full list, so hiding one never recolours the rest. */
+export type ShownSeries = ChartSeries & { color: string; index: number }
+
+/** The series a chart draws: all of them less those a ChartCard's Legend hid, each with its colour (`colorOf`, default its place in the order). */
+export function shownSeries(series: ChartSeries[], focus: ChartFocus | undefined, colorOf = (i: number) => seriesColor(i, series[i].color)): ShownSeries[] {
+	const out = series.map((s, index) => ({ ...s, color: colorOf(index), index }))
+	const hidden = focus?.hidden ?? []
+	const left = out.filter((s) => !hidden.includes(s.name))
+	return left.length ? left : out
+}
+
+/** Gives the chart's numbers to its ChartCard for the Table view while the chart is mounted. Call it in the chart's script. */
+export function shareTable(focus: ChartFocus | undefined, table: () => ChartTable) {
+	$effect(() => {
+		if (!focus) return
+		focus.table = table()
+		return () => {
+			focus.table = null
+		}
+	})
+}
+
+/** A parts-of-a-whole table: a row per part with its value and share. */
+export function partsTable(parts: { name: string; value: number }[], format: ChartFormat): ChartTable {
+	const total = parts.reduce((t, p) => t + p.value, 0)
+	return { head: ['', 'Value', 'Share'], rows: parts.map((p) => [p.name, formatValue(p.value, format), `${total ? Math.round((p.value / total) * 100) : 0}%`]) }
+}
+
+/** A labels × series table: a row per label, a column per series. */
+export function seriesTable(first: string, labels: string[], series: ChartSeries[], format: ChartFormat): ChartTable {
+	return { head: [first, ...series.map((s) => s.name)], rows: labels.map((l, i) => [l, ...series.map((s) => formatValue(s.values[i] ?? 0, format))]) }
+}
+const KEY = Symbol('parasol-chart-focus')
+export const provideChartFocus = (f: ChartFocus) => setContext(KEY, f)
+export const chartFocus = () => getContext<ChartFocus | undefined>(KEY)
+
+/** Unique ids for gradients in one document. */
+let n = 0
+export const chartId = () => `parasol-chart-${++n}`
+
+/** One tile of a KpiRow. */
+export type KpiItem = {
+	label: string
+	value: number
+	format?: ChartFormat
+	/** Change in percent. */
+	delta?: number
+	better?: 'up' | 'down'
+	/** A trend for the sparkline. */
+	values?: number[]
+	color?: string
+	/** Makes the tile a link (to the list behind the count). */
+	href?: string
+	/** The tile for what's shown now: drawn selected (`aria-current` on a link, `aria-pressed` on a button). */
+	current?: boolean
+}
+
+/** One row of a BarList. */
+export type BarListItem = { name: string; value: number; href?: string; color?: string }
+
+
+/** One part of a whole: a DonutChart slice or a ShareBar segment. */
+export type ChartPart = { name: string; value: number; color?: string }
+
+/** One point of a ScatterChart. */
+export type ChartPoint = { x: number; y: number; label?: string; size?: number }
+
+/** A ring sector from angle a0 to a1 (radians, 0 at the top, clockwise). */
+export function arc(cx: number, cy: number, r0: number, r1: number, a0: number, a1: number): string {
+	const p = (r: number, a: number) => `${(cx + r * Math.sin(a)).toFixed(2)},${(cy - r * Math.cos(a)).toFixed(2)}`
+	const large = a1 - a0 > Math.PI ? 1 : 0
+	return `M${p(r1, a0)}A${r1},${r1} 0 ${large} 1 ${p(r1, a1)}L${p(r0, a1)}A${r0},${r0} 0 ${large} 0 ${p(r0, a0)}Z`
+}

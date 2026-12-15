@@ -1,0 +1,13 @@
+{
+	"authors": [
+		{ "id": "1", "values": { "name": "Jane Austen", "born": 1775 } },
+		{ "id": "2", "values": { "name": "Mary Shelley", "born": 1797 } },
+		{ "id": "3", "values": { "name": "Herman Melville", "born": 1819 } }
+	],
+	"books": [
+		{ "id": "1", "values": { "title": "Pride and Prejudice", "authors": ["author:1"], "cover": { "src": "covers/pride-and-prejudice.jpg", "color": "#8a7560" }, "genre": "novel", "published": "1813-01-28", "read": true } },
+		{ "id": "2", "values": { "title": "Emma", "authors": ["author:1"], "cover": { "src": "covers/emma.jpg", "color": "#6f7d8c" }, "genre": "novel", "published": "1815-12-23", "read": false } },
+		{ "id": "3", "values": { "title": "Frankenstein", "authors": ["author:2"], "cover": { "src": "covers/frankenstein.jpg", "color": "#4a5a48" }, "genre": "gothic", "published": "1818-01-01", "read": false } },
+		{ "id": "4", "values": { "title": "Moby-Dick", "authors": ["author:3"], "cover": { "src": "covers/moby-dick.jpg", "color": "#3d5a73" }, "genre": "adventure", "published": "1851-10-18", "read": false } }
+	]
+}

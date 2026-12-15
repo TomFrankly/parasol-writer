@@ -1,0 +1,33 @@
+// SegmentedControl: a bar that refits after a pick swaps it between its collapsed and full forms;
+// focus follows to the new form instead of dropping on <body> (QA 2026-11-19).
+import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, render } from '@testing-library/svelte'
+import { tick } from 'svelte'
+import SegmentedControl from './SegmentedControl.svelte'
+
+afterEach(cleanup)
+
+const options = [
+	{ value: 'list', label: 'List' },
+	{ value: 'table', label: 'Table' },
+]
+
+describe('SegmentedControl', () => {
+	it('keeps focus when it changes form while focused', async () => {
+		const { container, rerender } = render(SegmentedControl, { label: 'Layout', value: 'table', options, collapsed: true })
+		container.querySelector<HTMLElement>('[data-collapsed]')!.focus()
+		await rerender({ label: 'Layout', value: 'table', options, collapsed: false })
+		await tick()
+		expect(document.activeElement?.getAttribute('data-value')).toBe('table')
+		await rerender({ label: 'Layout', value: 'table', options, collapsed: true })
+		await tick()
+		expect(document.activeElement?.hasAttribute('data-collapsed')).toBe(true)
+	})
+
+	it('leaves focus alone when it changes form unfocused', async () => {
+		const { rerender } = render(SegmentedControl, { label: 'Layout', value: 'list', options, collapsed: true })
+		await rerender({ label: 'Layout', value: 'list', options, collapsed: false })
+		await tick()
+		expect(document.activeElement).toBe(document.body)
+	})
+})

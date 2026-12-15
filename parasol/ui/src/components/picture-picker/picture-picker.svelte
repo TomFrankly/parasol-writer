@@ -1,0 +1,273 @@
+<!--
+  Choose an image (a cover, an image property). A rail down the left lists where images come
+  from: each source, then Upload, and "Add a source…" when the app can add more (the
+  cover gallery's Source rail; a chip in the search took too much of the field). Below 26rem the
+  rail shows icons only, named in tooltips. A source is searched in the gallery beside the rail.
+  Sources are plugins from
+  @parasolui/sources: the app's sources that give pictures (`setSources` at its root), else Gradients and
+  Wikimedia Commons. A source that needs a key it doesn't have (Unsplash) shows how to get one and a
+  field for it; the key is tested, then kept by the app's key store (on the device). Picking a card
+  hands it to its source's `use` first (`usePicture`): Gradients paints the full size, Unsplash
+  counts the download.
+
+  Built on SourceBrowser (@parasolui/ui/source-browser): the pictures are two columns, pictures only (their
+  names are read out and live in each card's menu), drawn only while in view, and the next page
+  loads as you near the end. Right-click a card, or its ⋯, or press ⇧F10, for its menu: Look closer
+  (Space; it opens the lightbox over the picker, which stays open), Select, Copy image, Copy image
+  URL, Copy attribution (its credit and licence, with links), Download, Open image in new tab, and
+  Open on its source. Credits and licences aren't on the cards; the picture keeps them, and its
+  Info menu shows them once it's chosen (Cover's ⋯ → Info).
+
+  Content only: put it in a host with a height (a Popover, as Cover does).
+
+    <PicturePicker chosen={cover?.src} onpick={(p) => (cover = p)} />
+
+  Upload takes a file dragged in, chosen or pasted, and hands it to `onupload` (the app stores it
+  and sets the image); without one the image is the file's object URL, which lasts until the page
+  closes. A URL pasted there works too: any https image, or a Commons file page (its image and credit).
+-->
+<script lang="ts">
+	import ParasolIcon from '../../icon.svelte'
+	import { Button } from '../button'
+	import SourceBrowser from '../source-browser/source-browser.svelte'
+	import { openLightbox } from '../../lightbox/open'
+	import { announce } from '../../announce'
+	import type { Picture } from '../../picture/picture'
+	import { KeyError, saveSourceKey } from '@parasolui/sources'
+	import { webHref } from '../value/fit'
+	import { browsePictures, pictureFromLink, pictureSources, usePicture, type PictureBrowseSource, type Source } from '../../picture/sources'
+	import { copyPicture, copyPictureAddress, downloadPicture, openPicture } from '../../picture/actions'
+	import type { BrowseSource } from '../../source-browser/model'
+	import type { ItemAction } from '../../source-browser/actions'
+
+	let {
+		sources = pictureSources(),
+		source = $bindable(sources[0]?.id ?? ''),
+		tab = $bindable('pictures'),
+		chosen = null,
+		onpick,
+		onupload,
+		onaddsource,
+		label = 'Image',
+		'data-testid': testid = 'picture-picker',
+	}: {
+		/** Where Pictures searches, in the rail's order. */
+		sources?: Source[]
+		/** The source Pictures searches now (its id). */
+		source?: string
+		/** Which rail item is open: a source's pictures, or Upload. Bindable. Default: 'pictures'. */
+		tab?: 'pictures' | 'upload'
+		/** The picture in use (its address): marked as chosen. */
+		chosen?: string | null
+		/** Called with the picked picture, made ready by its source (full size, its use reported). */
+		onpick: (picture: Picture) => void
+		/** A file from Upload (or pasted): the app stores it. Without it the picture is the file's object URL. */
+		onupload?: (file: File) => void
+		/** "Add a source…" under the rail: the app's own sources list. Without it there's no such item. */
+		onaddsource?: () => void
+		/** What is being picked ("Cover"): the grid's name. */
+		label?: string
+		/** Test id on the picker's root; its parts get it with a suffix (`-key`). Default: 'picture-picker'. */
+		'data-testid'?: string
+	} = $props()
+
+	const browsable = $derived(sources.map(browsePictures))
+	const fromOf = (s: BrowseSource<Picture>) => (s as PictureBrowseSource).from
+	const current = $derived(sources.find((s) => s.id === source) ?? sources[0])
+	/** The rail's choice: a source's id, or Upload. */
+	function railGet(): string {
+		return tab === 'pictures' ? (current?.id ?? '') : tab
+	}
+	function railSet(v: string): void {
+		if (v === 'upload') {
+			tab = v
+			return
+		}
+		if (v !== source) {
+			source = v
+			keyText = ''
+			keyError = null
+		}
+		tab = 'pictures'
+	}
+
+	/** A card was picked: the picture as its source makes it ready (full size, its use reported). */
+	async function pick(p: Picture): Promise<void> {
+		onpick(await usePicture(p))
+	}
+	const nameOf = (p: Picture) => p.title || 'Image'
+
+	/** Look closer: the lightbox over the picker, which stays open. */
+	function look(p: Picture, tile: HTMLElement | null) {
+		const img = tile?.querySelector('img')
+		openLightbox({ src: p.src, alt: p.title ?? '', fallbackSrc: p.thumb, sourceRect: img?.getBoundingClientRect() ?? null })
+	}
+
+	/** A card's menu, beside Look closer, Select, "Open on <source>" and Copy attribution (SourceBrowser's). */
+	const actions: ItemAction<Picture>[] = [
+		{ id: 'picture.copy', label: 'Copy image', icon: 'lucide:copy', section: 'copy', run: async (p, c) => c.say((await copyPicture(p)) ? 'Image copied' : 'This image can’t be copied') },
+		{ id: 'picture.copyUrl', label: 'Copy image URL', icon: 'lucide:link', section: 'copy', when: (p) => !!webHref(p.src), run: async (p, c) => void ((await copyPictureAddress(p)) && c.say('Image URL copied')) },
+		{ id: 'picture.download', label: 'Download', icon: 'lucide:download', section: 'save', run: (p) => downloadPicture(p) },
+		{ id: 'picture.open', label: 'Open image in new tab', icon: 'lucide:external-link', section: 'open', when: (p) => !!webHref(p.src), run: (p) => openPicture(p) },
+	]
+
+	// A source's key
+	let keyText = $state('')
+	let keyError = $state<string | null>(null)
+	let keyTesting = $state(false)
+	async function saveKey(src: Source, retry: () => void): Promise<void> {
+		const key = keyText.trim()
+		if (!src.key || !key) return
+		if (src.key.format && !src.key.format.pattern.test(key)) return void (keyError = src.key.format.hint)
+		keyError = null
+		keyTesting = true
+		try {
+			await src.key.test(key)
+			await saveSourceKey(src.id, key)
+			keyText = ''
+			retry()
+			announce(`${src.name} key saved`)
+		} catch (e) {
+			keyError = e instanceof KeyError ? `${src.name} didn’t accept that key.` : e instanceof Error ? e.message : 'That key didn’t work.'
+		} finally {
+			keyTesting = false
+		}
+	}
+
+	const upload = $derived({
+		about: 'Supported formats: JPG, PNG, WebP, GIF, SVG',
+		onfile: (file: File) => (onupload ? onupload(file) : onpick({ src: URL.createObjectURL(file), title: file.name, type: file.type, size: file.size })),
+	})
+	const link = {
+		use: async (address: string) => onpick(await pictureFromLink(address)),
+		about: 'A Wikimedia Commons file page’s URL works too, with its credit.',
+	}
+</script>
+
+<div class="parasol-picture-picker">
+	<SourceBrowser
+		sources={browsable}
+		bind:source={railGet, railSet}
+		names="auto"
+		railLabel="Where the image comes from"
+		{upload}
+		{link}
+		{onaddsource}
+		key={(p) => p.src}
+		name={nameOf}
+		chosen={chosen ?? null}
+		onpick={(p) => void pick(p)}
+		columns={2}
+		aspect={4 / 3}
+		gap={4}
+		pad={8}
+		tooltips={false}
+		{label}
+		noun={['image', 'images']}
+		{actions}
+		moreButton
+		onlook={look}
+		data-testid={testid}>
+		{#snippet tile(p)}
+			<img class="parasol-picture-thumb" src={p.thumb ?? p.src} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" />
+		{/snippet}
+		{#snippet failure(error, s, retry)}
+			{@const src = fromOf(s)}
+			{#if error instanceof KeyError && src.key}
+				<form
+					class="parasol-picture-key"
+					data-testid="{testid}-key"
+					onsubmit={(e) => {
+						e.preventDefault()
+						void saveKey(src, retry)
+					}}>
+					<p>{error.message}</p>
+					<ol>
+						{#each src.key.steps as step, i (i)}
+							{@const href = step.link && webHref(step.link.url)}
+							<li>{step.text}{#if step.link && href}{' '}<a {href} target="_blank" rel="noopener noreferrer">{step.link.label}</a>{/if}</li>
+						{/each}
+					</ol>
+					<div class="parasol-picture-key-row">
+						<!-- focus-ok: the field's own border shows focus -->
+						<input class="parasol-picture-key-field" bind:value={keyText} type="password" placeholder="Paste your {src.name} key" aria-label="{src.name} key" autocomplete="off" spellcheck="false" data-testid="{testid}-key-field" />
+						<Button type="submit" size="sm" disabled={!keyText.trim() || keyTesting}>{keyTesting ? 'Checking…' : 'Save'}</Button>
+					</div>
+					{#if keyError}<p class="text-destructive-text" role="alert">{keyError}</p>{/if}
+					<p class="parasol-picture-about">The key is kept on this device only, and sent only to {src.name}.</p>
+				</form>
+			{:else}
+				<span class="text-destructive-text" role="alert">{error.message}</span>
+				<Button variant="outline" size="sm" onclick={retry}>Try again</Button>
+			{/if}
+		{/snippet}
+	</SourceBrowser>
+</div>
+
+<style>
+	.parasol-picture-picker {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		height: 100%;
+		width: 100%;
+	}
+	/* A card: the picture inset in its own fill, as GalleryPicker's cards were. */
+	.parasol-picture-picker :global(.parasol-source-tile) {
+		padding: var(--parasol-space-1);
+		border-radius: var(--parasol-radius-8);
+	}
+	.parasol-picture-thumb {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		border-radius: var(--parasol-radius-6);
+		background: var(--muted);
+	}
+	.parasol-picture-key {
+		display: flex;
+		flex-direction: column;
+		gap: var(--parasol-space-2);
+		width: 100%;
+		text-align: start;
+		color: var(--foreground);
+		ol {
+			margin: 0;
+			padding-inline-start: 1.25rem;
+			list-style: decimal;
+			color: var(--muted-foreground);
+		}
+		a {
+			color: var(--foreground);
+			text-decoration: underline;
+		}
+	}
+	.parasol-picture-key-row {
+		display: flex;
+		gap: var(--parasol-space-2);
+	}
+	.parasol-picture-key-field {
+		flex: 1;
+		min-width: 0;
+		height: 1.75rem;
+		padding: 0 var(--parasol-space-2);
+		border: 1px solid var(--border-subtle);
+		border-radius: var(--parasol-radius-6);
+		background: transparent;
+		font-size: var(--parasol-type-body);
+		outline: none;
+		&:hover {
+			border-color: var(--input-hover);
+		}
+		&:focus {
+			border-color: var(--input-focus);
+			box-shadow: inset 0 0 0 1px var(--input-focus);
+		}
+	}
+	.parasol-picture-about {
+		margin: 0;
+		color: var(--muted-foreground);
+		font-size: var(--parasol-type-label);
+	}
+</style>

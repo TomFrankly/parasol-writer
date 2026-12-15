@@ -1,0 +1,52 @@
+/** Links and embeds read from saved JSON and HTML: kept as written, never followed to an unsafe scheme. */
+import { DOMParser as PMDOMParser, type Mark, type Node } from 'prosemirror-model';
+import { describe, expect, it } from 'vitest';
+import { docFrom } from '../../presets/page';
+import { schema } from '../../presets/page';
+
+type Spec = [string, Record<string, unknown>, ...unknown[]];
+const linked = (href: string) => docFrom({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'click', marks: [{ type: 'link', attrs: { href } }] }] }] });
+const linkDom = (href: string) => {
+	const mark = linked(href).firstChild!.firstChild!.marks[0] as Mark;
+	return schema.marks.link.spec.toDOM!(mark, true) as unknown as Spec;
+};
+
+describe('a document loaded from saved JSON', () => {
+	it('keeps a web link', () => {
+		expect(linkDom('https://example.com/')[1].href).toBe('https://example.com/');
+	});
+
+	it('keeps a relative link relative', () => {
+		expect(linkDom('cells.md')[1].href).toBe('cells.md');
+		expect(linkDom('../guide/cells.md#rows')[1].href).toBe('../guide/cells.md#rows');
+		expect(linkDom('/docs')[1].href).toBe('/docs');
+		expect(linkDom('#top')[1].href).toBe('#top');
+	});
+
+	it('shows a scheme hidden by spaces or control characters without its address', () => {
+		expect(linkDom('java\tscript:alert(1)')[1].href).toBeUndefined();
+		expect(linkDom('java\nscript:alert(1)')[1].href).toBeUndefined();
+		expect(linkDom('\u0001javascript:alert(1)')[1].href).toBeUndefined();
+	});
+
+	it('reads a relative link from HTML as written', () => {
+		const dom = new DOMParser().parseFromString('<p><a href="cells.md">x</a> <a href="javascript:alert(1)">y</a></p>', 'text/html');
+		const doc = PMDOMParser.fromSchema(schema).parse(dom.body);
+		const hrefs: unknown[] = [];
+		doc.descendants((n) => void n.marks.forEach((m) => hrefs.push(m.attrs.href)));
+		expect(hrefs).toEqual(['cells.md']);
+	});
+
+	it('shows a javascript: link without its address', () => {
+		expect(linkDom('javascript:alert(1)')[1].href).toBeUndefined();
+		expect(linkDom(' JavaScript:alert(1)')[1].href).toBeUndefined();
+		expect(linkDom('data:text/html,<script>1</script>')[1].href).toBeUndefined();
+	});
+
+	it('plays no embed that isn’t a known video page', () => {
+		const node = docFrom({ type: 'doc', content: [{ type: 'embed', attrs: { href: 'javascript:alert(1)' } }] }).firstChild as Node;
+		const [, attrs, frame] = schema.nodes.embed.spec.toDOM!(node) as unknown as [string, Record<string, unknown>, Spec];
+		expect(attrs['data-embed']).toBe('');
+		expect(frame[1].src).toBe('about:blank');
+	});
+});

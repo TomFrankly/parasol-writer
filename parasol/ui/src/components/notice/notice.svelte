@@ -1,0 +1,89 @@
+<!--
+  A one-line notice across the top of a pane (offline, a partial result, a sync problem). An icon,
+  the words, an optional action at the end. It says what is true and what still works ("Offline.
+  Showing what's loaded"), never only that something went wrong. role="status", so it is read out
+  when it appears. Which one to use: a state that lasts while the pane shows → Notice; a moment
+  ("Saved") → a toast (@parasolui/ui/toast); nothing to show at all → EmptyState (@parasolui/ui/desktop).
+
+    {#if !connection.online}
+      <Notice tone="warn" icon="lucide:wifi-off">Offline. Showing what's loaded.</Notice>
+    {/if}
+
+  `connection` is @parasolui/ui/sync.
+-->
+<script lang="ts">
+	import ParasolIcon from '../../icon.svelte'
+	import type { IconName } from '../../icons'
+	import type { Snippet } from 'svelte'
+
+	let {
+		tone = 'neutral',
+		variant = 'box',
+		inset,
+		icon,
+		children,
+		action,
+	}: {
+		/** The notice's color: `neutral`, `info`, `warn` or `error`. Default: 'neutral'. */
+		tone?: 'neutral' | 'info' | 'warn' | 'error'
+		/** `box`: a rounded box set in from the pane's sides. `bar`: a strip across the pane's full width, with a rule under it (a warning over a thread, as Gmail's). */
+		variant?: 'box' | 'bar'
+		/** A bar's room before its icon (a CSS length), so its text can line up with the pane's content. The page pad unless given. */
+		inset?: string
+		/** An icon before the words. */
+		icon?: IconName
+		/** The words: what is true and what still works. */
+		children: Snippet
+		/** A kit Button at size xs (Retry). */
+		action?: Snippet
+	} = $props()
+</script>
+
+<div class="parasol-notice" data-tone={tone} data-variant={variant} style:--parasol-notice-inset={inset} role="status">
+	{#if icon}<ParasolIcon name={icon} class="parasol-notice-icon size-3.5" />{/if}
+	<span class="parasol-notice-text">{@render children()}</span>
+	{#if action}<span class="parasol-notice-action">{@render action()}</span>{/if}
+</div>
+
+<style>
+	.parasol-notice {
+		--tone: var(--muted-foreground);
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex: none;
+		min-height: var(--parasol-control-h-md);
+		margin: 0 calc(var(--parasol-inset) / 2);
+		padding: 0.25rem 0.375rem 0.25rem 0.625rem;
+		border-radius: var(--parasol-radius-6);
+		background: color-mix(in oklab, var(--tone) 10%, var(--background));
+		color: var(--tone);
+		font-size: var(--parasol-type-caption);
+	}
+	.parasol-notice[data-variant='bar'] {
+		margin: 0;
+		border-radius: 0;
+		padding-inline-start: var(--parasol-notice-inset, var(--parasol-page-pad));
+		border-block-end: 1px solid color-mix(in oklab, var(--tone) 20%, var(--background));
+	}
+	.parasol-notice[data-tone='neutral'] {
+		background: var(--muted);
+	}
+	.parasol-notice[data-tone='info'] {
+		--tone: var(--info-text);
+	}
+	.parasol-notice[data-tone='warn'] {
+		--tone: var(--warning-text);
+	}
+	.parasol-notice[data-tone='error'] {
+		--tone: var(--destructive-text);
+	}
+	.parasol-notice-text {
+		flex: 1;
+		min-width: 0;
+	}
+	.parasol-notice-action {
+		flex: none;
+		margin-inline-start: auto;
+	}
+</style>

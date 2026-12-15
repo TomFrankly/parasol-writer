@@ -1,0 +1,48 @@
+{
+	"name": "@parasolui/views",
+	"version": "0.1.0",
+	"description": "Data views: a table, list, gallery, board and calendar over one data source, with filters, sorts, groups, a selection model, undo and pages for rows. The core (@parasolui/views/core) is plain TypeScript with no Svelte.",
+	"type": "module",
+	"sideEffects": [
+		"*.css"
+	],
+	"exports": {
+		".": "./src/index.ts",
+		"./core": "./src/core/index.ts",
+		"./sql": "./src/core/sql.ts",
+		"./embed": "./src/embed.ts",
+		"./icons": "./src/icons.ts",
+		"./sample": "./src/sample/index.ts",
+		"./load-rows": "./src/load/load-rows.ts",
+		"./styles/views.css": "./styles/views.css"
+	},
+	"dependencies": {
+		"prosemirror-commands": "1.7.2",
+		"prosemirror-history": "1.5.1",
+		"prosemirror-keymap": "1.2.3",
+		"prosemirror-model": "1.25.13",
+		"prosemirror-state": "1.4.4",
+		"prosemirror-view": "1.42.9"
+	},
+	"peerDependencies": {
+		"svelte": "^5.33.0",
+		"bits-ui": "^2.19.5",
+		"@parasolui/ui": "*",
+		"@parasolui/tokens": "*",
+		"@parasolui/editor": "*",
+		"@parasolui/sources": "*",
+		"@parasolui/uploads": "*"
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/TomFrankly/parasolui.git",
+		"directory": "packages/views"
+	},
+	"homepage": "https://github.com/TomFrankly/parasolui/tree/main/packages/views#readme",
+	"bugs": "https://github.com/TomFrankly/parasolui/issues",
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	}
+}

@@ -1,0 +1,5 @@
+/* The drag ghost and drop line are the kit's (@parasolui/ui/drag, loaded with it). Here: what a copied row drops. */
+.parasol-drag-ghost .dv-row,
+.parasol-drag-ghost [role='row'] {
+	border-bottom: 0;
+}

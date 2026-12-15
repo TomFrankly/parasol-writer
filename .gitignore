@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+
+# Build and test output
+dist/
+.svelte-kit/
+.vite/
+coverage/
+playwright-report/
+test-results/
+out/
+release/
+*.tsbuildinfo
+
+# Env files: every one but the example
+.env
+.env.*
+!.env.example
+
+# Keys and secrets
+*.pem
+*.key
+*.p12
+*.pfx
+.dev.vars
+.dev.vars.*
+
+# Cloudflare
+.wrangler/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+*~
+
+# Local Claude settings
+.claude/settings.local.json

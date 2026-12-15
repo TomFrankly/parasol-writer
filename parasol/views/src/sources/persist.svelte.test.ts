@@ -1,0 +1,324 @@
+import { describe, expect, it, vi } from 'vitest'
+import { MemorySource, type MemoryRow } from './memory.svelte'
+import { persistSource, type StorageLike } from './persist.svelte'
+import type { Field, SourceChange } from '../core/model'
+
+const fields: Field[] = [
+	{ id: 'name', name: 'Name', type: 'text', primary: true },
+	{ id: 'caught', name: 'Caught', type: 'checkbox' },
+]
+const seed = (): MemoryRow[] => ['a', 'b', 'c'].map((id) => ({ id, values: { name: id.toUpperCase(), caught: false } }))
+const make = () => new MemorySource(structuredClone(fields), seed())
+
+class MapStorage implements StorageLike {
+	map = new Map<string, string>()
+	getItem(k: string) {
+		return this.map.get(k) ?? null
+	}
+	setItem(k: string, v: string) {
+		this.map.set(k, v)
+	}
+	removeItem(k: string) {
+		this.map.delete(k)
+	}
+}
+
+describe('persistSource', () => {
+	it('saves edits and restores them over the seed on the next load', () => {
+		const storage = new MapStorage()
+		const first = persistSource(make(), { key: 'dex', storage })
+		expect(first.restored).toBe(false)
+		first.source.write([{ row: 'b', field: 'caught', value: true }])
+		const id = first.source.addRow()
+		first.source.write([{ row: id, field: 'name', value: 'New' }])
+		first.source.setBody('a', { type: 'doc' })
+		first.source.addField('text', 'Notes')
+
+		const again = persistSource(make(), { key: 'dex', storage })
+		expect(again.restored).toBe(true)
+		expect(again.error).toBe(null)
+		expect(again.source.cell('b', 'caught').value).toBe(true)
+		expect(again.source.rows).toEqual(['a', 'b', 'c', id])
+		expect(again.source.cell(id, 'name').value).toBe('New')
+		expect(again.source.body('a')).toEqual({ type: 'doc' })
+		expect(again.source.fields.map((f) => f.name)).toEqual(['Name', 'Caught', 'Notes'])
+		// Restoring isn't an edit: nothing to undo.
+		expect(again.source.canUndo).toBe(false)
+	})
+
+	it('with `only`, saves just those fields and lays them over a new seed by id', () => {
+		const storage = new MapStorage()
+		const first = persistSource(make(), { key: 'dex', storage, only: ['caught'] })
+		first.source.write([
+			{ row: 'c', field: 'caught', value: true },
+			{ row: 'c', field: 'name', value: 'Renamed' },
+		])
+		expect(JSON.parse(storage.getItem('dex')!).rows).toEqual([
+			{ id: 'a', values: { caught: false } },
+			{ id: 'b', values: { caught: false } },
+			{ id: 'c', values: { caught: true } },
+		])
+		// The next visit's seed has new data (and a new row); the saved field still applies.
+		const next = new MemorySource(structuredClone(fields), [...seed(), { id: 'd', values: { name: 'D', caught: false } }])
+		next.data[2].values.name = 'Fresh C'
+		const again = persistSource(next, { key: 'dex', storage, only: ['caught'] })
+		expect(again.source.cell('c', 'caught').value).toBe(true)
+		expect(again.source.cell('c', 'name').value).toBe('Fresh C')
+		expect(again.source.rows).toEqual(['a', 'b', 'c', 'd'])
+	})
+
+	it('with `only`, rows fetched later get their saved values, and a save before they land keeps them', () => {
+		const storage = new MapStorage()
+		const first = persistSource(make(), { key: 'dex', storage, only: ['caught'] })
+		first.source.write([{ row: 'b', field: 'caught', value: true }])
+		// The next visit starts empty and the rows arrive later.
+		const again = persistSource(new MemorySource(structuredClone(fields), []), { key: 'dex', storage, only: ['caught'] })
+		expect(again.source.rows).toEqual([])
+		again.save() // a save before the fetch lands
+		expect(JSON.parse(storage.getItem('dex')!).rows).toContainEqual({ id: 'b', values: { caught: true } })
+		again.source.load(seed())
+		expect(again.source.cell('b', 'caught').value).toBe(true)
+		expect(again.source.cell('a', 'caught').value).toBe(false)
+		expect(again.source.canUndo).toBe(false)
+	})
+
+	it('migrates data saved by an older version, and drops it without migrate', () => {
+		const storage = new MapStorage()
+		// Version 1 kept caught as 'yes' / 'no' text.
+		storage.setItem('dex', JSON.stringify({ v: 1, rows: [{ id: 'a', values: { name: 'A', caught: 'yes' } }] }))
+		const migrate = vi.fn((saved: unknown, from: number) => {
+			const old = saved as { rows: MemoryRow[] }
+			expect(from).toBe(1)
+			return { rows: old.rows.map((r) => ({ id: r.id, values: { ...r.values, caught: r.values.caught === 'yes' } })) }
+		})
+		const p = persistSource(make(), { key: 'dex', version: 2, migrate, storage })
+		expect(migrate).toHaveBeenCalledOnce()
+		expect(p.restored).toBe(true)
+		expect(p.source.rows).toEqual(['a'])
+		expect(p.source.cell('a', 'caught').value).toBe(true)
+		// The next save writes the new version.
+		p.source.write([{ row: 'a', field: 'name', value: 'Ay' }])
+		expect(JSON.parse(storage.getItem('dex')!).v).toBe(2)
+
+		storage.setItem('old', JSON.stringify({ v: 1, rows: [] }))
+		const dropped = persistSource(make(), { key: 'old', version: 2, storage })
+		expect(dropped.restored).toBe(false)
+		expect(dropped.source.rows).toEqual(['a', 'b', 'c'])
+	})
+
+	it('hands unversioned data to migrate as version 0', () => {
+		const storage = new MapStorage()
+		storage.setItem('caught', JSON.stringify(['b']))
+		const p = persistSource(make(), {
+			key: 'caught',
+			only: ['caught'],
+			storage,
+			migrate: (saved, from) => (from === 0 && Array.isArray(saved) ? { rows: saved.map((id: string) => ({ id, values: { caught: true } })) } : null),
+		})
+		expect(p.source.cell('b', 'caught').value).toBe(true)
+		expect(p.source.cell('a', 'caught').value).toBe(false)
+	})
+
+	it('copes with storage that throws or is blocked', () => {
+		const broken: StorageLike = {
+			getItem: () => {
+				throw new Error('SecurityError')
+			},
+			setItem: () => {
+				throw new Error('QuotaExceededError')
+			},
+			removeItem: () => {
+				throw new Error('SecurityError')
+			},
+		}
+		const onError = vi.fn()
+		const p = persistSource(make(), { key: 'dex', storage: broken, onError })
+		expect(p.restored).toBe(false)
+		expect(p.source.rows).toEqual(['a', 'b', 'c'])
+		expect((p.error as Error).message).toBe('SecurityError')
+		// Edits still work in memory; the failure is reported once, not on every change.
+		p.source.write([{ row: 'a', field: 'caught', value: true }])
+		p.source.write([{ row: 'b', field: 'caught', value: true }])
+		expect(p.source.cell('b', 'caught').value).toBe(true)
+		expect(onError).toHaveBeenCalledOnce()
+		expect((p.error as Error).message).toBe('QuotaExceededError')
+		expect(() => p.clear()).not.toThrow()
+
+		// Bad JSON starts from the seed too.
+		const storage = new MapStorage()
+		storage.setItem('dex', '{not json')
+		const bad = persistSource(make(), { key: 'dex', storage })
+		expect(bad.restored).toBe(false)
+		expect(bad.error).toBeInstanceOf(SyntaxError)
+		expect(bad.source.rows).toEqual(['a', 'b', 'c'])
+
+		// No storage at all (null): nothing is kept, nothing fails.
+		const none = persistSource(make(), { key: 'dex', storage: null })
+		none.source.write([{ row: 'a', field: 'caught', value: true }])
+		expect(none.error).toBe(null)
+	})
+
+	it('stops saving after stop, and clear forgets what was saved', () => {
+		const storage = new MapStorage()
+		const p = persistSource(make(), { key: 'dex', storage })
+		p.source.write([{ row: 'a', field: 'caught', value: true }])
+		p.clear()
+		expect(storage.getItem('dex')).toBe(null)
+		p.stop()
+		p.source.write([{ row: 'b', field: 'caught', value: true }])
+		expect(storage.getItem('dex')).toBe(null)
+	})
+})
+
+describe('persistSource with a store', () => {
+	/** An app's own store (a file, SQLite over IPC) that answers a moment later. */
+	const memoryStore = (kept: Record<string, unknown> = {}) => ({
+		kept,
+		load: vi.fn(async (key: string) => kept[key]),
+		save: vi.fn(async (key: string, saved: unknown) => void (kept[key] = structuredClone(saved))),
+		remove: vi.fn(async (key: string) => void delete kept[key]),
+	})
+
+	it('restores from the store once it answers, and saves there after a quiet moment', async () => {
+		vi.useFakeTimers()
+		try {
+			const store = memoryStore()
+			const first = persistSource(make(), { key: 'dex', store })
+			await first.ready
+			first.source.write([{ row: 'a', field: 'caught', value: true }])
+			expect(store.save).not.toHaveBeenCalled()
+			await vi.advanceTimersByTimeAsync(300)
+			expect(store.save).toHaveBeenCalledTimes(1)
+			const second = persistSource(make(), { key: 'dex', store })
+			expect(second.restored).toBe(false)
+			await second.ready
+			expect(second.restored).toBe(true)
+			expect(second.source.cell('a', 'caught').value).toBe(true)
+			// Restoring isn't a change of its own: nothing is sent back.
+			await vi.advanceTimersByTimeAsync(300)
+			expect(store.save).toHaveBeenCalledTimes(1)
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
+	it('keeps an edit made before the store answered, and saves it over the store', async () => {
+		const store = memoryStore({ dex: { v: 1, rows: [{ id: 'a', values: { name: 'Old', caught: false } }], fields } })
+		const p = persistSource(make(), { key: 'dex', store })
+		p.source.write([{ row: 'b', field: 'caught', value: true }])
+		await p.ready
+		expect(p.restored).toBe(false)
+		expect(p.source.cell('b', 'caught').value).toBe(true)
+		await vi.waitFor(() => expect(store.save).toHaveBeenCalled())
+		expect((store.kept.dex as { rows: MemoryRow[] }).rows).toHaveLength(3)
+	})
+
+	it('starts from the seed when the store fails, and still saves to it', async () => {
+		const store = { load: vi.fn(async () => Promise.reject(new Error('offline'))), save: vi.fn() }
+		const p = persistSource(make(), { key: 'dex', store, saveAfter: 0 })
+		await p.ready
+		expect(p.error).toBeInstanceOf(Error)
+		expect(p.source.data).toHaveLength(3)
+		p.source.write([{ row: 'a', field: 'caught', value: true }])
+		await vi.waitFor(() => expect(store.save).toHaveBeenCalled())
+	})
+})
+
+describe('MemorySource change events name rows and fields', () => {
+	const watch = (s: MemorySource) => {
+		const seen: SourceChange[] = []
+		s.subscribe((c) => seen.push(c))
+		return seen
+	}
+
+	it('an update names the row and the fields whose values changed', () => {
+		const s = make()
+		const seen = watch(s)
+		s.write([
+			{ row: 'b', field: 'caught', value: true },
+			{ row: 'c', field: 'caught', value: false }, // already false: no change
+		])
+		expect(seen.at(-1)!.changes).toEqual([{ row: 'b', kind: 'update', fields: ['caught'] }])
+		s.writeText([{ row: 'a', field: 'name', text: 'Ay' }])
+		expect(seen.at(-1)!.changes).toEqual([{ row: 'a', kind: 'update', fields: ['name'] }])
+		// Existing subscribers keep their shape: no `outside`, no `rows` for an edit.
+		expect(seen.at(-1)!.outside).toBeUndefined()
+		expect(seen.at(-1)!.rows).toBeUndefined()
+	})
+
+	it('an add names the new row and the fields given values in the same step', () => {
+		const s = make()
+		const seen = watch(s)
+		let id = ''
+		s.transact('Catch', () => {
+			id = s.addRow()
+			s.write([{ row: id, field: 'name', value: 'New' }])
+		})
+		expect(seen).toHaveLength(1)
+		expect(seen[0].changes).toEqual([{ row: id, kind: 'add', fields: ['name'] }])
+	})
+
+	it('a remove names the rows, and an add removed in the same step is nothing', () => {
+		const s = make()
+		const seen = watch(s)
+		s.removeRows(['a', 'c'])
+		expect(seen.at(-1)!.changes).toEqual([
+			{ row: 'a', kind: 'remove', fields: [] },
+			{ row: 'c', kind: 'remove', fields: [] },
+		])
+		s.transact('Try', () => {
+			const id = s.addRow()
+			s.removeRows([id])
+		})
+		expect(seen.at(-1)!.changes).toEqual([])
+	})
+
+	it('a bulk edit names every row; undo and redo name what they put back', () => {
+		const s = make()
+		const seen = watch(s)
+		s.write(['a', 'b', 'c'].map((row) => ({ row, field: 'caught', value: true })), 'Mark all')
+		expect(seen.at(-1)!.changes!.map((c) => [c.row, c.kind, c.fields])).toEqual([
+			['a', 'update', ['caught']],
+			['b', 'update', ['caught']],
+			['c', 'update', ['caught']],
+		])
+		s.undo()
+		expect(seen.at(-1)!.changes!.map((c) => c.row)).toEqual(['a', 'b', 'c'])
+		s.removeRows(['b'])
+		s.undo()
+		expect(seen.at(-1)!.changes).toEqual([{ row: 'b', kind: 'add', fields: ['name', 'caught'] }])
+		s.redo()
+		expect(seen.at(-1)!.changes).toEqual([{ row: 'b', kind: 'remove', fields: [] }])
+	})
+
+	it('says when fields or the order changed, and diffs data loaded from outside', () => {
+		const s = make()
+		const seen = watch(s)
+		s.moveRows(['a'], 2)
+		expect(seen.at(-1)).toMatchObject({ order: true, changes: [] })
+		s.removeField('caught')
+		expect(seen.at(-1)!.fields).toBe(true)
+		expect(seen.at(-1)!.changes!.map((c) => c.row).sort()).toEqual(['a', 'b', 'c'])
+		s.load([
+			{ id: 'b', values: { name: 'B2' } },
+			{ id: 'z', values: { name: 'Z' } },
+		])
+		const c = seen.at(-1)!
+		expect(c.outside).toBe(true)
+		expect(c.changes).toEqual(
+			expect.arrayContaining([
+				{ row: 'a', kind: 'remove', fields: [] },
+				{ row: 'c', kind: 'remove', fields: [] },
+				{ row: 'z', kind: 'add', fields: ['name'] },
+				{ row: 'b', kind: 'update', fields: ['name'] },
+			]),
+		)
+	})
+
+	it('a page edit names its row with body', () => {
+		const s = make()
+		const seen = watch(s)
+		s.setBody('a', { type: 'doc' })
+		expect(seen.at(-1)).toEqual({ rows: ['a'], changes: [{ row: 'a', kind: 'update', fields: [], body: true }] })
+	})
+})

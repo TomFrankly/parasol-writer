@@ -1,0 +1,183 @@
+/* What every toolbar panel shares: a head, a body, a foot with text buttons, and the pickers.
+   The buttons and fields themselves are the kit's Button and Input (looks in ../parts/button-looks.ts). */
+.dvp-panel {
+	display: flex;
+	flex-direction: column;
+	font-size: var(--parasol-type-body);
+}
+.dvp-panel-head {
+	padding: var(--parasol-space-2) var(--parasol-space-2) var(--parasol-space-1);
+}
+.dvp-panel-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--parasol-space-1-5);
+	padding: var(--parasol-space-2);
+}
+.dvp-panel-foot {
+	/* bar-ok: a popover panel's footer, beside no pane. */
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--parasol-space-2);
+	padding: var(--parasol-space-1-5) var(--parasol-space-2);
+	border-top: 1px solid var(--border);
+}
+.dvp-panel-empty {
+	margin: 0;
+	padding: var(--parasol-space-2) var(--parasol-space-1);
+	color: var(--muted-foreground);
+}
+.dvp-pick > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.dvp-rule {
+	display: flex;
+	align-items: center;
+	gap: var(--parasol-space-1-5);
+}
+
+/* A filter or sort rule as a card that reads as a sentence (FilterRuleCard, SortPanel): each
+   part is a ghost xs Button opening its picker; the property reads strongest, the test quieter. */
+.dvp-card {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--parasol-space-1);
+	padding: var(--parasol-space-1);
+	border: 1px solid var(--border);
+	border-radius: var(--parasol-radius-8);
+	background: var(--background);
+}
+.dvp-card.moving {
+	opacity: 0.4;
+}
+.dvp-sentence {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--parasol-space-0-5);
+	min-width: 0;
+}
+.dvp-part {
+	max-width: 100%;
+	padding-inline: var(--parasol-space-1-5);
+	font-weight: 400;
+}
+.dvp-part-prop {
+	font-weight: 500;
+	color: var(--foreground);
+}
+.dvp-part-op {
+	color: var(--muted-foreground);
+}
+.dvp-part-input {
+	height: var(--parasol-space-6);
+	width: auto;
+	min-width: calc(2 * var(--parasol-space-8));
+	max-width: 100%;
+	field-sizing: content;
+	padding-inline: var(--parasol-space-1-5);
+	font-size: var(--parasol-type-label);
+}
+/* "Show items that match all ▾ of these rules", and a group's "Match any ▾ of these". */
+.dvp-match {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--parasol-space-1);
+	min-height: var(--parasol-space-6);
+	color: var(--muted-foreground);
+	font-size: var(--parasol-type-label);
+}
+.dvp-match-pick {
+	gap: var(--parasol-space-0-5);
+	padding-inline: var(--parasol-space-1-5) var(--parasol-space-1);
+	font-weight: 500;
+	color: var(--foreground);
+}
+.dvp-group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--parasol-space-1-5);
+	padding: var(--parasol-space-1-5);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--parasol-radius-8);
+	background: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+.dvp-grip {
+	display: grid;
+	place-items: center;
+	width: var(--parasol-space-4);
+	height: var(--parasol-space-6);
+	color: var(--muted-foreground);
+	cursor: grab;
+	touch-action: none;
+}
+.dvp-drop {
+	position: absolute;
+	left: var(--parasol-space-2);
+	right: var(--parasol-space-2);
+	height: var(--parasol-space-0-5);
+	background: var(--primary);
+	pointer-events: none;
+}
+/* The filter bar's chips (FilterChips, FilterChip): the sort chip, a group's chip and each rule's chip are one
+   look, a pill tinted with the theme's primary (design/filter-chips-gallery, 6 · Primary tint,
+   pills). In a theme whose primary is neutral (Warm studio) the tint is neutral too. The fill alone marks
+   a chip: no border, as Notion's. */
+.dv-chips {
+	--dv-chip-fill: color-mix(in srgb, var(--primary-text) 16%, transparent);
+	--dv-chip-fill-hover: color-mix(in srgb, var(--primary-text) 22%, transparent);
+	--dv-chip-fill-open: color-mix(in srgb, var(--primary-text) 28%, transparent);
+	--dv-chip-quiet: color-mix(in srgb, var(--primary-text) 72%, transparent);
+}
+/* A chip's editor (FilterRuleCard `editor`, in FilterChip's popover): the property and the test
+   on one line with the rule's menu at its end, the value below. */
+.dvp-editor {
+	display: flex;
+	flex-direction: column;
+	font-size: var(--parasol-type-body);
+}
+.dvp-editor-head {
+	display: flex;
+	align-items: center;
+	gap: var(--parasol-space-0-5);
+	padding: var(--parasol-space-1-5) var(--parasol-space-1-5) var(--parasol-space-1);
+}
+.dvp-editor-head .dvp-part-prop {
+	color: var(--muted-foreground);
+	font-weight: 400;
+}
+.dvp-editor-head .dvp-part-op {
+	color: var(--foreground);
+	font-weight: 500;
+}
+.dvp-editor-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--parasol-space-1-5);
+	padding: 0 var(--parasol-space-2) var(--parasol-space-2);
+}
+.dvp-editor-body .dvp-part-input {
+	width: 100%;
+	height: var(--parasol-space-7);
+}
+.dvp-editor-row {
+	display: flex;
+	align-items: center;
+	gap: var(--parasol-space-1-5);
+}
+.dvp-editor-body .dvp-editor-count {
+	flex: none;
+	width: calc(2 * var(--parasol-space-7));
+	min-width: 0;
+}
+.dvp-editor-note {
+	margin: 0;
+	padding: var(--parasol-space-2);
+	border-top: 1px solid var(--border-subtle);
+	color: var(--muted-foreground);
+	font-size: var(--parasol-type-label);
+}

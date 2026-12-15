@@ -1,0 +1,70 @@
+/**
+ * On a touch screen the format bar sits just above the on-screen keyboard, centered on the visible
+ * area, as Notion's and Google Docs' apps put theirs. Over the selection it would sit
+ * on the system's own Cut / Copy / Paste menu and the selection handles, and the keyboard would
+ * cover it whenever the selection is low on the page.
+ *
+ * The visible area is the visual viewport: when the keyboard is up it is shorter than the window
+ * (iOS keeps the window's height and only the visual viewport shrinks), and it scrolls inside the
+ * window. A `position: fixed` element is placed in the window's coordinates, so the dock adds the
+ * visual viewport's offset.
+ *
+ */
+
+/** True on a device whose main pointer is a finger. */
+export const touchScreen = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+/** The gap between the bar and the keyboard's top (or the screen's bottom). */
+const GAP = 8;
+
+type Area = { left: number; top: number; width: number; height: number };
+
+const read = (): Area => {
+	const vv = typeof window === 'undefined' ? null : window.visualViewport;
+	if (vv) return { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: vv.height };
+	return { left: 0, top: 0, width: globalThis.innerWidth ?? 0, height: globalThis.innerHeight ?? 0 };
+};
+
+/**
+ * The visible area, kept up to date while a component that reads it is mounted. Read on first use,
+ * not as it's made: reading the visual viewport while a page mounts forces its first layout
+ * early.
+ */
+export function visibleArea() {
+	let area = $state<Area | null>(null);
+	$effect(() => {
+		const vv = window.visualViewport;
+		const update = () => (area = read());
+		vv?.addEventListener('resize', update);
+		vv?.addEventListener('scroll', update);
+		window.addEventListener('resize', update);
+		return () => {
+			vv?.removeEventListener('resize', update);
+			vv?.removeEventListener('scroll', update);
+			window.removeEventListener('resize', update);
+		};
+	});
+	return {
+		get current() {
+			return area ?? read();
+		},
+	};
+}
+
+/** Where a bar this size sits above the keyboard: `left` and `top` in window pixels. */
+export function dockAboveKeyboard(area: Area, width: number, height: number) {
+	return {
+		left: Math.max(area.left + GAP, area.left + (area.width - width) / 2),
+		top: area.top + area.height - height - GAP,
+	};
+}
+
+/**
+ * True where the app has turned on the VirtualKeyboard API's `overlaysContent` (Chrome and Edge on
+ * Android): the keyboard then covers the page without shrinking the visual viewport, and
+ * `env(keyboard-inset-height)` is its height. Safari and Firefox have no such API.
+ */
+export function keyboardOverlaid(): boolean {
+	const nav = typeof navigator === 'undefined' ? null : (navigator as Navigator & { virtualKeyboard?: { overlaysContent?: boolean } });
+	return !!nav?.virtualKeyboard?.overlaysContent;
+}

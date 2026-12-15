@@ -1,0 +1,145 @@
+/**
+ * The Markdown source editor itself: CodeMirror 6 with the Markdown language (GitHub's flavour,
+ * raw HTML in it highlighted as HTML), search, wrapped lines and the kit's colours. Only
+ * MarkdownSource.svelte imports this, and only with `import()`, so CodeMirror is its own chunk and
+ * an app that never shows the source never loads it.
+ *
+ * Every color is a token, so a theme change restyles it with no rebuild.
+ */
+import { EditorState, type Extension } from '@codemirror/state'
+import { EditorView, drawSelection, highlightActiveLine, keymap, placeholder as placeholderText } from '@codemirror/view'
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { closeSearchPanel, highlightSelectionMatches, openSearchPanel, search, searchKeymap, searchPanelOpen } from '@codemirror/search'
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { tags as t } from '@lezer/highlight'
+import type { MarkdownSourceHandle, MarkdownSourceOptions } from './types'
+
+/** The Markdown's own colours: marks muted, headings and links in the syntax colours, HTML as HTML. */
+export const sourceHighlight = HighlightStyle.define([
+	{ tag: t.heading, color: 'var(--parasol-code-syntax-title)', fontWeight: '600' },
+	{ tag: [t.processingInstruction, t.contentSeparator, t.meta], color: 'var(--muted-foreground)' },
+	{ tag: t.strong, fontWeight: '600' },
+	{ tag: t.emphasis, fontStyle: 'italic' },
+	{ tag: t.strikethrough, textDecoration: 'line-through' },
+	{ tag: [t.link, t.url], color: 'var(--parasol-code-syntax-attr)' },
+	{ tag: t.monospace, color: 'var(--parasol-code-syntax-string)' },
+	{ tag: t.quote, color: 'var(--muted-foreground)' },
+	{ tag: [t.comment, t.blockComment], color: 'var(--parasol-code-syntax-comment)', fontStyle: 'italic' },
+	{ tag: [t.tagName, t.angleBracket], color: 'var(--parasol-code-syntax-keyword)' },
+	{ tag: t.attributeName, color: 'var(--parasol-code-syntax-attr)' },
+	{ tag: t.attributeValue, color: 'var(--parasol-code-syntax-string)' },
+	{ tag: [t.labelName, t.character, t.escape], color: 'var(--parasol-code-syntax-number)' },
+])
+
+/**
+ * The page's look: the page's own background and text colour, the text size and line spacing the
+ * app's text settings give the rich page (`--parasol-editor-scale`, `--parasol-editor-line`), and the
+ * monospaced font (or the page's, `font: 'text'`). The column is the host's: the editor fills it.
+ */
+export const sourceTheme = EditorView.theme({
+	'&': { color: 'var(--foreground)', backgroundColor: 'transparent', fontSize: 'calc(var(--parasol-type-page-body, 16px) * var(--parasol-editor-scale, 1) * 0.9)' },
+	'&.cm-focused': { outline: 'none' },
+	'.cm-scroller': { fontFamily: 'var(--parasol-source-font)', lineHeight: 'var(--parasol-source-line)' },
+	'.cm-content': { caretColor: 'var(--foreground)', padding: '0' },
+	'.cm-line': { padding: '0' },
+	'.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--foreground)' },
+	'.cm-activeLine': { backgroundColor: 'transparent' },
+	'&.cm-focused .cm-activeLine': { backgroundColor: 'var(--parasol-code-well)', boxShadow: '-4px 0 0 var(--parasol-code-well), 4px 0 0 var(--parasol-code-well)' },
+	'&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: 'color-mix(in oklab, var(--primary) 28%, transparent) !important' },
+	'.cm-selectionMatch': { backgroundColor: 'color-mix(in oklab, var(--primary) 14%, transparent)' },
+	'.cm-searchMatch': { backgroundColor: 'color-mix(in oklab, var(--primary) 22%, transparent)', borderRadius: '2px' },
+	'.cm-searchMatch-selected': { backgroundColor: 'color-mix(in oklab, var(--primary) 40%, transparent)' },
+	'.cm-placeholder': { color: 'var(--muted-foreground)' },
+	// The find bar: on the page's bar line, the kit's fields and buttons.
+	'.cm-panels': { backgroundColor: 'var(--popover)', color: 'var(--popover-foreground)' },
+	'.cm-panels.cm-panels-top': { border: '1px solid var(--border)', borderRadius: 'var(--radius-md, 6px)', marginBottom: '8px' },
+	'.cm-panel.cm-search': { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 6px', padding: '6px 8px', fontSize: 'var(--parasol-type-label, 12px)', fontFamily: 'var(--font-sans, system-ui)', lineHeight: '1.4' },
+	'.cm-panel.cm-search br': { display: 'none' },
+	'.cm-panel.cm-search .cm-textfield': { height: '26px', margin: '0', padding: '0 8px', fontSize: 'inherit', color: 'var(--foreground)', backgroundColor: 'color-mix(in srgb, var(--foreground) 5%, transparent)', border: '1px solid transparent', borderRadius: 'var(--radius-md, 6px)', outline: 'none' },
+	'.cm-panel.cm-search .cm-textfield:focus-visible': { borderColor: 'var(--input-focus, var(--ring))', boxShadow: '0 0 0 3px var(--input-ring, transparent)' },
+	'.cm-panel.cm-search .cm-button': { height: '26px', margin: '0', padding: '0 8px', fontSize: 'inherit', color: 'var(--foreground)', backgroundImage: 'none', backgroundColor: 'transparent', border: '1px solid var(--border)', borderRadius: 'var(--radius-md, 6px)', textTransform: 'capitalize' },
+	'.cm-panel.cm-search .cm-button:hover': { backgroundColor: 'var(--parasol-tint-hover, color-mix(in srgb, var(--foreground) 7%, transparent))' },
+	'.cm-panel.cm-search .cm-button:focus-visible': { outline: '2px solid var(--ring)', outlineOffset: '1px' },
+	'.cm-panel.cm-search label': { display: 'inline-flex', alignItems: 'center', gap: '4px', margin: '0', color: 'var(--muted-foreground)', textTransform: 'capitalize' },
+	'.cm-panel.cm-search input[type=checkbox]': { accentColor: 'var(--primary)', margin: '0' },
+	'.cm-panel.cm-search button[name=close]': { position: 'static', marginLeft: 'auto', padding: '0 6px', fontSize: '16px', lineHeight: '1', color: 'var(--muted-foreground)', background: 'none', border: 'none', cursor: 'pointer' },
+})
+
+/** The extensions of the source editor (without the document): exported for an app's own CodeMirror. */
+export function sourceExtensions(o: Pick<MarkdownSourceOptions, 'label' | 'wrap' | 'spellcheck' | 'readOnly' | 'placeholder' | 'onchange'>): Extension[] {
+	return [
+		history(),
+		drawSelection(),
+		highlightActiveLine(),
+		highlightSelectionMatches(),
+		search({ top: true }),
+		markdown({ base: markdownLanguage }),
+		syntaxHighlighting(sourceHighlight),
+		sourceTheme,
+		o.wrap === false ? [] : EditorView.lineWrapping,
+		o.placeholder ? placeholderText(o.placeholder) : [],
+		EditorState.readOnly.of(!!o.readOnly),
+		EditorView.editable.of(!o.readOnly),
+		EditorView.contentAttributes.of({ 'aria-label': o.label, 'aria-multiline': 'true', spellcheck: o.spellcheck === false ? 'false' : 'true', autocorrect: 'off', autocapitalize: 'off' }),
+		// Tab indents (a list item, a code block). A keyboard user leaves with Escape, then Tab:
+		// CodeMirror's own way out (its "tab focus mode" for one key), so the editor is no trap.
+		keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
+		EditorView.updateListener.of((u) => {
+			if (u.docChanged) o.onchange?.(u.state.doc.toString())
+		}),
+	]
+}
+
+/** The line at a point of the window (client y), 1-based, and how far down it the point is (0..1). */
+export function lineAtY(view: EditorView, clientY: number): { line: number; into: number } {
+	const block = view.lineBlockAtHeight(clientY - view.documentTop)
+	const line = view.state.doc.lineAt(block.from).number
+	const into = block.height > 0 ? Math.min(1, Math.max(0, (clientY - view.documentTop - block.top) / block.height)) : 0
+	return { line, into }
+}
+
+/** Where a line is in the window: its top (client y) and its height (wrapped lines included). */
+export function lineBox(view: EditorView, line: number): { top: number; height: number } {
+	const doc = view.state.doc
+	const n = Math.min(Math.max(1, Math.round(line)), doc.lines)
+	const block = view.lineBlockAt(doc.line(n).from)
+	return { top: view.documentTop + block.top, height: block.height }
+}
+
+/** Makes the editor in `parent` and gives back its handle and a way to take it down. */
+export function createSourceView(parent: HTMLElement, o: MarkdownSourceOptions): { view: EditorView; handle: MarkdownSourceHandle; setText(text: string): void; destroy(): void } {
+	const view = new EditorView({ parent, state: EditorState.create({ doc: o.value, extensions: sourceExtensions(o) }) })
+	const handle: MarkdownSourceHandle = {
+		get text() {
+			return view.state.doc.toString()
+		},
+		get lines() {
+			return view.state.doc.lines
+		},
+		focus: () => view.focus(),
+		find() {
+			view.focus()
+			if (searchPanelOpen(view.state)) closeSearchPanel(view)
+			openSearchPanel(view)
+		},
+		lineAtY: (y) => lineAtY(view, y),
+		lineBox: (n) => lineBox(view, n),
+		select(line, column = 0) {
+			const doc = view.state.doc
+			const l = doc.line(Math.min(Math.max(1, Math.round(line)), doc.lines))
+			view.dispatch({ selection: { anchor: Math.min(l.from + Math.max(0, column), l.to) } })
+		},
+		view,
+	}
+	return {
+		view,
+		handle,
+		/** New text from outside (a save brought another version): replaces the document, as one change nobody can undo into. */
+		setText(text) {
+			if (view.state.doc.toString() === text) return
+			view.setState(EditorState.create({ doc: text, extensions: sourceExtensions(o) }))
+		},
+		destroy: () => view.destroy(),
+	}
+}
