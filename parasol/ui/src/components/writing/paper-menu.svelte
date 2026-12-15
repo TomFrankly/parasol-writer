@@ -4,13 +4,14 @@
   swatch or thumbnail), each with its icon and showing what's picked. They change writingSetting.paper, the app's one
   set. Picking leaves the menu open, so desks can be tried in place. Opening the menu starts loading
   the desk's picture (preloadPaper). WritingMenu shows them in its Writing submenu; an app with a
-  flat page menu (Bifocal's) places them itself. Place it inside a DropdownMenu.Content.
+  flat page menu places them itself. Place it inside a DropdownMenu.Content.
 
     {#if paper}<PaperMenu />{/if}
 
   With `page` (a page's id), Paper Background is that page's own (pageDesk), with Default at the top
-  to follow the app's again. `onmore` adds More Backgrounds… at the end: the app opens the picture
-  picker (PaperBackgroundPicker) for the rest (a museum's, Commons').
+  to follow the app's again. With `onmore`, Paper Background is no submenu: picking it closes the
+  menu and the app opens the picture picker (PaperBackgroundPicker, the same one as Settings' and a
+  cover's), with its colors, paintings and sources (a museum's, Commons').
 
     <PaperMenu page={note.id} onmore={() => (picking = true)} />
 -->
@@ -25,7 +26,7 @@
 	}: {
 		/** The page whose own background this picks (pageDesk); without it, the app's (writingSetting.paper). */
 		page?: string | null
-		/** More Backgrounds…: the app opens the picture picker. Without it there's no such item. */
+		/** Paper Background opens the app's picture picker instead of a submenu of colors and paintings. */
 		onmore?: () => void
 	} = $props()
 	import { PAPER_DESK_COLORS, paperBackground, paperBackgrounds } from '../paper/backgrounds.svelte'
@@ -85,6 +86,11 @@
 		</DropdownMenu.RadioGroup>
 	</DropdownMenu.SubContent>
 </DropdownMenu.Sub>
+{#if onmore}
+	<DropdownMenu.Item onSelect={onmore} data-testid="writing-paper-desk"
+		><ParasolIcon name="lucide:image" /><span class="whitespace-nowrap">Paper Background…</span><span class="parasol-writing-menu-value">{deskName}</span></DropdownMenu.Item
+	>
+{:else}
 <DropdownMenu.Sub>
 	<DropdownMenu.SubTrigger data-testid="writing-paper-desk"
 		><ParasolIcon name="lucide:image" /><span class="whitespace-nowrap">Paper Background</span><span class="parasol-writing-menu-value">{deskName}</span></DropdownMenu.SubTrigger
@@ -113,12 +119,9 @@
 				{/each}
 			{/each}
 		</DropdownMenu.RadioGroup>
-		{#if onmore}
-			<DropdownMenu.Separator />
-			<DropdownMenu.Item onSelect={onmore} data-testid="writing-paper-desk-more"><ParasolIcon name="lucide:images" />More Backgrounds…</DropdownMenu.Item>
-		{/if}
 	</DropdownMenu.SubContent>
 </DropdownMenu.Sub>
+{/if}
 
 <style>
 	/* What a row's submenu has picked, at its end before the chevron. */

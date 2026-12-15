@@ -1,6 +1,6 @@
 <!--
   The Teleprompter's settings, in a drawer that slides up from the bottom of the Teleprompter (its
-  toolbar's Settings button): every one of TeleprompterSettings (Bifocal's), changed while it
+  toolbar's Settings button): every one of TeleprompterSettings, changed while it
   plays. The controls draw in place (sliders, segmented controls, swatches and switches, no
   popovers), so they stay inside the Teleprompter's focus. The drawer wears the Dark theme
   (`ui-lab-dark`) over the black whatever the app's theme.

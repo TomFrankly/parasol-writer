@@ -86,6 +86,13 @@ export type CleanOptions = { own?: boolean }
 /** A picture address from a source, safe to load: https only (an http one is asked over https); data:image/… too for the app's own. */
 export function pictureHref(input: unknown, { own = false }: CleanOptions = {}): string | undefined {
 	if (own && typeof input === 'string' && /^data:image\/(png|jpeg|webp|gif|avif|svg\+xml)[;,]/i.test(input.trim())) return input.trim()
+	// The app's own files come from the app's own address as they are: a dev server or a local copy
+	// is plain http, and asking it over https fails (the paintings that come with the app).
+	if (own) {
+		const u = url(input)
+		const here = typeof location === 'undefined' ? null : location.origin
+		if (u && here && u.origin === here) return u.href
+	}
 	return linkHref(input)
 }
 

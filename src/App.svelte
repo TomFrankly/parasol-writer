@@ -698,7 +698,7 @@
 			{/if}
 			<TrashConfirm bind:ask={trashAsk} />
 			<Dialog.Root bind:open={deskOpen}>
-				<Dialog.Content look="surface" size="lg" growCard={false} class="h-[min(36rem,80vh)] overflow-hidden p-0" data-testid="desk-dialog">
+				<Dialog.Content look="surface" size="lg" growCard={false} class="flex h-[min(36rem,80vh)] flex-col overflow-hidden p-0" data-testid="desk-dialog">
 					<Dialog.Header class="sr-only"><Dialog.Title>Paper Background</Dialog.Title></Dialog.Header>
 					{#if deskOpen && note}<PaperBackgroundPicker
 							desk={pageDesk.desk(note.id)}
@@ -706,7 +706,13 @@
 								if (note) pageDesk.set(note.id, d)
 								deskOpen = false
 							}}
-							data-testid="desk-picker" />{/if}
+							data-testid="desk-picker" />
+						{#if pageDesk.of(note.id)}
+							<!-- A note with its own background can follow Settings' Default again. -->
+							<div class="pw-desk-default">
+								<Button variant="outline" size="sm" onclick={() => (note && pageDesk.set(note.id, null), (deskOpen = false))} data-testid="desk-default">Use Default</Button>
+							</div>
+						{/if}{/if}
 				</Dialog.Content>
 			</Dialog.Root>
 			<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />
@@ -865,6 +871,12 @@
 {/snippet}
 
 <style>
+	.pw-desk-default {
+		display: flex;
+		justify-content: flex-end;
+		padding: var(--parasol-space-2) var(--parasol-space-3);
+		border-top: 1px solid var(--border-subtle);
+	}
 	/* New Note lines up with the sidebar's rows below it: its icon over theirs, its label over theirs. */
 	:global(.pw-side-new) {
 		margin-inline-start: calc(-1 * var(--parasol-space-2));
