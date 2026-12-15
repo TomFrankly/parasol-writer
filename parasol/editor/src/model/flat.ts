@@ -1,7 +1,7 @@
 /**
  * Nesting as pure data: each block of a container is a row `{ list, depth, kind, fixed }`, and
  * these work out ordinals, a row's children, depth changes and clamping, arrays in and arrays
- * out, like Bifocal's `flat-block-commands.ts`. Any block can nest: its children are the
+ * out. Any block can nest: its children are the
  * deeper rows right after it, whatever their type, as in Notion. A `fixed` row is a block with
  * no depth (a schema without the nest extension, an unsupported block): always at 0, it never
  * moves a level. The list and nest extensions map nodes to rows and back.
@@ -149,7 +149,7 @@ export function depthChange(rows: readonly FlatRow[], index: number, action: 'in
 /**
  * Tab or Shift+Tab over rows `first`…`last` (a text selection across them): every row there and
  * every row nested under one moves a level, each once, or nothing moves if any row would end up
- * below 0 or more than one level under the row above it (Bifocal's multi-row indent).
+ * below 0 or more than one level under the row above it.
  * Returns the rows that move and their new depths, or null.
  */
 export function rangeDepthChange(rows: readonly FlatRow[], first: number, last: number, action: 'indent' | 'outdent'): { index: number; depth: number }[] | null {
@@ -171,7 +171,7 @@ export function rangeDepthChange(rows: readonly FlatRow[], first: number, last: 
  * Tab and Shift+Tab on a block selection: each selected row moves a level with the rows nested
  * under it, and a selected row already inside another selected row's group moves once, with it.
  * Fixed blocks stay. All of them move or none (a row would sit more than one level under the
- * row above, or above 0). Returns each moved row's new depth. (Bifocal's indentOutdentSelectedBlocks)
+ * row above, or above 0). Returns each moved row's new depth.
  */
 export function setDepthChange(rows: readonly FlatRow[], indices: Iterable<number>, action: 'indent' | 'outdent'): { index: number; depth: number }[] | null {
 	const delta = action === 'indent' ? 1 : -1;

@@ -6,9 +6,6 @@
  * starts to select out (`selectBlocks` adds the blocks nested under them). A selection stays in
  * one container (model/blocks.ts): a click on a block in another one selects there instead, or,
  * when it is inside one of the selected container's blocks, takes that block.
- *
- * From Bifocal (src/app.ts `handleBlockHandleClick`, src/features/block-transform/
- * text-selection-to-blocks.ts).
  */
 import type { Node as PMNode } from 'prosemirror-model'
 import type { EditorState } from 'prosemirror-state'

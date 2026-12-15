@@ -6,9 +6,6 @@
  *
  * In HTML a reference is `<sup data-footnote-ref="1">1</sup>` and a note
  * `<div data-footnote="1">…</div>`, so a copy and paste between editors keeps them.
- *
- * After Bifocal's
- * `footnote_reference` (src/features/editor-footnotes).
  */
 import type { Node, NodeSpec } from 'prosemirror-model';
 

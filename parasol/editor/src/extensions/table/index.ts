@@ -10,8 +10,6 @@
  *
  * Left out (Markdown can't keep them, or they wait for a need): column widths, a header column,
  * merging cells from the UI (spans read and write), dragging rows and columns, sorting.
- *
- * Paragraphs in cells and Up and Down along a column are Bifocal's.
  */
 import { tableEditing } from 'prosemirror-tables';
 import type { Extension } from '../../core/extension';

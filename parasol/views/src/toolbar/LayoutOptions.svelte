@@ -2,10 +2,11 @@
   Layout settings: Layout type (the view's layout, a searchable dropdown of cards), then that layout's own options, each a SettingRow with a
   dropdown or a Switch (rule 83), saved in the view. A table: Row height (Compact, Normal, Roomy), Row style (Lines, Alternating colors, None) and Vertical lines. A list:
   Picture, Picture side, Initials (with the picture at the start: the property whose first letter a
-  row with no picture shows), Fit, Beside title (a property at the end of the title line, e.g. a date),
-  Lines (Auto, 1, 2, 3) and Preview (the third line: page content or a text property), Unread (a
+  row with no picture shows), Fit, Beside title (a property at the end of the title line, e.g. a date)
+  and its Position (Beside title, Above title), Lines (Auto, 1, 2, 3), Preview (the third line: page
+  content or a text property) and Preview lines (1–3), Wrap titles (two lines), Unread (a
   checkbox property that marks a row unread), Empty properties (Hide, or a placeholder a click on
-  sets the property: its Icon, Name, or Icon and name; ListRows.empty), Property
+  sets the property: its Icon, Name, or Icon and name; ListRows.empty; off for a card), Property
   names, and Click to rename (a click on a title types in it; Open shows beside the title on hover). A gallery and a board: Card preview (None, Page content, First image in page,
   or a picture property; the page ones when rows have pages), Preview height for a page, Fit, Card size, Masonry and Property names. Every
   layout then has Show page icon (when the rows have page icons) and ends with Open pages in (Side peek, Center peek, Full page: Notion's), when the host shows
@@ -16,7 +17,7 @@
 	import { Switch } from '@parasolui/ui/switch'
 	import { Button } from '@parasolui/ui/button'
 	import { SettingRow } from '@parasolui/ui/desktop'
-	import { OPEN_IN, PEEK_SHOWS, ROW_HEIGHTS, PREVIEW_LENGTHS, ROW_STYLES, rowStyleOf, calendarOf, peekShows, type PeekShows, graphOf, cardPreview, listRows, openIn, showsPageIcons, type ListRows, type OpenIn, type PreviewLength, type ViewKind } from '../core/view'
+	import { OPEN_IN, PEEK_SHOWS, ROW_HEIGHTS, PREVIEW_LENGTHS, ROW_STYLES, rowStyleOf, calendarOf, peekShows, type PeekShows, graphOf, cardPreview, listCard, listRows, openIn, showsPageIcons, type ListRows, type OpenIn, type PreviewLength, type ViewKind } from '../core/view'
 	import { LAYOUTS, type Layout } from '../layouts'
 	import { TilePicker } from '@parasolui/ui/tile-picker'
 	import { pagePreview } from '../gallery/page-preview'
@@ -78,6 +79,13 @@
 	const initialsFrom = $derived([NO_FIELD, ...vm.source.fields.filter((f) => f.type === 'text').map((f): Pick => ({ id: f.id, name: f.name, icon: vm.icon(f) as IconName }))])
 	const initialsNow = $derived(initialsFrom.find((o) => o.id === (rows.initials ?? '')) ?? NO_FIELD)
 	const linesNow = $derived(LINES.find((o) => o.id === String(rows.lines ?? '')) ?? LINES[0])
+	/** Where the title line's property goes (ListRows.asidePlace): at the line's end, or on a line above the title (Evernote's date). */
+	const PLACES: Pick[] = [{ id: 'end', name: 'Beside title', icon: 'lucide:arrow-right' }, { id: 'above', name: 'Above title', icon: 'lucide:arrow-up-to-line' }]
+	const placeNow = $derived(PLACES.find((o) => o.id === rows.asidePlace) ?? PLACES[0])
+	/** How many lines the preview may take (ListRows.previewLines, Mail's List Preview). */
+	const PREVIEW_LINES: Pick[] = [1, 2, 3].map((n) => ({ id: String(n), name: n === 1 ? '1 line' : `${n} lines`, icon: n === 1 ? 'lucide:minus' : n === 2 ? 'lucide:rows-2' : 'lucide:menu' }))
+	const previewLinesNow = $derived(PREVIEW_LINES.find((o) => o.id === String(rows.previewLines)) ?? PREVIEW_LINES[0])
+	const card = $derived(listCard(vm.view))
 	/** Empty properties (ListRows.empty): left out, or a placeholder that reads as the property's icon, name or both. */
 	const EMPTIES: Pick[] = [{ id: '', name: 'Hide', icon: 'lucide:eye-off' }, { id: 'icon', name: 'Icon', icon: 'lucide:calendar' }, { id: 'name', name: 'Name', icon: 'lucide:type' }, { id: 'icon-name', name: 'Icon and name', icon: 'lucide:tag' }]
 	const emptyNow = $derived(EMPTIES.find((o) => o.id === (vm.view.list?.empty ?? '')) ?? EMPTIES[0])
@@ -205,12 +213,27 @@
 				<SettingRow size="sm" label="Beside title">
 					<PanelPick items={asides} key={(o: Pick) => o.id} label={(o: Pick) => o.name} icon={(o: Pick) => o.icon} selected={(o: Pick) => o.id === asideNow.id} onSelect={(o: Pick) => setRows({ aside: o.id || undefined })} listLabel="Beside title" align="end" name="Beside title" value={asideNow.name} valueIcon={asideNow.icon} testid="list-aside" itemTestid={(o: Pick) => `list-aside-${o.id || 'none'}`} />
 				</SettingRow>
+				{#if rows.aside}
+					<SettingRow size="sm" label="Position" sub>
+						<PanelPick items={PLACES} key={(o: Pick) => o.id} label={(o: Pick) => o.name} icon={(o: Pick) => o.icon} selected={(o: Pick) => o.id === placeNow.id} onSelect={(o: Pick) => setRows({ asidePlace: o.id === 'above' ? 'above' : undefined })} search={false} listLabel="Position" align="end" name="Position" value={placeNow.name} valueIcon={placeNow.icon} testid="list-aside-place" itemTestid={(o: Pick) => `list-aside-place-${o.id}`} />
+					</SettingRow>
+				{/if}
 				<SettingRow size="sm" label="Lines">
 					<PanelPick items={LINES} key={(o: Pick) => o.id} label={(o: Pick) => o.name} selected={(o: Pick) => o.id === linesNow.id} onSelect={(o: Pick) => setRows({ lines: o.id ? (Number(o.id) as 1 | 2 | 3) : undefined })} search={false} listLabel="Lines" align="end" name="Lines" value={linesNow.name} testid="list-lines" itemTestid={(o: Pick) => `list-lines-${o.id || 'auto'}`} />
 				</SettingRow>
 				{#if rows.lines === 3}
 					<SettingRow size="sm" label="Preview">
 						<PanelPick items={previews} key={(o: Pick) => o.id} label={(o: Pick) => o.name} icon={(o: Pick) => o.icon} selected={(o: Pick) => o.id === previewNow.id} onSelect={(o: Pick) => setRows({ preview: o.id || undefined })} listLabel="Preview" align="end" name="Preview" value={previewNow.name} valueIcon={previewNow.icon} testid="list-preview-source" itemTestid={(o: Pick) => `list-preview-source-${o.id || 'none'}`} />
+					</SettingRow>
+					{#if rows.preview}
+						<SettingRow size="sm" label="Preview lines" sub>
+							<PanelPick items={PREVIEW_LINES} key={(o: Pick) => o.id} label={(o: Pick) => o.name} icon={(o: Pick) => o.icon} selected={(o: Pick) => o.id === previewLinesNow.id} onSelect={(o: Pick) => setRows({ previewLines: o.id === '1' ? undefined : (Number(o.id) as 2 | 3) })} search={false} listLabel="Preview lines" align="end" name="Preview lines" value={previewLinesNow.name} valueIcon={previewLinesNow.icon} testid="list-preview-lines" itemTestid={(o: Pick) => `list-preview-lines-${o.id}`} />
+						</SettingRow>
+					{/if}
+				{/if}
+				{#if rows.lines === 2 || rows.lines === 3}
+					<SettingRow size="sm" label="Wrap titles">
+						<Switch checked={rows.titleLines === 2} onCheckedChange={(v) => setRows({ titleLines: v ? 2 : undefined })} aria-label="Wrap titles" data-testid="list-title-lines" />
 					</SettingRow>
 				{/if}
 				{#if unreads.length > 1}
@@ -219,7 +242,7 @@
 					</SettingRow>
 				{/if}
 				{#if vm.source.can.edit && rows.lines !== 1}
-					<SettingRow size="sm" label="Empty properties">
+					<SettingRow size="sm" label="Empty properties" disabled={card} reason={card ? 'Off while the preview shares its lines with the properties' : undefined}>
 						<PanelPick items={EMPTIES} key={(o: Pick) => o.id} label={(o: Pick) => o.name} icon={(o: Pick) => o.icon} selected={(o: Pick) => o.id === emptyNow.id} onSelect={(o: Pick) => setRows({ empty: (o.id || undefined) as ListRows['empty'] })} search={false} listLabel="Empty properties" align="end" name="Empty properties" value={emptyNow.name} valueIcon={emptyNow.icon} testid="list-empty" itemTestid={(o: Pick) => `list-empty-${o.id || 'hide'}`} />
 					</SettingRow>
 				{/if}

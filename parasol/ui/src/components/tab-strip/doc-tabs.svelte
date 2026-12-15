@@ -9,7 +9,7 @@
     on each side that has more and the open tab kept in view (rule 20). Pinned tabs come first,
     icon only, with no ×.
   - × on the open tab and under the pointer; an edited tab (`dirty`) shows a dot in its place.
-    Middle-click closes. Right-click (or ⇧F10) has Close, Close other tabs, Close tabs to the right, Pin.
+    Middle-click closes. Right-click (or ⇧F10) has Close Tab, Close Other Tabs, Close Tabs to the Right, Pin.
   - `onadd` draws + right after the last tab.
   - Drag a tab to move it (`onmove`), within its group (pinned or not): the tabs stay put while a
     line shows where it lands, and it moves on release. With `ondragout`, a tab
@@ -85,7 +85,7 @@
 		onadd?: () => void
 		/** The + button's name and tooltip. Default: 'New tab'. */
 		addLabel?: string
-		/** More items for a tab's right-click menu, after the row's own (DocGroups' Split right). */
+		/** More items for a tab's right-click menu, after the row's own (DocGroups’ Split Right). */
 		menu?: Snippet<[DocTab<Id>]>
 		/**
 		 * A dragged tab left the row (past its ends, or up or down off it): the row lets go and

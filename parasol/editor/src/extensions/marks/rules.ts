@@ -7,9 +7,6 @@
  * turns into formatting: `https://x.com/*a*`, `*me*@x.com`, `snake_case_name`. Only the markers
  * are deleted, so the text keeps the marks it had (`***both***`, `**_x_**`). Each rule is its own
  * undo step, labelled; Backspace right after one takes it back (history extension).
- *
- * Firing on the space, the URL and email guard and `***both***` from Bifocal (main at 2004c62,
- * src/editor.ts `inlineSpaceTriggeredMultiMarkInputRule`, `isLikelyUrlOrEmailText`).
  */
 import { InputRule } from 'prosemirror-inputrules';
 import type { Mark } from 'prosemirror-model';

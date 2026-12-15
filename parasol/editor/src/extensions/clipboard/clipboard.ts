@@ -6,10 +6,9 @@
  * the schema's `li` rule reads each row's depth from the lists around it. Pasted HTML from
  * elsewhere is fitted to where it lands (the paste extension's `fit` handler).
  *
- * The list nesting and which blocks count as whole follow Bifocal's `flat-list-clipboard.ts`.
  * The HTML is html.ts's; the text is Markdown (markdown/write.ts), or bare text with the
  * `markdownText` option off. Mentions are written as the schema draws them, so they paste back as
- * mentions; a box selection's copy (box-select) writes the same. From Bifocal: the editor's own
+ * mentions; a box selection's copy (box-select) writes the same. Also written: the editor's own
  * clipboard type (blocks-type.ts), and pictures as pictures (pictures.ts). Left out: data cards,
  * formulas and tables.
  *

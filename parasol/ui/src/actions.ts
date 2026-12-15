@@ -46,7 +46,7 @@ export type Action = {
 	icon?: string
 	/**
 	 * Its category's hue (@parasolui/tokens/hues): the palette draws the icon in the hue's text colour on a
-	 * small tile of its tint, as Bifocal's command bar does. Without it, the plain muted icon.
+	 * small tile of its tint. Without it, the plain muted icon.
 	 */
 	hue?: Hue
 	/**

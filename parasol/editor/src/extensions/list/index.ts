@@ -39,7 +39,7 @@ export const list: Extension = {
 		'list.splitOrExit': { run: splitOrExitFlatListItem, label: 'New row', keys: ['Enter'] },
 		// ⌘⌥4–6, Notion's block type keys; ⌘⇧7–9 Google Docs' (numbered, bulleted, checklist).
 		// With footnotes on, ⌘⇧8 is
-		// Insert footnote instead (Bifocal's key; footnote/index.ts binds it ahead of this).
+		// Insert footnote instead (footnote/index.ts binds it ahead of this).
 		'list.todo': { run: toList('todo'), label: 'To-do list', keys: ['Mod-Alt-4', 'Mod-Shift-9'] },
 		'list.bullet': { run: toList('bullet'), label: 'Bulleted list', keys: ['Mod-Alt-5', 'Mod-Shift-8'] },
 		'list.numbered': { run: toList('ordered'), label: 'Numbered list', keys: ['Mod-Alt-6', 'Mod-Shift-7'] },

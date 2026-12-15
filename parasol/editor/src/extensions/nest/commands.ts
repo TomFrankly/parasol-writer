@@ -4,8 +4,7 @@
  * start of a nested line take it out a level too. List rows have their own keys (extensions/list),
  * which these follow in each key's chain.
  *
- * The depth logic is model/flat.ts's; the keys follow Notion's and Bifocal's
- * (main-editor-command-adapter.ts: createMainEnterCommand, createMainBackspaceCommand).
+ * The depth logic is model/flat.ts's; the keys follow Notion's.
  */
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { depthOf, nests } from '../../model/depth';

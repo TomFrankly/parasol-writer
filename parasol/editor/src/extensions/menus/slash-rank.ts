@@ -1,6 +1,6 @@
 /**
  * The `/` menu's filter: which rows a query matches, best first, and which rows fit the
- * caret's line. Bifocal's scorer (src/core/text/filter.ts), as tiers:
+ * caret's line. The score, as tiers:
  *
  *   6  an alias or the id typed whole (`/h1`, `/ul`, `/---`)
  *   5  the name starts with the query (`/h` → the headings)

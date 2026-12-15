@@ -13,10 +13,8 @@
  * Every jump is the same centred scroll (scroll.ts's `centre`: 120–350ms by distance) with a flash
  * on arrival, started 80ms before the scroll ends so the eye catches it.
  *
- * Ported from Bifocal
- * (`insertFootnoteReferenceAtSelection`, `footnoteReferenceInputRule` in src/editor.ts;
- * features/editor-footnotes/footnote-navigation.ts). Changed: notes are placed in number order
- * when made, and the jumps use the editor's own scroller and reveal mark.
+ * Notes are placed in number order when made, and the jumps use the editor's own scroller and
+ * reveal mark.
  */
 import { InputRule } from 'prosemirror-inputrules';
 import type { Node } from 'prosemirror-model';
@@ -27,7 +25,7 @@ import { markPlace, scrollToPos } from '../scroll';
 import { footnoteOrder } from './numbers';
 import { FOOTNOTE, FOOTNOTE_REF, isFootnote, isFootnoteRef } from './schema';
 
-/** How long before the scroll ends the flash starts (Bifocal's 80ms). */
+/** How long before the scroll ends the flash starts. */
 const FLASH_LEAD = 80;
 
 /** Where footnote `label`'s note is, or null. */

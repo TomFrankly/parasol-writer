@@ -8,7 +8,6 @@
  * prosemirror-history keeps the text selection with each step; this keeps the blocks beside it,
  * one entry per step in the same order (`undoDepth` is how many are done). Its state runs after
  * the history's (priority -1: the history is 0), so it reads the depth the change left.
- * As Bifocal's AppHistory snapshots (src/history.ts, main at 2004c62), which hold the selection.
  */
 import { isHistoryTransaction, undoDepth } from 'prosemirror-history'
 import type { Node as PMNode } from 'prosemirror-model'

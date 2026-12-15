@@ -80,7 +80,7 @@
   Intent: an action's or item's `prepare` is called when the highlight comes to its
   row, so the app gets ready to run it (Paper mode loads its desk picture) before it is chosen.
 
-  Category colors (Bifocal's command bar): an action's or item's `hue`, or its group's in `hues`
+  Category colors: an action's or item's `hue`, or its group's in `hues`
   (a group → hue map, or a function), draws its icon in the hue's text color on a small tile of the
   hue's tint (@parasolui/tokens/hues, so it holds in every theme). Only the commands and the app's lists
   are colored; a page's rows (found documents, themes) keep their own icons. While any row is
@@ -1026,7 +1026,7 @@
 		background: var(--parasol-dialog-scrim, rgb(0 0 0 / 0.4));
 		animation: parasol-palette-fade var(--parasol-duration-base) var(--parasol-ease-standard);
 	}
-	/* Bifocal's proportions, and one steady size: the same width and height on the commands and on
+	/* Fixed proportions, and one steady size: the same width and height on the commands and on
 	   every page (a gallery of themes, a search), whatever is listed, so it never jumps as you go in
 	   and out of a page or type; what doesn't fit scrolls inside. An app can pick its own size with
 	   --parasol-palette-width and --parasol-palette-height (kept within the window). */
@@ -1255,7 +1255,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	/* Category colors (Bifocal's command bar): the icon on a 24px tile of its hue's tint, drawn in the
+	/* Category colors: the icon on a 24px tile of its hue's tint, drawn in the
 	   hue's text color (4.5:1 on the tint in every theme, hues.test.ts). A row without a hue keeps
 	   its plain icon in the same width, so every name starts at the same place. The group follows
 	   the name; an alias, a hint and the keys stay at the right. */

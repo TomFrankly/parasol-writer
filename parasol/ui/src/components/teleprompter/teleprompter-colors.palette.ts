@@ -1,9 +1,9 @@
-// palette-data: Bifocal's 42 teleprompter text colours (Tailwind 100/400/700), picked by the reader, not themed.
+// palette-data: the 42 teleprompter text colours (Tailwind 100/400/700), picked by the reader, not themed.
 
 export type TeleprompterColor = { id: string; label: string; color: string }
 
 /**
- * Bifocal's 42 text colours: Light (Tailwind 100), Saturated (400) and Dark (700). White is the
+ * The 42 text colours: Light (Tailwind 100), Saturated (400) and Dark (700). White is the
  * kit's own near-white (`color` empty: --tp-fg), the default.
  */
 export const TELEPROMPTER_COLORS: { group: string; colors: TeleprompterColor[] }[] = (() => {

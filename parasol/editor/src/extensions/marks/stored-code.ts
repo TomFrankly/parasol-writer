@@ -4,9 +4,6 @@
  * typed would be code again with no code in sight. After any change to the document, a stored code
  * mark stays only while the caret touches code. A stored mark set on purpose (⌘E with a bare
  * caret) changes no text, so it stays for the next character.
- *
- * From Bifocal (main at 2004c62): `inlineCodeStoredMarkCleanupPlugin` and `cursorTouchesCodeMark`
- * in src/editor.ts.
  */
 import { Plugin, type EditorState } from 'prosemirror-state';
 import { keepRuleState } from '../../core/appended';

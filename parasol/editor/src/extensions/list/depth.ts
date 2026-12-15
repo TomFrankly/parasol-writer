@@ -4,8 +4,7 @@
  * Any block that nests moves; the list's own keys take only list rows, the nest
  * extension's every other block.
  *
- * The multi-row and quote cases are Bifocal's
- * (main-editor-command-adapter.ts), its logic pure in model/flat.ts.
+ * The multi-row and quote cases' logic is pure, in model/flat.ts.
  */
 import type { Node as PMNode } from 'prosemirror-model';
 import { NodeSelection, type EditorState, type Transaction } from 'prosemirror-state';

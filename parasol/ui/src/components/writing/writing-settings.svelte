@@ -55,9 +55,15 @@
 	import { WRITING_DEFAULTS, writingSetting, type PaperTone } from './setting.svelte'
 	import { MODES, SPLITS, SPACING_RANGE, TELEPROMPTER_COLORS, dimLabel, spacingLabel, teleprompterColor, teleprompterSettings, type TeleprompterMode, type TeleprompterSplit } from '../teleprompter/teleprompter'
 	import EditorFontPicker from './editor-font-picker.svelte'
+	import { HUE_WHEEL } from './hue-wheel.palette'
 	import { LINE_HEIGHT_BASE, LINE_HEIGHT_RANGE, TEXT_SIZE_BASE, TEXT_SIZES, TEXT_WEIGHTS, TEXT_WIDTHS, sheetWidth, snapLineHeight, textWidthLabel, type TextWidth } from './text'
 
-	let { sections = WRITING_SECTIONS }: { sections?: WritingSection[] } = $props()
+	let {
+		sections = WRITING_SECTIONS,
+	}: {
+		/** Which sections to draw, in order, so an app can give each mode a settings page of its own (WRITING_SECTION_PAGES). A single section hides its heading. Default: WRITING_SECTIONS (all but 'new'). */
+		sections?: WritingSection[]
+	} = $props()
 	const has = (s: WritingSection) => sections.includes(s)
 	/** One section on its page: the page's title names it, so it has no heading of its own. */
 	const single = $derived(sections.length === 1)
@@ -84,7 +90,7 @@
 	const withValue = (list: number[], v: number) => (list.includes(v) ? list : [...list, v].sort((a, b) => a - b))
 
 	const percent = (v: number) => `${Math.round(v * 100)}%`
-	/** Paper's effects, with Bifocal's Paper Motion Lab ranges and steps. */
+	/** Paper's effects, with their tuned ranges and steps. */
 	const EFFECTS: { key: Exclude<keyof PaperMotionSettings, 'mask' | 'maskHue' | 'maskHueWidth'>; label: string; description: string; min: number; max: number; step: number; format: (v: number) => string }[] = [
 		{ key: 'intensity', label: 'Intensity', description: 'How strongly the image warps.', min: 0, max: 1, step: 0.01, format: percent },
 		{ key: 'speed', label: 'Speed', description: 'How fast the warp drifts.', min: 0, max: 2, step: 0.01, format: (v) => `${v.toFixed(2)}×` },
@@ -275,7 +281,7 @@
 		</SettingRow>
 		<SettingRow label="Hue" sub disabled={!webgl || !p.image || !p.motion || !p.effects.mask}>
 			<div class="parasol-writing-slider">
-				<Slider type="single" bind:value={p.effects.maskHue} min={0} max={360} step={1} class="parasol-writing-hue" disabled={!webgl || !p.image || !p.motion || !p.effects.mask} aria-label="Hue" aria-valuetext={degrees(p.effects.maskHue)} data-testid="writing-paper-maskHue" />
+				<Slider type="single" bind:value={p.effects.maskHue} min={0} max={360} step={1} class="parasol-writing-hue" style="--parasol-writing-hue-wheel: {HUE_WHEEL}" disabled={!webgl || !p.image || !p.motion || !p.effects.mask} aria-label="Hue" aria-valuetext={degrees(p.effects.maskHue)} data-testid="writing-paper-maskHue" />
 				<span class="parasol-writing-swatch" style:background="hsl({p.effects.maskHue} 70% 50%)" aria-hidden="true"></span>
 			</div>
 		</SettingRow>
@@ -413,7 +419,7 @@
 	}
 	/* Hue: the track is the color wheel itself, and the swatch beside it the hue picked. */
 	:global(.parasol-writing-hue [data-slot='slider-track']) {
-		background: linear-gradient(to right, hsl(0 70% 50%), hsl(60 70% 50%), hsl(120 70% 50%), hsl(180 70% 50%), hsl(240 70% 50%), hsl(300 70% 50%), hsl(360 70% 50%));
+		background: var(--parasol-writing-hue-wheel);
 	}
 	:global(.parasol-writing-hue [data-slot='slider-range']) {
 		background: transparent;

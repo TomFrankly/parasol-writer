@@ -1,5 +1,5 @@
 /**
- * The writing timer (a Pomodoro timer), headless, after Bifocal's (src/features/pomodoro).
+ * The writing timer (a Pomodoro timer), headless.
  * StatusTimer, FloatingTimer and TimerDial draw it; this holds the time.
  *
  *   const timer = createWritingTimer({
@@ -15,33 +15,33 @@
  *   time left is always `endsAt − now`. A Mac that sleeps past the end finishes the session on
  *   waking (completed, ended when it ran out), without the chime.
  * - A reload (or closing the tab) in the middle of a session is an interruption. `onReload`
- *   decides what happens on return: `'pause'` (Bifocal's default) pauses it at what was left when
+ *   decides what happens on return: `'pause'` (the default) pauses it at what was left when
  *   the page went away and sets `interrupted`, so StatusTimer asks "Pick up where you left off?";
  *   `'continue'` keeps it running as if nothing happened (it ends while you're away if it runs
  *   out); `'stop'` ends it as not completed.
  * - Each session that ends calls `onfinish({ startedAt, endedAt, minutes, seconds, completed })`:
  *   `completed` when it ran to zero, not when stopped. The app stores it (on the document).
  * - Sounds are the app's: `sounds.start` plays on Start, `sounds.end` starts `endLead` seconds
- *   (8, Bifocal's) before zero so it lands on the finish, and stops if the session is stopped or
+ *   (8) before zero so it lands on the finish, and stops if the session is stopped or
  *   paused. A resume inside those seconds plays it from the matching point. They play only while
  *   `sound` is on (off at first; StatusTimer's Play sounds switch). The kit ships no sounds.
  * - Without `storageKey` nothing is remembered. With it, the length, Play sounds and a session in
  *   progress are kept in localStorage under that key.
  */
 
-/** The timer's range, in minutes (Bifocal's dial: 1 to 180). */
+/** The timer's range, in minutes (the dial's: 1 to 180). */
 export const TIMER_MIN_MINUTES = 1
 export const TIMER_MAX_MINUTES = 180
 /** The length before one is set: 25 minutes, a Pomodoro. */
 export const TIMER_DEFAULT_MINUTES = 25
-/** Seconds before zero that the end sound starts (Bifocal's POMO_END_SOUND_THRESHOLD_SECONDS). */
+/** Seconds before zero that the end sound starts. */
 export const TIMER_END_LEAD = 8
 /** A finish noticed this long after the end (ms) was slept or reloaded through: no end sound. */
 const LATE_MS = 2000
 
 export type TimerState = 'idle' | 'running' | 'paused'
 
-/** One timed session, as the app stores it on the document (Bifocal's session log). */
+/** One timed session, as the app stores it on the document (a session log). */
 export type TimerSession = {
 	/** When Start was pressed (ISO). */
 	startedAt: string

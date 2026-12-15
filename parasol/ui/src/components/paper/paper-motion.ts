@@ -1,7 +1,7 @@
 /**
  * The breathing painting: a WebGL layer PaperDesk draws over its picture when `motion` is on.
  * A fragment shader samples the picture through a slow fBm-noise warp (a few px) and adds a soft
- * radial vignette. Ported from Bifocal's paper mode.
+ * radial vignette.
  *
  * It runs behind a writing surface, so it stays cheap: frames are capped (`fpsCap`, 30) by gating
  * requestAnimationFrame on time, the canvas is drawn at `dprScale` × devicePixelRatio, and the

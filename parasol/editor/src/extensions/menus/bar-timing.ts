@@ -5,9 +5,6 @@
  * format. `suppressFormatBar(view, ms)` keeps it from showing on its own after a selection made by
  * code (a find result, a jump to a heading): for `ms`, and after that until the selection moves.
  * `showFormatBar(view)` shows it at once, without the wait (⌘K opening its link field).
- *
- * From Bifocal's FloatingToolbar (src/features/floating-toolbar/floating-toolbar.ts, main at
- * 2004c62): SHOW_DELAY, isMouseDown and suppressAutoShowFor.
  */
 import type { Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';

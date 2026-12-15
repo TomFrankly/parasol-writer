@@ -1,12 +1,12 @@
 /**
- * A bar someone can hide (Bifocal's Show/Hide Toolbar and Show/Hide Status Bar): hidden, it slides
+ * A bar someone can hide (Show/Hide Toolbar and Show/Hide Status Bar): hidden, it slides
  * out past its window edge and gives up its room; while the pointer is within `reveal` px of that
  * edge (or over the bar) it comes back, and goes again when the pointer leaves.
  *
  *   <footer {@attach edgeBar({ hidden: !writingSetting.view.statusBar, edge: 'bottom' })}>…</footer>
  *
  * The slide runs on the Web Animations API (a CSS transition is lost when the bar's styles flush
- * in the same frame as the change, as Bifocal found), timed by the motion tokens; under reduced
+ * in the same frame as the change), timed by the motion tokens; under reduced
  * motion it just shows or hides. A hidden bar is `inert` (Tab skips it) and carries
  * `data-edge-hidden`. A page's own top bar (PageShell) hides with its `barHidden` prop instead.
  *
@@ -26,7 +26,7 @@ export type EdgeBarOptions = {
 	reveal?: number
 }
 
-/** How near the window edge the pointer brings a hidden bar back (Bifocal's). */
+/** How near the window edge the pointer brings a hidden bar back. */
 export const EDGE_REVEAL = 24
 
 /** Each bar's state, kept across the attachment's reruns (it reruns when `hidden` changes). */

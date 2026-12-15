@@ -168,7 +168,7 @@ describe('Teleprompter', () => {
 		expect(settings.fontSize).toBe(120)
 	})
 
-	it('draws no reading line (Bifocal has none)', async () => {
+	it('draws no reading line', async () => {
 		await open()
 		expect(dialog().querySelector('.guide, [data-teleprompter-guide]')).toBeNull()
 	})
@@ -347,7 +347,7 @@ describe('teleprompterSettings', () => {
 		expect(s).toMatchObject({ mode: 'manual', split: 'smart', color: 'white', spacing: 120, readingLine: 20, dim: false })
 	})
 
-	it('has Bifocal’s 42 colors and labels that follow the split', () => {
+	it('has 42 colors and labels that follow the split', () => {
 		expect(TELEPROMPTER_COLORS.flatMap((g) => g.colors)).toHaveLength(42)
 		expect(spacingLabel('row')).toBe('Row spacing')
 		expect(dimLabel('sentence')).toBe('Dim other sentences')

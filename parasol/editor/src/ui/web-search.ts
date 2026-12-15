@@ -1,12 +1,12 @@
 /**
- * Search the web for the selected words, from the page's right-click menu (after
- * Bifocal's): an address template with `%s` where the words go, as a browser's search engines
+ * Search the web for the selected words, from the page's right-click menu:
+ * an address template with `%s` where the words go, as a browser's search engines
  * are written. DuckDuckGo unless the app picks another (its Settings, from `WEB_SEARCH_ENGINES`).
  */
 
 export type WebSearchEngine = { id: string; label: string; url: string };
 
-/** The engines an app's setting can offer, DuckDuckGo first (the default), as Bifocal's. */
+/** The engines an app's setting can offer, DuckDuckGo first (the default). */
 export const WEB_SEARCH_ENGINES: readonly WebSearchEngine[] = [
 	{ id: 'duckduckgo', label: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=%s' },
 	{ id: 'google', label: 'Google', url: 'https://www.google.com/search?q=%s' },

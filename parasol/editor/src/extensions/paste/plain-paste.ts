@@ -6,8 +6,7 @@
  * no formatting, each line a line (in a list row, a row of its kind). Last (-1000): notes in the
  * trace that no handler took it, so ProseMirror's own paste did.
  *
- * Bifocal's raw paste and input pipeline trace (src/features/clipboard). The browser
- * pastes Mod+Shift+V itself (as "paste and match style"), so the key only marks the paste that follows.
+ * The browser pastes Mod+Shift+V itself (as "paste and match style"), so the key only marks the paste that follows.
  */
 import { Fragment, Slice } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';

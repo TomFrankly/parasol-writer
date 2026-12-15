@@ -41,7 +41,7 @@ export function upToTitle(title: PageTitle | undefined): Command {
 
 /**
  * Backspace in an empty paragraph at the top of the page: the caret goes to the title's end. The
- * paragraph goes too when blocks follow it (Bifocal, Notion); an empty page keeps its one line.
+ * paragraph goes too when blocks follow it (as in Notion); an empty page keeps its one line.
  */
 export function backspaceToTitle(title: PageTitle | undefined): Command {
 	return function backspaceIntoTitle(state, dispatch) {

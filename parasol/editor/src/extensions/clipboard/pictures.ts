@@ -5,7 +5,6 @@
  * gets it), and a lone picture also as a PNG, which image apps and chat boxes paste.
  * `data-src` keeps the stored path, so a paste back into the editor stores the same picture.
  *
- * Bifocal's idea (src/core/clipboard/clipboard-image-embedding.ts).
  * A later copy wins: the second write is skipped if another copy came first.
  */
 import type { Node as PMNode } from 'prosemirror-model';

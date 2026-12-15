@@ -66,15 +66,9 @@ describe('writing settings', () => {
 		expect(writingSetting.hemingway.backspace).toBe(false)
 		const trigger = screen.getByTestId('writing-paper-desk')
 		expect(trigger.textContent).toContain('Warm gray')
+		// The field opens the picture picker in a popover (deskOf and chosenOf: paper-sources.test.ts).
 		await fireEvent.click(trigger)
-		const card = (id: string) => screen.getAllByRole('option').find((o) => o.dataset.galleryCard === id)!
-		expect(screen.getAllByRole('option').length).toBeGreaterThanOrEqual(16 + 7)
-		await fireEvent.click(card('painting-starry-night'))
-		expect(writingSetting.paper.image).toBe('painting-starry-night')
-		await waitFor(() => expect(trigger.textContent).toContain('Starry Night'))
-		await fireEvent.click(card('color:#a8bcd4'))
-		expect(writingSetting.paper.color).toBe('#a8bcd4')
-		expect(writingSetting.paper.image).toBeNull()
+		expect(await screen.findByTestId('writing-paper-desk-picker')).toBeInTheDocument()
 	})
 
 	it('keeps Paper’s effects with the settings, in range, and resets them', () => {

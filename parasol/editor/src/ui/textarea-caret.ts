@@ -2,9 +2,6 @@
  * Where a caret offset in a textarea is on screen, and which offset is nearest a point on its last
  * line: a textarea can't measure its own text, so a hidden copy of it (same box, font and wrapping)
  * is laid over it and measured with a Range. For the page title's Up and Down (ui/title-flow.ts).
- *
- * From Bifocal (main at 2004c62): src/app.ts, the mirror-div line measure (`createTitleMirror`,
- * `measurePositionInMirror`, `focusTitleAtX`).
  */
 
 const COPIED = [

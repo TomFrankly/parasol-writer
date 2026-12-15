@@ -4,8 +4,7 @@
  * creeping a line at a time), a reveal (only when off screen, landing 30% in: undo), and centring
  * (jumps: find, footnotes, block links), whose duration grows with the distance.
  *
- * Ported from Bifocal (main at 2004c62): `computeScrollDelta` and `centerScrollDuration` in
- * src/editor-scroll.ts. Changed: a step brings the caret's block fully into view (and never scrolls
+ * A step brings the caret's block fully into view (and never scrolls
  * the caret out past the other edge) rather than always moving a whole extra block; a block taller
  * than the view falls back to the caret with its margin.
  */

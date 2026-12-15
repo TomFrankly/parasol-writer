@@ -2,10 +2,8 @@
  * Code blocks' app-wide defaults: whether lines wrap, whether they're numbered, whether a tall block
  * starts collapsed, whether Tab indents and by how many spaces. A block's own `wrap` and
  * `lineNumbers` are null until someone changes that block, so changing a default changes every
- * block nobody touched (Bifocal's). The app sets them with the `codeBlocks` option (PageEditor's
+ * block nobody touched. The app sets them with the `codeBlocks` option (PageEditor's
  * `codeBlocks` prop) and changes them at runtime with `setCodeDefaults`, with no undo step.
- *
- * After Bifocal's `readCodeBlockDefaults` (src/editor.ts).
  */
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -26,7 +24,7 @@ export type CodeBlockDefaults = {
 /** Today's look: lines wrap, no numbers, nothing collapsed; Tab indents by 2 spaces. */
 export const CODE_DEFAULTS: Readonly<CodeBlockDefaults> = Object.freeze({ wrap: true, lineNumbers: false, collapsed: false, tabIndent: true, tabSize: 2 });
 
-/** A collapsed block stops at this height (px) and scrolls inside (Bifocal's). */
+/** A collapsed block stops at this height (px) and scrolls inside. */
 export const COLLAPSED_HEIGHT = 380;
 
 declare module '../../core/options' {

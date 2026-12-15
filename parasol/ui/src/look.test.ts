@@ -48,7 +48,7 @@ describe('look', () => {
 	it('never shows a backdrop stronger than the theme allows behind the panels', () => {
 		const bold = { ...LOOK_DEFAULT, backdrop: 'mesh', strength: 'bold' } as const
 		expect(shownStrength(bold)).toBe('bold')
-		expect(shownStrength({ ...bold, panels: 'glass' }, 'everforestDark')).toBe('subtle')
+		expect(shownStrength({ ...bold, panels: 'glass' }, 'everforestDark')).toBe('medium')
 		expect(shownStrength({ ...bold, panels: 'glass' }, 'everforestLight')).toBeNull()
 		expect(lookAttrs({ ...bold, panels: 'glass' }, 'everforestLight')['data-parasol-backdrop']).toBeNull()
 		expect(shownStrength({ ...bold, strength: 'subtle', panels: 'frost' }, 'nordDark')).toBe('subtle')

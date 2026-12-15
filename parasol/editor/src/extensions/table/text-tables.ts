@@ -6,9 +6,7 @@
  * space don't become one). The first row is the header row, as the Markdown reader makes it.
  * Only text that is one table and nothing else counts.
  *
- * The aligned and pipe forms are Bifocal's (src/features/editor-flat-block/flat-list-paste.ts,
- * main at 2004c62: `splitAlignedPlainTableLine`, `parseAlignedPlainTextTableAt`); tabs read
- * separately here so an empty cell stays a cell.
+ * Tabs are read apart from the aligned and pipe forms, so an empty cell stays a cell.
  */
 import type { Node, Schema } from 'prosemirror-model';
 import { createTable } from '../../markdown/nodes/table';

@@ -19,10 +19,13 @@
 		label = 'Paper Background',
 		'data-testid': testid = 'paper-background',
 	}: {
+		/** The desk now: its color and picture, shown on the button and marked in the picker. */
 		desk: Desk
+		/** Called with the picked desk; the popover closes. */
 		onpick: (desk: Desk) => void
 		/** The button's accessible name, before the desk's. */
 		label?: string
+		/** The button's test id; the popover takes it with `-picker` after it. */
 		'data-testid'?: string
 	} = $props()
 

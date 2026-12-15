@@ -1,5 +1,5 @@
 // Getting the desk picture ready: one load per picture, a wait that gives up after its timeout,
-// and only the latest wait wins (Bifocal's stale-request guard). And PaperDesk takes new effects
+// and only the latest wait wins (a stale-request guard). And PaperDesk takes new effects
 // settings without a new WebGL context.
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

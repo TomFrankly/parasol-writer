@@ -1,6 +1,5 @@
 /**
- * An app's log: `log.info('sync', 'Connected', { cursor })`, kept in memory for a dev tool to show
- * (after Bifocal's diagnostics logger, src/core/diagnostics).
+ * An app's log: `log.info('sync', 'Connected', { cursor })`, kept in memory for a dev tool to show.
  *
  *   import { log } from '@parasolui/ui/log'
  *   log.debug('sync', `Message ${msg.type}`, { seq })   // category, message, data

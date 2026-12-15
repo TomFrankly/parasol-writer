@@ -6,8 +6,7 @@
  * A wheel or touch on the scroller stops the run, and a scroll from elsewhere is never pulled
  * back, so the animation never fights the reader or the browser.
  *
- * Ported from Bifocal (main at 2004c62): `ScrollAnimator` in src/editor-scroll.ts. Changed: the
- * target is clamped to the scroll range, `ahead` says how much is still to come (so a new step is
+ * The target is clamped to the scroll range, `ahead` says how much is still to come (so a new step is
  * measured from where the page is going, not where it is), and `nudge` shifts a run for an
  * outside scroll (a drag's edge scroll).
  */

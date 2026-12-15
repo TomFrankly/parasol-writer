@@ -12,7 +12,7 @@
   replaces, ⌘Enter replaces all; Escape or Close calls `onclose`. ⌘F in the bar selects the field's
   text. Pressing the bar's buttons leaves the focus where it was.
 
-  Ported from @parasolui/editor's FindBar (after Bifocal's SearchBar), which now draws this.
+  Ported from @parasolui/editor's FindBar, which now draws this.
 -->
 <script lang="ts">
 	import { onDestroy, tick } from 'svelte'
@@ -188,7 +188,7 @@
 				<ParasolIcon name="lucide:chevron-right" class="transition-transform {replacing ? 'rotate-90' : ''}" />
 			</Button>
 		{/if}
-		<!-- clear-ok: a find bar; Escape closes the bar, as Bifocal's, TextEdit's and VS Code's do. -->
+		<!-- clear-ok: a find bar; Escape closes the bar, as TextEdit's and VS Code's do. -->
 		<!-- field-ok: the find bar's own control height, 24 like its toggles and buttons (rule 101), as VS Code's find widget. -->
 		<Input bind:ref={field} bind:value={query} class="h-6 min-w-0 flex-1 px-1.5 text-label" placeholder="Find" aria-label="Find" spellcheck="false" autocomplete="off" oninput={typed} onkeydown={findKey} data-testid="find-input" />
 		<Toggle size="sm" class="h-6 min-w-6 px-0 text-muted-foreground" bind:pressed={() => caseSensitive, (v) => ((caseSensitive = v), search())} aria-label="Match Case" data-testid="find-case" {@attach shellTooltip({ text: 'Match Case' })}>

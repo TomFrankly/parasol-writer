@@ -10,8 +10,8 @@
  * Each row becomes the editor's own row (`div[data-flat-list-item]`, which the schema reads as
  * it is), with its kind, depth and box, and its text unwrapped from the paragraphs inside it.
  *
- * Bifocal's depth rules (flat-list-paste.ts: aria-level, data-indent-level, margin steps of 18px,
- * checked state); the app fixtures are in paste.test.ts.
+ * Depth comes from aria-level, data-indent-level or margin steps of 18px, and the checked state is
+ * read too; the app fixtures are in paste.test.ts.
  */
 import type { PasteHandler } from '../../core/extension';
 

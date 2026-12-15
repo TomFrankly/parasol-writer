@@ -4,7 +4,7 @@
  * included). Text uses a hue's `-text` role, a highlight or a block's background its `-tint`.
  * No DOM or Svelte: the schema uses it in Node.
  *
- * The list and order are Notion's (Bifocal's floating-toolbar.ts has the same).
+ * The list and order are Notion's.
  */
 export const COLORS = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'] as const;
 export type ColorName = (typeof COLORS)[number];

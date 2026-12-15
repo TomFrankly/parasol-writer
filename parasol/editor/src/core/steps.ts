@@ -5,9 +5,7 @@
  * The history extension's steps plugin reads `openStep()` for each change and closes or joins the
  * step (extensions/history/steps.ts); core only says what is running.
  *
- * As Bifocal's beginAtomicEdit / endAtomicEdit (src/app.ts, main at 2004c62), which commit the
- * typing before and push one labelled snapshot after. One step runs at a time: a command run
- * inside another (a chain, a menu row that runs a command) is part of the outer one.
+ * One step runs at a time: a command run inside another (a chain, a menu row that runs a command) is part of the outer one.
  */
 import type { Command, Transaction } from 'prosemirror-state';
 

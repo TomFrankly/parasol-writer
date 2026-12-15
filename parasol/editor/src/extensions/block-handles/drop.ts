@@ -6,9 +6,8 @@
  * (model/ids.ts does both after the change).
  *
  * Pure state in, transaction out, so the rules are tested without a pointer (drop.test.ts); the
- * pointer side is target.ts. The depth rule is Bifocal's (main at 2004c62:
- * src/features/editor-drag/flat-list-item-drag.ts): clamped between the row below − 1 and the row
- * above + 1. The drop into a quote is its blockquote-drag.ts: never above a quote's first block.
+ * pointer side is target.ts. The depth is clamped between the row below − 1 and the row
+ * above + 1. A drop into a quote never goes above the quote's first block.
  */
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';

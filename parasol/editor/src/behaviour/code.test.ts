@@ -28,7 +28,7 @@ describe('code blocks', () => {
 	it.todo('Enter twice on an empty last line leaves the block (decide: Notion keeps you in)');
 });
 
-// Tab and Shift+Tab indent and outdent lines (Bifocal's), with the app's tab size.
+// Tab and Shift+Tab indent and outdent lines, with the app's tab size.
 describe('Tab in a code block', () => {
 	const cases: Case[] = [
 		['inserts two spaces at the caret', doc(code('a<>b')), 'Tab', doc(code('a  <>b'))],

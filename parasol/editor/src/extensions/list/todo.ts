@@ -3,8 +3,7 @@
  * selected block's), and a press on a to-do's box. A set of to-dos is checked unless all of them
  * already are (Notion). Each toggle is its own undo step, apart from the typing around it.
  *
- * Mod+Enter is Bifocal's (src/editor.ts Mod-Enter, src/app.ts toggleSelectedTodoBlocks). On a block
- * that isn't a to-do the key is left alone.
+ * On a block that isn't a to-do, Mod+Enter is left alone.
  */
 import type { Node as PMNode } from 'prosemirror-model';
 import { closeHistory } from 'prosemirror-history';

@@ -1,6 +1,6 @@
 /**
  * A footnote reference as the editor draws it: its number, raised, with a wider target than the
- * digit alone (Bifocal's min-width and padding), named for a screen reader. The number comes from
+ * digit alone (a min-width and padding), named for a screen reader. The number comes from
  * the numbers plugin's node decoration, so a renumbering redraws only the number.
  */
 import type { Node } from 'prosemirror-model';

@@ -9,7 +9,7 @@
  *
  * Words are counted as Google Docs and Word count them: runs of letters and digits, with ' ’ - .
  * inside a word keeping it one (don't, well-known, 3.14); each Chinese or Japanese character is a
- * word. After Bifocal's status bar (src/app.ts `getScriptWordCount`).
+ * word.
  */
 import type { Node } from 'prosemirror-model';
 import { Plugin, type EditorState } from 'prosemirror-state';
@@ -59,7 +59,7 @@ export function wordCountOf(state: EditorState): WordCount {
 	return { words, selected: whole ? words : wordsIn(doc.textBetween(selection.from, selection.to, ' ', ' ')) };
 }
 
-/** At most one report per this many ms while the page changes (Bifocal's 100). */
+/** At most one report per this many ms while the page changes. */
 export const WORD_COUNT_WAIT = 100;
 
 type Listener = (count: WordCount) => void;

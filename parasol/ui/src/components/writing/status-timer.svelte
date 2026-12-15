@@ -1,5 +1,5 @@
 <!--
-  The writing timer in a status line (Bifocal's): idle, a Timer button with the length ("25:00")
+  The writing timer in a status line: idle, a Timer button with the length ("25:00")
   that opens the dial, and Start; running, the countdown with Pause (Resume when paused) and
   Stop. It asks "Pick up where you left off?" after a reload paused a session (TimerPrompt).
 
@@ -35,7 +35,7 @@
 
 	let open = $state(false)
 	let content = $state<HTMLElement | null>(null)
-	// The dial edits a copy; only Start keeps it (Cancel, Escape and a click away drop it, as Bifocal's).
+	// The dial edits a copy; only Start keeps it (Cancel, Escape and a click away drop it).
 	let draft = $state(1500)
 	$effect(() => {
 		if (open) draft = timer.duration
@@ -65,7 +65,7 @@
 				class="w-auto p-4"
 				data-testid="{testid}-popup"
 				onOpenAutoFocus={(e) => {
-					// Start first, as Bifocal's: Enter starts at once.
+					// Start first: Enter starts at once.
 					e.preventDefault()
 					content?.querySelector<HTMLElement>('[data-testid$="-start"]')?.focus()
 				}}

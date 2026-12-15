@@ -1,5 +1,5 @@
 /**
- * Focus mode's bar for PageShell, after Bifocal's Focus mode: the bar
+ * Focus mode's bar for PageShell: the bar
  * over the page slides away and back, and the text never moves.
  *
  * Entering: in one frame the bar leaves the flow where it stands (`data-focus-lifted` on the page),
@@ -11,7 +11,7 @@
  * per px over that, 400 ms at most, and none under reduced motion (the OS's or the app's).
  *
  * While focused, the bar comes back when the pointer is within 24 px of the page's top and stays
- * while it is within 112 px (Bifocal's bands), and it stays while it's hovered, holds focus, or
+ * while it is within 112 px, and it stays while it's hovered, holds focus, or
  * one of its menus or popovers is open (its trigger says so with aria-expanded or data-state,
  * wherever the menu itself is drawn; a pane's toggle with aria-expanded isn't a menu). It never comes back while a block is being dragged.
  *
@@ -23,12 +23,12 @@
  *
  * Something else may change the layout as Focus turns on or off (an app folds its sidebar, so the
  * column rewraps): the line nearest 40% down the scroll is kept where it was for a few frames
- * after each switch, until it has been still for three (Bifocal's), or the reader scrolls.
+ * after each switch, until it has been still for three, or the reader scrolls.
  */
 import { motionReduced } from '@parasolui/ui/motion'
 import { endGutter } from '@parasolui/ui/scroll-area'
 
-/** Bifocal's reveal bands, px from the page's top. */
+/** The reveal bands, px from the page's top. */
 export const REVEAL_PX = 24
 export const PERSIST_PX = 112
 

@@ -1,4 +1,4 @@
-// The desk colours a person picks from behind the paper sheet (Bifocal's paper mode): data, not theme colours.
+// The desk colours a person picks from behind the paper sheet (Paper mode): data, not theme colours.
 
 /** A desk colour: a name for the picker and its hex. */
 export type PaperDeskColor = { label: string; value: string }

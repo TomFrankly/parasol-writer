@@ -4,7 +4,7 @@
  * ⌘D, ⌘⇧↑ ↓ and ⌘⌥0–8 act on all of them (plugin.ts). The selection itself is box select's
  * (box-select/state.ts); the grip's click (block-handles) selects through box-select/shape.ts.
  *
- * Block selection after Bifocal's; the keys are Notion's.
+ * The keys are Notion's.
  */
 import type { Extension } from '../../core/extension';
 import { duplicateSelected, extendPastEdge, selectCaretBlock, selectEveryBlock } from './commands';

@@ -40,7 +40,7 @@ export function pageHeadings(doc: Node): PageHeading[] {
 
 /**
  * The path to heading `index` of `headings`: the heading and each heading it sits under, outermost
- * first (the nearest earlier heading of a lower level, then the one above that…). Bifocal's.
+ * first (the nearest earlier heading of a lower level, then the one above that…).
  */
 export function headingPath(headings: readonly { level: number; text: string }[], index: number): SectionStep[] {
 	const heading = headings[index]

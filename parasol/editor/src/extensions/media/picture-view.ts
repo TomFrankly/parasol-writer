@@ -24,8 +24,7 @@
  * `MediaPaths.srcset` the browser picks a copy as wide as the picture is shown.
  *
  * Plain DOM, no Svelte: the page UI dresses it (the lightbox on the picture, tooltips on the
- * controls) through `PictureDress`. Bifocal's MediaImageNodeView (main at 2004c62:
- * src/features/editor-media/media-image-node-view.ts) and its selected look.
+ * controls) through `PictureDress`.
  */
 import type { Node } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';

@@ -104,7 +104,7 @@ describe('WritingStatus', () => {
 		expect(css).toMatch(/white-space: nowrap/)
 	})
 
-	it('has a line along its top and the table summary row’s height (one token), as Bifocal’s', () => {
+	it('has a line along its top and the table summary row’s height (one token)', () => {
 		const css = readFileSync(join(__dirname, 'writing-status.svelte'), 'utf8')
 		const table = readFileSync(join(__dirname, '../../../../views/src/table/Table.svelte'), 'utf8')
 		const bar = /\.parasol-writing-status \{([^}]*)\}/.exec(css)![1]

@@ -4,7 +4,7 @@
  * standard types only (a browser that refuses the editor's own type, or a picture); then
  * `writeText`; then the old `execCommand('copy')` with a copy event we fill ourselves.
  *
- * From Bifocal (src/platform/web/clipboard.ts: the order of tries). The editor's
+ * The editor's
  * own type goes as a "web " custom format, which only an async clipboard read sees; a paste event
  * gets the HTML, which pastes back the same apart from a run of rows that starts nested.
  */

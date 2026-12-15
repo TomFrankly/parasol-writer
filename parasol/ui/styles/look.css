@@ -534,12 +534,12 @@
 		:scope[data-parasol-panels][data-parasol-tone-main]:not([data-parasol-panels-on='sidebar']) [data-slot='dialog-content']:not([data-parasol-solid]) {
 			background-color: color-mix(in srgb, var(--parasol-t-bg) var(--parasol-look-panel-keep), transparent);
 		}
-		/* A settings dialog is one surface, the sidebar's colour, under its list and its page alike:
-		   the page on the lighter popover colour read as a second, paler panel. */
+		/* A settings dialog is one surface, the sidebar's color, under its list and its page alike:
+		   the page on the lighter popover color read as a second, paler panel. */
 		:scope[data-parasol-panels]:not([data-parasol-panels-on='sidebar']) [data-slot='dialog-content'].parasol-settings-dialog:not([data-parasol-solid]) {
 			background-color: color-mix(in srgb, var(--sidebar) var(--parasol-look-panel-keep), transparent);
 			/* A data view on a settings page (a word list) is the dialog's surface too, not an opaque
-			   block of the page colour; its sticky header and frozen column take the solid sidebar colour,
+			   block of the page color; its sticky header and frozen column take the solid sidebar color,
 			   so rows scrolling under them don't show through. */
 			--color-parasol-view-bg: transparent;
 			--parasol-sticky-fill: var(--sidebar);

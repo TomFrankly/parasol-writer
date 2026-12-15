@@ -19,7 +19,7 @@
 //
 // - `focusAfterRemoval(list, index, fallback)`: after deleting item `index` from a list, focus the
 //   item now at that index (the next one; the last when the last was deleted), or the fallback
-//   (the add field) when the list is empty. Bifocal's dictionary rule. Call it after the DOM has
+//   (the add field) when the list is empty. Call it after the DOM has
 //   updated (`await tick()`).
 //
 // `focusVisible: false` puts focus back without a ring (a pointer closed it); leave it unset after

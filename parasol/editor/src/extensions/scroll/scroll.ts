@@ -4,10 +4,6 @@
  * reveal), jumps (centring), and later block selection and drags. Measures in the nearest
  * scrolling ancestor, or the window when nothing around the editor scrolls, from where a running
  * animation is heading.
- *
- * Ported from Bifocal (main at 2004c62): `smoothScrollSelectionIntoView`,
- * `smoothScrollElementIntoView` and `smoothScrollToCenter` in src/editor-scroll.ts, and the undo
- * lane's history/scroll.ts (from Bifocal's `scrollEditorSelectionWithPadding`).
  */
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';

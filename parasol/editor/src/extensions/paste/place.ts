@@ -1,12 +1,9 @@
 /**
  * Where pasted blocks (from text) land. An empty line takes them in its place, wherever it is
- * (in a quote, or an empty list row, whose depth the pasted rows start from: Bifocal's smart list
- * paste). A list row with text keeps its kind and depth: the first block's text joins it at the
+ * (in a quote, or an empty list row, whose depth the pasted rows start from).
+ * A list row with text keeps its kind and depth: the first block's text joins it at the
  * caret and the rest follow it, rows at depths relative to it (fit.ts). Anywhere else they go
  * after the block the caret is in (model/insert.ts).
- *
- * From Bifocal's flat-list-paste.ts (replace an empty block, inherit the
- * row's depth) and Parasol UI's insertBlocks.
  */
 import { Fragment, type Node as PMNode } from 'prosemirror-model';
 import { Selection } from 'prosemirror-state';

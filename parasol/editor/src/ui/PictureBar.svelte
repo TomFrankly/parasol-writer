@@ -7,8 +7,7 @@
   Done (one undo step, "Alt text"), Escape leaves it as it was. Alt text goes into the Markdown as
   `![alt](src)`. On a read-only page only Download works.
 
-  After Bifocal's picture tools (floating-toolbar.ts: the imageAlt flyout, onDownloadImage), on the
-  kit's ActionBar and Popover.
+  Built on the kit's ActionBar and Popover.
 -->
 <script lang="ts">
 	import { ActionBar, type BarAction } from '@parasolui/ui/action-bar'

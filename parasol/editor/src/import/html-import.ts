@@ -11,7 +11,7 @@
  * - a picture stays only if it's on the web or a `data:` PNG, JPEG, GIF, WebP or AVIF (Word's
  *   pictures come as these); any other is dropped.
  *
- * Needs a DOM (the browser). After Bifocal's rich-html-sanitization.ts.
+ * Needs a DOM (the browser).
  */
 import { DOMParser as PMDOMParser, type Node, type Schema } from 'prosemirror-model';
 import { keptHref } from '../extensions/link';

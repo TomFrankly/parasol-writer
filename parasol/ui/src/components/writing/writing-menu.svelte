@@ -1,5 +1,5 @@
 <!--
-  The writing modes in a page's ⋯ menu, after Bifocal's: a Writing submenu with Focus Mode,
+  The writing modes in a page's ⋯ menu: a Writing submenu with Focus Mode,
   Hemingway Mode and Paper Mode (each ticked when on), Teleprompter…, and Writing settings….
   Focus mode is the window's (writingModes.focus); Paper and Hemingway are the page's, so the app
   binds them (writingModes.on(id, …) remembers them per page). Place it inside a

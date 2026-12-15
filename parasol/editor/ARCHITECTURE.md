@@ -1,7 +1,7 @@
 # @parasolui/editor architecture
 
 `@parasolui/editor` is the one ProseMirror editor for every project: Parasol UI's catalog and data views,
-docs sites, apps with rich text fields, and a rebuilt Bifocal.
+docs sites, apps with rich text fields, and writing apps.
 
 The goal is one editor that is easy to keep improving: small files with one job each, every
 behavior covered by a test, and no part that has to know about every other part.
@@ -315,7 +315,7 @@ the window, with one retargeting animation per scroller (150ms ease-out; reduced
 
 ## Undo
 
-Undo steps follow Bifocal's rules on top of prosemirror-history (`extensions/history`):
+Undo steps follow these rules on top of prosemirror-history (`extensions/history`):
 
 - **Typing** makes phrase-sized steps: 10 changed characters, `.` `!` `?`, a caret moved elsewhere,
   or a 500ms pause close one (`steps.ts`). An IME composition is never split. A typed `/` or `@`
@@ -703,7 +703,7 @@ their own; the rest are tested through the extensions and `behaviour/` that use 
   reader hears) looks at those blocks, not the whole page: see "Speed on long pages".
 - `flat.ts`: the flat outline: depth changes (Tab, Shift+Tab, a set of blocks), ordinals,
   children, settling. Pure: arrays of block descriptors (`{ list, depth, kind?, fixed? }`; a
-  `fixed` block can't nest) in, arrays out, like Bifocal's `flat-block-commands.ts`.
+  `fixed` block can't nest) in, arrays out.
 - `depth.ts`: any block nests. Every node in the `block` group has a `depth` (the `nest`
   extension adds it through `blockAttrs`, so no node spec lists it; a list row declares its own);
   `nests(node)`, `depthOf`, `withDepth`, `keepDepth` (a new block's attrs at a depth). A block's
@@ -806,7 +806,7 @@ What's left is mostly the browser laying a long page out again after a block is 
   splits by job instead (box-select: `state.ts`, `box-select.ts`, `draw.ts`).
 - Other code reaches an extension only through its `index.ts` (see Layers).
 - Start a file with a short comment when its purpose isn't obvious from its name: what it does
-  and, if ported, where from (Bifocal, for example) with the source file.
+  and, if ported, where from, with the source file.
 - `architecture.test.ts` checks the block-access rule (Model), the src/ tree (Layers), the
   Extension fields, the Markdown priorities and the subpaths below against this document.
 

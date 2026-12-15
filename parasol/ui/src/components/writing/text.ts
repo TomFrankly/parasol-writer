@@ -1,5 +1,5 @@
 /**
- * The page's text settings, after Bifocal's: the text width (and Paper's
+ * The page's text settings: the text width (and Paper's
  * sheet round it), the editor's text size, font, line spacing and weight. setting.svelte.ts keeps
  * the choice (writingSetting.text); this holds the choices and turns one into CSS variables, so any
  * host can draw the page's text the same way PageShell does.
@@ -8,7 +8,7 @@
  *   page's own width (PageShell's column, Paper's 850 px sheet). In Paper mode the sheet is the
  *   text width plus 60 px a side, so one setting drives both.
  * - Text size: 13, 14, 16 (the page's default), 18, 20 px; headings scale with it.
- * - Font: the app's own, then Bifocal's seven, labelled for the platform (System is SF Pro on a
+ * - Font: the app's own, then seven more, labelled for the platform (System is SF Pro on a
  *   Mac, Segoe UI on Windows, Roboto elsewhere; Helvetica is Arial off Apple). Nebula Sans and
  *   IM Fell English are named, not bundled: the app loads them (@font-face), else the next font in
  *   the stack shows.
@@ -53,7 +53,7 @@ export const PAPER_DEFAULT_WIDTH = 850
 export const TEXT_SIZE_BASE = 16
 export const TEXT_SIZES = [13, 14, 16, 18, 20] as const
 export const TEXT_SIZE_RANGE = { min: 10, max: 48 } as const
-/** A page's ⋯ menu's Font Size, Bifocal's three (its document menu): Small 14, Medium 16, Large 20. */
+/** A page's ⋯ menu's Font Size, three sizes: Small 14, Medium 16, Large 20. */
 export const FONT_SIZES: { value: number; label: string }[] = [
 	{ value: 14, label: 'Small' },
 	{ value: 16, label: 'Medium' },

@@ -6,7 +6,7 @@
 
   - The active group is the one with focus (or that had it last); `layout.doc` is its document, so
     an inspector beside DocGroups follows it. The others' open tabs go quiet.
-  - Split: a tab's menu (Split right, Split down, Move to the group beside), ⌘\ (Ctrl+\), or drag a
+  - Split: a tab’s menu (Split Right, Split Down, Move to Left Group and the like), ⌘\ (Ctrl+\), or drag a
     tab off its row: onto another group's row to move it there, onto a group's body to move it in,
     or onto an edge of one to split there (a drop zone shows the half it will take). ⌥ while
     dropping copies instead of moving. Escape cancels a drag.

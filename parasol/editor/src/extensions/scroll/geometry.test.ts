@@ -1,6 +1,5 @@
 /**
  * The scroll arithmetic: block steps, the undo reveal, centring and its duration.
- * Cases from Bifocal's editor-scroll.test.ts where the rule is the same.
  */
 import { describe, expect, it } from 'vitest';
 import { centreDelta, centreDuration, revealDelta, stepDelta } from './geometry';

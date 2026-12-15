@@ -3,7 +3,7 @@
  * one fenced block (```js … ```) drops its fences, and an empty code block takes the fence's
  * language when it has a `language` attribute. Its tabs become the indent unit's spaces (the code
  * defaults' tab size; not in a Makefile or Go, where a tab means something). First of the
- * text handlers (Bifocal's pipeline starts with code).
+ * text handlers: the pipeline starts with code.
  */
 import type { EditorView } from 'prosemirror-view';
 import type { PasteHandler } from '../../core/extension';

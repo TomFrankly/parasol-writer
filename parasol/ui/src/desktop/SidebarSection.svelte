@@ -35,7 +35,7 @@
 	{#if label && mode() === 'rail'}
 		<Separator variant="rail" class="parasol-sidebar-rail-rule" />
 	{:else if label && collapsible}
-		<button type="button" class="parasol-sidebar-label parasol-sidebar-fold" {id} aria-expanded={open} onclick={() => (open = !open)} data-testid="sidebar-fold"
+		<button type="button" class="parasol-sidebar-label parasol-sidebar-fold parasol-focus" {id} aria-expanded={open} onclick={() => (open = !open)} data-testid="sidebar-fold"
 			>{label}<ParasolIcon name="lucide:chevron-down" class="parasol-sidebar-fold-icon size-3" /></button
 		>
 	{:else if label}
@@ -99,7 +99,7 @@
 	.parasol-sidebar-fold[aria-expanded='false'] :global(.parasol-sidebar-fold-icon) {
 		rotate: -90deg;
 	}
-		/* The first section has nothing above it to set off from. */
+	/* The first section has nothing above it to set off from. */
 	:global(.parasol-sidebar-body) > .parasol-sidebar-section:first-child > .parasol-sidebar-label {
 		margin-top: 0;
 	}

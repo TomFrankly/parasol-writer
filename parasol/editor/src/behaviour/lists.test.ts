@@ -72,7 +72,7 @@ describe('to-do boxes', () => {
 });
 
 describe('Mod+Enter', () => {
-	it('in a paragraph: the keymaps leave it alone (Bifocal swallowed it; don’t)', () => {
+	it('in a paragraph: the keymaps leave it alone', () => {
 		const view = editorWith(doc(p('a<>')));
 		expect(keyTaken(view, 'Mod-Enter')).toBe(false);
 		expectDoc(view, doc(p('a<>')));

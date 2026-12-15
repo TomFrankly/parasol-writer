@@ -1,6 +1,6 @@
 /**
- * Which paste handlers a paste went through, and which one took it: the paste pipeline's trace
- * (Bifocal's `InputPipelineTrace`). Core records it as each handler is asked
+ * Which paste handlers a paste went through, and which one took it: the paste pipeline's trace.
+ * Core records it as each handler is asked
  * (plugins.ts); the paste extension starts a new one when a paste comes in and notes ProseMirror's
  * own paste when no handler took it. Read it in a test or a console: `pasteTrace(view)`.
  */

@@ -8,8 +8,6 @@
  *   295 text-table  elsewhere: plain text that is a table (tabs, lined-up columns, pipe rows with
  *                   no delimiter row: text-tables.ts) lands as a table. A Markdown pipe table is
  *                   the Markdown paste's (290); an HTML table, the HTML paste's.
- *
- * The plain-text forms are Bifocal's.
  */
 import { Fragment, Slice, type Node, type Schema } from 'prosemirror-model';
 import { handlePaste as pasteCells, isInTable } from 'prosemirror-tables';

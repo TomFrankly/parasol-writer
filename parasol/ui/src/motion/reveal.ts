@@ -1,6 +1,6 @@
 /**
  * `reveal`: the kit's replacement for Svelte's `slide` (design rules, motion: animate transform,
- * opacity and clip-path, never height or width). Use it as `transition:reveal`, `in:reveal` or
+ * opacity and clip-path, never height or width; only a window column eases the room it takes). Use it as `transition:reveal`, `in:reveal` or
  * `out:reveal`.
  *
  * The element is laid out once at its full size. Then, like a property drawer:

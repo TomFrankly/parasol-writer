@@ -1,6 +1,7 @@
 <!--
   An item's label / value pairs in a DetailPanel: labels in a narrow muted column, values
-  beside them. A field's value is text, or the `value` snippet gets the field (a badge, a link).
+  beside them. Use it for any side pane's properties, not a grid of your own: below 24em the
+  labels stack above their values. A field's value is text, or the `value` snippet gets the field (a badge, a link).
 
   A field can also be edited in place. `editable` makes its value a quiet button that asks to edit
   (`onedit`); while its key is `editing`, the `editor` snippet is drawn in its place, in a box an
@@ -159,7 +160,7 @@
 	{#if field.empty}<span class="parasol-fields-empty">Empty</span>{:else if value}{@render value(field)}{:else if field.value === undefined}—{:else if field.slug}{humanize(field.value)}{:else}{field.value}{/if}
 {/snippet}
 
-<div class="parasol-fields">
+<div class="parasol-fields" data-field-list>
 	{#if title}<h3 class="parasol-fields-title">{title}</h3>{/if}
 	<dl class:edits bind:this={list}>
 		{#each fields as field (field.key ?? field.label)}
@@ -198,6 +199,15 @@
 	.parasol-fields {
 		margin-top: var(--parasol-section-gap);
 		container: parasol-fields / inline-size;
+	}
+	/* First in its pane there is nothing above to set it off from: the pane's own padding is the gap. */
+	.parasol-fields:first-child {
+		margin-top: 0;
+	}
+	/* With no title of its own, a list right after another field list (PageProperties, another
+	   DetailFields) carries it on, a row's gap below it, instead of starting a new section. */
+	:global([data-field-list]) + .parasol-fields:not(:has(> .parasol-fields-title)) {
+		margin-top: calc(var(--parasol-space-2) - var(--parasol-space-1));
 	}
 	.parasol-fields-title {
 		margin: 0 0 0.5rem;

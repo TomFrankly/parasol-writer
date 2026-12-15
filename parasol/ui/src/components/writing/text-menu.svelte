@@ -1,6 +1,5 @@
 <!--
-  A page's Font Size, Font Style and Text Width, as submenus of its ⋯ menu (Bifocal's document
-  menu has Font Size and Font Style). Each one's first row, Default, follows the app's writing
+  A page's Font Size, Font Style and Text Width, as submenus of its ⋯ menu. Each one's first row, Default, follows the app's writing
   settings (writingSetting.text, Settings › Writing); any other row is this page's own, kept for
   this page only: in this browser (pageText) unless `store` keeps them elsewhere (an app's own
   PageTextStore, such as on the page for everyone). A store whose `can(id)` says no shows the
@@ -131,7 +130,7 @@
 {/if}
 
 <style>
-	/* Bifocal's "Aa" and "Ff" glyphs in the icon's place. */
+	/* "Aa" and "Ff" glyphs in the icon's place. */
 	.parasol-text-menu-icon {
 		flex: 0 0 auto;
 		width: var(--parasol-menu-icon);

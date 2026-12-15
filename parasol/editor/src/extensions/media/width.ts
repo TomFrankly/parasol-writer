@@ -2,8 +2,6 @@
  * A picture's width: a percent of the page's width (one decimal), or null for the picture's own
  * size. A side handle resizes around the centre, so both edges move: the width changes by twice
  * the pointer's move. Pure, so the schema reads widths in Node.
- *
- * The sum is Bifocal's (main at 2004c62: `computeCenterResize`, src/core/editor/media).
  */
 
 /** The narrowest a picture can be made, in pixels. */

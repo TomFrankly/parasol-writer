@@ -6,7 +6,7 @@
  * measured and the scroller moved so the line's middle sits on the anchor: at once while the caret
  * stays in its block (the page slides under the line as you type), smoothly when it moves to another
  * block. With it off, only a move to another block scrolls: that block's middle comes smoothly to
- * the anchor, and typing inside it doesn't scroll (as in Bifocal).
+ * the anchor, and typing inside it doesn't scroll.
  *
  * The editor's `pm-hw-anchored` class (plugin.ts) pads the page so its first and last lines can
  * reach the anchor: 40% of the scroller's height above the text and 60% below
@@ -17,8 +17,6 @@
  * `data-pm-page` (HEMINGWAY_PAGE_ATTR; PageShell marks its scroll). The room above then goes on that element,
  * above the title (`pm-hw-page`), instead of between the title and the first block: the page starts
  * lower as a whole and the title keeps its usual gap to the text.
- *
- * Ported from Bifocal's Hemingway mode (its behaviour, not its code).
  */
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -57,7 +55,7 @@ function blockOf(state: EditorState): number {
 	return $head.depth > 0 ? $head.index(0) : $from.index(0);
 }
 
-/** Bifocal's settle pass: once more after the page has laid out (fonts, pictures) on turning on. */
+/** The settle pass: once more after the page has laid out (fonts, pictures) on turning on. */
 const SETTLE_MS = 280;
 
 const nextFrame = (f: () => void): number => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(f) : (setTimeout(f, 16) as unknown as number));

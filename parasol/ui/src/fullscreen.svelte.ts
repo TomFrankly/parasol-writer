@@ -1,5 +1,5 @@
 /**
- * Full Screen, the browser's real one (the Fullscreen API), as Bifocal's Full Screen command has
+ * Full Screen, the browser's real one (the Fullscreen API), as a Full Screen command has
  * it: the whole window fills the screen, and the command reads "Exit Full Screen" while it does.
  *
  *   import { fullscreen } from '@parasolui/ui/viewport'
@@ -15,8 +15,8 @@
  * - A refused request (no user gesture, a policy) is swallowed: nothing changes and `on` stays
  *   false. `enter()`/`exit()`/`toggle()` resolve to whether it is full screen afterwards.
  *
- * `fullscreenLabel(on)` is the menu wording: "Full Screen", or "Exit Full Screen" while on (Bifocal's
- * and macOS's). Unit tested in fullscreen.svelte.test.ts.
+ * `fullscreenLabel(on)` is the menu wording: "Full Screen", or "Exit Full Screen" while on (as
+ * macOS has it). Unit tested in fullscreen.svelte.test.ts.
  */
 
 type FsDocument = Document & {

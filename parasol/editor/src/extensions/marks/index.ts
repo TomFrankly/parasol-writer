@@ -32,7 +32,7 @@ const BAR: Array<{ name: MarkName; label: string; icon: string; key: string }> =
 	{ name: 'code', label: 'Code', icon: 'lucide:code', key: 'Mod-e' },
 ];
 
-/** Second keys: ⌘` for code (Bifocal), ⌘⇧X for strikethrough (Notion's other key, Slack's). */
+/** Second keys: ⌘` for code, ⌘⇧X for strikethrough (Notion's other key, Slack's). */
 const MORE_KEYS: Partial<Record<MarkName, string[]>> = { code: ['Mod-`'], strikethrough: ['Mod-Shift-x'] };
 
 export const marks: Extension = {

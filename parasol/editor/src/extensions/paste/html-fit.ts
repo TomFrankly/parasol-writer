@@ -4,7 +4,7 @@
  * block (`data-pm-slice`) and pastes into code keep ProseMirror's handling.
  *
  * The paste half of the clipboard, kept apart so the clipboard extension only writes. Notion's
- * spacer paragraph is dropped (Bifocal's).
+ * spacer paragraph is dropped.
  */
 import { DOMParser, type Node as PMNode } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
@@ -25,12 +25,12 @@ export function nodesFromHtml(view: EditorView, html: string): PMNode[] {
 	return nodes;
 }
 
-/** HTML copied from Notion (Bifocal's test). */
+/** HTML copied from Notion. */
 const fromNotion = (html: string) => /notion|data-block-id=|data-content-editable-leaf=|data-token-index=/i.test(html);
 
 /**
  * Notion puts an empty paragraph under the first block of a copy; it goes when something with
- * text follows it (Bifocal's `removeKnownNotionSpacerUnderFirstBlock`).
+ * text follows it.
  */
 export function dropNotionSpacer(nodes: PMNode[]): PMNode[] {
 	if (nodes.length < 3) return nodes;

@@ -54,6 +54,7 @@ Anything else in the package is private and can move.
 - `EMOJI_TRIGGER`
 - `type EditorContext`
 - `EditorHistory`
+- `type EditorMenuItem`
 - `type EditorOptions`
 - `type EmbedCard`
 - `type Embeds`

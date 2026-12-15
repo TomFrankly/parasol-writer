@@ -3,8 +3,6 @@
  * unwraps the quote, an empty first line goes (the caret to the next), and a line with text leaves
  * the quote as text (Notion turns a quote into text). At the start of the block after a quote, its
  * text joins the quote's last line.
- *
- * From Bifocal's createMainBackspaceCommand (src/features/editor-flat-block/main-editor-command-adapter.ts).
  */
 import { TextSelection, type Command } from 'prosemirror-state';
 import { depthOf } from '../../model/depth';

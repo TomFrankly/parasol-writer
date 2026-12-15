@@ -1,5 +1,5 @@
 <!--
-  Paper mode's desk, picked: a colour (Light and Dark rows, as Bifocal's) or a picture, in groups
+  Paper mode's desk, picked: a colour (Light and Dark rows) or a picture, in groups
   (the kit's Paintings, then any an app added with addPaperBackgrounds). Picking a colour clears
   the picture; picking the lit picture again clears it too. Pointing at a picture starts loading
   it, so it's ready by the click. For WritingSettings' Paper section.

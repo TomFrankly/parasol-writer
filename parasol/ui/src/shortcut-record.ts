@@ -1,8 +1,7 @@
 /**
  * Recording a shortcut: a key press read as an ActionRegistry binding (`Mod+Shift+K`), or the
  * reason it can't be one. ShortcutSettings uses it; any app's own rebinding UI can too. Pure:
- * unit tested in shortcut-record.test.ts. After Bifocal's shortcut
- * settings.
+ * unit tested in shortcut-record.test.ts.
  *
  * - A letter or digit is saved as the typed character when it is a–z or 0–9, so AZERTY and Dvorak
  *   people get the key they see. Otherwise the physical key decides: a Cyrillic or Greek layout,

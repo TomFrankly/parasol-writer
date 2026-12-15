@@ -6,8 +6,6 @@
  * - Left empty, it is gone when the field loses focus (the caption attribute goes back to null).
  * - Enter leaves it for a new paragraph under the picture; Escape leaves it with the picture selected.
  * - Its own keys stay its own (the picture view's `stopEvent`), so ⌘Z there is the field's undo.
- *
- * Bifocal's caption (main at 2004c62: src/features/editor-media/media-image-node-view.ts).
  */
 
 export type CaptionHooks = {

@@ -1,6 +1,5 @@
 /**
- * `@parasolui/editor/import`: files from elsewhere as the editor's documents (after
- * Bifocal's imports).
+ * `@parasolui/editor/import`: files from elsewhere as the editor's documents.
  *
  * - Markdown (no DOM, loads in Node): `importMarkdown(text, { split })` gives `{ fields, title, body }`
  *   for each document, the front matter read by `readFrontMatter` / `parseYaml`. The app maps the

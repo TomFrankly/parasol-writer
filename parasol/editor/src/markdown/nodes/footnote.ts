@@ -8,8 +8,6 @@
  *
  * Nodes: `footnote_ref` (inline atom) and `footnote` (a block of inline text), each with the
  * footnote's `label` (the `1` of `[^1]`). Not `id`: every block's `id` is its block id (block-ids).
- *
- * Follows Bifocal's export (`appendCanonicalFootnotes`, src/markdown-export.ts).
  */
 import type { Node } from 'prosemirror-model';
 import type { MarkdownRules } from '../../core/markdown';

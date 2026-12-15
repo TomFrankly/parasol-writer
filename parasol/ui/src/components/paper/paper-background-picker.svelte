@@ -23,6 +23,7 @@
 		desk: Desk
 		/** Called with the picked desk. */
 		onpick: (desk: Desk) => void
+		/** The picture picker's test id. */
 		'data-testid'?: string
 	} = $props()
 

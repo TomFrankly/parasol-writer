@@ -1,9 +1,9 @@
 <!--
   The heading path bar: the second bar over a page while one heading's section is shown (drilled
-  into from the outline, Bifocal's "Focus this section"). It reads like breadcrumbs: the page
+  into from the outline, "Focus this section"). It reads like breadcrumbs: the page
   (its icon and title; a click shows the whole page again), then each heading down to the shown
   one, each with its level ("H2"). A heading above the shown one goes up to it; the last is where
-  you are. Long headings are cut to 42 characters, as Bifocal's.
+  you are. Long headings are cut to 42 characters.
 
   PageShell draws it as its `subbar`, under the top bar, so Focus mode and Hide Toolbar slide the
   two away together and pointing at either brings both back. `hidden` leaves it out (an app that
@@ -36,7 +36,7 @@
 		hidden?: boolean
 	} = $props()
 
-	/** Bifocal's 42 characters at most. */
+	/** 42 characters at most. */
 	const cut = (text: string) => (text.length > 42 ? `${text.slice(0, 39)}...` : text) || 'Untitled'
 </script>
 
@@ -58,7 +58,7 @@
 {/if}
 
 <style>
-	/* Bifocal's: a bar as tall as the page's top bar, the crumbs 2px apart, a hairline under it. */
+	/* A bar as tall as the page's top bar, the crumbs 2px apart, a hairline under it. */
 	.dv-heading-path {
 		display: flex;
 		align-items: center;
@@ -98,7 +98,7 @@
 		height: var(--parasol-space-3);
 		color: var(--subtle-foreground);
 	}
-	/* The heading's level (Bifocal's badge: 24 by 20, a hairline round it, bold). */
+	/* The heading's level (a badge: 24 by 20, a hairline round it, bold). */
 	.dv-crumb-level {
 		flex: none;
 		display: inline-flex;

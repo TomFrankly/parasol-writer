@@ -25,7 +25,7 @@ export type PageWriting = {
 	/** Row `id`'s text (width, size, font): the app's settings with the page's own over them (pageText.text). Default writingSetting.text. */
 	text?: (id: string) => TextOptions
 	/**
-	 * One heading's section of row `id` shown on its own (drilled into from the outline, Bifocal's
+	 * One heading's section of row `id` shown on its own (drilled into from the outline,
 	 * "Focus this section"): its path of headings, outermost first, or null for the whole page. The
 	 * page shows the heading path bar under its top bar and the heading as its title, and hands back
 	 * a new path when the heading is renamed (here or by someone else), or null when it's gone. The

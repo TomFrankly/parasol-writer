@@ -6,8 +6,6 @@
   has left both the link and the card (link-hover.ts). It is not shown while the format bar is
   (`hidden`), nor for the link the caret is in, and it flips above the link when there's no room
   below. A click on the link itself still only opens it with ⌘ (or Alt+Enter), safer in an editor.
-
-  After Bifocal's link hover preview.
 -->
 <script lang="ts">
 	import type { EditorView } from 'prosemirror-view'

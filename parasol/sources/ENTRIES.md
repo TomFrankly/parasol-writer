@@ -81,6 +81,13 @@ Anything else in the package is private and can move.
 - `cmaAsks`
 - `cmaItem`
 
+## `@parasolui/sources/chicago`
+
+- `type AicArtwork`
+- `aicItem`
+- `aicSearchUrl`
+- `chicago`
+
 ## `@parasolui/sources/unsplash`
 
 - `type UnsplashSearch`

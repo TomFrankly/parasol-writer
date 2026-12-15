@@ -4,8 +4,6 @@
   colours, drawn with Parasol UI's hues so they follow the theme. A swatch shows what it does: an "A"
   in the colour, or on its tint. The picked one has a ring; picking replaces the old colour in one
   step (setColor). It sits inside the bar, so pressing a swatch never takes the selection away.
-
-  The palette and the "A" swatches follow Bifocal's floating toolbar (floating-toolbar.ts).
 -->
 <script lang="ts">
 	import { Button } from '@parasolui/ui/button'

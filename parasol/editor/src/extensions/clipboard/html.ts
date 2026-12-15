@@ -1,9 +1,9 @@
 /**
  * Blocks as HTML for other apps, written as a string from the schema's own `toDOM` specs
- * (Bifocal's idea: every block that isn't a list row pastes back exactly), so it needs no DOM.
+ * (every block that isn't a list row pastes back exactly), so it needs no DOM.
  * Flat list rows become real nested lists, which other apps (Notion, Google Docs, mail) understand.
  *
- * Compared with Bifocal's `flat-list-clipboard.ts`. Pictures and clips carry their stored path in
+ * Pictures and clips carry their stored path in
  * `data-src`, a loop clip is a muted autoplaying video, and blocks that hold blocks (a quote, a callout, a toggle)
  * write the blocks inside them. Containers are found by shape, not by name, so a host's own
  * container works too; one that needs more can give its node spec a `clipboardHTML(node, inner)`.

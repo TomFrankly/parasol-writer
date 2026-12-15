@@ -2,14 +2,13 @@
  * The table nodes: `table` > `table_row` > `table_header` | `table_cell`. A table is one block of
  * its container (it isn't a container itself: its paragraphs aren't blocks the block commands
  * move), so the grip, box select, drag and Markdown treat it whole. Each cell holds paragraphs
- * (`paragraph+`: Bifocal found `inline*` cells broke the caret and an empty cell's height), keeps
+ * (`paragraph+`: `inline*` cells break the caret and an empty cell's height), keeps
  * its column's alignment (`align`, which Markdown writes) and prosemirror-tables' span attributes,
  * so its cell selection and commands work. A header row is the first row's cells being
  * `table_header`. Cells let mark and smart-typing rules fire but no block rules
  * (`inputRules: 'inline'`, core/input-rules.ts): `# ` in a cell stays text.
  *
- * Paragraphs in cells (Bifocal's
- * table-node-builders.ts), no DOM-only paste rules (a pasted cell's paragraphs stay paragraphs),
+ * Paragraphs in cells, no DOM-only paste rules (a pasted cell's paragraphs stay paragraphs),
  * and the block attributes (id, depth, colour) come from the other extensions' `blockAttrs`.
  *
  * Nothing here imports prosemirror-tables, so a server can build the schema without it.

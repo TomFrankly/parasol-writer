@@ -4,9 +4,6 @@
  * by every view showing it and counted: when the last view lets go, the URL is revoked after a
  * grace period, so a picture that is redrawn (undo, a move, a re-render) reuses its URL instead of
  * loading again.
- *
- * Bifocal's idea (main at 2004c62: `resolvedObjectUrlMap` in src/platform/electron/media.ts,
- * 1200ms grace).
  */
 
 /** How long an unused URL is kept before it is revoked. */

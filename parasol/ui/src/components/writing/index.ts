@@ -1,4 +1,4 @@
-// The writing modes, after Bifocal's: their settings (one set per app, remembered), which are on
+// The writing modes: their settings (one set per app, remembered), which are on
 // now (Focus for the window, Paper and Hemingway per page), the ⋯ menu's Writing submenu and the
 // settings page. PageShell draws Paper and Focus; @parasolui/editor's hemingway draws Hemingway; the
 // Teleprompter is @parasolui/ui/teleprompter.
@@ -8,7 +8,7 @@ export { default as PaperPicker } from './paper-picker.svelte'
 export { default as FocusExitButton } from './focus-exit-button.svelte'
 export { default as WritingStatus } from './writing-status.svelte'
 export { default as EditorFontPicker } from './editor-font-picker.svelte'
-// A page's ⋯ menu, after Bifocal's: Font Size and Font Style submenus, and Paper's color and background.
+// A page's ⋯ menu: Font Size and Font Style submenus, and Paper's color and background.
 export { default as TextMenu } from './text-menu.svelte'
 export { default as PaperMenu } from './paper-menu.svelte'
 // The writing timer (a Pomodoro timer): the store, its dial, the status-line part,

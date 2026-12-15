@@ -23,7 +23,7 @@ describe('find and replace', () => {
 		expect(text(view)).toEqual(['cat', 'cat']);
 	});
 
-	it('finds a word that crosses a mark (half bold), which Bifocal missed', () => {
+	it('finds a word that crosses a mark (half bold)', () => {
 		const view = editorWith(doc(p('<>half', strong('bold'), ' and ', em('it'), 'alic')), { extensions });
 		setSearch(view, 'halfbold', false);
 		expect(text(view)).toEqual(['halfbold']);

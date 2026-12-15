@@ -96,8 +96,8 @@ const now = () => Date.now()
 
 /**
  * No tooltip shows for `ms` (520 by default), and the open one closes: for a moment when the
- * layout moves under a still pointer, so stray tips don't flash (Focus mode turning on or off,
- * Bifocal's).
+ * layout moves under a still pointer, so stray tips don't flash (Focus mode turning on or
+ * off).
  */
 export function quietShellTooltips(ms = 520) {
 	quietUntil = Math.max(quietUntil, now() + ms)

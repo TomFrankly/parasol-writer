@@ -1,9 +1,9 @@
 /**
- * Showing one section of a page (a heading and what is under it) and hiding the rest: Bifocal's
+ * Showing one section of a page (a heading and what is under it) and hiding the rest: an
  * outline drill-in.
  *
  * Safe for shared pages (a collaborator's change is never refused, and showing a section never
- * changes the document), with the drill-in's parts from Bifocal: renaming the section's heading
+ * changes the document), with the drill-in's parts: renaming the section's heading
  * from the title, a click below the text, the line in an empty section.
  */
 import type { Extension } from '../../core/extension';

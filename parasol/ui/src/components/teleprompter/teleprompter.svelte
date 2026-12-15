@@ -1,12 +1,12 @@
 <script lang="ts">
 	/**
-	 * Parasol UI: a teleprompter (ported from Bifocal). A full-window, read-only view of a page's text that
+	 * Parasol UI: a teleprompter. A full-window, read-only view of a page's text that
 	 * scrolls by itself, for reading a script aloud on camera: white (or a chosen colour) text on
 	 * black whatever the app's theme, a centred column, and a reading line (a third of the way
-	 * down unless `readingLine` moves it; not drawn, as Bifocal's isn't). The first line starts on
+	 * down unless `readingLine` moves it; not drawn). The first line starts on
 	 * that line and the last one can reach it.
 	 *
-	 * Manual mode (`mode: 'manual'`, Bifocal's) cuts the text into chunks (`split`: rows, blocks,
+	 * Manual mode (`mode: 'manual'`) cuts the text into chunks (`split`: rows, blocks,
 	 * sentences, or smart chunks that fill the screen below the reading line) and steps one at a
 	 * time, gliding each to the reading line; the others fade (`dim`). `spacing` is the room
 	 * between chunks (and blocks in Auto).

@@ -267,6 +267,8 @@
 		box-shadow: var(--parasol-elevation-popover-ring);
 		touch-action: pan-y;
 		user-select: none;
+		/* layout-ok: the toast is positioned out of the page's flow, so its height lays out only
+		   itself; its text keeps its width. */
 		transition:
 			transform var(--parasol-duration-page) var(--parasol-ease-enter),
 			opacity var(--parasol-duration-slow) var(--parasol-ease-standard),

@@ -344,7 +344,7 @@
 		if (sectionHead) headTyped = null
 		else keepTitle()
 	}
-	// Drilling in starts at the section's top; coming back to the whole page keeps its heading in view (Bifocal's).
+	// Drilling in starts at the section's top; coming back to the whole page keeps its heading in view.
 	let shownWas: SectionStep[] | null = null
 	$effect(() => {
 		const now = sectionPath
@@ -364,7 +364,7 @@
 			if (heading) heading.scrollIntoView({ block: 'start' })
 		})
 	})
-	/** A click below the text (Notion's, Bifocal's): a new last line, in the shown section when there is one. */
+	/** A click below the text (as in Notion): a new last line, in the shown section when there is one. */
 	function clickBelow(e: MouseEvent) {
 		if (e.target !== e.currentTarget) return
 		const text = (e.currentTarget as HTMLElement).querySelector('.ProseMirror')

@@ -13,10 +13,8 @@
  *
  * Escape with no blocks selected selects the caret's block (`blocks.select`). It is bound here,
  * not in the keymap, so it can stop the key going further: the same Escape mustn't also close the
- * page or the dialog around it (Bifocal's enter guard). Shift+click on a block extends the
+ * page or the dialog around it. Shift+click on a block extends the
  * selection to it; ⌘⇧ click adds or takes away one block.
- *
- * From Bifocal (src/app.ts, block selection keys and `handleBlockHandleClick`).
  */
 import { Plugin, type Command } from 'prosemirror-state';
 import { keydownHandler } from 'prosemirror-keymap';

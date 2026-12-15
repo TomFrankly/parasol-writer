@@ -1,8 +1,7 @@
 /**
  * Code blocks' keys: Enter is a new line, Shift+Enter or ⌘Enter leaves the block (taking the text
- * after the caret along, Bifocal's), Backspace at the start makes it a paragraph; and ``` makes one.
- * Tab and Shift+Tab indent and outdent lines (Bifocal's `insertTabInCodeBlock` and
- * `outdentCodeBlockSelection`), unless the app's defaults turn Tab indentation off.
+ * after the caret along), Backspace at the start makes it a paragraph; and ``` makes one.
+ * Tab and Shift+Tab indent and outdent lines, unless the app's defaults turn Tab indentation off.
  */
 import { InputRule } from 'prosemirror-inputrules';
 import { ruleRefused } from '../../core/input-rules';

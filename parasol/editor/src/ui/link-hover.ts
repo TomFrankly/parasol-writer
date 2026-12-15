@@ -4,7 +4,7 @@
  * cross the gap onto the card. Not for the link the caret is in (the format bar shows that one);
  * gone when the page is typed in, pressed or scrolled.
  *
- * After Bifocal's link-hover-preview.ts: a plain controller here, so it is tested without layout.
+ * A plain controller, so it is tested without layout.
  */
 import type { EditorView } from 'prosemirror-view';
 import { linkAround } from '../extensions/link';

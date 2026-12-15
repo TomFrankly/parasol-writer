@@ -4,7 +4,6 @@
  * nested, attributes no `toDOM` writes). Block ids are left out on the way in, so a pasted copy
  * gets new ones (the normalizer's job) instead of repeating the original's.
  *
- * Bifocal's idea (`application/x-bifocal-blocks+json`, src/core/clipboard/bifocal-blocks-mime-codec.ts).
  * A paste from an editor with a different schema (a node it doesn't
  * have) falls back to the HTML.
  */

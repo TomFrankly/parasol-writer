@@ -1,5 +1,5 @@
 /**
- * Dragging a row or column by its grip (extensions/table/grips.ts), as Bifocal's pills: past a few
+ * Dragging a row or column by its grip (extensions/table/grips.ts): past a few
  * pixels the grip's row or column is selected, a line shows where it will go, and letting go moves
  * it there (one undo step); a press without a drag still opens the grip's menu. Escape cancels.
  * The grip carries its table and index (`data-table-pos`, `data-index`).

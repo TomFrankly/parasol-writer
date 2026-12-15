@@ -1,5 +1,5 @@
 /**
- * Showing one heading's section of a page, the drill-in of Bifocal's outline ("zoom into a
+ * Showing one heading's section of a page, the drill-in of an outline ("zoom into a
  * heading"): a heading and everything up to the next heading of the same or a higher level. The
  * editor keeps the whole document, so `onchange` hands back the whole page and undo is one
  * history; the blocks outside the section are hidden, the caret can't go there, and an edit of
@@ -277,7 +277,7 @@ export function bodyBounds(state: EditorState): { from: number; to: number; empt
 }
 
 /**
- * A click below the text (Bifocal's, Notion's): the caret on a new last line of the page, or of the
+ * A click below the text (as in Notion): the caret on a new last line of the page, or of the
  * shown section, so what's typed stays in it. A last line that's already an empty paragraph is used
  * as it is. A page that can't be changed only takes the caret at its end.
  */

@@ -1,5 +1,5 @@
 /**
- * The writing modes' settings, after Bifocal's: Focus, Hemingway, Paper and Teleprompter. One set
+ * The writing modes' settings: Focus, Hemingway, Paper and Teleprompter. One set
  * for the whole app, remembered in this browser (persisted). WritingSettings shows them as rows;
  * WritingMenu turns the modes on and off; PageShell, PageEditor and Teleprompter read them.
  *
@@ -11,10 +11,10 @@
  *   and indent guides.
  * - `writingModes.focus`: Focus mode is one for the whole window, on or off now (not remembered:
  *   a reload brings the app back as it was).
- * - `writingModes.of(id)` / `.set(id, mode, on)`: Paper and Hemingway are per page, as in Bifocal,
+ * - `writingModes.of(id)` / `.set(id, mode, on)`: Paper and Hemingway are per page,
  *   remembered for each page id. A page never turned either way gets Paper from `paper.newDocs`.
  * - `pageText.text(id)` / `.set(id, { size, font, width })`: Font Size, Font Style and Text Width
- *   per page, as Bifocal keeps them on each document, over `writingSetting.text` (a page never set
+ *   per page, kept for each document, over `writingSetting.text` (a page never set
  *   follows the app's). Kept in this browser; an app can keep them on the page instead with its
  *   own `PageTextStore` (`pageTextValue`, `withPageText` and `pageTextOver` do the work).
  */
@@ -265,7 +265,7 @@ export function pageTextOver(own: PageText | undefined): TextOptions {
 const texts = persisted<Record<string, PageText>>(WRITING_PAGE_TEXT_KEY, {}, { valid: plain, store: 'changes' })
 
 /**
- * Font Size, Font Style and Text Width per page, as Bifocal keeps its size and font on each
+ * Font Size, Font Style and Text Width per page, kept on each
  * document: a page someone set keeps them; one never set (or set back to Default) follows the
  * app's (writingSetting.text, Settings › Writing). This store keeps them in this browser per page
  * id, like Paper and Hemingway; an app that can keep them on the page itself passes its own

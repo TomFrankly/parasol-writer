@@ -272,9 +272,15 @@ export function graphOf(view: ViewConfig, fields: Field[]): { field: Field | nul
  * - `picture`: the picture property (`gallery.cover`) at the row's start, square like an avatar, or
  *   at its end (the default).
  * - `aside`: a property shown at the end of the title line, right-aligned (a date or time, as in Mail).
+ *   `asidePlace: 'above'` puts it on a line of its own above the title, at the start (Evernote's date).
+ * - `titleLines`: 2 lets a title wrap to a second line before it ends in "…" (Wrap titles).
  * - `lines`: how many lines a row takes. 1: the title alone. 2: the properties under it, on one line
  *   cut to fit. 3: then a preview line, `preview`: the page's content (`'content'`) or a text
  *   property, cut to one line (a mail's opening words). Unset: the properties wrap as they need.
+ *   `previewLines` (2 or 3) gives the preview more room, and with it or `titleLines: 2` a row is a
+ *   card of a set height whose lines are shared: the title takes what it wraps to, the properties
+ *   one line when the row has a value among them, and the preview the rest (maybe none). A card has
+ *   no placeholders for empty properties: one would always take the preview's line.
  * - `unread`: a checkbox property that marks a row unread, as Mail and Notion's inbox do: while it's
  *   checked the row's title is bolder and a dot sits at the end of its title. Unset: no mark.
  * - `initials`: the property whose first letter a row with no picture shows in the picture's place
@@ -296,7 +302,10 @@ export function graphOf(view: ViewConfig, fields: Field[]): { field: Field | nul
 export type ListRows = {
 	picture?: 'start' | 'end'
 	aside?: string | null
+	asidePlace?: 'end' | 'above'
+	titleLines?: 1 | 2
 	lines?: 1 | 2 | 3
+	previewLines?: 1 | 2 | 3
 	preview?: string | null
 	unread?: string | null
 	initials?: string | null
@@ -330,7 +339,10 @@ export function listPlaceholder(view: ViewConfig, f: Field): { icon: boolean; te
 export const listRows = (view: ViewConfig) => ({
 	picture: view.list?.picture ?? 'end',
 	aside: view.list?.aside ?? null,
+	asidePlace: view.list?.asidePlace ?? 'end',
+	titleLines: view.list?.titleLines ?? 1,
 	lines: view.list?.lines ?? null,
+	previewLines: view.list?.previewLines ?? 1,
 	preview: view.list?.preview ?? null,
 	unread: view.list?.unread ?? null,
 	initials: view.list?.initials ?? null,
@@ -338,6 +350,15 @@ export const listRows = (view: ViewConfig) => ({
 	...(view.list?.inline ? { inline: true as const } : {}),
 	...(view.list?.check ? { check: view.list.check } : {}),
 })
+/**
+ * A list row is a card (ListRows.previewLines, .titleLines): three lines with a preview, and either
+ * a preview of more than one line or titles that wrap. Its lines are shared, so it shows no
+ * placeholders for empty properties.
+ */
+export const listCard = (view: ViewConfig): boolean => {
+	const r = view.list
+	return r?.lines === 3 && !!r.preview && ((r.previewLines ?? 1) > 1 || r.titleLines === 2)
+}
 /** The properties a list row draws on its own (the title-line one, the preview, the unread mark, the checkbox), so its property line leaves them out. */
 export const listOwnFields = (view: ViewConfig): Set<string> => {
 	const r = view.list

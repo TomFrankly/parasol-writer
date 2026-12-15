@@ -16,9 +16,7 @@
  *   its updates (`n`, `に`, `にh`, `にほ`) are one step with what was typed before it, and a step
  *   that fills up during one closes after it, counting the text it left.
  *
- * Ported from Bifocal (main at 2004c62): `handleTextEditHistory` in src/app.ts (10 characters or
- * sentence ends) and `wrapAtomicCommand` / `wrapAtomicRule` / ATOMIC_EDIT_META in src/editor.ts.
- * Bifocal kept its own snapshot history; here the same rules close prosemirror-history's groups.
+ * These rules close prosemirror-history's groups; there is no separate snapshot history.
  */
 import { closeHistory, isHistoryTransaction } from 'prosemirror-history';
 import { ReplaceStep } from 'prosemirror-transform';

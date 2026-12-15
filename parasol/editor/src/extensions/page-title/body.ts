@@ -5,8 +5,6 @@
  *
  * With a section shown (extensions/section) the title is its heading and "the page" is the
  * section: each of these goes to the section's first line, and into an empty section starts it.
- *
- * From Bifocal (main at 2004c62): src/app.ts (`insertNewBlockAtEditorStart`, `focusEditorFirstLineAtX`).
  */
 import { Selection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';

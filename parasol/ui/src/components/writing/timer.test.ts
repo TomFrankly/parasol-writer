@@ -268,7 +268,7 @@ describe('sounds', () => {
 describe('the session log', () => {
 	const s = (seconds: number, completed: boolean, minutes = 25): TimerSession => ({ startedAt: new Date(T0).toISOString(), endedAt: new Date(T0 + seconds * 1000).toISOString(), minutes, seconds, completed })
 
-	it('writes durations as Bifocal did', () => {
+	it('writes durations as minutes and padded seconds', () => {
 		expect(sessionDuration(725)).toBe('12m 05s')
 		expect(sessionDuration(45)).toBe('45s')
 		expect(sessionDuration(3900)).toBe('1h 05m')

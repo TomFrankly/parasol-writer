@@ -4,8 +4,8 @@
  * a reply, a terminal), use `1)` or the bullets and boxes other apps paste (`• ◦ ▪ ‣ ⁃ ☐ ☑ ✅`),
  * and a pipe table or a `<details>` toggle counts too.
  *
- * `looksLikeMarkdown` (markdown/parse.ts), with table and `<details>` patterns and Bifocal's
- * list markers (flat-list-paste.ts). Anything the document reader's own test takes counts too.
+ * `looksLikeMarkdown` (markdown/parse.ts), with table and `<details>` patterns and list
+ * markers. Anything the document reader's own test takes counts too.
  */
 import { looksLikeMarkdown as readerSaysMarkdown } from '../../markdown/parse';
 

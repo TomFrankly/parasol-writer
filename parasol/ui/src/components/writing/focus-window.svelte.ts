@@ -17,7 +17,7 @@ import type { SidebarMode } from '../../desktop/sidebar'
 import { writingModes, writingSetting } from './setting.svelte'
 
 /**
- * Full screen comes this long after Focus mode starts (Bifocal's 340 ms), once the bar has slid
+ * Full screen comes this long after Focus mode starts (340 ms), once the bar has slid
  * away and the sidebar folded, so the window doesn't jump twice at once. The browser
  * still counts the key or click that turned Focus on as the gesture full screen needs.
  */

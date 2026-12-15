@@ -6,9 +6,9 @@
  * where it can be measured). Backspace at a cell's start and Delete at its end do nothing, so a
  * key held down never pulls the next cell's text in.
  *
- * Up and Down are Bifocal's `createTableVerticalArrowCommand` (src/editor.ts, main at 2004c62:
- * `TableMap.nextCell` along the column, `Selection.near` with bias 1), except that leaving the table at its top or bottom goes on to the block there,
- * instead of stopping, and the column entered from outside is the one under the caret.
+ * Up and Down move along the column (`TableMap.nextCell`, `Selection.near` with bias 1). Leaving
+ * the table at its top or bottom goes on to the block there instead of stopping, and the column
+ * entered from outside is the one under the caret.
  */
 import type { ResolvedPos } from 'prosemirror-model';
 import { Selection, TextSelection, type Command, type EditorState } from 'prosemirror-state';

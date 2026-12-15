@@ -1,8 +1,6 @@
 /**
  * Hemingway mode's state and its event handling: which options are on, the dimmed blocks, and the
  * keys, clicks and deletes it refuses. The scroll that keeps the line in place is anchor.ts.
- *
- * Ported from Bifocal's Hemingway mode (its behaviour, not its code).
  */
 import { type EditorState, Plugin, PluginKey, Selection, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';

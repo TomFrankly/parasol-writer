@@ -1,5 +1,5 @@
 /**
- * The emoji picker on `:`: when it opens (Bifocal's trigger: after a
+ * The emoji picker on `:`: when it opens (after a
  * space or at a line's start, never mid-word), Escape, the pick as one undo step; and the list in a
  * real PageEditor with an app's own search (no network in tests).
  */

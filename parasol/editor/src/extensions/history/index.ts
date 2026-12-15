@@ -4,8 +4,8 @@
  * (the scroll extension's reveal: a jump, the caret 30% in from the edge it came past). Backspace right after an input rule takes the rule back, leaving what was typed (not the divider's: `keepOnBackspace`).
  * (The undo list as data is the page UI's, ui/history.svelte.ts.)
  *
- * Undo without scrolling is prosemirror-history's `undoNoScroll`; steps and scrolling are from
- * Bifocal; Backspace undoing a rule is prosemirror-inputrules' `undoInputRule`.
+ * Undo without scrolling is prosemirror-history's `undoNoScroll`; Backspace undoing a rule is
+ * prosemirror-inputrules' `undoInputRule`.
  */
 import { history as historyPlugin, redoNoScroll, undoNoScroll } from 'prosemirror-history';
 import { undoInputRule } from 'prosemirror-inputrules';

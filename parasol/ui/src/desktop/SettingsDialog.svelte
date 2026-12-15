@@ -119,7 +119,7 @@
 	/** The list's row for a page. */
 	const pageRow = (id: string | undefined) => pageRows().find((r) => r.dataset.settingsPageRow === id)
 	/**
-	 * The list of pages, as in Bifocal: ↑ ↓ Home End move (and, split, show each page as you go),
+	 * The list of pages: ↑ ↓ Home End move (and, split, show each page as you go),
 	 * → or ↵ go into the page's settings, a page's first letter jumps to it.
 	 */
 	async function listKeys(e: KeyboardEvent) {

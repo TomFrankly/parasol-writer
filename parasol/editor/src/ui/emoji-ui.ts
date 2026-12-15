@@ -6,7 +6,7 @@
  * The emoji are the kit's own (@parasolui/ui/icon-value): the app's Emoji source when it set its icon
  * sources, else the IconPicker's default, so the `:` list and the icon picker find the same emoji by
  * the same names. The list loads once per page, when the browser is idle after an editor with the
- * picker opens (Bifocal's preload), or on the first `:` if that comes sooner. An app can hand its
+ * picker opens, or on the first `:` if that comes sooner. An app can hand its
  * own search instead (`emojiSearch`).
  */
 import { emoji as emojiSource, iconSources, type IconSource } from '@parasolui/ui/icon-value'

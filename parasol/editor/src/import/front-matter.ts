@@ -1,6 +1,6 @@
 /**
- * YAML front matter: the `---` block at the top of a Markdown file (Jekyll, Hugo, Obsidian,
- * Bifocal's exports), read into fields. No DOM and no dependency: it loads in Node.
+ * YAML front matter: the `---` block at the top of a Markdown file (Jekyll, Hugo, Obsidian),
+ * read into fields. No DOM and no dependency: it loads in Node.
  *
  * The YAML read is what front matter uses: `key: value` maps nested by indent, `- item` lists
  * (of values or of maps), `[a, b]` and `{ a: 1 }` on one line, "double" and 'single' quoted
@@ -8,8 +8,6 @@
  * them. Dates stay text (`2024-05-01`), as most front matter means them. Anchors, aliases, tags
  * and multi-line flow collections are not read: such a value is kept as its text. It never
  * throws; a line it can't read is skipped. A key named `__proto__` is an ordinary field.
- *
- * After Bifocal's markdown-import.ts `extractFrontmatter`, which read flat keys and lists only.
  */
 export type FrontMatterValue = string | number | boolean | null | FrontMatterValue[] | FrontMatterFields;
 export type FrontMatterFields = { [key: string]: FrontMatterValue };

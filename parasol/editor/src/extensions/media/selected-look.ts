@@ -4,8 +4,7 @@
  * pictures doesn't flash a ring on each, while a picture the caret stops on still shows it is
  * selected (Backspace there removes it).
  *
- * Bifocal's pointer grace (main at 2004c62: `DraggableMediaImageView.selectNode` in src/editor.ts,
- * 400ms), with the settle delay added for the keyboard.
+ * A 400ms grace for the pointer, with the settle delay added for the keyboard.
  */
 
 /** A selection this soon after a press on the picture is the press's. */

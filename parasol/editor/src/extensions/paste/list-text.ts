@@ -4,9 +4,6 @@
  * above it that is indented less, so tabs, two or four spaces, and the three a `1. ` row's
  * children take all read the same, a list indented throughout starts at the top, and depth never
  * jumps more than a level. A line indented under a row, with no marker, carries on its text.
- *
- * From Bifocal's smart list paste (src/features/editor-flat-block/flat-list-paste.ts: the
- * markers, checked boxes, indents).
  */
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { inlineMarkdown } from '../../markdown/parse';

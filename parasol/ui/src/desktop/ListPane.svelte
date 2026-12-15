@@ -20,6 +20,11 @@
   leaves the list (an archive action with the key E, say) the row after it is selected, not the
   first, so the next one is ready.
 
+  `heading` splits the list into sections, as Mail's and Notes' lists do (Pinned, Today, Attachments):
+  give it an item's heading text, and that item is drawn as a heading row, `headingHeight` tall, in
+  place of a row. A heading is not an option: the keys and `autoSelect` skip it, a click does
+  nothing, and each row under it is described by it for a screen reader.
+
   It sets `--parasol-list-edge` and `--parasol-list-edge-end`: the inset from the pane's sides to the rows'
   highlight. ListSearch's wrapper and ListHeader use them too, so the column has one edge (rule 37).
   `--parasol-list-edge-block` (app.css) is the space above the first row and below the last.
@@ -44,7 +49,7 @@
 	import { pointerIntent } from '../pointer-intent'
 	import { searchScrollsToTop } from '../search-scroll'
 	import type { Snippet } from 'svelte'
-	import { pageRows, revealOffset, windowOf } from '../virtual'
+	import { pageRows, revealOffset, revealSpan, windowOf, windowOfTops } from '../virtual'
 
 	let {
 		items,
@@ -64,6 +69,8 @@
 		actions,
 		triage = false,
 		edgeFade = true,
+		heading,
+		headingHeight = '2rem',
 	}: {
 		/** The rows' items, in order. */
 		items: T[]
@@ -103,6 +110,10 @@
 		triage?: boolean
 		/** Fade the list's clipped ends (listFade). On by default, as a narrow list's are. `{ fade, gap }` also sets a gap between the list and its container's top and bottom (listFade). */
 		edgeFade?: EdgeFade
+		/** An item's section heading text: an item it returns text for is drawn as a heading row, not an option. */
+		heading?: (item: T) => string | null | undefined
+		/** A heading row's height, a CSS length (default 2rem). */
+		headingHeight?: string
 	} = $props()
 
 	const mac = $derived(isMacOs(kitHost().os?.()))
@@ -110,6 +121,7 @@
 
 	let scroller = $state<HTMLElement | null>(null)
 	let probe = $state(0)
+	let headProbe = $state(0)
 	let viewport = $state(0)
 	let scrollTop = $state(0)
 	/** The list's padding above the first row and below the last, px (--parasol-list-edge-block). */
@@ -119,13 +131,46 @@
 	})
 
 	const keys = $derived(items.map(key))
-	const index = $derived(selected === null ? -1 : keys.indexOf(selected))
-	const win = $derived(windowOf(scrollTop - edge, viewport, probe, items.length))
+	/** Each item's heading text, or null for a row. */
+	const heads = $derived(heading ? items.map((item) => heading(item) || null) : null)
+	/** The items that are options (rows, not headings), by index in `items`. */
+	const options = $derived(heads ? items.flatMap((_, i) => (heads[i] === null ? [i] : [])) : items.map((_, i) => i))
+	/** An item's place among the options, -1 for a heading. */
+	const place = $derived.by(() => {
+		const at = new Map<number, number>()
+		options.forEach((i, n) => at.set(i, n))
+		return at
+	})
+	/** The heading over each item: its index, or -1 before the first. */
+	const under = $derived.by(() => {
+		let h = -1
+		return heads ? heads.map((t, i) => (t === null ? h : (h = i))) : null
+	})
+	const index = $derived.by(() => {
+		const i = selected === null ? -1 : keys.indexOf(selected)
+		return heads && i >= 0 && heads[i] !== null ? -1 : i
+	})
+	/** Each item's top, with one more entry for the end, when headings make the heights differ. */
+	const tops = $derived.by(() => {
+		if (!heads?.some((h) => h !== null)) return null
+		const t = [0]
+		for (const h of heads) t.push(t[t.length - 1] + (h === null ? probe : headProbe))
+		return t
+	})
+	const win = $derived(tops ? windowOfTops(scrollTop - edge, viewport, tops) : windowOf(scrollTop - edge, viewport, probe, items.length))
 	const shown = $derived(items.slice(win.start, win.end))
 
 	function scrollTo(i: number) {
 		if (!scroller || !probe) return
-		const top = revealOffset(i, { scrollTop: scroller.scrollTop, viewport, rowHeight: probe, count: items.length, edge, fade: listEdge(scroller) })
+		const fade = listEdge(scroller)
+		let top: number | null
+		if (tops) {
+			const max = Math.max(0, tops[items.length] + 2 * edge - viewport)
+			const n = place.get(i) ?? -1
+			if (n === 0) top = scroller.scrollTop === 0 ? null : 0
+			else if (n === options.length - 1) top = scroller.scrollTop >= max ? null : max
+			else top = revealSpan({ top: edge + tops[i], bottom: edge + tops[i + 1], scrollTop: scroller.scrollTop, viewport, fade, max })
+		} else top = revealOffset(i, { scrollTop: scroller.scrollTop, viewport, rowHeight: probe, count: items.length, edge, fade })
 		if (top !== null) scroller.scrollTop = scrollTop = top
 	}
 
@@ -142,7 +187,7 @@
 	 * stay the field's (they move the caret) unless `homeEnd`.
 	 */
 	export function keydown(event: KeyboardEvent, { homeEnd = false }: { homeEnd?: boolean } = {}): boolean {
-		if (loading || !items.length) return false
+		if (loading || !options.length) return false
 		const action = actions && index >= 0 ? rowActionForKey(actions(items[index]), event) : undefined
 		if (action) {
 			event.preventDefault()
@@ -157,7 +202,7 @@
 		const move = listKeyMove(event, { homeEnd }) ?? (triage ? triageMove(event) : null)
 		if (move === null) return false
 		event.preventDefault()
-		pick(moveIndex(index, move, items.length, { loop: false, pageSize: pageRows(viewport, probe) }))
+		pick(options[moveIndex(place.get(index) ?? -1, move, options.length, { loop: false, pageSize: pageRows(viewport, probe) })])
 		return true
 	}
 
@@ -184,9 +229,12 @@
 		if (index >= 0) lastIndex = index
 	})
 	$effect(() => {
-		if (loading || !items.length) return
-		if (triage && selected !== null && index < 0 && lastIndex >= 0) selected = keys[Math.min(lastIndex, keys.length - 1)]
-		else if (autoSelect && (selected === null || index < 0)) selected = keys[0]
+		if (loading || !options.length) return
+		if (triage && selected !== null && index < 0 && lastIndex >= 0) {
+			// The row now in its place, or the last one when it was last (a heading is passed over).
+			const at = Math.min(lastIndex, keys.length - 1)
+			selected = keys[options.find((i) => i >= at) ?? options[options.length - 1]]
+		} else if (autoSelect && (selected === null || index < 0)) selected = keys[options[0]]
 	})
 
 	// A selection made elsewhere (‹ › in the detail pane, a link) scrolls into view. A click doesn't:
@@ -218,6 +266,7 @@
 </script>
 
 <div class="parasol-list-probe" aria-hidden="true" style:height={rowHeight} bind:clientHeight={probe}></div>
+{#if heading}<div class="parasol-list-probe" aria-hidden="true" style:height={headingHeight} bind:clientHeight={headProbe}></div>{/if}
 
 {#if loading}
 	<div class="parasol-list parasol-scroll-inset" aria-busy="true" aria-label={label} role="listbox" tabindex="-1">
@@ -254,11 +303,19 @@
 		{@attach searchScrollsToTop(query)}
 		{@attach listFade(edgeFadeOptions(edgeFade))}
 	>
-		<div class="parasol-list-track" style:height="{items.length * probe}px">
-			<div class="parasol-list-window" style:transform="translateY({win.start * probe}px)">
+		{#if heads}
+			<!-- Every heading's text, always in the DOM (a windowed heading may not be), for the rows it describes. -->
+			{#each heads as h, i (i)}{#if h !== null}<span id="{listId}-heading-{i}" hidden>{h}</span>{/if}{/each}
+		{/if}
+		<div class="parasol-list-track" style:height="{tops ? tops[items.length] : items.length * probe}px">
+			<div class="parasol-list-window" style:transform="translateY({tops ? tops[win.start] : win.start * probe}px)">
 				{#each shown as item, j (keys[win.start + j])}
 					{@const i = win.start + j}
 					{@const k = keys[i]}
+					{#if heads && heads[i] !== null}
+						<!-- A section's heading: not an option, so the keys pass it; the rows under it name it (aria-describedby). -->
+						<div class="parasol-list-heading" style:height="{headProbe}px" aria-hidden="true" data-testid="list-heading"><span class="parasol-list-heading-text">{heads[i]}</span></div>
+					{:else}
 					{@const rowActions = actions?.(item) ?? []}
 					{@const keyed = rowActions.filter((a) => a.keys)}
 					<!-- The listbox takes the keys (keydown above); a click picks and opens the row. -->
@@ -266,11 +323,11 @@
 					<div
 						class="parasol-list-row"
 						style:height="{probe}px"
-						{...optionProps(listId, i, { selected: k === selected, setsize: items.length })}
+						{...optionProps(listId, i, { selected: k === selected, setsize: options.length, posinset: (place.get(i) ?? 0) + 1 })}
 						data-highlight={undefined}
 						data-selected={k === selected || undefined}
 						aria-keyshortcuts={keyed.length ? keyed.map((a) => a.keys).join(' ') : undefined}
-						aria-describedby={keyed.length ? `${listId}-actions-${i}` : undefined}
+						aria-describedby={[under && under[i] >= 0 ? `${listId}-heading-${under[i]}` : '', keyed.length ? `${listId}-actions-${i}` : ''].filter(Boolean).join(' ') || undefined}
 						onclick={(e) => press(e, k, item, rowActions)}
 					>
 						{@render row(item, { selected: k === selected, index: i })}
@@ -291,6 +348,7 @@
 							</span>
 						{/if}
 					</div>
+					{/if}
 				{/each}
 			</div>
 		</div>
@@ -351,6 +409,23 @@
 			background: var(--parasol-tint-active);
 			color: var(--foreground-strong);
 		}
+	}
+	/* A section's heading: the sidebar label's look, its text on the rows' inset, sitting on the rows below it. */
+	.parasol-list-heading {
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		padding: 0 0.5rem var(--parasol-space-1);
+		font-size: var(--parasol-type-caption);
+		line-height: var(--parasol-leading-caption);
+		font-weight: 500;
+		color: var(--muted-foreground);
+	}
+	.parasol-list-heading-text {
+		min-width: 0;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.parasol-list-row-actions {
 		display: flex;

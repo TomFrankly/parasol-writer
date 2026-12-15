@@ -1,7 +1,6 @@
 /**
  * A Word document (.docx) as the editor's document: mammoth turns it into HTML, the HTML is cleaned
- * (html-import.ts: imported HTML is never trusted) and the schema reads it (after Bifocal's
- * docx-import.ts).
+ * (html-import.ts: imported HTML is never trusted) and the schema reads it.
  *
  * Parasol UI doesn't carry mammoth (it's large, and only an app that imports Word files needs it): the
  * app installs it and hands over its `convertToHtml`, loaded when a file is picked so it stays out
@@ -55,8 +54,8 @@ export async function importDocx(data: ArrayBuffer, options: DocxImportOptions):
 }
 
 /**
- * A document split at its top-level headings of `level` and above, as Bifocal splits an import into
- * rows: `{ title, doc }` for each, the heading taken out as the title; blocks before the first
+ * A document split at its top-level headings of `level` and above, to import one document as
+ * several rows: `{ title, doc }` for each, the heading taken out as the title; blocks before the first
  * heading are a part with a null title, left out when there are none.
  */
 export function splitDoc(doc: Node, level: number): { title: string | null; doc: Node }[] {

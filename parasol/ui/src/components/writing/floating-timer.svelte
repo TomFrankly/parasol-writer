@@ -1,6 +1,6 @@
 <!--
   The writing timer floating in the window's bottom-right corner while Focus mode hides the status
-  line (Bifocal's): the countdown with Pause (Resume) and Stop, only while a session is running or
+  line: the countdown with Pause (Resume) and Stop, only while a session is running or
   paused. In Paper mode it is frosted (40% of the page colour, blurred) so it reads over the desk.
 
     <FloatingTimer {timer} paper={pageIsPaper} offset={detailsOpen ? detailsWidth : 0} hidden={statusBarShown} />

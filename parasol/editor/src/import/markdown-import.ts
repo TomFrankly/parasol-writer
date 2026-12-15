@@ -1,6 +1,6 @@
 /**
  * Importing a Markdown file: its front matter as fields, its text as the body, and, if asked, one
- * file split into several documents at its headings (Bifocal's Markdown import).
+ * file split into several documents at its headings.
  * Plain text in, plain data out: no DOM, no schema. The app turns each body into its editor's
  * document (`fromMarkdown(body, schema)`, or keeps it as Markdown) and each field into its own.
  *

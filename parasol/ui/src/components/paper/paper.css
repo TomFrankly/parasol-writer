@@ -24,7 +24,7 @@
  *                             so it reads as the same paper in every theme.
  *
  * The desk ([data-parasol-paper-desk], PaperDesk) changes colour with a short fade. In the Hacker theme
- * it turns green, so the sheet sits in a green terminal room (Bifocal's filter); the sheet keeps
+ * it turns green, so the sheet sits in a green terminal room; the sheet keeps
  * its own ink: no glow or phosphor bleed on its text, and the phosphor glass doesn't soften the
  * window while a sheet is open. The CRT lines still cover the desk.
  */
@@ -134,7 +134,7 @@
 		0 1px 2px rgb(0 0 0 / 0.24);
 }
 
-/* Paper menus: the menu tokens too, as Bifocal's paper toolbar and / menu (the paper for the
+/* Paper menus: the menu tokens too, for the paper toolbar and / menu (the paper for the
    surface, its edge for the border, its wash for the highlight). On the sheet as well, for a menu
    drawn inside it. The popover ring and the glass panels are set again because the theme resolves
    them on the root, with its own edge colour. */

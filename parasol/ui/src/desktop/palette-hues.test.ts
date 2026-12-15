@@ -1,4 +1,4 @@
-// The command palette's category colours (Bifocal's command bar): an icon on a tile of its hue.
+// The command palette's category colours: an icon on a tile of its hue.
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte'
 import { tick } from 'svelte'

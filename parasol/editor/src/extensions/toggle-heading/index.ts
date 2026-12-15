@@ -13,8 +13,6 @@
  * draws a heading that folds. Every editor reads and writes the level, with this extension or
  * without, so no page loses one; this only adds the ways to make one. Off by default (PageEditor's
  * `toggleHeadings`).
- *
- * From Bifocal (src/features/block-menu/block-menu-model.ts, the accordion title's levels).
  */
 import { InputRule } from 'prosemirror-inputrules';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';

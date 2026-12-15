@@ -1,5 +1,5 @@
 /**
- * When a tooltip may show, for every tooltip in the app (after Bifocal's viewport-tooltips):
+ * When a tooltip may show, for every tooltip in the app:
  *
  * - **Show tooltips** is the app's switch (`tooltips.enabled`, for a Settings row): off, none shows.
  * - Not while its trigger's own menu or popover is open (`aria-expanded="true"`): the menu is

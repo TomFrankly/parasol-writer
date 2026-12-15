@@ -4,8 +4,8 @@
  * fire in code, inline or block. Each is an input rule, so Backspace right after one gives back
  * what was typed, and each is its own undo step.
  *
- * The arrows are from Bifocal (`replaceArrowShortcutOnTextInput` in src/editor.ts), the quotes,
- * dashes and ellipsis from prosemirror-inputrules. Its list starts (`+ `, `1) `, `[x] `) belong to the list
+ * The quotes, dashes and ellipsis are from prosemirror-inputrules; the arrows are the kit's own.
+ * prosemirror-inputrules' list starts (`+ `, `1) `, `[x] `) belong to the list
  * extension.
  */
 import { InputRule } from 'prosemirror-inputrules';

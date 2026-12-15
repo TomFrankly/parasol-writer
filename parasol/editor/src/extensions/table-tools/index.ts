@@ -1,12 +1,12 @@
 /**
- * Table tools, from Bifocal's tables: drag a row or column by its grip
+ * Table tools: drag a row or column by its grip
  * to move it (drag.ts), the + strips on a table's right and bottom edges to add a column or a row
  * (edges.ts), and in the row and column menus Move up / Move down, Move left / Move right and
  * Sort A → Z / Sort Z → A, a one-time sort of the rows by that column (commands.ts). Each change is
  * one undo step and keeps the header row first. Off by default (PageEditor's `tableTools`); it
  * changes the document only as editing does, so Markdown is the table's as ever (a GFM pipe table).
  *
- * Left out: Bifocal's cell-range copy as its own table, and moving or sorting a table with merged
+ * Left out: copying a cell range as its own table, and moving or sorting a table with merged
  * cells (those commands do nothing there).
  */
 import type { Extension } from '../../core/extension';

@@ -4,8 +4,6 @@
  * blocks, or the selection's blocks cut to it) by the first route that works (write.ts). Paste
  * reads the system clipboard and hands it to the editor as a paste event, so it goes through every
  * paste handler in order, as ⌘V does; where reading is refused it says so through `onerror`.
- *
- * Bifocal's right-click Cut/Copy/Paste with fallbacks (src/features/clipboard).
  */
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';

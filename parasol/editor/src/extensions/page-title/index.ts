@@ -4,9 +4,6 @@
  * first paragraph goes to the title's end (taking the paragraph away when more blocks follow). The
  * title is the host's, not part of the document (PageShell's field, ui/title-flow.ts); it comes in
  * as the `title` option, and without one these keys do nothing.
- *
- * From Bifocal (main at 2004c62): src/editor.ts, the boundary keymap's ArrowUp and Backspace
- * (`onBoundaryUp`, `onBackspaceInEmptyFirstBlock`).
  */
 import type { Extension } from '../../core/extension';
 import { backspaceToTitle, upToTitle, type PageTitle } from './commands';

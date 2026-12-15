@@ -1,6 +1,6 @@
 /**
- * Footnote numbers: a footnote's number is where its first reference comes in the page (Bifocal's
- * `syncFootnoteOrdinals`), so moving, adding or deleting a reference renumbers every one after it.
+ * Footnote numbers: a footnote's number is where its first reference comes in the page, so
+ * moving, adding or deleting a reference renumbers every one after it.
  *
  *  - Drawn: each reference shows its number (a node decoration the reference's view reads), each
  *    note its number as a button back to the reference, and a note nothing refers to is marked

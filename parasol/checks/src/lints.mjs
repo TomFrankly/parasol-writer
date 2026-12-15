@@ -22,6 +22,8 @@
  *   field-ok:      field-height (on the line or the selector's, or the three lines above)
  *   edge-ok:       sidebar-icon-column (in the rule, or the three lines above it)
  *   width-ok:      menu-width (in the tag, or the three lines above it)
+ *   layout-ok:     layout-transition (on the line, or the three lines above): a window column
+ *                  whose contents keep their final size (rule 12's one exception)
  *   palette-data:  color-literal (in a file's first five lines: the whole file is data colours)
  */
 
@@ -53,7 +55,7 @@ export const LINTS = [
 	{ id: 'hardcoded-text-color', rule: 2, level: 'error', kit: true, title: 'No hard-coded text colors', fix: 'Use a text role (docs/design-tokens.md).' },
 	{ id: 'hover-text-edge', rule: 6, level: 'error', title: 'Hover never draws an edge in the text color', fix: 'Show hover with a fill (--parasol-tint-hover, or a mix of the text color into the background) and keep the resting edge; a field\'s hover edge is --input-hover.' },
 	{ id: 'hover-over-selected', rule: 6, level: 'error', title: 'Hover never repaints a selected row', fix: 'Write :hover:not([data-selected]) (or your selected state) so the selected fill stays under the pointer.' },
-	{ id: 'layout-transition', rule: 12, level: 'error', title: 'No transitions on layout', fix: 'Animate transform, opacity or clip-path, and name the properties (no `transition: all`, no svelte `slide`).', kitFix: 'Use reveal / disclose / slidePill from @parasolui/ui/motion, and name the properties you transition.' },
+	{ id: 'layout-transition', rule: 12, level: 'error', title: 'No transitions on layout', fix: 'Animate transform, opacity or clip-path, and name the properties (no `transition: all`, no svelte `slide`). A window column whose contents keep their final size (a sidebar, a docked pane) may ease the room it takes, with a `layout-ok: <reason>` comment.', kitFix: 'Use reveal / disclose / slidePill from @parasolui/ui/motion, and name the properties you transition.' },
 	{ id: 'no-scrollbar-track', rule: 13, level: 'error', title: 'Scrollbars have no track', fix: 'Drop scrollbar-width: thin and scrollbar-color (they make Chrome draw its classic scrollbar); style ::-webkit-scrollbar instead.', kitFix: 'Drop scrollbar-width / scrollbar-color; the kit styles scrollbars.' },
 	{ id: 'unstyled-scrollbar', rule: 13, level: 'error', title: 'Scrollers get the styled scrollbar', fix: "Nothing styles ::-webkit-scrollbar, so the browser draws its classic scrollbar, track and all. Style it once for the whole app: copy @parasolui/ui/styles/scrollbars.css (a thin thumb on a transparent track), or link it.", kitFix: "Import @parasolui/ui/styles/parasol.css or parasol-one-theme.css (or scrollbars.css after kit.css); it styles every scroller." },
 	{ id: 'shortcut-keys', rule: 16, level: 'error', kit: true, title: 'Shortcuts are one chip per key', fix: 'Render ShortcutKeys (@parasolui/ui), not a hand-made <kbd>.' },
@@ -313,10 +315,18 @@ const SVELTE_SLIDE = /\bimport\s*\{[^}]*\bslide\b[^}]*\}\s*from\s*['"]svelte\/tr
 // Tailwind's `transition-all`. A mention in backticks (a comment quoting it) doesn't count.
 const TRANSITION_ALL = /(?<!`)\btransition(?:-property)?\s*:\s*(?:all\b|(?:[\d.]+m?s|var\(--[\w-]+\))(?=[\s;,'"`]))|(?<![-\w])transition-all(?![-\w])/g
 /** Rule 12: each place a layout property (or all) is transitioned, or svelte's `slide` is used. */
+const LAYOUT_OK = /(?:\/\*|<!--|\/\/)\s*layout-ok:\s*\S/
+
 function layoutTransitions(rel, text) {
 	if (!/\.(svelte|css|scss|ts)$/.test(rel)) return []
+	const lines = text.split('\n')
+	const ok = (line) => [0, 1, 2, 3].some((back) => LAYOUT_OK.test(lines[line - 1 - back] ?? ''))
 	const found = []
-	for (const re of [LAYOUT_TRANSITION, SVELTE_SLIDE, TRANSITION_ALL]) for (const m of text.matchAll(re)) found.push({ line: lineAt(text, m.index), what: brief(m[0]) })
+	for (const re of [LAYOUT_TRANSITION, SVELTE_SLIDE, TRANSITION_ALL]) for (const m of text.matchAll(re)) {
+		const line = lineAt(text, m.index)
+		if (re !== SVELTE_SLIDE && ok(line)) continue
+		found.push({ line, what: brief(m[0]) })
+	}
 	return found.sort((a, b) => a.line - b.line)
 }
 
@@ -707,11 +717,12 @@ function appTokens(rel, text) {
 	const out = { raw: [], outline: [], buttonHover: [] }
 	const blocks = styleBlocksAt(rel, text)
 	for (const { css, at } of blocks) {
-		// An @font-face's descriptors name the font file's own weight and style, where var() can't go:
-		// not a value the tokens could give. (Patched in Parasol Writer's copy; see docs/build-log.md.)
-		const body = css.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/@font-face\s*\{[^{}]*\}/g, blank)
+		const body = css.replace(/\/\*[\s\S]*?\*\//g, blank)
+		// An @font-face's weight says which weight the file is, not how text is set: not a raw value.
+		const faces = [...body.matchAll(/@font-face\s*\{[^}]*\}/g)].map((f) => [f.index, f.index + f[0].length])
 		for (const m of body.matchAll(/(?:^|[;{}\s])([a-z][a-z-]*)\s*:\s*([^;{}]+)/g)) {
 			const prop = m[1]
+			if (prop === 'font-weight' && faces.some(([a, b]) => m.index > a && m.index < b)) continue
 			const value = m[2].replace(/var\([^)]*\)/g, '')
 			const place = { line: lineAt(text, at + m.index + m[0].indexOf(prop)), what: brief(`${prop}: ${m[2]}`, 70) }
 			if (prop === 'outline' || prop === 'outline-offset') out.outline.push(place)

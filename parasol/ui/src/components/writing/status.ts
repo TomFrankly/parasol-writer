@@ -1,10 +1,9 @@
 // What WritingStatus shows, as plain functions: the reading time at a speed, a duration as m:ss,
-// and how far the page is from its length target (after Bifocal's status bar, src/app.ts
-// `updateWordCount`, `updateTargetComparison`, `formatDuration`).
+// and how far the page is from its length target.
 
-/** Reading speeds the menu offers, in words a minute: 80 to 400 in steps of 20 (Bifocal's). */
+/** Reading speeds the menu offers, in words a minute: 80 to 400 in steps of 20. */
 export const READING_SPEEDS: readonly number[] = Array.from({ length: 17 }, (_, i) => 80 + i * 20)
-/** The reading speed when none is set (Bifocal's; between the menu's steps, as Bifocal's is). */
+/** The reading speed when none is set (between the menu's steps, on purpose). */
 export const READING_SPEED = 150
 
 /** A speed kept within 80 to 400 wpm (whole words a minute); the default for anything else. */

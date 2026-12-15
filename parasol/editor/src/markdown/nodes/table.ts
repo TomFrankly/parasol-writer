@@ -14,8 +14,6 @@
  * center, right or null). A cell holds paragraphs (extensions/table) or, in a schema whose
  * cells hold inline text, the text itself; a cell's paragraphs are
  * written as lines joined by `<br>`, and read back as one paragraph with line breaks.
- *
- * The writer is ported from Bifocal's `table-markdown-serialization.ts`.
  */
 import type { Node, NodeType, Schema } from 'prosemirror-model';
 import type { MarkdownRules } from '../../core/markdown';

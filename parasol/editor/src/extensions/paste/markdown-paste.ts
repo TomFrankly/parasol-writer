@@ -114,7 +114,7 @@ export function handleMarkdownPaste(view: EditorView, event: ClipboardEvent): bo
 	return pasteLinesIntoRow(view, event, plain)
 }
 
-/** Plain lines pasted into a list row become rows of its kind, at depths relative to it (Bifocal's). */
+/** Plain lines pasted into a list row become rows of its kind, at depths relative to it. */
 function pasteLinesIntoRow(view: EditorView, event: ClipboardEvent, plain: string): boolean {
 	const row = view.state.selection.$from.parent
 	const lines = plain.replace(/\r\n?/g, '\n').split('\n')

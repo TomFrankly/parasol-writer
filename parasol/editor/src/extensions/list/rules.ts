@@ -1,9 +1,7 @@
 /**
  * List shortcuts as you type: `- `, `* `, `+ ` → bullet; `1. `, `1) ` → numbered; `[] `, `[ ] ` →
  * to-do; `[x] ` → checked to-do. They fire in the document and in a quote; on a row they change its
- * kind and keep its depth, and a nested paragraph or heading becomes a row at its depth. `1 ` without a dot stays text, as in Notion (Bifocal takes it).
- *
- * `+ `, `1) `, `[x] ` and quotes are from Bifocal (src/features/editor-input-rules).
+ * kind and keep its depth, and a nested paragraph or heading becomes a row at its depth. `1 ` without a dot stays text, as in Notion.
  */
 import { InputRule } from 'prosemirror-inputrules';
 import { TextSelection, type EditorState, type Transaction } from 'prosemirror-state';

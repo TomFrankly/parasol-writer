@@ -6,7 +6,7 @@
  * What it fixes:
  *  - depth: a block that nests (list rows, and every block with the nest extension) is at
  *    most one deeper than the block above it (a block that can't nest is depth 0), and at depth 0
- *    first in its container (Bifocal's normalizeFlatBlockDepths); a depth that isn't a whole
+ *    first in its container; a depth that isn't a whole
  *    number ≥ 0 is read as one, and a list row's unknown kind as a bullet;
  *  - empty containers (a quote with nothing in it) are removed;
  *  - a node is unwrapped (replaced by the blocks it holds) when its spec says so: inside a node of
@@ -19,8 +19,7 @@
  *  - the document is never empty: it gets one empty paragraph.
  * Nested `ul`/`ol`/`li` JSON is flattened to rows before the document is built (migrate.ts).
  *
- * Ported from Bifocal (main at 2004c62): src/core/editor/flat-block-model.ts
- * (normalizeFlatBlockDepths). Pure: ProseMirror only.
+ * Pure: ProseMirror only.
  */
 import { Fragment, type Node } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';

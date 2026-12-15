@@ -6,8 +6,6 @@
  * The extension is inert until `setHemingway(view, options)` turns it on; options change and it
  * turns off (null) at runtime, without remaking the editor. plugin.ts has the state and the
  * events, anchor.ts the scrolling; the styles are editor-doc.css's Hemingway block.
- *
- * Ported from Bifocal's Hemingway mode (its behaviour, not its code).
  */
 import type { Extension } from '../../core/extension';
 import { hemingwayPlugin } from './plugin';

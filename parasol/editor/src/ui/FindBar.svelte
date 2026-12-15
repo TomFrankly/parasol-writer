@@ -12,8 +12,7 @@
   page.
 
   The bar itself is the kit's (@parasolui/ui/find-bar, shared with apps that find in their own lists);
-  this places it and drives it from the find extension. Ported from Bifocal's SearchBar
-  (src/search.ts).
+  this places it and drives it from the find extension.
 -->
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte'

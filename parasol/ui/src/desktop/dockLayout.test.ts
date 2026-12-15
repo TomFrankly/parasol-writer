@@ -11,7 +11,7 @@ describe('layoutDocks', () => {
 		expect(l[2].width).toBe(340)
 	})
 	it('the pane opened last keeps its width; the other gives way down to its minimum', () => {
-		// Bifocal: a 720px navigator, then the right pane opened, in a 1280px window keeping 360.
+		// A 720px navigator, then the right pane opened, in a 1280px window keeping 360.
 		const l = widths(1280, [dock(1, { want: 720 }), dock(2, { want: 340, min: 260, stamp: 5 })])
 		expect(l[2]).toEqual({ width: 340, floating: false, fits: true })
 		expect(l[1].width).toBe(1280 - 360 - 340)

@@ -59,7 +59,7 @@ describe('the nodes', () => {
 });
 
 describe('inserting', () => {
-	it('⌘⇧8 (Bifocal’s) puts a reference after the caret and the caret in its new note', () => {
+	it('⌘⇧8 puts a reference after the caret and the caret in its new note', () => {
 		const v = editorOn('Pika|chu.');
 		press(v, 'Mod-Shift-8');
 		expect(md(v)).toBe('Pika[^1]chu.\n\n[^1]:');
@@ -161,7 +161,7 @@ describe('numbers', () => {
 	});
 });
 
-describe('keys (Bifocal’s)', () => {
+describe('keys', () => {
 	it('⌘⇧8 and ⌘⌥8 run Footnote first, and ⌘⌥F is left to the app (its Full Screen)', () => {
 		const opts = { placeholder: '', onchange: () => {}, onmenus: () => {}, onslashkey: () => false, onerror: () => {} };
 		const { ctx } = buildEditor(extensions, opts);
@@ -185,7 +185,7 @@ describe('jumping', () => {
 		expect($from.parentOffset).toBe($from.parent.content.size);
 	});
 
-	it('⌘⌥8 (Bifocal’s) goes from a note back to its reference, and from there to the note again', () => {
+	it('⌘⌥8 goes from a note back to its reference, and from there to the note again', () => {
 		const v = editorOn('Text[^1].\n\n[^1]: The no|te.');
 		press(v, 'Mod-Alt-8');
 		expect(v.state.selection).toBeInstanceOf(NodeSelection);

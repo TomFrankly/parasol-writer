@@ -2,8 +2,6 @@
  * Copy and cut of whole blocks: nested lists as HTML for other apps, Markdown (or bare text) as
  * the text, the editor's own type for a lossless paste back, pictures as pictures; and Cut, Copy
  * and Paste as commands for menus. Pasting is the paste extension's.
- *
- * Own type, pictures, write fallbacks and commands from Bifocal.
  */
 import type { Extension } from '../../core/extension';
 import { buildClipboardPlugin } from './clipboard';

@@ -13,11 +13,11 @@ const FIELDS: Field[] = [
 
 describe('listRows', () => {
 	it('keeps today’s list when nothing is set: picture at the end, fields wrap', () => {
-		expect(listRows(makeView(FIELDS, { kind: 'list' }))).toEqual({ picture: 'end', aside: null, lines: null, preview: null, unread: null, initials: null })
+		expect(listRows(makeView(FIELDS, { kind: 'list' }))).toEqual({ picture: 'end', aside: null, asidePlace: 'end', titleLines: 1, lines: null, previewLines: 1, preview: null, unread: null, initials: null })
 	})
 	it('reads the options the view sets', () => {
 		const view = makeView(FIELDS, { kind: 'list', list: { picture: 'start', aside: 'when', lines: 3, preview: 'body', unread: 'unread', initials: 'from' } })
-		expect(listRows(view)).toEqual({ picture: 'start', aside: 'when', lines: 3, preview: 'body', unread: 'unread', initials: 'from' })
+		expect(listRows(view)).toEqual({ picture: 'start', aside: 'when', asidePlace: 'end', titleLines: 1, lines: 3, previewLines: 1, preview: 'body', unread: 'unread', initials: 'from' })
 	})
 })
 

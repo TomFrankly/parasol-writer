@@ -13,8 +13,6 @@
   clipboard with fallbacks); Paste as plain text is the paste extension's, as ⌘⇧V.
   A right-click with Shift or Option/Alt held gets the browser's own menu instead, with its
   spelling suggestions (context-target.ts `wantsNativeMenu`).
-
-  After Bifocal's right-click Cut, Copy, Paste (src/features/clipboard).
 -->
 <script lang="ts">
 	import type { EditorView } from 'prosemirror-view'

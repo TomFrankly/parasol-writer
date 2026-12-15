@@ -7,7 +7,7 @@
  * click or change closes it and keeps the paste as it is. Picking is an undo step of its own.
  *
  * Notion's Mention and Bookmark aren't offered: the editor has no web-page mention or bookmark
- * block yet. Bifocal's paste-link-intent.ts (Paste URL / Link preview / Embed).
+ * block yet.
  * The menus extension reports the state (`MenuState.url`) and ui/UrlPasteMenu.svelte draws it.
  */
 import { closeHistory } from 'prosemirror-history';

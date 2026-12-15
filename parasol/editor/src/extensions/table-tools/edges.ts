@@ -1,5 +1,5 @@
 /**
- * The + buttons on a table's edges (Bifocal's): over a table, a strip down its right edge adds a
+ * The + buttons on a table's edges: over a table, a strip down its right edge adds a
  * column and one along its bottom adds a row, each a target wider than its icon, the caret going
  * into the new cells. They're out of the tab order (the keyboard's way is Tab in the last cell, and
  * the row and column menus); their tooltips come from the table menu (`dress`), as the grips' do.

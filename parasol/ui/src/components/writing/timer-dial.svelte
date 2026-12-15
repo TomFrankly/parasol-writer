@@ -1,5 +1,5 @@
 <!--
-  The timer's dial, after Bifocal's kitchen timer: drag the hand round to set 1 to 180 minutes
+  The timer's dial, a kitchen timer: drag the hand round to set 1 to 180 minutes
   (whole minutes, while the hand moves smoothly); three rings fill for the first, second and third
   hour; 60 ticks, longer every 5. Minute and second fields under it select on focus and pad on
   blur. Start and Cancel under them, and Play sounds when the app has sounds.
@@ -9,7 +9,7 @@
   Keys: the dial is a slider (arrows ±1 minute, Page Up/Down ±5, Home 1, End 180). Between the
   fields and buttons the arrow keys move as they're laid out; Enter starts (not on Cancel or the
   switch). `readonly` shows a time without letting it change (the resume prompt). The ring
-  colours are --parasol-timer-ring-1…3, the theme's green at Bifocal's strengths, stronger in dark
+  colours are --parasol-timer-ring-1…3, the theme's green at three strengths, stronger in dark
   themes; an app can set its own.
 -->
 <script lang="ts">
@@ -110,7 +110,7 @@
 		seconds = timerSeconds(next)
 	}
 
-	// Dragging round the dial (Bifocal's: the change in angle, so it winds past 60 minutes).
+	// Dragging round the dial (the change in angle, so it winds past 60 minutes).
 	let svg = $state<SVGSVGElement | null>(null)
 	let lastAngle: number | null = null
 	const angleOf = (e: PointerEvent) => {
@@ -152,7 +152,7 @@
 		set(next[e.key] * 60)
 	}
 
-	// The focus grid (Bifocal's): minutes, seconds / Start, Cancel / Play sounds.
+	// The focus grid: minutes, seconds / Start, Cancel / Play sounds.
 	let minEl = $state<HTMLInputElement | null>(null)
 	let secEl = $state<HTMLInputElement | null>(null)
 	let startEl = $state<HTMLButtonElement | null>(null)
@@ -281,7 +281,7 @@
 
 <style>
 	.parasol-timer-dial {
-		/* Bifocal's ring fills: the theme's green, 28/40/50% in a light theme, 36/52/62% in a dark one
+		/* The ring fills: the theme's green, 28/40/50% in a light theme, 36/52/62% in a dark one
 		   (the hue tint mix is 14% light and 22% dark). */
 		--parasol-timer-ring-1: color-mix(in srgb, var(--parasol-hue-green) calc(var(--parasol-hue-tint-mix, 14%) + 14%), transparent);
 		--parasol-timer-ring-2: color-mix(in srgb, var(--parasol-hue-green) calc(var(--parasol-hue-tint-mix, 14%) * 1.5 + 19%), transparent);

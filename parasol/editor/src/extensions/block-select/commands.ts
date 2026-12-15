@@ -4,9 +4,6 @@
  * ⌘A selects every block, ⌘D duplicates (the copies stay selected), Tab and Shift+Tab move the
  * selected list rows a level (all or none), and ⌘⌥0–8 turn the selected blocks into another kind
  * (they stay selected).
- *
- * From Bifocal (src/app.ts: block selection keys, `duplicateSelectedBlocks`,
- * `indentOutdentSelectedBlocks`).
  */
 import { AllSelection, Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 import { blockRange, blockSet, blockStarts, containerAt, posOf } from '../../model/blocks';

@@ -17,7 +17,15 @@
 	import { dirLabel } from './rule-words'
 	import PanelFootActions from './PanelFootActions.svelte'
 
-	let { vm, views }: { vm: ViewModel; views?: SavedViews } = $props()
+	let {
+		vm,
+		views,
+	}: {
+		/** The view model whose sorts the panel edits. Its view must be `$state` for changes to show. */
+		vm: ViewModel
+		/** The saved views, so the footer can copy another view's sorts into this one. Leave it out to hide that. */
+		views?: SavedViews
+	} = $props()
 
 	const sortable = $derived(vm.source.fields.filter((f) => vm.canSortBy(f)))
 	const unused = $derived(sortable.filter((f) => !vm.view.sorts.some((s) => s.field === f.id)))

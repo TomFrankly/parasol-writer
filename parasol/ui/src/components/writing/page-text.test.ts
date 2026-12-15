@@ -1,4 +1,4 @@
-// A page's own font size, font and width (Bifocal's per-document Font Size and Font Style) over the app's Writing defaults.
+// A page's own font size, font and width (per-document Font Size and Font Style) over the app's Writing defaults.
 import { afterEach, describe, expect, it } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import { pageText, pageTextOver, pageTextValue, withPageText, writingModes, writingSetting, WRITING_PAGE_TEXT_KEY, type PageText, type PageTextStore } from './setting.svelte'
@@ -14,7 +14,7 @@ afterEach(() => {
 })
 
 describe('pageText', () => {
-	it('offers Bifocal’s three font sizes', () => {
+	it('offers three font sizes', () => {
 		expect(FONT_SIZES.map((s) => [s.value, s.label])).toEqual([
 			[14, 'Small'],
 			[16, 'Medium'],

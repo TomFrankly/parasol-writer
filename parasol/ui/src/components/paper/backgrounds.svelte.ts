@@ -20,6 +20,24 @@ export type PaperBackground = {
 	height?: number
 }
 
+/** Keeps an uploaded picture (the app stores it, e.g. in IndexedDB, and adds it as a background). */
+export type PaperUploader = (file: File) => Promise<PaperBackground | null>
+let uploader = $state<PaperUploader | null>(null)
+
+/**
+ * Lets the Paper Background pickers take uploads: the app keeps the file and returns the
+ * background it added (addPaperBackgrounds), and the pick uses its id. Without one, an upload
+ * is a blob URL, gone after a reload.
+ */
+export function setPaperUploader(fn: PaperUploader | null): void {
+	uploader = fn
+}
+
+/** The app's uploader, or null. */
+export function paperUploader(): PaperUploader | null {
+	return uploader
+}
+
 export { PAPER_DESK_COLORS, PAPER_DESK_DEFAULT_COLOR, type PaperDeskColor } from './desk-colors.palette'
 
 /** A group of backgrounds in picker order, as `paperBackgrounds()` returns them. */
@@ -31,7 +49,7 @@ export const PAPER_PAINTINGS = 'Paintings'
 // `new URL(…, import.meta.url)` with a literal path: Vite copies the file and rewrites the URL in
 // an app that builds the package's source, and vitest resolves it to a file: URL.
 /*
- * Titles and artists, from the files' names (Bifocal's paper mode). Sure: Millet's Starry Night
+ * Titles and artists, from the files' names. Sure: Millet's Starry Night
  * (c. 1850–65, Yale), Douzette's Landscape with Sunset, and Frank Short's mezzotint of Turner's
  * Little Devil's Bridge (Liber Studiorum). Uncertain:
  * - Inness: the file says "A Marine Date"; read as "A Marine" (the "date" is likely a catalogue field).
@@ -136,24 +154,6 @@ export function addPaperBackgrounds(list: PaperBackground[]): () => void {
 	return () => {
 		added = added.filter((b) => !ids.has(b.id))
 	}
-}
-
-/** Keeps an uploaded picture (the app stores it, e.g. in IndexedDB, and adds it as a background). */
-export type PaperUploader = (file: File) => Promise<PaperBackground | null>
-let uploader = $state<PaperUploader | null>(null)
-
-/**
- * Lets the Paper Background pickers take uploads: the app keeps the file and returns the
- * background it added (addPaperBackgrounds), and the pick uses its id. Without one, an upload
- * is a blob URL, gone after a reload.
- */
-export function setPaperUploader(fn: PaperUploader | null): void {
-	uploader = fn
-}
-
-/** The app's uploader, or null. */
-export function paperUploader(): PaperUploader | null {
-	return uploader
 }
 
 /** The background with this id (the kit's or the app's), or null. */

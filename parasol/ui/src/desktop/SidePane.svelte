@@ -1,6 +1,6 @@
 <!--
   A side pane beside the main area (Obsidian's right sidebar: outline, properties, backlinks),
-  with rules for when there isn't room (after Bifocal's details pane). A DockPane underneath: drag its edge to resize, double-click to reset, `id`
+  with rules for when there isn't room. A DockPane underneath: drag its edge to resize, double-click to reset, `id`
   remembers its width and whether it's open, and its width eases open and shut (none under reduced
   motion).
 
@@ -136,7 +136,7 @@
 		}
 	}
 
-	// A click in the main area shuts a floating pane (Bifocal's), and goes on to what it clicked.
+	// A click in the main area shuts a floating pane, and goes on to what it clicked.
 	$effect(() => {
 		if (!floating) return
 		const area = within ?? dock?.parentElement?.closest('main') ?? document.documentElement

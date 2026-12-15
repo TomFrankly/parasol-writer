@@ -1,7 +1,6 @@
 <!--
   Keyboard shortcuts, rebindable: a SettingsDialog page with every action in the app's
   ActionRegistry as a table (Action, Shortcut, Conflicts), searchable by name, group, id or keys.
-  After Bifocal's shortcut settings.
 
   - Click a row (or its shortcut) to record: press the new keys. Esc cancels; Tab or a click away
     leaves the shortcut as it was. ⌘, Ctrl or Alt is required, keys the browser keeps (⌘T, ⌘W…)

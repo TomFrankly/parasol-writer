@@ -1,4 +1,4 @@
-// Print / Save as PDF for a page (after Bifocal's print controller, src/features/print/print-controller.ts).
+// Print / Save as PDF for a page.
 // `printPage()` prints the document alone, as a word processor does:
 //
 //   import { printPage } from '@parasolui/ui/print'
@@ -39,7 +39,7 @@ export type PrintOptions = {
 	print?: () => void | Promise<void>
 }
 
-/** The paper's margin when none is given (Bifocal's). */
+/** The paper's margin when none is given. */
 export const PRINT_MARGIN = '0.5in'
 /** On the root while printPage prints: print.css prints only the host then. */
 export const PRINTING_CLASS = 'parasol-print-page'

@@ -1,5 +1,5 @@
 <!--
-  The question after a reload paused a session (Bifocal's): the dial, read-only, with the time
+  The question after a reload paused a session: the dial, read-only, with the time
   that was left, "Pick up where you left off?", and Continue (↵) or Stop. Escape closes it and
   leaves the session paused, to resume from the status line. It opens on its own while
   `timer.interrupted` is set; StatusTimer includes it, so an app only places it itself when it

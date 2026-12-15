@@ -8,16 +8,15 @@
  * searches the kit's emoji, the IconPicker's source), connected with `connectEmojiMenu`, so this
  * file imports no Svelte. Off unless an editor asks for it (PageEditor's `emoji`).
  *
- * From Bifocal (src/features/editor-emoji/emoji-suggest-plugin.ts, its trigger pattern): Bifocal
- * opened emoji-mart's full picker; here it's a short list at the caret, as Notion's and Slack's `:`.
- * Changed: a query that starts with a space, or holds two in a row, closes it (`a : b` is text).
+ * It's a short list at the caret, as Notion's and Slack's `:`, not a full picker.
+ * A query that starts with a space, or holds two in a row, closes it (`a : b` is text).
  */
 import { Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Extension } from '../../core/extension';
 import { inStep, joinStep } from '../history';
 
-/** Bifocal's trigger: a `:` at a line's start or after a space, and the letters typed since. */
+/** The trigger: a `:` at a line's start or after a space, and the letters typed since. */
 export const EMOJI_TRIGGER = /(?:^|[\s ]):([a-zA-Z0-9_+\-\s]*)$/;
 /** Longer than this, it's not an emoji's name. */
 const MAX_QUERY = 30;

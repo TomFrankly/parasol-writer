@@ -244,7 +244,7 @@ export type Field = {
 	 */
 	pageIcon?: boolean
 	/**
-	 * The page's own Font Size, Font Style and Text Width (Bifocal keeps them on each document): one
+	 * The page's own Font Size, Font Style and Text Width (kept on each document): one
 	 * per source, a `text` field whose value is `{ size?, font?, width? }` (@parasolui/ui/writing's
 	 * PageText), everyone seeing the same. The page's ⋯ menu sets it; nothing set follows each
 	 * person's Settings › Writing. Never shown as a property or searched.

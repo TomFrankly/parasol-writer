@@ -383,7 +383,7 @@
 	display: block;
 }
 /* Footnotes (extensions/footnote): a reference is its number, raised, with a target wider
-   than the digit (Bifocal's); notes sit at the page's end in the body's colour, smaller, under a
+   than the digit; notes sit at the page's end in the body's colour, smaller, under a
    hairline, each starting with its number, which goes back to the reference. */
 .pm-doc .pm-footnote-ref {
 	display: inline-block;
@@ -1734,7 +1734,7 @@
 }
 /* ---- end Find and replace ---- */
 
-/* ---- Indent guides (Bifocal's) --------------------------------------------------------
+/* ---- Indent guides ---------------------------------------------------------------------
    With `.pm-indent-guides` on the page (or any box round the editor), a nested block draws a faint
    line down the left for each level it sits in, under the marker of the row it hangs from (a row
    draws in 1.5rem a level; its bullet is 11px in). Drawn on ::before, so a checked to-do's tick and

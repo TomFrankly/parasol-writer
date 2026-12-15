@@ -14,8 +14,6 @@
  *  -1000 prosemirror   none took it: ProseMirror's own paste (noted in the trace)
  * The block clipboard (300) and box select (400) sit between them, so a box selection's paste and
  * the clipboard's copy come before the text handlers, as before.
- *
- * The pipeline's ends, code, own type, lists and smart list paste are Bifocal's.
  */
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';

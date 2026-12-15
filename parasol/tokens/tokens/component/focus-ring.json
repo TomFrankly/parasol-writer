@@ -1,7 +1,7 @@
 {
 	"focus-ring": {
 		"$type": "dimension",
-		"$description": "Keyboard focus ring (preset 3, as Bifocal tuned it; docs/keyboard-a11y-audit.md pattern 1). One outline for every control, drawn on :focus-visible by the base rule and the .parasol-focus classes in packages/ui/styles/app.css. The colors are the theme's: focus.ring and focus.field-ring in each semantic/color.<theme>.json. An outline, not a box-shadow, so it survives forced colors and follows rounded corners.",
+		"$description": "Keyboard focus ring (preset 3, tuned in a focus gallery; docs/keyboard-a11y-audit.md pattern 1). One outline for every control, drawn on :focus-visible by the base rule and the .parasol-focus classes in packages/ui/styles/app.css. The colors are the theme's: focus.ring and focus.field-ring in each semantic/color.<theme>.json. An outline, not a box-shadow, so it survives forced colors and follows rounded corners.",
 		"$extensions": {
 			"com.parasolui": {
 				"css": "--parasol-focus-ring"

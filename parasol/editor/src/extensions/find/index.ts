@@ -3,10 +3,9 @@
  * bar (ui/FindBar.svelte) runs. Off unless an app asks for it (PageEditor's `find`), so ⌘F stays
  * the browser's everywhere else.
  *
- * Ported from Bifocal (`createSearchPlugin` in src/editor.ts; `findAllMatches`, `navigateMatch`,
- * `handleReplace`, `handleReplaceAll` in src/app.ts). Changed from Bifocal: the matches live in the plugin's own state and are found again
- * after a change; a match may cross a mark (`half**bold**`), where Bifocal searched each text node
- * alone; Replace keeps the marks of the text it replaces; Replace All is one undo step. New here:
+ * The matches live in the plugin's own state and are found again after a change; a match may
+ * cross a mark (`half**bold**`), not only sit in one text node; Replace keeps the marks of the
+ * text it replaces; Replace All is one undo step. Also:
  * ⌘G and ⇧⌘G step from the page too (the bar's own keys cover the bar and the rest of the window),
  * selecting the match so typing replaces it, as TextEdit's ⌘G does.
  */

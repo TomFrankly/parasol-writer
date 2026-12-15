@@ -4,8 +4,7 @@
  * back as it was; picking from the list stores the entry's `value`, a name every fence reader
  * knows. '' is plain text.
  *
- * After Bifocal's CODE_LANGUAGE_OPTIONS; the list
- * is the languages the kit's highlighter has a grammar for (@parasolui/ui/code-highlight).
+ * The list is the languages the kit's highlighter has a grammar for (@parasolui/ui/code-highlight).
  */
 
 export type CodeLanguage = {

@@ -9,8 +9,6 @@
  * browser finishes after the page is gone (fetch with keepalive) can still save; `'hidden'` for a
  * hidden tab, which is often only another tab in front (⌘T, a preview opened): the page is still
  * there, so an app's ordinary save works and keeps its own bookkeeping (a document's revision).
- *
- * As Bifocal's persist on beforeunload, pagehide and visibilitychange (src/app.ts, main at 2004c62).
  */
 export type PageLeaveReason = 'hidden' | 'closing'
 

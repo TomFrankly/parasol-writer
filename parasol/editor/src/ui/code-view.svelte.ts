@@ -10,13 +10,11 @@
  *   the blocks a change, a selection move or a defaults change touched. A grammar loads the first
  *   time a block names its language; the blocks are coloured once it's in. A token that straddles
  *   the caret on the block's last line is left plain, so the caret doesn't jump while typing at the
- *   end of a block (Bifocal's).
+ *   end of a block.
  * - Line numbers are widgets at each line's start: not editable, not selectable, never copied.
  * - A collapsed block stops at COLLAPSED_HEIGHT and scrolls inside; Expand shows it all. Collapsed
  *   is the view's, never saved; Wrap and Line numbers are the block's (`wrap`, `lineNumbers`), or
  *   the app's defaults while nobody has set them. On a read-only page Wrap is the view's too.
- *
- * After Bifocal's buildCodeBlockDecorations (src/editor.ts).
  */
 import type { Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';

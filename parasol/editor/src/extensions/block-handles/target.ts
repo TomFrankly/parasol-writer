@@ -5,9 +5,7 @@
  * how far the pointer has moved sideways since the drag started (a row's indent per step, held
  * between the row below − 1 and the row above + 1), and where the drop line goes.
  *
- * The depth by x and the quote drop follow Bifocal (main at 2004c62:
- * src/features/editor-drag/flat-list-item-drag.ts, blockquote-drag.ts); measured against the
- * page's own indent instead of Bifocal's fixed 20px.
+ * The depth by x is measured against the page's own indent instead of a fixed 20px.
  */
 import type { EditorView } from 'prosemirror-view';
 import { drawnBlocks, type Box } from '../../core/rects';

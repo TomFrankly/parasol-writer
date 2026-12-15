@@ -10,9 +10,8 @@
  *  - a table cell holding text (older cells, `inline*`) gets it in a paragraph,
  *    as this schema's cells hold paragraphs.
  *
- * The list flattening is Bifocal's normalizeLegacyListsToFlat (main at 2004c62:
- * src/features/editor-flat-block/flat-list-normalization.ts), done on JSON here because this
- * schema has no nested list nodes to parse into. Pure: no DOM.
+ * The list flattening is done on JSON because this schema has no nested list nodes to parse
+ * into. Pure: no DOM.
  */
 import type { Schema } from 'prosemirror-model';
 

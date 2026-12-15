@@ -294,7 +294,7 @@
 		emoji?: boolean | EmojiSearch
 		/** Toggle headings: Toggle heading 1–3 in the `/` menu and `> ` in a heading. Read when the editor is made. */
 		toggleHeadings?: boolean
-		/** Table tools: drag rows and columns by their grips, + on a table's edges, Move and Sort in the row and column menus. Read when the editor is made. */
+		/** Table tools: drag rows and columns by their grips, + on a table's edges, Move and Sort in the row and column menus. Off by default, and the grips still show without it but don't drag, so an app with tables usually turns it on. Read when the editor is made. */
 		tableTools?: boolean
 		/**
 		 * Plain text is Markdown: a copy writes Markdown as its plain text, and pasted

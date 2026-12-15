@@ -12,7 +12,7 @@
  * (PageEditor's `footnotes`, `pageSchemaWith({ footnotes: true })` for its Markdown). Without it
  * `[^1]` is text, read and written as typed.
  *
- * Left out: Bifocal's separate editor per note and the remapping of
+ * Left out: a separate editor per note and the remapping of
  * copied footnotes' labels on paste (a pasted reference keeps its label and finds the note with it).
  */
 import { Plugin } from 'prosemirror-state';
@@ -28,8 +28,8 @@ export { footnoteNumbersKey, footnoteOrder, numbersOf, relabelling, touchesFootn
 export { FOOTNOTE, FOOTNOTE_REF, footnoteNodes, isFootnote, isFootnoteRef } from './schema';
 
 /**
- * Bifocal's keys: ⌘⇧8 inserts; ⌘⌥8 goes between a reference and its note (⌘⌥F is Full Screen,
- * as in Bifocal). Both come before the keys they share: ⌘⇧8 is otherwise a bulleted list (Google
+ * The keys: ⌘⇧8 inserts; ⌘⌥8 goes between a reference and its note (⌘⌥F is left for Full
+ * Screen). Both come before the keys they share: ⌘⇧8 is otherwise a bulleted list (Google
  * Docs'; ⌘⌥5 still is), and ⌘⌥8 a code block (Notion's), which it still is wherever the caret
  * isn't at a footnote.
  */
@@ -51,7 +51,7 @@ const clicks = () =>
 					const back = (event.target as Element | null)?.closest?.<HTMLElement>('[data-footnote-back]');
 					if (!back) return false;
 					event.preventDefault();
-					// The button would keep a pressed look while the page moves (Bifocal).
+					// The button would keep a pressed look while the page moves.
 					back.blur();
 					goToReference(view, back.dataset.footnoteBack ?? '');
 					return true;
@@ -71,7 +71,7 @@ export const footnotes: Extension = {
 		'footnote.jump': { run: jumpFootnote, label: 'Go to footnote or reference', keys: [JUMP_FOOTNOTE_KEY], step: false },
 	}),
 	keys: () => ({
-		// ⌘⇧8 is only Footnote here, as in Bifocal: where a footnote can't go (code, a note) it does nothing
+		// ⌘⇧8 is only Footnote here: where a footnote can't go (code, a note) it does nothing
 		// rather than fall through to the bulleted list (still ⌘⌥5; ⌘⇧8 too in editors without footnotes).
 		[INSERT_FOOTNOTE_KEY]: [
 			{ run: 'footnote.insert', priority: FOOTNOTE_KEYS },

@@ -2,9 +2,6 @@
  * Dragging a picture's side handle. The pointer is captured by the handle, the new width is drawn
  * once a frame (the document doesn't change while dragging), and the width is stored once, when
  * the pointer lets go: one undo step per resize. Escape puts the picture back as it was.
- *
- * Bifocal's resize (main at 2004c62: `startResize` / `endResize` in
- * src/features/editor-media/media-image-node-view.ts), storing once instead of every frame.
  */
 import { centerResize } from './width';
 

@@ -131,7 +131,7 @@
 		<span class="parasol-list-item-line">
 			<span class="parasol-list-item-name">
 				{#if titleContent}
-					<span class="parasol-list-item-title" data-content>{@render titleContent()}</span>
+					<span class="parasol-list-item-title" data-content data-lines={titleLines > 1 ? titleLines : undefined} bind:this={titleEl}>{@render titleContent()}</span>
 				{:else}
 					<span class="parasol-list-item-title" data-lines={titleLines > 1 ? titleLines : undefined} bind:this={titleEl}>{slug ? humanize(title) : title}</span>
 				{/if}
@@ -217,6 +217,7 @@
 	.parasol-list-item-meta[data-above] {
 		min-width: 0;
 		text-align: start;
+		line-height: var(--parasol-leading-caption);
 	}
 	.parasol-list-item-preview {
 		display: -webkit-box;
@@ -238,6 +239,11 @@
 		flex: 1;
 		overflow: visible;
 		white-space: normal;
+	}
+	/* A caller's title that may wrap: the caller clamps it; its line height is what the card counts lines by. */
+	.parasol-list-item-title[data-content][data-lines] {
+		display: block;
+		line-height: var(--parasol-leading-body);
 	}
 	/* One width on every row, text at the end, so a list's dates line up as a column; never cut. */
 	.parasol-list-item-meta {

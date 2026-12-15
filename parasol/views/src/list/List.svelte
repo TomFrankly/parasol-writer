@@ -4,7 +4,8 @@
   Layout settings' row options (core/view.ts ListRows) make it a mail or contacts list: the
   picture at the start, square; a property at the end of the title line (a date); a set number of
   lines (1 the title; 2 the properties on one line; 3 then a preview: the page's opening words or a
-  text property). It narrows to ~240px with nothing cut but text. `unread` names a checkbox property
+  text property, on as many lines as `previewLines`). With a longer preview or titles that wrap, a
+  row is a card whose title, properties and preview share its lines (ListRows, listCard). It narrows to ~240px with nothing cut but text. `unread` names a checkbox property
   that marks a row unread (a bolder title and a dot at its end, as in Mail), and `initials` the
   property whose first letter a row with no picture (or one that fails to load) shows in its place.
   Pointer and keys are the item layouts' shared ones (../parts/items.ts): press to select, drag
@@ -33,7 +34,7 @@
 	import { isPaged } from '../sources/paged.svelte'
 	import ScrollPopout from '../parts/ScrollPopout.svelte'
 	import { frameStyle } from '@parasolui/ui/picture'
-	import { initialOf, listOwnFields, listPlaceholder, listRows, openTip, shortWhen, shownCover, titleRenames } from '../core/view'
+	import { initialOf, listCard, listOwnFields, listPlaceholder, listRows, openTip, shortWhen, shownCover, titleRenames } from '../core/view'
 	import { rowCount } from '../core/query'
 	import LoadMore from '../parts/LoadMore.svelte'
 	import { SvelteSet } from 'svelte/reactivity'
@@ -83,8 +84,6 @@
 	const lead = $derived(!!cover && rows.picture === 'start' && anyCover(vm))
 	const own = $derived(listOwnFields(vm.view))
 	const lineFields = $derived(vm.listFields.filter((f) => !own.has(f.id)))
-	/** Layout settings' Empty properties (ListRows.empty, .placeholders): an empty property's placeholder, a click on which sets it. Only where rows can be edited. */
-	const placeholder = $derived(vm.source.can.edit && (vm.view.list?.empty || vm.view.list?.placeholders) ? (f: Field) => listPlaceholder(vm.view, f) : undefined)
 	const setFromPlaceholder = (id: string) => (f: Field, at: DOMRect) => vm.setProperty(f.id, [id], at, true)
 	/**
 	 * The view shows a property on the line under the title: every row keeps that line, a row with
@@ -93,6 +92,21 @@
 	const reserve = $derived(lineFields.some((f) => !f.primary && f.id !== shownCover(vm.view)))
 	/** One line: title, then the properties at its end (ListRows.inline). */
 	const oneLine = $derived(rows.inline || rows.lines === 1)
+	/**
+	 * A card (ListRows.previewLines, .titleLines): its lines are shared. The title takes what it wraps
+	 * to, the properties one line when the row has a value among them, the preview the rest (ListRow
+	 * `lines`). Every card is as tall as the tallest it can be: a wrapped title and the properties line.
+	 */
+	const card = $derived(listCard(vm.view))
+	const cardLines = $derived(1 + rows.previewLines + (reserve ? 1 : 0))
+	const cardHeight = $derived(
+		`calc(${rows.titleLines} * var(--parasol-leading-body) + ${cardLines - rows.titleLines} * var(--parasol-leading-label) + ${reserve ? 2 : 1} * 0.25rem${rows.aside && rows.asidePlace === 'above' ? ' + var(--parasol-leading-caption) + 0.25rem' : ''})`,
+	)
+	const hasValues = (id: string) => lineFields.some((f) => !f.primary && f.id !== shownCover(vm.view) && !isEmpty(vm.cell(id, f.id).value))
+	/** A title may take two lines (Wrap titles), except on a one-line row. */
+	const titleLines = $derived(rows.titleLines === 2 && !oneLine ? 2 : 1)
+	/** Layout settings' Empty properties (ListRows.empty, .placeholders): an empty property's placeholder, a click on which sets it. Only where rows can be edited. */
+	const placeholder = $derived(vm.source.can.edit && !card && (vm.view.list?.empty || vm.view.list?.placeholders) ? (f: Field) => listPlaceholder(vm.view, f) : undefined)
 	/** The view nests sub-items: each row starts with its indent and toggle. */
 	const nests = $derived(!!vm.view.subitems && !!vm.result.subitems && subitemDisplay(vm.view.subitems, vm.layout) === 'nested')
 	/** On a phone the toggle goes to the row's end (Todoist's app), away from the checkbox a thumb reaches for. */
@@ -220,7 +234,7 @@
 		const items = root?.querySelector('.dv-items')
 		if (items) gap = parseFloat(getComputedStyle(items).rowGap) || 0
 	})
-	const rowEstimate = () => (rows.inline ? 36 : oneLine ? 40 : rows.lines === 3 ? 86 : vm.listFields.length > 1 ? 58 : 40)
+	const rowEstimate = () => (rows.inline ? 36 : oneLine ? 40 : card ? 40 + 18 * cardLines : rows.lines === 3 ? 86 : vm.listFields.length > 1 ? 58 : 40)
 	// Each part would otherwise draw and repaint every row of a short layout (a search's first matches).
 	const whileFilling = windowWhileFilling(() => vm, () => win)
 	const win = new RowWindow(
@@ -325,7 +339,7 @@
 			{@const pic = framed?.src && !failed.has(framed.src) ? framed.src : null}
 			{@const ticked = checkField ? checkOf(id) : null}
 			<!-- svelte-ignore a11y_click_events_have_key_events -->
-			<div class="dv-item" class:still={!win.on && !vm.sel.isRow(id) && vm.opened !== id} class:on={vm.showsSelected(id)} class:hiddenrow={hidden.has(id)} class:dimrow={!!vm.result.dim?.[id]} class:opened={vm.opened === id} class:fixed={!!rows.lines || rows.inline} class:inline={rows.inline} class:unread={unread(id)} role="row" tabindex="-1" aria-selected={vm.sel.isRow(id)} id={itemDomId(id)} data-row-id={id} data-group={group} data-testid="list-item" {@attach win.on && win.measure(`${group}\u0000${id}`, gap)} onpointerdown={(e) => pressItem(e, vm, id, root, 'y')} oncontextmenu={(e) => menuItem(e, vm, id)} ondblclick={(e) => openItem(e, vm, id)}>
+			<div class="dv-item" class:still={!win.on && !vm.sel.isRow(id) && vm.opened !== id} class:on={vm.showsSelected(id)} class:hiddenrow={hidden.has(id)} class:dimrow={!!vm.result.dim?.[id]} class:opened={vm.opened === id} class:fixed={!!rows.lines || rows.inline} class:wraps={titleLines === 2} class:card class:inline={rows.inline} class:unread={unread(id)} style:--dv-card-h={card ? cardHeight : undefined} role="row" tabindex="-1" aria-selected={vm.sel.isRow(id)} id={itemDomId(id)} data-row-id={id} data-group={group} data-testid="list-item" {@attach win.on && win.measure(`${group}\u0000${id}`, gap)} onpointerdown={(e) => pressItem(e, vm, id, root, 'y')} oncontextmenu={(e) => menuItem(e, vm, id)} ondblclick={(e) => openItem(e, vm, id)}>
 				<!-- The row's content is the kit's ListRow; this element is only what the view owns: the press, the selection, the rule. -->
 				<div class="dv-main" class:nest={nests || !!checkField} class:checked={ticked === 'checked'} role="gridcell">
 					<!-- A nested row's indent and toggle come before the whole row, so its properties line up under its title; then its checkbox. On a phone the toggle is at the row's end instead. -->
@@ -350,6 +364,7 @@
 					{#snippet fieldsLine(line: boolean)}
 						{#if reserve}<span class="dv-line" data-testid="list-line"><ItemFields {vm} {id} fields={lineFields} {line} {placeholder} onplaceholder={setFromPlaceholder(id)} /></span>{/if}
 					{/snippet}
+					{#snippet cardLine()}{@render fieldsLine(true)}{/snippet}
 					{#snippet under()}
 						{#if rows.lines === 3}
 							<!-- Both lines are kept on every row, empty or not, as Mail keeps its preview lines. -->
@@ -365,18 +380,30 @@
 						<span class="dv-inline"><ItemFields {vm} {id} fields={lineFields} columns {placeholder} onplaceholder={setFromPlaceholder(id)} /></span>
 						{#if cover && pic && rows.picture !== 'start'}{@render thumb()}{/if}
 					{/snippet}
-					<ListRow title={vm.title(id)} meta={aside(id)} leading={lead ? thumb : undefined} trailing={rows.inline ? inline : cover && pic && rows.picture !== 'start' ? thumb : undefined} sub={oneLine || (!reserve && !(rows.lines === 3 && rows.preview)) ? undefined : under} mark={unreadField ? unreadMark : undefined} wrap={!rows.lines && !rows.inline} fixed={!!rows.lines || rows.inline}>
+					<ListRow
+						title={vm.title(id)}
+						meta={aside(id)}
+						metaAbove={rows.asidePlace === 'above'}
+						{titleLines}
+						preview={card ? preview(id) : undefined}
+						lines={card ? cardLines : undefined}
+						leading={lead ? thumb : undefined}
+						trailing={rows.inline ? inline : cover && pic && rows.picture !== 'start' ? thumb : undefined}
+						sub={card ? (reserve && hasValues(id) ? cardLine : undefined) : oneLine || (!reserve && !(rows.lines === 3 && rows.preview)) ? undefined : under}
+						mark={unreadField ? unreadMark : undefined}
+						wrap={!rows.lines && !rows.inline}
+						fixed={!!rows.lines || rows.inline}>
 						{#snippet titleContent()}
 							{#if renames}
 								<!-- Layout settings' Click to rename: the title is a field (a click types in it), and Open sits right after it on hover. -->
 								<span class="dv-title-line" class:editing={vm.renaming === id}>
 									<RowIcon {vm} {id} class="dv-list-icon" place="list" toggle={false} />
-									<ItemTitle {vm} {id} look="quiet" class="dv-title-field" lines={rows.lines || rows.inline ? 1 : undefined} />
+									<ItemTitle {vm} {id} look="quiet" class="dv-title-field" lines={rows.lines || rows.inline ? titleLines : undefined} />
 									{#if vm.canOpen && vm.renaming !== id}
 										<Button variant="outline" size="xs" class="dv-open h-6 gap-1.5 bg-background px-2 text-label font-medium text-muted-foreground" onclick={() => vm.open(id)} data-testid="open-item" data-search-skip {@attach shellTooltip({ text: openTip(vm.view), keys: '⌘↵' })}><ParasolIcon name="lucide:panel-right-open" class="size-3.5" />Open</Button>
 									{/if}
 								</span>
-							{:else}<span class="dv-title-line"><RowIcon {vm} {id} class="dv-list-icon" place="list" toggle={false} /><ItemTitle {vm} {id} lines={rows.lines || rows.inline ? 1 : undefined} /></span>{/if}
+							{:else}<span class="dv-title-line"><RowIcon {vm} {id} class="dv-list-icon" place="list" toggle={false} /><ItemTitle {vm} {id} lines={rows.lines || rows.inline ? titleLines : undefined} /></span>{/if}
 						{/snippet}
 					</ListRow>
 					{#if toggleAtEnd}<span class="dv-nest"><SubitemToggle {vm} {id} place="list" part="toggle" /></span>{/if}
@@ -495,7 +522,7 @@
 		margin-block-start: calc(-1 * var(--parasol-space-1-5));
 		background: var(--background);
 	}
-	/* Items are set apart by space, not rules (as Bifocal's list): a little air between
+	/* Items are set apart by space, not rules: a little air between
 	   them, and room inside each for its fill on hover and selection. */
 	.dv-items {
 		display: flex;
@@ -539,6 +566,10 @@
 		align-items: center;
 		flex: none;
 		min-height: calc(1em * var(--parasol-leading-body, 1.5));
+	}
+	/* With the date above the title (ListRows.asidePlace), the toggle and the box stay with the title. */
+	.dv-main:has(:global(.parasol-list-item-meta[data-above])) > .dv-nest {
+		margin-block-start: calc(var(--parasol-leading-caption) + 0.25rem);
 	}
 	/* Layout settings' Checkbox: the box in its own column, the title's gap after it. */
 	.dv-check-slot {
@@ -622,11 +653,15 @@
 		padding-block: var(--parasol-space-1);
 	}
 	/* A set number of lines: the title is one line, cut by the letter ("Tom Beck…"), not by the word. */
-	.dv-item.fixed :global(.dv-title-text) {
+	.dv-item.fixed:not(.wraps) :global(.dv-title-text) {
 		display: block;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	/* A card: every row as tall as the tallest it can be, so the list's rows are one height. */
+	.dv-item.card :global(.parasol-list-item-text) {
+		min-height: var(--dv-card-h);
 	}
 	/* Unread (Layout settings' Unread): a bolder title, and a dot at its end in the mark's room. */
 	.dv-item.unread :global(.parasol-list-item-title) {

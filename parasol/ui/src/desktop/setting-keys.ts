@@ -1,5 +1,5 @@
 /**
- * Keyboard use of a column of SettingRows, after Bifocal's settings (settings-modal-keyboard.ts):
+ * Keyboard use of a column of SettingRows:
  * the keys move between the settings themselves, not between the controls in them.
  *
  * Put `settingRows()` on the element that holds a page's rows (SettingsDialog's page, ThemePicker's

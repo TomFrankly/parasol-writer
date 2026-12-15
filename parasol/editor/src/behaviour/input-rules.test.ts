@@ -23,11 +23,11 @@ describe('block rules', () => {
 		['any number. makes a numbered row', doc(p('<>')), typing('12. '), doc(numbered('<>'))],
 		['[] makes a to-do', doc(p('<>')), typing('[] '), doc(todo('<>'))],
 		['[ ] makes a to-do', doc(p('<>')), typing('[ ] '), doc(todo('<>'))],
-		// The list shortcuts Bifocal has.
+		// The other list shortcuts.
 		['+ makes a bullet', doc(p('<>')), typing('+ '), doc(bullet('<>'))],
 		['1) makes a numbered row', doc(p('<>')), typing('1) '), doc(numbered('<>'))],
 		['[x] makes a checked to-do', doc(p('<>')), typing('[x] '), doc(todo(true, '<>'))],
-		// Decided: as in Notion, a number needs its dot or bracket (Bifocal takes `1 `).
+		// Decided: as in Notion, a number needs its dot or bracket.
 		['1 (no dot) stays text', doc(p('<>')), typing('1 '), doc(p('1 <>'))],
 		['a list rule keeps the text already on the line', doc(p('<>item')), typing('- '), doc(bullet('<>item'))],
 		['a list rule on a heading makes it a row', doc(h2('<>T')), typing('- '), doc(bullet('<>T'))],

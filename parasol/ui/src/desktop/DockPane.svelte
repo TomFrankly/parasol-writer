@@ -429,7 +429,7 @@
 		flex: none;
 		min-height: 0;
 	}
-	/* The one place the kit eases a width (rule 12's exception): the main area beside the pane has
+	/* A window column (rule 12's exception, like the Sidebar): the main area beside the pane has
 	   to resize either way, and the body below keeps its width, so nothing inside reflows. Parts
 	   that fit themselves to their width (a table's columns) wait for `paneEasing` to end. */
 	.parasol-dock-clip {
@@ -437,6 +437,7 @@
 		flex: none;
 		min-height: 0;
 		overflow: hidden;
+		/* layout-ok: a window column whose body keeps its final width; the panes beside it reflow. */
 		transition: width var(--parasol-duration-base) var(--parasol-ease-standard);
 	}
 	.parasol-dock[data-dragging] .parasol-dock-clip,

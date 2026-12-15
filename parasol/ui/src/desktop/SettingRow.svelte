@@ -24,7 +24,7 @@
 
   The row itself takes focus (tabindex -1) and lights up under the keyboard: put `settingRows()`
   (setting-keys.ts) on the element that holds a page's rows, and ↑ ↓ move between the settings and
-  ↵ works the one you're on, as in Bifocal. SettingsDialog's pages and ThemePicker's Look page have it.
+  ↵ works the one you're on. SettingsDialog's pages and ThemePicker's Look page have it.
 
   `scrub` makes the name a handle for a number setting, as in design apps: drag it left and right
   to change the number (Shift for round values, Cmd/Ctrl for fine), double-click it for `reset`

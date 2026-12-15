@@ -122,7 +122,7 @@
 	</DetailFields>
 {/snippet}
 
-<section class="dv-pp" data-form={form} aria-label={name || (form === 'module' ? fields[0]?.name : 'Properties')} data-testid={testid}>
+<section class="dv-pp" data-field-list data-form={form} aria-label={name || (form === 'module' ? fields[0]?.name : 'Properties')} data-testid={testid}>
 	{#if name}<h3 class="dv-pp-name">{name}</h3>{/if}
 	{#if form === 'row'}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->

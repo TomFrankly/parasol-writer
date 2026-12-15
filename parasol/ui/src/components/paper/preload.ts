@@ -1,6 +1,5 @@
 /**
- * Getting a desk picture ready before Paper mode shows it, after Bifocal's
- * primePaperBackgroundForIntent and ensurePaperBackgroundReady.
+ * Getting a desk picture ready before Paper mode shows it.
  *
  * - `preloadPaper(bg)`: start loading and decoding a picture now, on intent (the ⋯ menu opening,
  *   the palette highlighting Paper mode, a pointer resting on a desk, a page with Paper mode about

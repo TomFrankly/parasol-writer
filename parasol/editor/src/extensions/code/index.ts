@@ -16,7 +16,7 @@ export { exitCodeBlock, indentCode, newlineInCodeBlock, outdentCode } from './co
 export { CODE_DEFAULTS, COLLAPSED_HEIGHT, codeBlockLook, codeDefaultsKey, codeDefaultsOf, codeDefaultsPlugin, setCodeDefaults, tabsToSpaces, type CodeBlockDefaults } from './defaults';
 export { CODE_LANGUAGES, PLAIN_TEXT, codeLanguageLabel, findCodeLanguage, type CodeLanguage } from './languages';
 
-/** Code is never spell-checked or autocorrected (Bifocal's `getCodeContextNoSpellcheckAttributes`). */
+/** Code is never spell-checked or autocorrected. */
 export const NO_SPELLCHECK = { spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off' } as const;
 
 const flag = (value: string | null): boolean | null => (value === 'true' ? true : value === 'false' ? false : null);

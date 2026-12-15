@@ -41,11 +41,11 @@
   the rail then stays away while the title and properties fill the pane, and fades in once the text
   fills its height on screen. A page with no such box shows it throughout.
 
-  Writing modes (@parasolui/ui/writing, after Bifocal's). `paper` sets the page's column on a sheet of
+  Writing modes (@parasolui/ui/writing). `paper` sets the page's column on a sheet of
   paper over a desk (the app's colour or picture, writingSetting.paper): the sheet keeps light
   paper's colors in a dark theme. Its menus (the format bar, / menu, emoji menu, link preview,
-  block and right-click menus, popovers opened from the sheet) take the paper as their surface, as
-  Bifocal's; `paperMenus: 'app'` keeps them in the app's theme. `focus` (Focus mode) hides the
+  block and right-click menus, popovers opened from the sheet) take the paper as their surface;
+  `paperMenus: 'app'` keeps them in the app's theme. `focus` (Focus mode) hides the
   table of contents, and the bar slides up out of sight without moving the text (focus-bars.ts); a
   fade at the top of the text takes its place. The bar comes back while the pointer is near the top, and stays while it's
   pointed at, holds focus or has a menu open. `barHidden` hides the bar the same way outside Focus
@@ -53,7 +53,7 @@
   it: both come back together at the top edge, and pointing at either keeps both; after Focus it
   stays as it was.
   `subbar` is a second bar under it (a shown section's HeadingPathBar): the two are one stack that
-  slides away and comes back together, and pointing at either brings both (Bifocal's).
+  slides away and comes back together, and pointing at either brings both.
 
   `titleBadge` puts a small tag before the title (a shown section's "H2": the title is then its heading's).
 
@@ -255,7 +255,7 @@
 			bars = null
 		}
 	})
-	// The bar moves under a still pointer: no stray tooltips flash while Focus turns on or off (Bifocal's 520 ms).
+	// The bar moves under a still pointer: no stray tooltips flash while Focus turns on or off (520 ms).
 	let wasFocus = false
 	$effect(() => {
 		if (focus !== wasFocus) quietShellTooltips()
@@ -444,7 +444,7 @@
 		padding-top: var(--dv-focus-room, 0px);
 	}
 	/* The fade over the top of the text, under the bar: text scrolling up dissolves instead of being
-	   cut by the edge (Bifocal's). It stops at the scrollbar. */
+	   cut by the edge. It stops at the scrollbar. */
 	.dv-focus-fade {
 		display: none;
 	}
@@ -473,7 +473,7 @@
 	/* The sheet: the page's column at the paper's width, with room round it on the desk. The room at
 	   the sides and the sheet's side margins grow with the pane (cqi is the scroll area's width): in
 	   a side peek or on a phone the desk is a thin edge and the text keeps the width; in a wide
-	   window, 40px of desk and 60px of paper round the text, as Bifocal's. The room above the title
+	   window, 40px of desk and 60px of paper round the text. The room above the title
 	   is fixed (40px of desk, 48px of paper): it doesn't move as the pane is made wider or narrower. */
 	.paper {
 		--dv-desk-gap: clamp(var(--parasol-space-2), 4cqi, 40px);
@@ -635,7 +635,7 @@
 	.full .dv-title-field {
 		font-size: var(--parasol-type-page-title);
 	}
-	/* A shown section's level before its heading as the title (Bifocal's H-badge: 28 by 24, bold). */
+	/* A shown section's level before its heading as the title (an H-badge: 28 by 24, bold). */
 	.dv-title-row {
 		display: flex;
 		align-items: flex-start;

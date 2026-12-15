@@ -5,7 +5,6 @@
  * quote behave as they do outside. Tab is depth.ts, Mod+Enter todo.ts.
  *
  * No wrapped ("legacy") lists, block drag helpers, Notion block ids or colours.
- * Enter at a row's start and lists in quotes are Bifocal's (main-editor-command-adapter.ts).
  */
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { TextSelection } from 'prosemirror-state';

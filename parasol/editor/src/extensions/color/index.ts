@@ -7,8 +7,6 @@
  * ⌘⇧H sets the last colour picked again (Notion's key).
  *
  * Markdown has no colour: text and blocks are written without it (and read back without it).
- *
- * The palette and the bar's "A" button are Bifocal's (floating-toolbar.ts).
  */
 import type { Extension } from '../../core/extension';
 import { both } from '../../core/keys';

@@ -16,7 +16,6 @@ describe('making a quote', () => {
 });
 
 describe('Backspace in and around a quote', () => {
-	// After Bifocal's createMainBackspaceCommand.
 	const cases: Case[] = [
 		['in an empty only line: the quote unwraps to a paragraph', doc(p('x'), quote(p('<>'))), 'Backspace', doc(p('x'), p('<>'))],
 		['in an empty first line: the line goes, the caret to the next', doc(p('x'), quote(p('<>'), p('b'))), 'Backspace', doc(p('x'), quote(p('<>b')))],

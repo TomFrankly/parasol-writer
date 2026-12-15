@@ -2,8 +2,6 @@
  * Enter inside a quote lifts the rest of the quote out, instead of nesting another paragraph in
  * it; an empty line leaves the quote without staying behind. And `" ` makes one (Notion's; `> `
  * makes a toggle).
- *
- * The empty middle line is Bifocal's (runBlockquoteEnter in main-editor-command-adapter.ts).
  */
 import { InputRule } from 'prosemirror-inputrules';
 import { ruleRefused } from '../../core/input-rules';
