@@ -23,6 +23,7 @@ import type { WritingTimer } from '@parasolui/ui/writing'
 import { persisted } from '@parasolui/ui/persisted'
 import type { Note, Workspace } from '../workspace/workspace.svelte'
 import type { NoteSession } from '../editor/note-session.svelte'
+import type { AppHistory } from '../history/app-history.svelte'
 
 /** What a plugin can read and do: the app's state, live. */
 export type PluginApp = {
@@ -39,6 +40,8 @@ export type PluginApp = {
 	section: SectionStep[]
 	/** The writing timer. */
 	readonly timer: WritingTimer
+	/** The app's undo history and the open note's revisions. */
+	readonly history: AppHistory
 	/** Shows the page (on a narrow window the side pane may cover it). */
 	showPage(): void
 	/** Runs one of the app's commands by id. */

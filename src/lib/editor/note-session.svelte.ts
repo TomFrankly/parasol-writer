@@ -14,7 +14,7 @@ import type { RootFS } from '../fs/types'
 import { splitId } from '../workspace/workspace.svelte'
 
 /** Why a note's text changed: typed here, changed by another app, or put back (undo, a revision). */
-export type WriteReason = 'edit' | 'outside' | 'restore'
+export type WriteReason = 'edit' | 'outside' | 'restore' | 'undo' | 'redo'
 
 export type SaveState = 'saved' | 'unsaved' | 'saving' | 'conflict' | 'error'
 

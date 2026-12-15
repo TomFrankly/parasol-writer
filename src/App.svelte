@@ -37,6 +37,9 @@
 	import { reading } from './lib/reading.svelte'
 	import { NoteSession, type WriteReason } from './lib/editor/note-session.svelte'
 	import { noteSchema } from './lib/markdown/schema'
+	import { installUndoRouter } from '@parasolui/ui/undo'
+	import type { Extension } from '@parasolui/editor'
+	import { AppHistory, type Entry } from './lib/history/app-history.svelte'
 
 	const theme = createTheme(THEME)
 	const look = createLook({ key: LOOK_KEY, theme })
@@ -95,6 +98,7 @@
 			session = null
 			return
 		}
+		history.close()
 		const s = new NoteSession(id, ws.fsOf(id), noteSchema, written)
 		session = s
 		try {
@@ -104,14 +108,42 @@
 			if (session === s) session = null
 		}
 	}
-	function written(s: NoteSession, _before: string, after: string, _why: WriteReason) {
+	function written(s: NoteSession, before: string, after: string, why: WriteReason) {
 		ws.noteWritten(s.id, after, s.modified)
+		history.written(s, before, after, why)
 	}
-	// A rename or move (here or by an undo) takes the open note with it.
+	// A rename or move (here or by an undo) takes the open note, and the history's entries, with it.
 	ws.onrekey = (move) => {
 		const to = session && move(session.id)
 		if (session && to && to !== session.id) session.moved(to)
+		history.moved(move)
 	}
+
+	// Undo: one history for typing and file actions (lib/history). ⌘Z in the page goes to it
+	// through the extension below; anywhere else, through the kit's undo router.
+	const history = new AppHistory({
+		ws,
+		get session() {
+			return session
+		},
+		get editor() {
+			return plainOn ? null : editor
+		},
+		error: (m) => toaster.error(m),
+	})
+	$effect(() => installUndoRouter())
+	$effect(() => () => history.dispose())
+	const undoKeys: Extension = {
+		name: 'app-undo',
+		// Before the kit's history keys (priority 0): the app's history decides, and calls the
+		// editor's own undo while the page's typing is the newest thing done.
+		keys: () => ({
+			'Mod-z': { run: () => (history.undo(), true), priority: 100 },
+			'Shift-Mod-z': { run: () => (history.redo(), true), priority: 100 },
+			'Mod-y': { run: () => (history.redo(), true), priority: 100 },
+		}),
+	}
+	const extensions = [undoKeys]
 	/** Saves the open note now (⌘S, the window losing focus). */
 	async function saveNow() {
 		editor?.flush()
@@ -120,7 +152,8 @@
 	async function renameNote(title: string) {
 		if (!session) return
 		try {
-			await ws.renameNote(session.id, title)
+			const r = await ws.renameNote(session.id, title)
+			if (r) history.file(`Renamed to ${title}`, r.step)
 		} catch (e) {
 			toaster.error((e as Error).message)
 		}
@@ -212,6 +245,7 @@
 			section = p
 		},
 		timer,
+		history,
 		showPage() {},
 		run: (id) => commands.run(id),
 	}
@@ -222,7 +256,8 @@
 			const done = await what()
 			if (!done) return
 			const { step, message } = done
-			toaster.success(message, { action: { label: 'Undo', undo: true, onClick: () => void ws.undoStep(step).catch((e) => toaster.error(String(e.message ?? e))) } })
+			const entry: Entry = history.file(message, step)
+			toaster.success(message, { action: { label: 'Undo', undo: true, onClick: () => history.undoEntry(entry) } })
 		} catch (e) {
 			toaster.error((e as Error).message ?? String(e))
 		}
@@ -240,7 +275,8 @@
 	async function newFolder(parent = ws.folder) {
 		if (!parent || !writable(parent)) return
 		try {
-			const { id } = await ws.newFolder(parent)
+			const { id, step } = await ws.newFolder(parent)
+			history.file('New Folder', step)
 			sidebarMode = 'open'
 			renaming = id
 		} catch (e) {
@@ -265,7 +301,8 @@
 		const at = ws.folder
 		if (!at || ws.tag || !writable(at)) return
 		try {
-			const { id } = await ws.newNote(at)
+			const { id, step } = await ws.newNote(at)
+			history.file('New Note', step)
 			ws.note = id
 		} catch (e) {
 			toaster.error((e as Error).message)
@@ -327,6 +364,8 @@
 			pageSearched: false,
 			run: () => ((paletteAt = 'note.move'), (paletteOpen = true)),
 		},
+		{ id: 'edit.undo', label: 'Undo', labelNow: () => history.undoLabel, group: 'Edit', icon: 'lucide:undo-2', keys: ['Mod+Z'], enabled: () => history.canUndo, run: () => history.undo() },
+		{ id: 'edit.redo', label: 'Redo', labelNow: () => history.redoLabel, group: 'Edit', icon: 'lucide:redo-2', keys: ['Mod+Shift+Z'], enabled: () => history.canRedo, run: () => history.redo() },
 		{ id: 'note.save', label: 'Save', group: 'Notes', icon: 'lucide:save', keys: ['Mod+S'], inFields: true, enabled: () => !!session, run: () => void saveNow() },
 		{
 			id: 'mode.plain',
@@ -463,6 +502,7 @@
 						onready={(e) => (editor = e)}
 						onrename={(t) => void renameNote(t)}
 						onwords={(c) => (words = c)}
+						{extensions}
 						plain={plainOn}
 						paper={paperOn}
 						focus={writingModes.focus}

@@ -7,6 +7,7 @@
  * delete) go through here and report what they did as a FileStep, which the edit history keeps
  * and can undo.
  */
+import { moveRevisions } from '../history/revisions'
 import { freeName, safeName } from '../fs/names'
 import { baseName, isNote, join, parentOf, stem, type RootFS } from '../fs/types'
 import { snippetOf, tagsOf } from './tags'
@@ -281,6 +282,7 @@ export class Workspace {
 	private async move(id: string, to: string, what: 'note' | 'folder') {
 		const { root, path } = splitId(id)
 		await this.fsOf(id).rename(path, to)
+		await moveRevisions(this.fsOf(id), path, to).catch(() => {})
 		this.rekey(root, path, to)
 		await this.refresh(root)
 		return { id: idOf(root, to), step: { kind: 'move', root, from: path, to, what } as FileStep }
@@ -344,6 +346,7 @@ export class Workspace {
 			if (!(await fs.stat(s.to))) throw new Error(`“${baseName(s.to)}” has moved since`)
 			if (await fs.stat(s.from)) throw new Error(`Something else is at “${s.from}” now`)
 			await fs.rename(s.to, s.from)
+			await moveRevisions(fs, s.to, s.from).catch(() => {})
 			this.rekey(s.root, s.to, s.from)
 		} else {
 			if (!(await fs.stat(s.trashed))) throw new Error('It’s no longer in the trash')
@@ -364,6 +367,7 @@ export class Workspace {
 			if (!(await fs.stat(s.from))) throw new Error(`“${baseName(s.from)}” has moved since`)
 			if (await fs.stat(s.to)) throw new Error(`Something else is at “${s.to}” now`)
 			await fs.rename(s.from, s.to)
+			await moveRevisions(fs, s.from, s.to).catch(() => {})
 			this.rekey(s.root, s.from, s.to)
 		} else {
 			if (!(await fs.stat(s.path))) throw new Error('It’s gone since')

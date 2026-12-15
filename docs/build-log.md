@@ -235,3 +235,59 @@ Snags:
 - **setup problem**: the timer sounds come from a private source, so they're copied to
   `public/sounds/` but gitignored until Thomas says they can be public. Without them the timer works
   and plays nothing.
+
+## Milestone 5: undo, history and revisions
+
+### Step 5.1: one undo history for typing and file actions
+
+Docs used: `CommandStack` and `HistoryPanel` (`parasol/ui/src/command-stack.svelte.ts`,
+`parasol/ui/src/desktop/HistoryPanel.svelte`), the undo router (`parasol/ui/src/undo-router.ts`,
+`installUndoRouter`, `registerUndo`), the editor's history extension and `EditorHistory`
+(`parasol/editor/src/extensions/history/index.ts`, `parasol/editor/src/ui/history.svelte.ts`), the
+editor's undo surface (`parasol/editor/src/ui/undo-surface.ts`), and `Extension.keys` priorities
+(`parasol/editor/src/core/extension.ts`).
+
+Files: `src/lib/history/{app-history.svelte.ts,revisions.ts,diff.ts,history.test.ts}`,
+`src/plugins/history/{index.ts,HistoryTab.svelte}`, `src/plugins/index.ts`,
+`src/lib/plugins/plugin.svelte.ts` (`PluginApp.history`), `src/lib/workspace/workspace.svelte.ts`
+(revisions move with notes), `src/lib/editor/note-session.svelte.ts` (`undo`/`redo` write
+reasons), `src/App.svelte`, `e2e/history.spec.ts`.
+
+- `AppHistory` is the app's one history: the kit's `CommandStack` with an entry per file action
+  (New Note, New Folder, rename, move, Move to Trash) and one per stretch of typing in a note
+  ("Edited Welcome"), from its first save until another note is opened or something else is done.
+  A stretch that ends where it began is dropped.
+- ⌘Z in the page: an extension's keys (priority 100, before the kit's history keys) ask the app
+  history. While the open note's typing is the newest entry, it runs the editor's own undo, phrase
+  by phrase (`EditorHistory.undo`); once the editor has nothing left, the next ⌘Z undoes the entry
+  before (a file action, or another note's typing). Redo mirrors it.
+- ⌘Z anywhere else goes through the kit's undo router (`installUndoRouter`), where the history is a
+  surface; the toast's Undo (and ⌘Z right after it) undoes that entry while it's still the newest.
+- Undoing typing checks the note on disk is still what the entry left (else "Welcome changed
+  since…") and writes the text before it, so an undo never overwrites another app's change. Undo
+  work is async and runs one at a time, in order.
+- Edit History tab (a plugin): Undo and Redo, the kit's `HistoryPanel` (click a row to go back to
+  just after it, Start undoes everything), and the open note's versions.
+- Revisions: `.parasol/revisions/<note path>/<time>.md`, plain Markdown. One is kept before a save
+  when the last is 10 minutes old (the first save of a note always), and always before a restore,
+  an undo of typing, or another app's change. 100 per note at most, none older than 60 days. They
+  move with renames and moves, and back on undo (`moveRevisions`, merged if the new path has some).
+- Compare: a line diff (shared head and tail trimmed, then LCS), long unchanged runs folded to
+  "7 unchanged lines". Restore puts the version back as one history entry ("Restored a version of
+  Welcome"), so Undo takes it back.
+- e2e (`e2e/history.spec.ts`): ⌘Z outside the page undoes Move to Trash then the typing before it,
+  and ⇧⌘Z redoes; ⌘Z in the page undoes typing, then New Note; Edit History's rows and Start;
+  compare (+1 −1) and Restore, then Undo; versions follow a rename.
+
+Snags:
+
+- **docs gap**: `CommandStack`'s `undo`/`redo` are synchronous and assume they work. File undos are
+  async and can fail (the note changed since), so `AppHistory` queues them and says why in a toast,
+  but the entry has already moved to the redo list. A `Command` that returns a promise (and stays
+  put when it rejects) would fit apps on real files.
+- **docs gap**: `app-icons.ts` (from the starter) says an unregistered icon name fails
+  svelte-check, but `ParasolIcon`'s `name` is typed `IconName | (string & {})`
+  (`parasol/ui/src/icon.svelte`, line 101), so `lucide:file-clock` (not in `base.json`) passed and
+  drew nothing offline. Changed to `lucide:clock`.
+- Not done: the history isn't kept across reloads (it's in memory), and a trashed note's revisions
+  stay at its old path rather than going to the trash with it.

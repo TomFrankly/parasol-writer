@@ -2,5 +2,6 @@
 import { headings } from './headings'
 import { noteInfo } from './info'
 import { writingTimer } from './timer'
+import { editHistory } from './history'
 
-export const BUILT_IN = [headings, noteInfo, writingTimer]
+export const BUILT_IN = [headings, noteInfo, writingTimer, editHistory]
