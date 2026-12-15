@@ -140,7 +140,6 @@
 	})
 	const link = {
 		use: async (address: string) => onpick(await pictureFromLink(address)),
-		about: 'A Wikimedia Commons file page’s URL works too, with its credit.',
 	}
 </script>
 

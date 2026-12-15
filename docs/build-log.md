@@ -452,3 +452,13 @@ Snags:
 - **docs gap**: PageEditor reads `initialDoc` once and follows `doc`; a page shown twice needs `doc`, which the docs don't connect to splits.
 - **setup problem**: `playwright.config.ts` had fixed ports, so a second checkout couldn't run the tests beside the dev server. `PW_PORT` and `PW_PWA_PORT` now set them.
 - **setup problem**: ⌘W closes the browser tab in an ordinary browser tab (it's on the kit's reserved list); in the installed app it closes the note tab.
+
+## Paper Background sources and uploads
+
+- The Art Institute of Chicago is gone from the picker: its picture server blocks many requests, so picks showed a blank desk. Commons stays.
+- Upload no longer has the "Commons file page" line.
+- An uploaded Paper Background is kept in IndexedDB (`src/lib/paper-uploads.ts`), lasts a reload, and shows under Uploads in Paintings to pick again.
+
+Snags:
+
+- **kit bug**: an upload was only a blob URL, gone after a reload. The kit now takes an app's uploader: `setPaperUploader` in `parasol/ui/src/components/paper/backgrounds.svelte.ts`, used by `paper-background-picker.svelte`.

@@ -114,8 +114,6 @@ test('Import Words adds a pasted list to your dictionary', async ({ page }) => {
 
 test('Default Paper Background is picked in the picture picker; a note can pick its own', async ({ page }) => {
 	const { errors } = await start(page)
-	// Museums stay off the network in tests: Chicago answers with nothing.
-	await page.route('https://api.artic.edu/**', (r) => r.fulfill({ json: { pagination: { total: 0 }, data: [] } }))
 	await openPage(page, 'Paper Mode')
 	const field = page.getByTestId('writing-paper-desk')
 	await expect(field).toContainText('Warm gray')
@@ -134,7 +132,6 @@ test('Default Paper Background is picked in the picture picker; a note can pick 
 
 test('a note picks its own Paper Background from the ⋯ menu', async ({ page }) => {
 	const { errors } = await start(page)
-	await page.route('https://api.artic.edu/**', (r) => r.fulfill({ json: { pagination: { total: 0 }, data: [] } }))
 	// Paper Mode on, then ⋯ › Paper Mode Options › Paper Background.
 	await page.getByTestId('note-menu-button').click()
 	await page.getByTestId('writing-paper').click()
@@ -165,6 +162,29 @@ test('a note picks its own Paper Background from the ⋯ menu', async ({ page })
 	await page.getByTestId('writing-paper-desk').click()
 	await page.getByTestId('desk-default').click()
 	expect(await page.evaluate(() => JSON.parse(localStorage.getItem('parasol:writing-page-desk') ?? '{}'))).toEqual({})
+	expect(errors).toEqual([])
+})
+
+test('an uploaded Paper Background is kept on the device, and lasts a reload', async ({ page }) => {
+	const { errors } = await start(page)
+	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('writing-paper').click()
+	await page.getByTestId('paper-options').click()
+	await page.getByTestId('writing-paper-desk').click()
+	const picker = page.getByTestId('desk-picker')
+	await picker.getByRole('tab', { name: 'Upload' }).click()
+	await expect(picker).not.toContainText('Commons file page')
+	const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDK+mmyAAAAABJRU5ErkJggg==', 'base64')
+	await picker.locator('input[type=file]').setInputFiles({ name: 'My desk.png', mimeType: 'image/png', buffer: png })
+	await expect(page.getByTestId('desk-dialog')).toHaveCount(0)
+	const saved = () => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('parasol:writing-page-desk') ?? '{}')) as { image: string | null }[])
+	await expect.poll(async () => (await saved())[0]?.image ?? '').toMatch(/^upload:/)
+	await page.reload()
+	await expect(page.locator('[data-parasol-paper-desk] [data-active=true]')).toHaveAttribute('style', /blob:/)
+	// It can be picked again from the Paintings tab, under Uploads.
+	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('paper-options').click()
+	await expect(page.getByTestId('writing-paper-desk')).toContainText('My desk')
 	expect(errors).toEqual([])
 })
 

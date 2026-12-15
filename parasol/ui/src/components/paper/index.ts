@@ -5,6 +5,9 @@ export { default as PaperDesk } from './paper-desk.svelte'
 export {
 	paperBackgrounds,
 	addPaperBackgrounds,
+	setPaperUploader,
+	paperUploader,
+	type PaperUploader,
 	paperBackground,
 	PAPER_DESK_COLORS,
 	PAPER_DESK_DEFAULT_COLOR,
