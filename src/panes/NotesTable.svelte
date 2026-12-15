@@ -1,6 +1,6 @@
 <!--
   The notes as a table (View Options › Layout › Table): the kit's DataTable, with Title, Modified,
-  Tags and Folder (Folder in All Notes, Bookmarks and a tag, where notes come from many folders).
+  Created, Tags and Folder (Folder in All Notes, Bookmarks and a tag, where notes come from many folders).
   View Options hides columns. A click on Title's or Modified's header sorts the folder through its
   own sort (NoteSort), so the Sort button and its panel say the same: A → Z, Z → A, then Manual.
   The folder's attachments follow the notes, after a heading row, with their Kind and Size.
@@ -69,16 +69,45 @@
 	const keys = $derived(rows.map((r) => r.key))
 	// The rows come in NoteSort's order; a header's `compare` only makes it a sort button (DataTable keeps the order it's given).
 	const kept = () => 0
-	// Title takes what the pane has left, never less than its minimum; the other columns are capped so
-	// a narrow pane keeps the titles readable (past that, the table scrolls sideways).
-	const capped = (n: number) => `fit-content(calc(var(--parasol-space-16) * ${n}))`
-	const columns = $derived<TableColumn<Row>[]>([
-		{ key: 'title', label: 'Title', width: 'minmax(calc(var(--parasol-space-16) * 2.5), 1fr)', compare: kept },
-		...(look.hidden.includes('modified') ? [] : [{ key: 'modified', label: 'Modified', width: 'max-content', compare: kept }]),
-		...(look.hidden.includes('tags') ? [] : [{ key: 'tags', label: 'Tags', width: capped(1.75) }]),
-		...(showPlace && !look.hidden.includes('folder') ? [{ key: 'folder', label: 'Folder', width: capped(2) }] : []),
-		...(shownFiles.length ? [{ key: 'kind', label: 'Kind', width: capped(1.75) }, { key: 'size', label: 'Size', align: 'end' as const, width: capped(1.25) }] : []),
+	/**
+	 * The columns' widths. DataTable gives intrinsic tracks (`fit-content`, `max-content`) their room
+	 * before a `1fr` track gets any, so in a narrow pane Title would shrink to its minimum while the
+	 * others kept theirs. Here Title and the text columns all share the room as `fr` tracks (Title
+	 * three shares, each other one), each with a minimum, so Title takes most of it and is the last
+	 * to give way. Dates are short and never cut, so they keep their own width.
+	 *
+	 * In a pane too narrow for every column at its minimum, the columns least needed go first, as
+	 * Finder drops them: Kind, Size, Tags, Folder, Created, then Modified. `min` is each one's
+	 * track's minimum in --parasol-space-16 (4rem) steps, its cell's padding included: room for a
+	 * date like "Wednesday", or a tag chip in the last column beside the table's gutter.
+	 */
+	const unit = (n: number) => `calc(var(--parasol-space-16) * ${n})`
+	type Col = TableColumn<Row> & { min: number; drop: number }
+	const TITLE_MIN = 2
+	const date = (key: 'modified' | 'created', label: string): Col => ({ key, label, width: 'max-content', compare: kept, min: 1.5, drop: key === 'created' ? 5 : 6 })
+	const text = (key: string, label: string, min: number, drop: number): Col => ({ key, label, width: `minmax(${unit(min)}, 1fr)`, min, drop })
+	const wanted = $derived<Col[]>([
+		...(look.hidden.includes('modified') ? [] : [date('modified', 'Modified')]),
+		...(look.hidden.includes('created') ? [] : [date('created', 'Created')]),
+		...(look.hidden.includes('tags') ? [] : [text('tags', 'Tags', 1.625, 3)]),
+		...(showPlace && !look.hidden.includes('folder') ? [text('folder', 'Folder', 1.625, 4)] : []),
+		...(shownFiles.length ? [text('kind', 'Kind', 1.5, 1), { ...text('size', 'Size', 1.25, 2), align: 'end' as const }] : []),
 	])
+	/** The pane's width, 4rem, and what the table's side gutter adds to a cell's padding, in pixels (probes'), to fit the columns to. */
+	let paneWidth = $state(0)
+	let step = $state(0)
+	let edge = $state(0)
+	/** The columns that fit at their minimums beside Title's, dropping the least needed first. */
+	const fitting = $derived.by(() => {
+		if (!paneWidth || !step) return wanted
+		// The first and last cells pad to the table's gutter (--parasol-gutter), more than a cell's own.
+		const room = (paneWidth - 2 * edge) / step
+		const kept: Col[] = [...wanted]
+		const need = () => TITLE_MIN + kept.reduce((sum, c) => sum + c.min, 0)
+		while (kept.length && need() > room) kept.splice(kept.indexOf(kept.reduce((a, b) => (b.drop < a.drop ? b : a))), 1)
+		return kept
+	})
+	const columns = $derived<TableColumn<Row>[]>([{ key: 'title', label: 'Title', width: `minmax(${unit(TITLE_MIN)}, 3fr)`, compare: kept }, ...fitting.map(({ min: _m, drop: _d, ...c }) => c)])
 	/** The header's sort is the folder's first sort; a click on a header sorts by it alone (none: Manual). */
 	const sort = $derived<TableSort>(sorter.vm.view.sorts[0] ? { key: sorter.vm.view.sorts[0].field, dir: sorter.vm.view.sorts[0].dir } : null)
 	function setSort(next: TableSort) {
@@ -141,7 +170,9 @@
 			: { 'data-key': r.key, 'data-heading': r.file ? undefined : '', 'data-file-id': r.file?.id, 'data-testid': r.file ? 'attachment-row' : 'attachments-heading' }
 </script>
 
-<div bind:this={box} class="pw-table" data-testid="notes-table">
+<div bind:this={box} class="pw-table" bind:clientWidth={paneWidth} data-columns={columns.map((c) => c.key).join(' ')} data-testid="notes-table">
+	<div class="pw-table-probe" aria-hidden="true" bind:clientWidth={step}></div>
+	<div class="pw-table-probe pw-table-gutter" aria-hidden="true" bind:clientWidth={edge}></div>
 	<DataTable {columns} {rows} key={(r) => r.key} bind:selected={() => selected, pick} bind:sort={() => sort, setSort} {loading} label="Notes" onopen={(r) => r.note && onopen(r.key)} {rowProps} {empty}>
 		{#snippet cell(r, c)}
 			{#if r.note}
@@ -157,6 +188,8 @@
 					</span>
 				{:else if c.key === 'modified'}
 					<span class="pw-cell-text pw-cell-muted">{n.modified ? shortDate(n.modified) : ''}</span>
+				{:else if c.key === 'created'}
+					<span class="pw-cell-text pw-cell-muted" data-testid="note-created">{n.created ? shortDate(n.created) : ''}</span>
 				{:else if c.key === 'tags'}
 					{#if n.tags.length}<CellValue field={tags.field} value={tags.of(n.id)} wrap={false} />{/if}
 				{:else if c.key === 'folder'}
@@ -186,6 +219,18 @@
 		flex: 1;
 		flex-direction: column;
 		min-height: 0;
+	}
+	/* Measure 4rem (--parasol-space-16) and the gutter's extra padding (DataTable's cells pad by half
+	   the inset, its first and last by the gutter) in pixels for the columns' fit; out of flow. */
+	.pw-table-probe {
+		position: absolute;
+		visibility: hidden;
+		pointer-events: none;
+		width: var(--parasol-space-16);
+		height: 0;
+	}
+	.pw-table-gutter {
+		width: calc(var(--parasol-gutter) - var(--parasol-inset) / 2);
 	}
 	.pw-cell-title {
 		display: flex;
