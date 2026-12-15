@@ -65,6 +65,7 @@
 		footer,
 		children,
 		collapsible = true,
+		toggleAt = 'end',
 		collapse = 'rail',
 		query,
 		resizable = true,
@@ -94,6 +95,8 @@
 		children?: Snippet
 		/** Show the button that collapses and expands it. */
 		collapsible?: boolean
+		/** Where that button sits in the header: after its `buttons` (`end`), or first, before the title (`start`, Notion's and Finder's, beside an installed app's traffic lights). */
+		toggleAt?: 'start' | 'end'
 		/**
 		 * What the button collapses it to: a `rail` of icons, or `hidden`. Hidden, its button moves
 		 * into the main area's header (SidebarToggle, or a header's `sidebarToggle`), inside a DesktopShell.
@@ -352,7 +355,8 @@
 	onpointerleave={() => peeking && peekOff()}
 	onfocusout={peekFocusOut}
 >
-	<div class="parasol-sidebar-head">
+	<div class="parasol-sidebar-head" data-toggle-at={toggleAt === 'start' ? 'start' : undefined}>
+		{#if collapsible && !home && toggleAt === 'start'}{@render toggleButton()}{/if}
 		{#if !rail}
 			<div class="parasol-sidebar-title">
 				{#if header}{@render header()}{:else if title}{title}{/if}
@@ -365,19 +369,7 @@
 				</button>
 			{/each}
 		{/if}
-		{#if collapsible && !home}
-			<button
-				type="button"
-				class="parasol-sidebar-toggle"
-				bind:this={toggle}
-				aria-label={toggleLabel}
-				{@attach shellTooltip({ text: toggleLabel, keys: toggleKeys })}
-				aria-expanded={mode === 'open'}
-				onclick={flip}
-			>
-				<ParasolIcon name="lucide:panel-left" class="size-4" />
-			</button>
-		{/if}
+		{#if collapsible && !home && toggleAt === 'end'}{@render toggleButton()}{/if}
 	</div>
 	{#if home && link0?.search}
 		{@const search = link0.search}
@@ -419,6 +411,19 @@
 		></div>
 	{/if}
 </nav>
+{#snippet toggleButton()}
+	<button
+		type="button"
+		class="parasol-sidebar-toggle"
+		bind:this={toggle}
+		aria-label={toggleLabel}
+		{@attach shellTooltip({ text: toggleLabel, keys: toggleKeys })}
+		aria-expanded={mode === 'open'}
+		onclick={flip}
+	>
+		<ParasolIcon name="lucide:panel-left" class="size-4" />
+	</button>
+{/snippet}
 {#if dragging}
 	<!-- Keeps the resize cursor, and what's under the pointer quiet, wherever the drag goes. -->
 	<div class="parasol-sidebar-shield" aria-hidden="true"></div>
@@ -534,6 +539,10 @@
 		container: parasol-sidebar-head / inline-size;
 		min-height: calc(var(--parasol-control-h-md) + var(--parasol-inset));
 		padding: 0 var(--parasol-sidebar-pad) 0 calc(var(--parasol-sidebar-pad) + 0.5rem);
+	}
+	/* The button first: it lines up where the title would start. */
+	.parasol-sidebar-head[data-toggle-at='start'] {
+		padding-inline-start: var(--parasol-sidebar-pad);
 	}
 	.parasol-sidebar[data-mode='rail'] .parasol-sidebar-head {
 		justify-content: center;

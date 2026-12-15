@@ -4,6 +4,8 @@ import './app.css'
 import './picture-sources'
 import App from './App.svelte'
 import { followThemeColor } from './lib/title-bar'
+import { followWindowControls } from './lib/window-controls'
 
 mount(App, { target: document.getElementById('app')! })
 followThemeColor()
+followWindowControls()
