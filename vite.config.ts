@@ -11,6 +11,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { parasol } from '@parasolui/ui/vite'
 import { THEME } from './src/theme-options'
 import { serviceWorker } from './build/service-worker'
+import { siteUrl } from './build/site-url'
 import { markup } from '@parasolui/markup/vite'
 
 export default defineConfig({
@@ -28,6 +29,8 @@ export default defineConfig({
 		}),
 		// sw.js, which caches the build so the installed app opens offline (build/service-worker.ts).
 		serviceWorker(),
+		// The site's address in index.html's share cards (build/site-url.ts; set SITE_URL to change it).
+		siteUrl(),
 		// Dev builds: Markup mode's source tags and search (the Dev menu). A build carries none of it.
 		markup(),
 	],
