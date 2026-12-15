@@ -417,3 +417,18 @@ Snags:
 - **kit bug**: ListHeader's title started at the list's box edge, 8px left of the rows' text; sidebar labels started 4px left of the rows' icons. Fixed in `ListHeader.svelte` and `SidebarSection.svelte`.
 - **docs gap**: ListRow had no card form. Added `metaAbove`, `titleLines`, `preview` and `lines` to `parasol/ui/src/desktop/ListRow.svelte`.
 - **docs gap**: the views' list (ListRows) has no card settings yet; handed to the kit with the ListRow change.
+
+## Attachments
+
+- A folder's files that aren't notes (pictures, PDFs, audio, video, anything else) show in the notes list under its notes, after an Attachments heading with their count. A picture's row has its thumbnail, a video's its first frame, others their kind's icon (file-text for a PDF, music, video, file). Each row has the name, kind and size, and the date where a note's goes. Search matches their names.
+- An attachment opens in the note's place under the same bar (breadcrumbs end in its name): a picture fit to the pane (a click shows Actual Size), a PDF in the browser's viewer, audio and video with their controls, and anything else as a big icon with Download and Open in New Tab.
+- The side pane shows its Info while one is open: Name, Kind, Size, Dimensions (pictures, video), Duration (audio, video), Modified, Folder, and Backlinks (the notes whose text has its name; a click opens the note).
+- Selection is shared: a click or ↑ ↓ moves between notes and attachments, stepping over the heading. Opening an attachment closes the open note (`ws.note` is null), and picking a note anywhere closes the attachment. The state is in `src/lib/workspace/attachments.svelte.ts`; the parts are `AttachmentRow`, `AttachmentView` and `AttachmentInfo` in `src/panes/`.
+
+Snags:
+
+- **docs gap**: ListPane has no sections or headings, and every row is one height. The heading is a row of the list (its label at the row's foot, the room above it setting it off from the notes), and the app moves the pick past it. A ListPane `group`/heading row that the keys skip, with its own height, would do this properly (`parasol/ui/src/desktop/ListPane.svelte`).
+- **docs gap**: the kit's base icon set has no `music`, `video`, `hard-drive`, `shapes` or `file-x`. Added to `src/assets/more-icons.json`.
+- **docs gap**: DetailFields always opens with a section gap, so a pane that starts with it gets an empty band at the top. Writer clears the margin, as Note Info already did.
+- **setup problem**: a worktree with no `node_modules` of its own resolves the kit from the main checkout, outside Vite's allowed folders, so the theme CSS and the paintings 404 and one settings test fails. `npm ci` in the worktree fixes it.
+- **setup problem**: the e2e config always starts its dev server on port 5411, the same port as the dev server Thomas runs, so the suite can't run beside it. A copy of the config on another port works.

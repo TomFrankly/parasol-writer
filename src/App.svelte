@@ -29,6 +29,8 @@
 	import { canPickFolders } from './lib/fs/handle-fs'
 	import NotePage from './NotePage.svelte'
 	import SidePane from './panes/SidePane.svelte'
+	import AttachmentView from './panes/AttachmentView.svelte'
+	import { Attachments, type ListItem } from './lib/workspace/attachments.svelte'
 	import { FloatingTimer, FocusExitButton, TextMenu, pageDesk, pageText, PaperMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import type { EditorMenuItem, WordCount } from '@parasolui/editor'
 	import { PluginHost, type PluginApp } from './lib/plugins/plugin.svelte'
@@ -107,10 +109,12 @@
 	let themeOpen = $state(false)
 	let themePage = $state<ThemePickerPage>('themes')
 	let renaming = $state<string | null>(null)
-	let noteList = $state<ListPane<Note> | null>(null)
+	let noteList = $state<ListPane<ListItem> | null>(null)
 	let root = $state<HTMLElement | null>(null)
 
 	const note = $derived(ws.notes.find((n) => n.id === ws.note) ?? null)
+	/** The folder's attachments (files that aren't notes), and the one open in the note's place. */
+	const files = new Attachments(ws)
 	/** More Backgrounds… (the ⋯ menu's Paper Background): the picture picker for this note's desk. */
 	let deskOpen = $state(false)
 	const folder = $derived(ws.folders.find((f) => f.id === ws.folder) ?? null)
@@ -647,7 +651,7 @@
 		goToFolder(id)
 	}
 	/** Where the open note is: its folders, then the note (the kit's Breadcrumbs). */
-	const crumbs = $derived(note ? [...ws.pathTo(note.folder).map((f) => ({ id: f.id, label: f.name, icon: folderIcon(ws, f) })), { id: note.id, label: note.title || 'Untitled', icon: 'lucide:file-text' }] : [])
+	const crumbs = $derived(note ? [...ws.pathTo(note.folder).map((f) => ({ id: f.id, label: f.name, icon: folderIcon(ws, f) })), { id: note.id, label: note.title || 'Untitled', icon: 'lucide:file-text' }] : files.current ? [...ws.pathTo(files.current.folder).map((f) => ({ id: f.id, label: f.name, icon: folderIcon(ws, f) })), { id: files.current.id, label: files.current.name, icon: 'lucide:paperclip' }] : [])
 	function goToFolder(id: string) {
 		for (const f of ws.pathTo(id).slice(0, -1)) ws.setOpen(f.id, true)
 		pickFolder(id)
@@ -729,9 +733,12 @@
 				<Welcome onfolder={() => void addFolder()} onprivate={() => void openPrivate(ws)} />
 			{:else}
 				<DockPane side="start" bind:open={notesOpen} defaultSize={280} min={220} max={420} room={320} label="Notes width">
-					<NotesPane {ws} {tags} bind:list={noteList} newTip={tip('note.new')} cannew={!!newNoteFolder()} onnew={() => void newNote()} onopen={openNote} ondelete={trashNote} onmove={moveNote} />
+					<NotesPane {ws} {files} {tags} bind:list={noteList} newTip={tip('note.new')} cannew={!!newNoteFolder()} onnew={() => void newNote()} onopen={openNote} ondelete={trashNote} onmove={moveNote} />
 				</DockPane>
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
+					{#if files.current}
+						<AttachmentView {files} bar={pageBar} />
+					{:else}
 					<NotePage
 						{session}
 						title={note?.title ?? ''}
@@ -748,12 +755,13 @@
 						focus={writingModes.focus}
 						hemingway={hemingwayOn && !plainOn}
 					/>
+					{/if}
 					{#if statusShown}
 						<WritingStatus words={words?.words ?? 0} selected={words?.selected ?? 0} bind:wpm={reading.current} timer={timerOn && timerSetting.current.statusBar ? timer : undefined} />
 					{/if}
 				</main>
 				<DockPane side="end" bind:open={sideOpen} defaultSize={260} min={200} max={420} room={320} label="Side pane width">
-					<SidePane host={plugins} app={pluginApp} closeTip={tip('view.side')} onclose={() => (sideOpen = false)} />
+					<SidePane host={plugins} app={pluginApp} {files} closeTip={tip('view.side')} onclose={() => (sideOpen = false)} />
 				</DockPane>
 			{/if}
 		</div>
