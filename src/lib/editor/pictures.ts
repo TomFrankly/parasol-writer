@@ -29,17 +29,24 @@ export const isLocal = (src: string) => !!src && !/^([a-z][a-z0-9+.-]*:|\/|#)/i.
 
 /** The editor's uploads and media paths for the open note. */
 export function notePictures(session: () => NoteSession | null): { uploads: Uploads; mediaPaths: MediaPaths } {
+	// One save at a time: two pictures in the same second would both find the same free name.
+	let last: Promise<unknown> = Promise.resolve()
+	async function save(file: File, type: string): Promise<string> {
+		const s = session()
+		if (!s) throw new Error('Open a note to add a picture')
+		const fs = s.files
+		const dir = join(parentOf(s.path), ATTACHMENTS)
+		let name = pictureName(file, type)
+		for (let i = 2; await fs.stat(join(dir, name)); i++) name = name.replace(/(?:-\d+)?(\.[^.]+)$/, `-${i}$1`)
+		await fs.writeBytes(join(dir, name), file)
+		return `${ATTACHMENTS}/${encodeURI(name)}`
+	}
 	return {
 		uploads: {
-			async upload(file, type) {
-				const s = session()
-				if (!s) throw new Error('Open a note to add a picture')
-				const fs = s.files
-				const dir = join(parentOf(s.path), ATTACHMENTS)
-				let name = pictureName(file, type)
-				for (let i = 2; await fs.stat(join(dir, name)); i++) name = name.replace(/(?:-\d+)?(\.[^.]+)$/, `-${i}$1`)
-				await fs.writeBytes(join(dir, name), file)
-				return `${ATTACHMENTS}/${encodeURI(name)}`
+			upload(file, type) {
+				const next = last.then(() => save(file, type))
+				last = next.catch(() => {})
+				return next
 			},
 		},
 		mediaPaths: {

@@ -49,4 +49,9 @@
 		overflow-y: auto;
 		padding: var(--parasol-inset);
 	}
+	/* workaround: DetailFields always starts a new section (a section gap above it); here it carries
+	   on the tags' list, so it sits a row's gap below them. */
+	.pw-info > :global(.parasol-fields) {
+		margin-top: calc(var(--parasol-space-2) - var(--parasol-space-1));
+	}
 </style>

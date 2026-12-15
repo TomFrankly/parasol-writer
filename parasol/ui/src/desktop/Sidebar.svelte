@@ -33,7 +33,6 @@
 	/** The open sidebar's usual width (13rem), and where a double-click on its edge puts it. */
 	export const SIDEBAR_WIDTH = 208
 	/** An open pane docked at the main area's far end, which keeps its place while the sidebar opens and closes. */
-	const END_PANE = "[data-parasol-dock][data-side='end'][data-open]:not([data-fill])"
 </script>
 
 <script lang="ts">
@@ -48,9 +47,7 @@
 	import { tick, untrack } from 'svelte'
 	import { setSidebarMode, type SidebarButton, type SidebarCollapse, type SidebarMode } from './sidebar'
 	import { sidebarLink } from './sidebar-link.svelte'
-	import { EASE_IN, EASE_OUT, motionEnabled, placesOf, playFlip, resolveEasing, tokenMs, type Place } from '../motion/flip'
-	import { followers } from '../motion/reveal'
-	import { followSidebar, type Edges } from './main-edge'
+	import { EASE_IN, EASE_OUT, motionEnabled, resolveEasing, tokenMs } from '../motion/flip'
 	import { clampSize, keySize, maxSize, type SplitLimits } from './splitPane'
 	import { bindingKeys, inField, matchesKey } from '../actions'
 	import { isMacOs } from '../shortcut-keys'
@@ -258,67 +255,27 @@
 		mode = collapse
 	}
 
-	// Open <-> rail: the nav is laid out at its final width at once (no width transition). Opening
-	// uncovers it with a clip-path; closing clips away a copy of the open nav. The main area is laid
-	// out at its new size at once and its near edge follows the nav's edge (followSidebar), so its
-	// far edge and an end pane against it (a side peek) stay still; its content slides with that
-	// edge. Anything else beside the nav slides to its new place with a transform, an end pane
-	// inside it held still (nitpick fm4qpek36n).
+	// Open <-> rail, as a Mac or Windows sidebar does: the space it takes grows or shrinks over the
+	// motion, so the panes beside it reflow frame by frame (a page's text rewraps, a pane at the far
+	// edge stays put). The nav itself is laid out at its final width at once, so its own labels never
+	// squeeze: the space is a margin on its far side, from the old width to none. Opening uncovers
+	// the nav with a clip-path (the panes beside it are drawn over what isn't uncovered yet); closing
+	// clips away a copy of the open nav over the rail.
 	let nav = $state<HTMLElement | null>(null)
-	let seen: { width: number; left: number; top: number; height: number; scroll: number; places: Map<HTMLElement, Place>; holds: Map<HTMLElement, Place>; mains: Map<HTMLElement, Edges>; units: Map<HTMLElement, Box>; ghost: HTMLElement } | null = null
-	type Box = { left: number; right: number; top: number; width: number; inside: Map<HTMLElement, Place> }
-	const inFlow = (el: HTMLElement) => [...el.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !/^(absolute|fixed)$/.test(getComputedStyle(c).position))
-	/**
-	 * A main area that holds an open end pane (a list, the page and a side pane in one row): what's
-	 * in the row is taken one by one, so the pane that takes up the change in width doesn't slide
-	 * whole over the end pane (or leave a gap before it). Each pane beside it slides; that one keeps
-	 * its far edge, its near edge follows the Sidebar's (followSidebar) and its content slides.
-	 */
-	function rowUnits(main: HTMLElement): Map<HTMLElement, Box> {
-		const out = new Map<HTMLElement, Box>()
-		const walk = (el: HTMLElement) => {
-			for (const c of inFlow(el)) {
-				if (c.matches(END_PANE)) continue
-				if (c.querySelector(END_PANE)) walk(c)
-				else {
-					const r = c.getBoundingClientRect()
-					out.set(c, { left: r.left, right: r.right, top: r.top, width: r.width, inside: placesOf(inFlow(c)) })
-				}
-			}
-		}
-		walk(main)
-		return out
-	}
-	/** Ends a main area's motion from the last change at once (before measuring for the next). */
-	let stopMains: (() => void)[] = []
-	const isMain = (el: HTMLElement) => el.classList.contains('parasol-desktop-main')
-	/** The outermost end panes in what slides (not one filling the row: that is the main area then). */
-	const endPanes = (movers: HTMLElement[]) =>
-		movers.flatMap((m) => [...m.querySelectorAll<HTMLElement>(END_PANE)].filter((d) => !d.parentElement?.closest(END_PANE)))
+	let seen: { width: number; left: number; top: number; height: number; scroll: number; ghost: HTMLElement } | null = null
+	/** Ends the last change's motion at once (before measuring for the next). */
+	let stopMotion: (() => void) | null = null
 	$effect.pre(() => {
 		void mode
 		seen = null
-		for (const stop of stopMains) stop()
-		stopMains = []
+		stopMotion?.()
+		stopMotion = null
 		if (!nav || !motionEnabled() || tokenMs(nav, '--parasol-duration-fast') <= 0) return
 		const r = nav.getBoundingClientRect()
 		const ghost = nav.cloneNode(true) as HTMLElement
 		ghost.setAttribute('aria-hidden', 'true')
 		ghost.setAttribute('inert', '')
-		// The main area's box doesn't slide: its near edge follows the Sidebar's (followSidebar).
-		// Anything else beside the Sidebar slides, holding an end pane inside it still.
-		const pushed = followers(nav)
-		// What's in the main area slides with its edge, as everything beside the nav does, so the
-		// content travels with the edge instead of the edge wiping across content that stays put.
-		const rows = pushed.filter((m) => isMain(m) && !!m.querySelector(END_PANE))
-		const units = new Map(rows.flatMap((m) => [...rowUnits(m)]))
-		const inMain = pushed.filter((m) => isMain(m) && !rows.includes(m)).flatMap(inFlow)
-		const movers = [...pushed.filter((m) => !isMain(m)), ...inMain].filter((m) => !m.matches(END_PANE))
-		const mains = new Map(pushed.filter(isMain).map((m) => {
-			const e = m.getBoundingClientRect()
-			return [m, { left: e.left, right: e.right }] as const
-		}))
-		seen = { width: r.width, left: r.left, top: r.top, height: r.height, scroll: nav.querySelector('.parasol-sidebar-body')?.scrollTop ?? 0, places: placesOf(movers), holds: placesOf(endPanes(movers)), mains, units, ghost }
+		seen = { width: r.width, left: r.left, top: r.top, height: r.height, scroll: nav.querySelector('.parasol-sidebar-body')?.scrollTop ?? 0, ghost }
 	})
 	$effect(() => {
 		void mode
@@ -326,60 +283,57 @@
 		seen = null
 		if (!before || !nav) return
 		const duration = tokenMs(nav, '--parasol-duration-base')
-		// Only the end panes still open (a page going full page in the same change shut its peek).
-		const hold = new Map([...before.holds].filter(([d]) => d.matches(END_PANE)))
 		const now = nav.getBoundingClientRect().width
 		const delta = now - before.width
 		if (duration <= 0 || Math.abs(delta) < 1) return
-		// A row's panes: the one whose width changed follows the edge; the others slide (rowUnits).
-		const places = new Map(before.places)
-		const grows: [HTMLElement, Edges][] = []
-		for (const [el, was] of before.units) {
-			if (!el.isConnected) continue
-			if (Math.abs(el.getBoundingClientRect().width - was.width) < 1) places.set(el, { left: was.left, top: was.top })
-			else {
-				grows.push([el, { left: was.left, right: was.right }])
-				for (const [c, p] of was.inside) places.set(c, p)
-			}
-		}
-		const follow = (easing: string) => {
-			for (const [m, was] of [...before.mains, ...grows]) stopMains.push(followSidebar(m, was, { duration, easing: resolveEasing(m, easing) }))
-		}
+		const shown = nav
+		// The frame's scale (an embedder's transform): the margin is in the nav's own pixels.
+		const frame = fixedFrameOf(shown.parentElement)
+		const k = frame.scale
+		const easing = resolveEasing(shown, delta > 0 ? EASE_IN : EASE_OUT)
 		// The nav's own corners (a card in Islands), so its moving edge is rounded as its still one is.
-		const ns = getComputedStyle(nav)
+		const ns = getComputedStyle(shown)
 		const round = `round ${[ns.borderTopLeftRadius, ns.borderTopRightRadius, ns.borderBottomRightRadius, ns.borderBottomLeftRadius].map((c) => c || '0px').join(' ')}`
+		const base = parseFloat(ns.marginInlineEnd) || 0
+		const motions: Animation[] = [
+			// The space beside it: what it took before, to what it takes now.
+			shown.animate([{ marginInlineEnd: `${base - delta / k}px` }, { marginInlineEnd: `${base}px` }], { duration, easing }),
+		]
+		let cleanup = () => {}
 		if (delta > 0) {
-			nav.animate([{ clipPath: `inset(0 ${delta}px 0 0 ${round})` }, { clipPath: `inset(0 0 0 0 ${round})` }], { duration, easing: resolveEasing(nav, EASE_IN) })
-			playFlip(places, { duration, easing: EASE_IN, axis: 'x', hold })
-			follow(EASE_IN)
+			motions.push(shown.animate([{ clipPath: `inset(0 ${delta / k}px 0 0 ${round})` }, { clipPath: `inset(0 0 0 0 ${round})` }], { duration, easing }))
 		} else {
 			const ghost = before.ghost
 			// The rect is in viewport pixels; an embedder's transform or containment moves what a fixed
 			// element is placed against, so the copy goes where the nav was within that frame.
-			const frame = fixedFrameOf(nav.parentElement)
 			const at = toFixedFrame(frame, { left: before.left, top: before.top })
-			const k = frame.scale
 			ghost.style.cssText = `position:fixed;z-index:50;margin:0;pointer-events:none;left:${at.left}px;top:${at.top}px;width:${before.width / k}px;height:${before.height / k}px;`
 			// Before the nav, so the nav stays the main area's neighbour (look.css reads `.parasol-sidebar + main`).
-			nav.before(ghost)
+			shown.before(ghost)
 			// A clone starts scrolled to the top: put it where the list was.
 			const body = ghost.querySelector<HTMLElement>('.parasol-sidebar-body')
 			if (body) body.scrollTop = before.scroll
-			// The copy covers the rail's whole box all the way down (it is clipped to the rail's width),
-			// so the rail stays hidden under it. Otherwise a sidebar with no fill of its own (Sidebar:
-			// Window, glass) shows the rail's icons through the copy's labels. Transparent, not
-			// hidden: a hidden button loses focus, and the collapse button keeps it.
-			const shown = nav
+			// The copy covers the rail's whole box (clipped to the space the nav still takes), so the
+			// rail stays hidden under it: a sidebar with no fill of its own (Sidebar: Window, glass)
+			// would show the rail's icons through the copy's labels. Transparent, not hidden: a
+			// hidden button loses focus, and the collapse button keeps it.
 			shown.style.opacity = '0'
-			const hide = ghost.animate([{ clipPath: `inset(0 0 0 0 ${round})` }, { clipPath: `inset(0 ${-delta / k}px 0 0 ${round})` }], { duration, easing: resolveEasing(nav, EASE_OUT) })
-			const done = () => {
+			motions.push(ghost.animate([{ clipPath: `inset(0 0 0 0 ${round})` }, { clipPath: `inset(0 ${-delta / k}px 0 0 ${round})` }], { duration, easing }))
+			cleanup = () => {
 				ghost.remove()
 				shown.style.opacity = ''
 			}
-			hide.finished.then(done, done)
-			playFlip(places, { duration, easing: EASE_OUT, axis: 'x', hold })
-			follow(EASE_OUT)
 		}
+		let done = false
+		const stop = () => {
+			if (done) return
+			done = true
+			for (const m of motions) m.cancel()
+			cleanup()
+			if (stopMotion === stop) stopMotion = null
+		}
+		stopMotion = stop
+		motions[0]!.finished.then(stop, stop)
 	})
 </script>
 

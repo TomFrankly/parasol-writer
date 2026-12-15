@@ -352,9 +352,22 @@ Snags:
 
 - **kit bug**: the page title's placeholder used the text color. Fixed in `parasol/views/src/page/PageShell.svelte`.
 - **kit bug**: the text menu's Aa/Ff icons were indented, and the menu changed width with its values. Fixed in `parasol/ui/src/components/writing/text-menu.svelte` and `parasol/ui/styles/app.css`.
-- **kit bug**: on sidebar collapse, the page slid over the open side pane; on expand it left a gap before it. Fixed in `parasol/ui/src/desktop/Sidebar.svelte` (`rowUnits`). The page is still laid out at its final width at once (the kit's motion rule never animates width).
+- **kit bug**: on sidebar collapse, the page slid over the open side pane; on expand it left a gap before it. Fixed in `parasol/ui/src/desktop/Sidebar.svelte`: the sidebar now animates the space it takes, so the panes beside it reflow frame by frame, as macOS and Notion do. That breaks the kit's motion rule (never animate width), so the rule needs an exception for the sidebar.
 - **kit bug**: numbered list markers past 9 wrapped their period. Fixed in `parasol/editor/styles/editor-doc.css`.
 - **docs gap**: table grips show but don't drag without PageEditor's `tableTools`, which is off by default.
 - **docs gap**: an ordered list's start number (`8.`) is dropped when a note is read.
 - **docs gap**: HistoryPanel had no newest-first order; added `newestFirst` in `parasol/ui/src/desktop/HistoryPanel.svelte`.
 - All of these were sent to the kit with exact files and fixes.
+
+## Feedback round 2
+
+- The sidebar's collapse and expand animate its width; the notes list, page and side pane reflow with it.
+- Info pane: the Tags property sits a row's gap above File, not a section's.
+- The tags picker says "Type a name to add an option" when there are no tags yet, instead of a blank strip.
+- Two pictures saved at once no longer pick the same file name (`src/lib/editor/pictures.ts` saves one at a time).
+
+Snags:
+
+- **kit bug**: DetailFields always adds a section gap above itself, even when it continues another field list. Worked around in `src/plugins/info/InfoTab.svelte`.
+- **kit bug**: the tag picker showed an empty list when there was nothing to pick. Fixed in `parasol/ui/src/components/tag-picker/tag-picker.svelte`.
+- Both, and the sidebar change, were sent to the kit with exact files.

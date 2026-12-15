@@ -149,7 +149,7 @@
 				<Tag hue={o?.hue ?? 'gray'} label={o?.label ?? id} size="sm" />
 			{/each}
 		{/if}
-		<input class="min-w-24" bind:this={field} bind:value={query} {@attach focus} {onkeydown} role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={items[hi] ? optionId(hi) : undefined} placeholder={placeholder ?? (multiple && value.length ? (oncreate ? 'Find or add' : 'Find') : !oncreate ? 'Find an option' : options.length ? 'Find or add an option' : 'Type to add an option')} aria-label={label} />
+		<input class="min-w-24" bind:this={field} bind:value={query} {@attach focus} {onkeydown} role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={items[hi] ? optionId(hi) : undefined} placeholder={placeholder ?? (multiple && value.length ? (oncreate ? 'Find or add' : 'Find') : !oncreate ? 'Find an option' : options.length ? 'Find or add an option' : 'Add an option')} aria-label={label} />
 		<!-- Always in the row (hidden while the field is empty), so it doesn't push the field onto a new line as you type. -->
 		<button type="button" class={['parasol-tag-picker-clear', hitArea]} class:off={!query} aria-label="Clear search" aria-hidden={!query} tabindex={query ? undefined : -1} onpointerdown={(e) => e.preventDefault()} onclick={() => ((query = ''), field?.focus())}><ParasolIcon name="lucide:x" class="size-3.5" /></button>
 	</div>
@@ -165,6 +165,8 @@
 				{#if value.includes(it.id)}<ParasolIcon name="lucide:check" class="parasol-tag-picker-tick size-4" aria-hidden="true" />{/if}
 			</li>
 		{/each}
+		<!-- Nothing to pick: a line says what to do, so the list isn't a blank strip under the field. -->
+		{#if !items.length}<li class="parasol-tag-picker-hint" role="presentation" data-testid="tag-picker-hint">{query ? 'No matches' : oncreate ? 'Type a name to add an option' : 'No options'}</li>{/if}
 	</ul>
 	{#if footer}<div class="parasol-tag-picker-foot">{@render footer()}</div>{/if}
 </div>
@@ -237,6 +239,9 @@
 	li > :global(.parasol-tag) {
 		flex: 0 1 auto;
 		min-width: 0;
+	}
+	li.parasol-tag-picker-hint {
+		color: var(--muted-foreground);
 	}
 	li.hi {
 		background: var(--color-parasol-menu-highlight);

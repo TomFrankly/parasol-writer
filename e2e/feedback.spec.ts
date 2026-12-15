@@ -142,3 +142,17 @@ test('the side pane comes back after it is closed', async ({ page }) => {
 	await expect(dock).toHaveAttribute('data-open')
 	expect(errors).toEqual([])
 })
+
+test('the tags picker says what to do when there are no tags yet', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 800 })
+	await page.goto('/')
+	await page.getByTestId('welcome-private').click()
+	const ed = page.locator('[data-testid="page"] .ProseMirror')
+	await ed.click()
+	await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace')
+	await page.keyboard.type('Hello')
+	await page.waitForTimeout(800)
+	await page.getByTestId('side-tabs').getByRole('tab', { name: 'Info' }).click()
+	await page.getByTestId('note-info-tags').getByRole('button').first().click()
+	await expect(page.getByTestId('tag-picker-hint')).toBeVisible()
+})
