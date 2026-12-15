@@ -102,6 +102,7 @@
 	import { endStep } from '../extensions/history'
 	import BlockMenu from './BlockMenu.svelte'
 	import EditorMenu from './EditorMenu.svelte'
+	import type { EditorMenuItem } from './editor-menu-item'
 	import UrlPasteMenu from './UrlPasteMenu.svelte'
 	import LinkHoverCard from './LinkHoverCard.svelte'
 	import FormatBar from './FormatBar.svelte'
@@ -149,6 +150,7 @@
 		tableTools = false,
 		markdownText = true,
 		webSearch = false,
+		menuItems,
 		keyboardToolbar = true,
 		extensions: appExtensions,
 	}: {
@@ -306,6 +308,11 @@
 		 * DuckDuckGo, Google and Bing for an app's setting). Opens in a new tab. Follows the prop.
 		 */
 		webSearch?: boolean | string
+		/**
+		 * The app's own items in the right-click menu on selected text (Add to Dictionary), after
+		 * Search the web: called with the selection's text, trimmed, as the menu opens.
+		 */
+		menuItems?: (text: string) => EditorMenuItem[]
 		/**
 		 * On a touch screen, a row of editing tools on top of the on-screen keyboard while the page
 		 * has focus (KeyboardToolbar.svelte): Add block, Turn into, the marks, Link, Mention, Indent,
@@ -777,7 +784,7 @@
 	<SlashMenu {slash} {matches} {hits} bind:index={slashIndex} bind:list={slashEl} near={editor.dom} docked={touch} above={toolbarShown ? toolbarHeight : 0} onpick={(item) => pickSlash(item)} onmention={(hit) => pickMention(hit)} />
 	{#if toolbarShown}<KeyboardToolbar view={editor} {revision} near={editor.dom} bind:height={toolbarHeight} onlink={showLinkField} canLink={canEditLink} />{/if}
 	<UrlPasteMenu url={urlMenu} view={editor} near={editor.dom} />
-	<EditorMenu view={editor} readOnly={readOnly || unreadable} onblocks={(m) => blockMenu.open(m)} onlink={showLinkField} onerror={fail} webSearch={webSearch === true ? WEB_SEARCH_URL : webSearch || null} />
+	<EditorMenu view={editor} readOnly={readOnly || unreadable} onblocks={(m) => blockMenu.open(m)} onlink={showLinkField} onerror={fail} webSearch={webSearch === true ? WEB_SEARCH_URL : webSearch || null} textItems={menuItems} />
 	{#if linkPreview}<LinkHoverCard view={editor} opener={linkOpener} hidden={!!bar || linkDraft !== null} readOnly={readOnly || unreadable} onedit={showLinkField} onerror={fail} />{/if}
 	{#each extensionUI as Extra, i (i)}
 		<Extra view={editor} />

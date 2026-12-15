@@ -155,8 +155,8 @@
 			<Button variant="ghost" size="icon-sm" aria-label="Search Notes" aria-pressed={searching} onclick={toggleSearch} data-testid="search-notes" {@attach shellTooltip({ text: tag ? 'Search this tag’s notes' : 'Search this folder' })}>
 				<ParasolIcon name="lucide:search" class="size-4" />
 			</Button>
-			<Button variant="ghost" size="icon-sm" aria-label="New Note" disabled={!folder || !!tag || locked} onclick={onnew} data-testid="new-note" {@attach shellTooltip(newTip)}>
-				<ParasolIcon name="lucide:file-plus" class="size-4" />
+			<Button size="icon-sm" aria-label="New Note" disabled={!folder || !!tag || locked} onclick={onnew} data-testid="new-note" {@attach shellTooltip(newTip)}>
+				<ParasolIcon name="lucide:plus" class="size-4" />
 			</Button>
 		{/snippet}
 	</ListHeader>

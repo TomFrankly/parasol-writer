@@ -65,8 +65,10 @@
 		display: flex;
 		flex: none;
 	}
+	/* The count sits right after the title (as Mail's and Notion's do), not out at the end where it
+	   reads as one of the header's buttons; the buttons take the end. */
 	.parasol-list-header-title {
-		flex: 1;
+		flex: 0 1 auto;
 		min-width: 0;
 		margin: 0;
 		overflow: hidden;
@@ -84,6 +86,7 @@
 		color: var(--subtle-foreground);
 	}
 	.parasol-list-header-actions {
+		margin-inline-start: auto;
 		display: flex;
 		align-items: center;
 		gap: 0.375rem;

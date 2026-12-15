@@ -10,7 +10,7 @@
 	import { notePictures, savePictures } from './lib/editor/pictures'
 	import PageEditor from '@parasolui/editor/page-editor'
 	import type { PageEditorHandle, SectionStep } from '@parasolui/editor'
-	import type { Extension, WordCount } from '@parasolui/editor'
+	import type { EditorMenuItem, Extension, WordCount } from '@parasolui/editor'
 	import { EmptyState } from '@parasolui/ui/desktop'
 	import { Button } from '@parasolui/ui/button'
 	import { pageText, writingSetting } from '@parasolui/ui/writing'
@@ -27,6 +27,7 @@
 		onrename,
 		onwords,
 		extensions = [],
+		menuItems,
 		paper = false,
 		focus = false,
 		hemingway = false,
@@ -44,6 +45,8 @@
 		onwords?: (count: WordCount) => void
 		/** The app's editor extensions (keys, plugins), read when the editor is made. */
 		extensions?: readonly Extension[]
+		/** The app's own items in the page's right-click menu on selected text (Add to Dictionary). */
+		menuItems?: (text: string) => EditorMenuItem[]
 		paper?: boolean
 		focus?: boolean
 		hemingway?: boolean
@@ -158,6 +161,7 @@
 							footnotes
 							find
 							extensions={allExtensions}
+							{menuItems}
 							tableTools
 							services={pictures}
 							{onwords}

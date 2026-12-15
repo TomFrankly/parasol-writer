@@ -30,7 +30,7 @@
 	import NotePage from './NotePage.svelte'
 	import SidePane from './panes/SidePane.svelte'
 	import { FloatingTimer, FocusExitButton, TextMenu, pageText, WritingMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
-	import type { WordCount } from '@parasolui/editor'
+	import type { EditorMenuItem, WordCount } from '@parasolui/editor'
 	import { PluginHost, type PluginApp } from './lib/plugins/plugin.svelte'
 	import { BUILT_IN } from './plugins'
 	import { makeTimer, timerSetting } from './plugins/timer/timer'
@@ -212,6 +212,12 @@
 		}),
 	}
 	const extensions = [undoKeys, spelling(speller)]
+	/** Right-click on one selected word: add it to your dictionary (spell check on, not added yet). */
+	function textItems(text: string): EditorMenuItem[] {
+		const word = text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+		if (!speller.on || !/^[\p{L}\p{N}][\p{L}\p{N}'’-]*$/u.test(word) || speller.custom.current.some((w) => w.toLowerCase() === word.toLowerCase())) return []
+		return [{ id: 'add-to-dictionary', label: `Add “${word}” to Dictionary`, icon: 'lucide:book-plus', run: () => speller.add(word) }]
+	}
 	/** Saves the open note now (⌘S, the window losing focus). */
 	async function saveNow() {
 		editor?.flush()
@@ -655,6 +661,7 @@
 						{section}
 						onsection={(p) => (section = p)}
 						onready={(e) => (editor = e)}
+						menuItems={textItems}
 						onrename={(t) => void renameNote(t)}
 						onwords={(c) => (words = c)}
 						{extensions}
