@@ -97,15 +97,15 @@
 
 	/* Panel levels: how much of the panel's own colour stays, and the blur behind it. */
 	:scope[data-parasol-panels='tint'] {
-		--parasol-look-panel-keep: 86%;
+		--parasol-look-panel-keep: 90%;
 		--parasol-look-panel-filter: none;
 	}
 	:scope[data-parasol-panels='glass'] {
-		--parasol-look-panel-keep: 72%;
+		--parasol-look-panel-keep: 82%;
 		--parasol-look-panel-filter: blur(18px) saturate(1.5);
 	}
 	:scope[data-parasol-panels='frost'] {
-		--parasol-look-panel-keep: 58%;
+		--parasol-look-panel-keep: 68%;
 		--parasol-look-panel-filter: blur(34px) saturate(1.8);
 	}
 
@@ -523,8 +523,13 @@
 		:scope[data-parasol-panels][data-parasol-tone-main]:not([data-parasol-panels-on='sidebar']) [data-slot='dialog-content']:not([data-parasol-solid]) {
 			background-color: color-mix(in srgb, var(--parasol-t-bg) var(--parasol-look-panel-keep), transparent);
 		}
+		/* A settings dialog is one surface, the sidebar's colour, under its list and its page alike:
+		   the page on the lighter popover colour read as a second, paler panel. */
+		:scope[data-parasol-panels]:not([data-parasol-panels-on='sidebar']) [data-slot='dialog-content'].parasol-settings-dialog:not([data-parasol-solid]) {
+			background-color: color-mix(in srgb, var(--sidebar) var(--parasol-look-panel-keep), transparent);
+		}
 		:scope[data-parasol-panels]:not([data-parasol-panels-on='sidebar']) [data-slot='dialog-content'] .parasol-settings.split .parasol-settings-list {
-			background-color: color-mix(in srgb, var(--sidebar) 50%, transparent);
+			background-color: transparent;
 		}
 		/* A raised pane (a floating side peek, a split pane over the list) is see-through like a popover. */
 		:scope[data-parasol-panels]:not([data-parasol-panels-on='sidebar']) [data-parasol-pane='raised'] {

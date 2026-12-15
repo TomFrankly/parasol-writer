@@ -371,3 +371,32 @@ Snags:
 - **kit bug**: DetailFields always adds a section gap above itself, even when it continues another field list. Worked around in `src/plugins/info/InfoTab.svelte`.
 - **kit bug**: the tag picker showed an empty list when there was nothing to pick. Fixed in `parasol/ui/src/components/tag-picker/tag-picker.svelte`.
 - Both, and the sidebar change, were sent to the kit with exact files.
+
+## Round 3: settings, spell check, Teleprompter
+
+- New installs start on Warm Studio Dark, Inset layout, Glass on menus only.
+- The command bar's note search shows the highlighted note beside the list, at the bar's usual width. Its rows are taller and more spaced.
+- Notes list: a ⋯ menu on each row (shown on hover or focus), a search button that searches the folder's notes, and a sort button with the data views' Sort panel (Title or Modified, either way). The sort is saved for each folder and tag.
+- Settings:
+  - General (default folder for new notes, show subfolder contents, tooltips, reduce motion, Export and Export All).
+  - Editor (text, view, new notes; Text Width is now one setting for every note, also set from a note's ⋯ menu).
+  - Spelling, Plugins.
+  - A Writing Modes group: Focus Mode, Hemingway Mode, Paper Mode, Teleprompter, Timer.
+- Export saves the open note's file. Export All saves every folder's files as one zip, made in the browser (`src/lib/export/zip.ts`, no compression).
+- Spell check: an underline, a right-click menu (suggestions, Add to Dictionary, Ignore), four English dictionaries, and Your Dictionary in Settings › Spelling as a data view. Words are checked in a worker with Typo.js. Dictionaries load on first use, and the service worker keeps them for offline use. Licenses are in `THIRD-PARTY-NOTICES.md`.
+- Teleprompter: from the Writing menu, the command bar or Option-⌘-R, with the kit's Teleprompter and its settings.
+- Timer: a "When the app closes" setting (Pause or Stop).
+
+Snags:
+
+- **kit bug**: glass panels let too much through. Each panel level keeps more of its color in `parasol/ui/styles/look.css`: Tint 86→90%, Glass 72→82%, Frost 58→68%.
+- **kit bug**: under glass, a settings dialog's page was paler than its list. Fixed in `look.css`: the dialog is filled with the sidebar color, and the list is transparent over it.
+- **kit bug**: command bar rows were tight. Fixed in `parasol/ui/src/desktop/CommandPalette.svelte` (2.625rem rows, more list padding).
+- **docs gap**: the writing settings were one long page. `writing-settings.svelte` now takes `sections`, and `WRITING_SECTION_PAGES` provides one settings page per mode. Paper Mode on new pages has its own New Pages section. Focus Mode has a Show timer setting (`FocusOptions.timer`, read by FloatingTimer).
+- **docs gap**: Text Width was per page only. TextMenu now takes `appWidth`, which makes Text Width one setting for every page (no Default row; a pick sets `writingSetting.text.width`).
+- **docs gap**: SortPanel isn't exported from `@parasolui/views`. Exported in `parasol/views/src/index.ts`.
+- **docs gap**: a ViewModel takes its view object as given, so the view must be `$state` for sort changes to show. The docs don't say so.
+- **docs gap**: hiding Sort's "Sort once" needs `source.reorder` to be undefined. It should be a SortPanel prop.
+- **docs gap**: there's no settings section heading component. Writer copies the writing settings' heading style.
+- **kit bug**: the kit copy still names a private earlier project in comments (writing settings, timer, tooltip rules, command bar). Sent to the kit thread.
+- All of these were sent to the kit with exact files.

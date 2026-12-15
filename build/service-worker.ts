@@ -9,6 +9,8 @@
  * - A new build: the new worker installs beside the old and waits. The page asks before it takes
  *   over ("A new version is ready" with Reload: src/lib/pwa.svelte.ts), then posts `skip-waiting`.
  * - Activate: caches from older builds are deleted.
+ * - Spelling dictionaries (public/dictionaries, ~0.9 MB each) aren't cached on install: each is
+ *   cached the first time it's used, in a cache of its own that outlives builds.
  *
  * Not in dev (`vite`): there's no service worker, so a code change shows at once.
  */
@@ -18,7 +20,7 @@ import { join, relative } from 'node:path'
 import type { Plugin } from 'vite'
 
 /** Files in public/ that aren't the app's to cache (a folder of large or private files). */
-const SKIP = [/^sounds\//, /\.DS_Store$/]
+const SKIP = [/^sounds\//, /^dictionaries\//, /\.DS_Store$/]
 
 function publicFiles(dir: string, root = dir): string[] {
 	let out: string[] = []
@@ -53,6 +55,7 @@ function worker(name: string, version: string, files: string[]) {
 	return `// Parasol Writer's service worker, made by build/service-worker.ts. Version ${version}.
 const CACHE = ${JSON.stringify(`${name}-${version}`)}
 const FILES = ${JSON.stringify(files)}
+const KEPT = ${JSON.stringify(`${name}-dictionaries`)}
 
 self.addEventListener('install', (e) => {
 	e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)))
@@ -62,7 +65,7 @@ self.addEventListener('activate', (e) => {
 	e.waitUntil(
 		caches
 			.keys()
-			.then((keys) => Promise.all(keys.filter((k) => k.startsWith(${JSON.stringify(`${name}-`)}) && k !== CACHE).map((k) => caches.delete(k))))
+			.then((keys) => Promise.all(keys.filter((k) => k.startsWith(${JSON.stringify(`${name}-`)}) && k !== CACHE && k !== KEPT).map((k) => caches.delete(k))))
 			.then(() => self.clients.claim()),
 	)
 })
@@ -77,6 +80,12 @@ self.addEventListener('fetch', (e) => {
 	const url = new URL(req.url)
 	if (url.origin !== self.location.origin) return
 	const key = req.mode === 'navigate' ? '/' : url.pathname
+	if (key.startsWith('/dictionaries/')) {
+		e.respondWith(
+			caches.open(KEPT).then((c) => c.match(key).then((hit) => hit || fetch(req).then((res) => (res.ok && c.put(key, res.clone()), res)))),
+		)
+		return
+	}
 	e.respondWith(
 		caches.open(CACHE).then((c) => c.match(key).then((hit) => hit || fetch(req))),
 	)

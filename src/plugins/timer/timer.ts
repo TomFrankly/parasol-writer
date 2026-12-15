@@ -16,10 +16,18 @@ export function makeTimer(openPage: () => string | null, done: () => void): Writ
 		done,
 		// Sounds only play where the files are (public/sounds); a missing one plays nothing.
 		sounds: { start: '/sounds/timer-start.mp3', end: '/sounds/timer-end.mp3' },
+		// Read once, as the timer comes back after a reload (Settings › Timer › When the app closes).
+		onReload: timerSetting.current.onReload,
 	})
 }
 
-/** The timer's own settings (Settings › Plugins), kept in this browser. */
-export const timerSetting = persisted<{ statusBar: boolean }>('parasol-writer:timer-settings', { statusBar: true }, {
+export type TimerSettings = {
+	statusBar: boolean
+	/** A session running when the app closed or reloaded: paused (to pick up), or stopped. */
+	onReload: 'pause' | 'stop'
+}
+
+/** The timer's own settings (Settings › Timer), kept in this browser. */
+export const timerSetting = persisted<TimerSettings>('parasol-writer:timer-settings', { statusBar: true, onReload: 'pause' }, {
 	valid: (v) => !!v && typeof v === 'object' && typeof (v as { statusBar?: unknown }).statusBar === 'boolean',
 })

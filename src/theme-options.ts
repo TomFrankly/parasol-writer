@@ -10,6 +10,8 @@ export const APP_KEY = 'parasol-writer'
 export const THEME = {
 	/** Where the theme is saved. */
 	key: `${APP_KEY}:theme`,
+	/** A first visit's theme, before anything is picked. */
+	fallback: 'warmStudioDark' as const,
 	/** Also put `.dark` on <html> for a dark theme, so Tailwind's `dark:` classes follow it. */
 	darkClass: true,
 }

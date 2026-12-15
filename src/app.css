@@ -25,3 +25,11 @@ body {
 	background: var(--background);
 	color: var(--foreground);
 }
+
+/* A word the spell checker doesn't know (src/lib/spelling): a red wavy underline. */
+.pw-misspelled {
+	text-decoration: underline wavy var(--destructive-text);
+	text-decoration-skip-ink: none;
+	text-underline-offset: 0.2em;
+	text-decoration-thickness: 1px;
+}

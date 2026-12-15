@@ -1210,14 +1210,15 @@
 		overscroll-behavior-y: none;
 		/* Positioned, so a line's offsetTop is from the list. */
 		position: relative;
-		padding: 0.375rem;
+		/* Roomy: rows sit apart from the field and the surface's edges. */
+		padding: var(--parasol-palette-list-pad, 0.625rem 0.5rem 0.75rem);
 		/* The thumb stops short of the surface's rounded bottom corner, so it is never clipped. */
 		&::-webkit-scrollbar-track {
 			margin-block: 0.25rem var(--parasol-dialog-radius, 0.75rem);
 		}
 	}
 	.parasol-palette-group {
-		padding: 0.5rem 0.5rem 0.25rem;
+		padding: 0.625rem 0.625rem 0.375rem;
 		font-size: var(--parasol-type-caption);
 		font-weight: 500;
 		color: var(--subtle-foreground);
@@ -1226,12 +1227,13 @@
 		display: flex;
 		align-items: center;
 		gap: 0.625rem;
-		height: var(--parasol-row-h);
+		/* Taller than a list's row (42px), so the bar reads as airy, not dense. */
+		height: var(--parasol-palette-row-h, 2.625rem);
 		/* A finger's row: 44px (the list measures its rows, so the window follows). */
 		@media (pointer: coarse) {
-			height: var(--parasol-touch-target);
+			height: max(var(--parasol-palette-row-h, 2.625rem), var(--parasol-touch-target));
 		}
-		padding: 0 0.5rem;
+		padding: 0 0.625rem;
 		border-radius: var(--parasol-radius-6);
 		font-size: var(--parasol-type-body);
 		cursor: default;

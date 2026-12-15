@@ -10,7 +10,7 @@
 import { moveRevisions } from '../history/revisions'
 import { freeName, safeName } from '../fs/names'
 import { baseName, isNote, join, parentOf, stem, type RootFS } from '../fs/types'
-import { snippetOf, tagsOf } from './tags'
+import { plainLines, snippetOf, tagsOf } from './tags'
 
 export type Root = {
 	id: string
@@ -72,6 +72,13 @@ export class Workspace {
 
 	/** Text read from disk, by note id, with the time it was read at: the index's cache. */
 	private cache = new Map<string, { modified: number; snippet: string; tags: string[] }>()
+	/** Each note's plain text, a line per paragraph, for search and the palette's preview. Not reactive: search reads it as it's asked. */
+	private lines = new Map<string, string[]>()
+
+	/** A note's plain text, a line per paragraph (empty until the note has been read once). */
+	linesOf(id: string): string[] {
+		return this.lines.get(id) ?? []
+	}
 
 	get tags(): Tag[] {
 		const m = new Map<string, Tag>()
@@ -105,9 +112,18 @@ export class Workspace {
 		for (let f = this.folders.find((x) => x.id === id); f; f = this.folders.find((x) => x.id === f!.parent)) out.unshift(f)
 		return out
 	}
+	/** A folder's list also shows the notes in the folders inside it (Settings › General). */
+	subfolders = $state(false)
+
+	/** A folder's notes, and with `deep` those of every folder inside it. */
+	notesUnder(folder: string, deep: boolean): Note[] {
+		if (!deep) return this.notesIn(folder)
+		const inside = folder.endsWith(':') ? folder : `${folder}/`
+		return this.notes.filter((n) => n.folder === folder || n.folder.startsWith(inside))
+	}
 	/** The notes the list shows, newest first. */
 	shown(): Note[] {
-		const list = this.tag ? this.notes.filter((n) => n.tags.some((t) => t.toLowerCase() === this.tag)) : this.folder ? this.notesIn(this.folder) : []
+		const list = this.tag ? this.notes.filter((n) => n.tags.some((t) => t.toLowerCase() === this.tag)) : this.folder ? this.notesUnder(this.folder, this.subfolders) : []
 		return list.sort((a, b) => b.modified - a.modified)
 	}
 
@@ -202,6 +218,7 @@ export class Workspace {
 				const { text } = await fs.read(n.path).catch(() => ({ text: '' }))
 				const entry = { modified: info.modified, snippet: snippetOf(text), tags: tagsOf(text) }
 				this.cache.set(n.id, entry)
+				this.lines.set(n.id, plainLines(text))
 				Object.assign(n, entry)
 				changed = true
 			}
@@ -215,6 +232,7 @@ export class Workspace {
 	noteWritten(id: string, text: string, modified: number) {
 		const entry = { modified, snippet: snippetOf(text), tags: tagsOf(text) }
 		this.cache.set(id, entry)
+		this.lines.set(id, plainLines(text))
 		const n = this.notes.find((x) => x.id === id)
 		if (n) {
 			Object.assign(n, entry)
@@ -333,6 +351,7 @@ export class Workspace {
 		const trashed = join(TRASH_DIR, new Date().toISOString().replace(/[:.]/g, '-'), path)
 		await this.fsOf(id).rename(path, trashed)
 		this.cache.delete(id)
+		this.lines.delete(id)
 		await this.refresh(root)
 		return { kind: 'trash', root, path, trashed, what }
 	}

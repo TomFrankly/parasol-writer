@@ -10,6 +10,13 @@
   (writingSetting).
 
     {#if page.id === 'writing'}<WritingSettings />{/if}
+
+  An app can split them over pages instead: `sections` draws only those, each under its page's own
+  title (one section shows no heading of its own). WRITING_SECTION_PAGES has a page for each.
+  'new' (Paper Mode on new pages) sits in Paper Mode's section unless it is asked for on its own.
+
+    {#if page.id === 'editor'}<WritingSettings sections={['text', 'view', 'new']} />{/if}
+    {#if page.id === 'paper'}<WritingSettings sections={['paper']} />{/if}
 -->
 <script lang="ts" module>
 	import type { SettingsPage } from '../../desktop/SettingsDialog.svelte'
@@ -21,6 +28,18 @@
 		icon: 'lucide:pen-line',
 		keywords: ['Text width', 'Full width', 'Text size', 'Font size', 'Font', 'Typeface', 'Line spacing', 'Line height', 'Weight', 'Toolbar', 'Status bar', 'Indent guides', 'Focus Mode', 'Full screen', 'Hemingway Mode', 'Backspace', 'Navigation', 'Dim', 'Typewriter', 'Paper Mode', 'Paper Color', 'Paper Background', 'Desk', 'Background', 'Painting', 'Width', 'Sepia', 'Motion', 'Intensity', 'Displacement', 'Noise scale', 'Vignette', 'Frame rate', 'Resolution', 'Teleprompter', 'Speed', 'Text size', 'Mirror', 'Reading line', 'Manual', 'Auto', 'Split by', 'Row', 'Block', 'Sentence', 'Smart', 'Text color', 'Color', 'Spacing', 'Dim'],
 	}
+
+	/** A part of the writing settings: one of WritingSettings' sections. */
+	export type WritingSection = 'text' | 'view' | 'new' | 'focus' | 'hemingway' | 'paper' | 'teleprompter'
+	export const WRITING_SECTIONS: WritingSection[] = ['text', 'view', 'focus', 'hemingway', 'paper', 'teleprompter']
+
+	/** A page for each mode, for an app that gives each its own (WritingSettings' `sections`). */
+	export const WRITING_SECTION_PAGES = {
+		focus: { id: 'focus', label: 'Focus Mode', icon: 'lucide:scan', keywords: ['Full screen', 'Hemingway Mode', 'Properties', 'Distraction free'] },
+		hemingway: { id: 'hemingway', label: 'Hemingway Mode', icon: 'lucide:feather', keywords: ['Backspace', 'Delete', 'Navigation', 'Dim', 'Typewriter scrolling'] },
+		paper: { id: 'paper', label: 'Paper Mode', icon: 'lucide:file-text', keywords: ['Paper Color', 'Paper Background', 'Desk', 'Background', 'Painting', 'Sepia', 'Motion', 'Intensity', 'Displacement', 'Noise scale', 'Vignette', 'Frame rate', 'Resolution'] },
+		teleprompter: { id: 'teleprompter', label: 'Teleprompter', icon: 'lucide:presentation', keywords: ['Speed', 'Text size', 'Mirror', 'Reading line', 'Manual', 'Auto', 'Split by', 'Sentence', 'Text color', 'Spacing', 'Dim'] },
+	} satisfies Record<string, SettingsPage>
 </script>
 
 <script lang="ts">
@@ -37,6 +56,11 @@
 	import { MODES, SPLITS, SPACING_RANGE, TELEPROMPTER_COLORS, dimLabel, spacingLabel, teleprompterColor, teleprompterSettings, type TeleprompterMode, type TeleprompterSplit } from '../teleprompter/teleprompter'
 	import EditorFontPicker from './editor-font-picker.svelte'
 	import { LINE_HEIGHT_BASE, LINE_HEIGHT_RANGE, TEXT_SIZE_BASE, TEXT_SIZES, TEXT_WEIGHTS, TEXT_WIDTHS, sheetWidth, snapLineHeight, textWidthLabel, type TextWidth } from './text'
+
+	let { sections = WRITING_SECTIONS }: { sections?: WritingSection[] } = $props()
+	const has = (s: WritingSection) => sections.includes(s)
+	/** One section on its page: the page's title names it, so it has no heading of its own. */
+	const single = $derived(sections.length === 1)
 
 	const tx = writingSetting.text
 	const v = writingSetting.view
@@ -110,8 +134,9 @@
 </script>
 
 <div class="parasol-writing-settings" data-testid="writing-settings-page">
-	<section class="parasol-writing-section" aria-labelledby="parasol-writing-text">
-		<h2 class="parasol-writing-heading" id="parasol-writing-text">Text</h2>
+	{#if has('text')}
+	<section class="parasol-writing-section" aria-labelledby={single ? undefined : 'parasol-writing-text'} aria-label={single ? 'Text' : undefined}>
+		{#if !single}<h2 class="parasol-writing-heading" id="parasol-writing-text">Text</h2>{/if}
 		<SettingRow label="Text width">
 			<Select.Root type="single" value={widthKey(tx.width)} onValueChange={(k) => k && (tx.width = widthOf(k))}>
 				<Select.Trigger size="sm" aria-label="Text width" data-testid="writing-text-width">{widthName(tx.width)}</Select.Trigger>
@@ -152,9 +177,11 @@
 			<Button variant="outline" size="sm" disabled={!textChanged} onclick={() => writingSetting.resetText()} data-testid="writing-text-reset">Reset</Button>
 		</SettingRow>
 	</section>
+	{/if}
 
-	<section class="parasol-writing-section" aria-labelledby="parasol-writing-view">
-		<h2 class="parasol-writing-heading" id="parasol-writing-view">View</h2>
+	{#if has('view')}
+	<section class="parasol-writing-section" aria-labelledby={single ? undefined : 'parasol-writing-view'} aria-label={single ? 'View' : undefined}>
+		{#if !single}<h2 class="parasol-writing-heading" id="parasol-writing-view">View</h2>{/if}
 		<SettingRow label="Show toolbar" description="Hidden, it comes back while the pointer is at the top of the page.">
 			<Switch bind:checked={v.toolbar} aria-label="Show toolbar" data-testid="writing-view-toolbar" />
 		</SettingRow>
@@ -165,8 +192,16 @@
 			<Switch bind:checked={v.indentGuides} aria-label="Indent guides" data-testid="writing-view-guides" />
 		</SettingRow>
 	</section>
-	<section class="parasol-writing-section" aria-labelledby="parasol-writing-focus">
-		<h2 class="parasol-writing-heading" id="parasol-writing-focus">Focus Mode</h2>
+	{/if}
+	{#if has('new')}
+	<section class="parasol-writing-section" aria-labelledby="parasol-writing-new">
+		<h2 class="parasol-writing-heading" id="parasol-writing-new">New Pages</h2>
+		{@render newPages()}
+	</section>
+	{/if}
+	{#if has('focus')}
+	<section class="parasol-writing-section" aria-labelledby={single ? undefined : 'parasol-writing-focus'} aria-label={single ? 'Focus Mode' : undefined}>
+		{#if !single}<h2 class="parasol-writing-heading" id="parasol-writing-focus">Focus Mode</h2>{/if}
 		<SettingRow label="Full screen" description="Focus Mode also fills the screen.">
 			<Switch bind:checked={f.fullscreen} aria-label="Full screen" data-testid="writing-focus-fullscreen" />
 		</SettingRow>
@@ -176,10 +211,15 @@
 		<SettingRow label="Show properties" description="The page’s properties stay in Focus Mode.">
 			<Switch bind:checked={f.details} aria-label="Show properties" data-testid="writing-focus-details" />
 		</SettingRow>
+		<SettingRow label="Show timer" description="A running writing timer floats in the corner.">
+			<Switch bind:checked={f.timer} aria-label="Show timer" data-testid="writing-focus-timer" />
+		</SettingRow>
 	</section>
+	{/if}
 
-	<section class="parasol-writing-section" aria-labelledby="parasol-writing-hemingway">
-		<h2 class="parasol-writing-heading" id="parasol-writing-hemingway">Hemingway Mode</h2>
+	{#if has('hemingway')}
+	<section class="parasol-writing-section" aria-labelledby={single ? undefined : 'parasol-writing-hemingway'} aria-label={single ? 'Hemingway Mode' : undefined}>
+		{#if !single}<h2 class="parasol-writing-heading" id="parasol-writing-hemingway">Hemingway Mode</h2>{/if}
 		<SettingRow label="Allow navigation" description="Off, the cursor stays at the end: no arrow keys, clicks or scrolling back.">
 			<Switch bind:checked={h.navigation} aria-label="Allow navigation" data-testid="writing-hemingway-navigation" />
 		</SettingRow>
@@ -193,9 +233,11 @@
 			<Switch bind:checked={h.anchor} aria-label="Typewriter scrolling" data-testid="writing-hemingway-anchor" />
 		</SettingRow>
 	</section>
+	{/if}
 
-	<section class="parasol-writing-section" aria-labelledby="parasol-writing-paper">
-		<h2 class="parasol-writing-heading" id="parasol-writing-paper">Paper Mode</h2>
+	{#if has('paper')}
+	<section class="parasol-writing-section" aria-labelledby={single ? undefined : 'parasol-writing-paper'} aria-label={single ? 'Paper Mode' : undefined}>
+		{#if !single}<h2 class="parasol-writing-heading" id="parasol-writing-paper">Paper Mode</h2>{/if}
 		<div class="parasol-writing-preview" data-parasol-paper data-testid="writing-paper-preview">
 			<PaperDesk color={p.color} image={previewImage} motion={p.motion} motionSettings={p.effects} />
 			<div class="parasol-writing-preview-sheet" data-parasol-paper-sheet data-parasol-paper-tone={p.tone} style:--parasol-writing-preview-width={sheetShare}>
@@ -220,9 +262,7 @@
 				</Select.Content>
 			</Select.Root>
 		</SettingRow>
-		<SettingRow label="Paper Mode on new pages" description="Pages you haven’t turned it on or off for open in Paper Mode.">
-			<Switch bind:checked={p.newDocs} aria-label="Paper Mode on new pages" data-testid="writing-paper-new" />
-		</SettingRow>
+		{#if !has('new')}{@render newPages()}{/if}
 		<SettingRow label="Motion" description="The image moves gently behind the page.">
 			<Switch bind:checked={p.motion} disabled={!p.image} aria-label="Motion" data-testid="writing-paper-motion" />
 		</SettingRow>
@@ -251,9 +291,11 @@
 			<Button variant="outline" size="sm" disabled={!changed} onclick={() => writingSetting.resetPaperEffects()} data-testid="writing-paper-effects-reset">Reset</Button>
 		</SettingRow>
 	</section>
+	{/if}
 
-	<section class="parasol-writing-section" aria-labelledby="parasol-writing-prompter">
-		<h2 class="parasol-writing-heading" id="parasol-writing-prompter">Teleprompter</h2>
+	{#if has('teleprompter')}
+	<section class="parasol-writing-section" aria-labelledby={single ? undefined : 'parasol-writing-prompter'} aria-label={single ? 'Teleprompter' : undefined}>
+		{#if !single}<h2 class="parasol-writing-heading" id="parasol-writing-prompter">Teleprompter</h2>{/if}
 		<SettingRow label="Scrolling" description="Auto scrolls on its own. Manual steps one part at a time with the arrow keys.">
 			<Select.Root type="single" value={tp.mode} onValueChange={(v) => v && (t.mode = v as TeleprompterMode)}>
 				<Select.Trigger size="sm" aria-label="Scrolling" data-testid="writing-prompter-mode">{MODES.find((m) => m.value === tp.mode)?.label}</Select.Trigger>
@@ -329,7 +371,14 @@
 			<Switch bind:checked={t.mirror} aria-label="Mirror" data-testid="writing-prompter-mirror" />
 		</SettingRow>
 	</section>
+	{/if}
 </div>
+
+{#snippet newPages()}
+	<SettingRow label="Paper Mode on new pages" description="Pages you haven’t turned it on or off for open in Paper Mode.">
+		<Switch bind:checked={p.newDocs} aria-label="Paper Mode on new pages" data-testid="writing-paper-new" />
+	</SettingRow>
+{/snippet}
 
 <style>
 	.parasol-writing-settings {

@@ -81,9 +81,19 @@ export function tagsOf(text: string): string[] {
 
 /** The note's opening words for its list row: the body without front matter, headings' marks or Markdown punctuation. */
 export function snippetOf(text: string, max = 160): string {
+	let out = ''
+	for (const line of plainLines(text)) {
+		out = out ? `${out} ${line}` : line
+		if (out.length >= max) break
+	}
+	return out.slice(0, max)
+}
+
+/** A note's text without its front matter and Markdown marks, a line per paragraph, empty lines and rules left out. */
+export function plainLines(text: string): string[] {
 	const fm = FRONT.exec(text)
 	const body = fm ? text.slice(fm[0].length) : text
-	let out = ''
+	const out: string[] = []
 	for (const raw of body.split(/\r?\n/)) {
 		const line = raw
 			.replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)/, '')
@@ -92,9 +102,8 @@ export function snippetOf(text: string, max = 160): string {
 			.replace(/[*_~`]+/g, '')
 			.replace(/<[^>]+>/g, '')
 			.trim()
-		if (!line || /^([-=*_]{3,}|```.*|~~~.*)$/.test(line)) continue
-		out = out ? `${out} ${line}` : line
-		if (out.length >= max) break
+		if (!line || /^([-=*_]{3,}|```.*|~~~.*|\|?[\s:|-]+\|?)$/.test(line)) continue
+		out.push(line)
 	}
-	return out.slice(0, max)
+	return out
 }

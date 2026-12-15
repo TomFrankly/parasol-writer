@@ -31,6 +31,8 @@ export type FocusOptions = {
 	hemingway: boolean
 	/** The page's details (properties) stay in Focus mode. */
 	details: boolean
+	/** The writing timer floats in the corner while it runs (FloatingTimer). */
+	timer: boolean
 }
 
 export type HemingwayOptions = {
@@ -89,7 +91,7 @@ export const TELEPROMPTER_SIZE = SIZE_RANGE
 export const WRITING_DEFAULTS: WritingOptions = {
 	text: { ...TEXT_DEFAULTS },
 	view: { toolbar: true, statusBar: true, indentGuides: false },
-	focus: { fullscreen: false, hemingway: false, details: false },
+	focus: { fullscreen: false, hemingway: false, details: false, timer: true },
 	hemingway: { navigation: true, backspace: true, dim: true, anchor: true },
 	paper: { color: PAPER_DESK_DEFAULT_COLOR, image: null, motion: true, effects: { ...PAPER_MOTION_DEFAULTS }, tone: 'white', newDocs: false },
 	teleprompter: { ...TELEPROMPTER_DEFAULTS },

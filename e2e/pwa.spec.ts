@@ -46,9 +46,9 @@ test('a new version waits, then Reload switches to it', async ({ page }) => {
 	writeFileSync(file, original.replace(/const CACHE = "([^"]+)"/, 'const CACHE = "$1-next"'))
 	try {
 		await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r!.update()))
-		await expect(page.getByText('A new version is ready')).toBeVisible({ timeout: 10_000 })
+		await expect(page.getByText('A new version is ready', { exact: true })).toBeVisible({ timeout: 10_000 })
 		await page.getByRole('button', { name: 'Reload' }).click()
-		await expect.poll(() => page.evaluate(() => caches.keys()), { timeout: 10_000 }).toEqual([expect.stringMatching(/-next$/)])
+		await expect.poll(() => page.evaluate(() => caches.keys().then((k) => k.filter((n) => !n.endsWith('-dictionaries')))), { timeout: 10_000 }).toEqual([expect.stringMatching(/-next$/)])
 		await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
 	} finally {
 		writeFileSync(file, original)

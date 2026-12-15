@@ -101,7 +101,7 @@ test('the word count shows under the page', async ({ page }) => {
 test('Nebula Sans can be picked as the editor font', async ({ page }) => {
 	const { ed } = await start(page)
 	await page.keyboard.press('Meta+,')
-	await page.getByRole('dialog').getByText('Writing', { exact: true }).click()
+	await page.getByRole('dialog').getByText('Editor', { exact: true }).click()
 	await page.getByTestId('writing-text-font').click()
 	await page.getByRole('option', { name: 'Nebula Sans' }).click()
 	await page.keyboard.press('Escape')

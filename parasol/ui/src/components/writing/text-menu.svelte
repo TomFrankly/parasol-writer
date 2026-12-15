@@ -10,7 +10,10 @@
     <TextMenu id={pageId} />
     <TextMenu id={pageId} store={rowText} />
 
-  `parts` picks which submenus show (all three by default).
+  `parts` picks which submenus show (all three by default). `appWidth` makes Text Width one setting
+  for every page: the submenu has no Default row and a pick changes writingSetting.text.width.
+
+    <TextMenu id={pageId} appWidth />
 -->
 <script lang="ts">
 	import ParasolIcon from '../../icon.svelte'
@@ -23,6 +26,7 @@
 		id,
 		parts = ['size', 'font', 'width'],
 		store = pageText,
+		appWidth = false,
 	}: {
 		/** The page's id: its own text settings are kept under it. */
 		id: string
@@ -30,6 +34,8 @@
 		parts?: Part[]
 		/** Where the page's own settings are kept. Default: pageText, in this browser. */
 		store?: PageTextStore
+		/** Text Width is the app's, the same on every page: a pick sets writingSetting.text.width. */
+		appWidth?: boolean
 	} = $props()
 
 	/** The Default row's value (it follows the app's setting). */
@@ -50,7 +56,7 @@
 
 	const sizeValue = $derived(own.size === undefined ? DEFAULT : String(own.size))
 	const fontValue = $derived(own.font === undefined ? DEFAULT : own.font)
-	const widthValue = $derived(own.width === undefined ? DEFAULT : widthKey(own.width))
+	const widthValue = $derived(appWidth ? widthKey(app.width) : own.width === undefined ? DEFAULT : widthKey(own.width))
 
 	function pickSize(v: string) {
 		store.set(id, { size: v === DEFAULT ? undefined : Number(v) })
@@ -59,7 +65,10 @@
 		store.set(id, { font: v === DEFAULT ? undefined : v })
 	}
 	function pickWidth(v: string) {
-		store.set(id, { width: v === DEFAULT ? undefined : v === 'page' ? null : v === 'full' ? 'full' : Number(v) })
+		const width = v === DEFAULT ? undefined : v === 'page' ? null : v === 'full' ? 'full' : Number(v)
+		if (appWidth) {
+			if (width !== undefined) writingSetting.text.width = width
+		} else store.set(id, { width })
 	}
 </script>
 
@@ -104,13 +113,15 @@
 {/if}
 {#if parts.includes('width')}
 	<DropdownMenu.Sub>
-		<DropdownMenu.SubTrigger disabled={off} data-testid="page-text-width"
-			><ParasolIcon name="lucide:move-horizontal" /><span class="whitespace-nowrap">Text Width</span><span class="parasol-text-menu-value">{@render fit(textWidthLabel(shown.width), TEXT_WIDTHS.map((x) => x.label))}</span></DropdownMenu.SubTrigger
+		<DropdownMenu.SubTrigger disabled={off && !appWidth} data-testid="page-text-width"
+			><ParasolIcon name="lucide:move-horizontal" /><span class="whitespace-nowrap">Text Width</span><span class="parasol-text-menu-value">{@render fit(textWidthLabel(appWidth ? app.width : shown.width), TEXT_WIDTHS.map((x) => x.label))}</span></DropdownMenu.SubTrigger
 		>
 		<DropdownMenu.SubContent class="min-w-48" data-testid="page-text-widths">
 			<DropdownMenu.RadioGroup value={widthValue} onValueChange={(v) => v && pickWidth(v)}>
-				<DropdownMenu.RadioItem value={DEFAULT} data-testid="page-text-width-default">Default<span class="parasol-text-menu-value">{textWidthLabel(app.width)}</span></DropdownMenu.RadioItem>
-				<DropdownMenu.Separator />
+				{#if !appWidth}
+					<DropdownMenu.RadioItem value={DEFAULT} data-testid="page-text-width-default">Default<span class="parasol-text-menu-value">{textWidthLabel(app.width)}</span></DropdownMenu.RadioItem>
+					<DropdownMenu.Separator />
+				{/if}
 				{#each widths as w (widthKey(w.value))}
 					<DropdownMenu.RadioItem value={widthKey(w.value)} data-testid="page-text-width-{widthKey(w.value)}">{w.label}</DropdownMenu.RadioItem>
 				{/each}

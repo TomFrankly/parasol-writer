@@ -15,7 +15,7 @@
 	import { Toaster } from '@parasolui/ui/toast'
 	import { ActionRegistry, bindingKeys, hostPlatform, type Item } from '@parasolui/ui/actions'
 	import { createTheme, themeAction } from '@parasolui/ui/theme'
-	import { createLook } from '@parasolui/ui/look'
+	import { LOOK_DEFAULT, createLook } from '@parasolui/ui/look'
 	import { ThemeMenu, type ThemePickerPage } from '@parasolui/ui/theme-picker'
 	import { settingsActions } from '@parasolui/ui/desktop'
 	import Settings, { SETTINGS_PAGES } from './Settings.svelte'
@@ -41,6 +41,8 @@
 	import type { Extension } from '@parasolui/editor'
 	import { AppHistory, type Entry } from './lib/history/app-history.svelte'
 	import { NoteTags } from './lib/workspace/note-tags.svelte'
+	import { searchNotes } from './lib/workspace/note-search'
+	import { shortDate } from './lib/dates'
 	import { icons } from './lib/workspace/icons.svelte'
 	import { paletteHue } from './lib/palette-hues'
 	import { DEV, devActions } from './dev/dev-actions'
@@ -48,12 +50,28 @@
 	import { emoji, lucideIcons, recentIcons, setIconSources } from '@parasolui/ui/icon-value'
 	import { pwa } from './lib/pwa.svelte'
 	import { idOf, splitId } from './lib/workspace/workspace.svelte'
+	import { appSettings } from './lib/app-settings.svelte'
+	import { speller } from './lib/spelling/speller.svelte'
+	import { spelling } from './lib/spelling/spell-extension'
+	import SpellMenu from './lib/spelling/SpellMenu.svelte'
+	import { Teleprompter } from '@parasolui/ui/teleprompter'
+	import { exportAll, exportNote } from './lib/export/export'
+	import { tooltips } from '@parasolui/ui/tooltip'
+	import { setMotion } from '@parasolui/ui/motion'
 
 	const theme = createTheme(THEME)
-	const look = createLook({ key: LOOK_KEY, theme })
+	// A first visit's look: Inset, with glass on menus, popovers, the command bar and dialogs.
+	const look = createLook({ key: LOOK_KEY, theme, fallback: { ...LOOK_DEFAULT, layout: 'inset', panels: 'glass', panelsOn: 'menus' } })
 	const mac = hostPlatform() === 'mac'
 
 	const ws = new Workspace()
+	// Settings › General.
+	const app = appSettings.current
+	$effect.pre(() => {
+		ws.subfolders = app.subfolders
+		tooltips.enabled = app.tooltips
+		setMotion(app.reduceMotion ? 'reduced' : 'full')
+	})
 	let started = $state(false)
 	onMount(() => {
 		const restored = restoreRoots(ws).then(() => (started = true))
@@ -124,6 +142,8 @@
 		history.written(s, before, after, why)
 	}
 	// A rename or move (here or by an undo) takes the open note, and the history's entries, with it.
+	// Text Width is one setting for every note (Settings › Editor): widths notes kept from before go.
+	for (const [id, own] of Object.entries(pageText.saved())) if (own.width !== undefined) pageText.set(id, { width: undefined })
 	ws.onrekey = (move) => {
 		// A note's own text settings and writing modes are kept under its id: they follow it.
 		for (const [id, own] of Object.entries(pageText.saved())) {
@@ -191,7 +211,7 @@
 			'Mod-y': { run: () => (history.redo(), true), priority: 100 },
 		}),
 	}
-	const extensions = [undoKeys]
+	const extensions = [undoKeys, spelling(speller)]
 	/** Saves the open note now (⌘S, the window losing focus). */
 	async function saveNow() {
 		editor?.flush()
@@ -257,7 +277,13 @@
 	const paperOn = $derived(!!session && writingModes.on(session.id, 'paper'))
 	const hemingwayOn = $derived(!!session && writingModes.on(session.id, 'hemingway'))
 	// workaround: the writing modes' default keys aren't exported, so they're repeated here (as the Notes demo does).
-	const MODE_KEYS = { focus: 'Mod+Shift+M', hemingway: 'Mod+Alt+E', paper: 'Mod+Alt+P', plain: 'Mod+Alt+S' }
+	// The Teleprompter: the open note's page, read-only, scrolling over the whole window.
+	let prompter = $state<{ content: HTMLElement; title: string } | null>(null)
+	function openPrompter() {
+		const page = root?.querySelector<HTMLElement>('[data-testid="page"] .ProseMirror')
+		if (page && note) prompter = { content: page, title: note.title || 'Untitled' }
+	}
+	const MODE_KEYS = { focus: 'Mod+Shift+M', hemingway: 'Mod+Alt+E', paper: 'Mod+Alt+P', plain: 'Mod+Alt+S', teleprompter: 'Mod+Alt+R' }
 	function setMode(mode: 'focus' | 'hemingway' | 'paper', on: boolean) {
 		if (mode === 'focus') writingModes.focus = on
 		else if (!session) return
@@ -348,13 +374,28 @@
 	})
 
 	// Notes.
+	/** Where New Note puts a note: the folder shown, or with a tag shown, the default folder. */
+	function newNoteFolder(): string | null {
+		if (!ws.tag) return writable(ws.folder) ? ws.folder : null
+		const pick = app.defaultFolder && ws.folders.some((f) => f.id === app.defaultFolder) ? app.defaultFolder : null
+		return pick && writable(pick) ? pick : (ws.folders.find((f) => f.parent === null && writable(f.id))?.id ?? null)
+	}
 	async function newNote() {
-		const at = ws.folder
-		if (!at || ws.tag || !writable(at)) return
+		const at = newNoteFolder()
+		if (!at) return
 		try {
 			const { id, step } = await ws.newNote(at)
 			history.file('New Note', step)
+			if (ws.tag) ws.pickFolder(at)
 			ws.note = id
+		} catch (e) {
+			toaster.error((e as Error).message)
+		}
+	}
+	async function exportAllNotes() {
+		try {
+			const n = await exportAll(ws)
+			toaster.success(`Exported ${n} ${n === 1 ? 'file' : 'files'}`)
 		} catch (e) {
 			toaster.error((e as Error).message)
 		}
@@ -412,10 +453,36 @@
 		toaster.show({ id: 'app-update', status: 'info', title: 'A new version is ready', duration: Infinity, action: { label: 'Reload', onClick: () => pwa.update() } })
 	})
 
+	/** A note as a palette row, with its preview: where it is, the matched line, its facts and opening lines. */
+	function noteItem(n: Note, excerpt?: string): Item {
+		const where = [ws.rootOf(n.id)?.name ?? '', ...ws.pathTo(n.folder).slice(1).map((f) => f.name)].filter(Boolean).join(' › ')
+		const facts: [string, string][] = [['Modified', shortDate(n.modified)]]
+		if (n.tags.length) facts.push(['Tags', n.tags.join(', ')])
+		return {
+			id: n.id,
+			label: n.title || 'Untitled',
+			icon: 'lucide:file-text',
+			hint: ws.pathTo(n.folder).map((f) => f.name).join(' › '),
+			current: n.id === ws.note,
+			preview: {
+				title: n.title || 'Untitled',
+				icon: 'lucide:file-text',
+				where,
+				text: excerpt,
+				facts,
+				// Its opening lines, from the text already in memory: at hand, so it shows in the same frame.
+				load: () => ({ body: ws.linesOf(n.id).slice(0, 12).join('\n') }),
+			},
+			run: () => goToNote(n.id),
+		}
+	}
+
 	// Every command, once.
 	const commands = new ActionRegistry().register(
 		{ id: 'app.palette', label: 'Search commands', group: 'App', keys: ['Mod+K'], hidden: true, inFields: true, run: () => ((paletteAt = null), (paletteOpen = !paletteOpen)) },
-		{ id: 'note.new', label: 'New Note', group: 'Notes', icon: 'lucide:file-plus', keys: ['Mod+Alt+N'], inFields: true, enabled: () => !!folder && !ws.tag && writable(ws.folder), run: () => void newNote() },
+		{ id: 'note.new', label: 'New Note', group: 'Notes', icon: 'lucide:file-plus', keys: ['Mod+Alt+N'], inFields: true, enabled: () => !!newNoteFolder(), run: () => void newNote() },
+		{ id: 'note.export', label: 'Export Note', group: 'Notes', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => !!ws.note, run: () => ws.note && void exportNote(ws, ws.note).catch((e: Error) => toaster.error(e.message)) },
+		{ id: 'note.exportAll', label: 'Export All Notes', group: 'Notes', icon: 'lucide:archive', aliases: ['Download', 'Zip', 'Backup'], enabled: () => ws.roots.some((r) => r.fs), run: () => void exportAllNotes() },
 		{
 			id: 'note.open',
 			label: 'Open Note…',
@@ -424,10 +491,9 @@
 			keys: ['Mod+P'],
 			inFields: true,
 			aliases: ['search notes', 'find note', 'go to note', 'quick open'],
-			page: (): Item[] =>
-				[...ws.notes]
-					.sort((a, b) => b.modified - a.modified)
-					.map((n) => ({ id: n.id, label: n.title || 'Untitled', icon: 'lucide:file-text', hint: ws.pathTo(n.folder).map((f) => f.name).join(' › '), current: n.id === ws.note, run: () => goToNote(n.id) })),
+			page: (): Item[] => [...ws.notes].sort((a, b) => b.modified - a.modified).map((n) => noteItem(n)),
+			// What's typed searches titles, tags and every note's text (held in memory, so no wait).
+			search: (q: string): Item[] => searchNotes(ws.notes, (id) => ws.linesOf(id), q).map((f) => noteItem(f.note, f.excerpt)),
 			run: () => ((paletteAt = 'note.open'), (paletteOpen = true)),
 		},
 		{
@@ -464,6 +530,7 @@
 		{ id: 'mode.focus', label: 'Focus Mode', labelNow: () => (writingModes.focus ? 'Turn Off Focus Mode' : 'Focus Mode'), group: 'Writing', icon: 'lucide:focus', keys: [MODE_KEYS.focus], inFields: true, run: () => setMode('focus', !writingModes.focus) },
 		{ id: 'mode.hemingway', label: 'Hemingway Mode', labelNow: () => (hemingwayOn ? 'Turn Off Hemingway Mode' : 'Hemingway Mode'), group: 'Writing', icon: 'lucide:feather', aliases: ['no backspace', 'forward only'], keys: [MODE_KEYS.hemingway], inFields: true, enabled: () => !!session && !plainOn, run: () => setMode('hemingway', !hemingwayOn) },
 		{ id: 'mode.paper', label: 'Paper Mode', labelNow: () => (paperOn ? 'Turn Off Paper Mode' : 'Paper Mode'), group: 'Writing', icon: 'lucide:file-text', aliases: ['sheet', 'desk'], keys: [MODE_KEYS.paper], inFields: true, enabled: () => !!session, run: () => setMode('paper', !paperOn) },
+		{ id: 'mode.teleprompter', label: 'Teleprompter', group: 'Writing', icon: 'lucide:presentation', aliases: ['read aloud', 'script', 'autocue'], keys: [MODE_KEYS.teleprompter], inFields: true, enabled: () => !!session, run: () => openPrompter() },
 		{ id: 'note.delete', label: 'Move Note to Trash', group: 'Notes', icon: 'lucide:trash-2', noRecent: true, enabled: () => !!note && writable(note.id), run: () => note && void trashNote(note.id) },
 		{ id: 'folder.new', label: 'New Folder', group: 'Folders', icon: 'lucide:folder-plus', keys: ['Mod+Alt+Shift+N'], inFields: true, enabled: () => writable(ws.folder), run: () => void newFolder() },
 		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: canPickFolders, run: () => void addFolder() },
@@ -531,7 +598,7 @@
 	}
 
 	const empty = $derived(started && ws.roots.length === 0)
-	const searchTip = { text: 'Search commands and notes', keys: bindingKeys('Mod+K', mac) }
+	const searchTip = { text: 'Search notes', keys: bindingKeys('Mod+P', mac) }
 	const settingsTip = { text: 'Settings', keys: bindingKeys('Mod+,', mac) }
 </script>
 
@@ -562,7 +629,11 @@
 		{/snippet}
 		{#snippet overlay()}
 			<Toaster {toaster} undoKey />
-			<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} />
+			{#if prompter}
+				<Teleprompter open content={prompter.content} title={prompter.title} bind:settings={writingSetting.teleprompter} onclose={() => (prompter = null)} />
+			{/if}
+			<SpellMenu {speller} onsettings={() => openSettings('spelling')} />
+			<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => ws.note && void exportNote(ws, ws.note)} onexportall={() => void exportAllNotes()} />
 			{#if DEV}<MarkupMode app="Parasol Writer" />{/if}
 			{#if timerOn}<FloatingTimer {timer} paper={paperOn} />{/if}
 			<CommandPalette actions={commands} hues={paletteHue} bind:open={paletteOpen} bind:at={paletteAt} placeholder="Search commands and notes" remember="parasol-writer:palette" />
@@ -631,14 +702,15 @@
 				<WritingMenu
 					bind:paper={() => paperOn, (v) => setMode('paper', v)}
 					bind:hemingway={() => hemingwayOn, (v) => setMode('hemingway', v)}
-					onsettings={() => openSettings('writing')}
-					shortcuts={{ focus: MODE_KEYS.focus, hemingway: MODE_KEYS.hemingway, paper: MODE_KEYS.paper }}
+					onteleprompter={() => openPrompter()}
+					onsettings={() => openSettings('editor')}
+					shortcuts={{ focus: MODE_KEYS.focus, hemingway: MODE_KEYS.hemingway, paper: MODE_KEYS.paper, teleprompter: MODE_KEYS.teleprompter }}
 				/>
 				<DropdownMenu.CheckboxItem bind:checked={() => plainOn, (v) => setPlain(v)} data-testid="mode-plain">
 					<ParasolIcon name="lucide:code" />Plain Text Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.plain, mac)} />
 				</DropdownMenu.CheckboxItem>
 				<DropdownMenu.Separator />
-				<TextMenu id={session.id} />
+				<TextMenu id={session.id} appWidth />
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item onSelect={() => void saveNow()}><ParasolIcon name="lucide:save" />Save<DropdownMenu.Shortcut keys={bindingKeys('Mod+S', mac)} /></DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={() => commands.run('note.move')}><ParasolIcon name="lucide:folder-input" />Move to…</DropdownMenu.Item>
@@ -658,7 +730,7 @@
 		{#if pwa.installable}
 			<SidebarItem icon="lucide:download" label="Install App" push={false} onclick={() => void pwa.install()} data-testid="install" />
 		{/if}
-		<SidebarItem icon="lucide:search" label="Search" title={searchTip} push={false} onclick={() => commands.run('app.palette')} data-testid="search" />
+		<SidebarItem icon="lucide:search" label="Search" title={searchTip} push={false} onclick={() => commands.run('note.open')} data-testid="search" />
 		<SidebarItem icon="lucide:settings" label="Settings" title={settingsTip} push={false} onclick={() => openSettings()} data-testid="settings" />
 		<ThemeMenu {theme} {look} bind:open={themeOpen} bind:page={themePage} side="right" align="end">
 			{#snippet trigger(props)}<SidebarItem {...props} icon="lucide:palette" label="Theme" />{/snippet}

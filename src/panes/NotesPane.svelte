@@ -3,14 +3,19 @@
   its opening words and tags. A row drags onto a folder in the sidebar to move the note there.
 -->
 <script lang="ts">
-	import { EmptyState, ListHeader, ListPane, ListRow, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
+	import { EmptyState, ListHeader, ListPane, ListRow, ListSearch, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
+	import { searchNotes } from '../lib/workspace/note-search'
+	import { tick } from 'svelte'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
+	import type { ContextMenuOpen } from '@parasolui/ui/context-menu'
+	import type { RowAction } from '@parasolui/ui/desktop'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import * as Popover from '@parasolui/ui/popover'
 	import { TagPicker } from '@parasolui/ui/tag-picker'
-	import { CellValue, fieldIcon } from '@parasolui/views'
+	import { CellValue, SortPanel, fieldIcon } from '@parasolui/views'
+	import { NoteSort } from '../lib/workspace/note-sort.svelte'
 	import type { NoteTags } from '../lib/workspace/note-tags.svelte'
 	import { EditableIcon } from '@parasolui/ui/icon-picker'
 	import type { IconValue } from '@parasolui/ui/icon-value'
@@ -43,7 +48,35 @@
 
 	const folder = $derived(ws.folders.find((f) => f.id === ws.folder) ?? null)
 	const tag = $derived(ws.tags.find((t) => t.id === ws.tag) ?? null)
-	const notes = $derived(ws.shown())
+	// Search this folder's (or tag's) notes by title, tags and text; a match's line stands in for the opening words.
+	let searching = $state(false)
+	let query = $state('')
+	let searchInput = $state<HTMLInputElement | null>(null)
+	const found = $derived(query.trim() ? searchNotes(ws.shown(), (id) => ws.linesOf(id), query, Infinity) : null)
+	const excerpts = $derived(new Map(found?.map((f) => [f.note.id, f.excerpt])))
+	// Each folder's (and tag's) own sort, set with the views' Sort panel.
+	const sorter = new NoteSort()
+	$effect.pre(() => sorter.show(ws.tag ? `tag:${ws.tag}` : ws.folder))
+	$effect(() => {
+		void JSON.stringify(sorter.vm.view.sorts)
+		sorter.keep()
+	})
+	const notes = $derived(found ? found.map((f) => f.note) : sorter.sort(ws.shown()))
+	async function toggleSearch() {
+		searching = !searching
+		if (!searching) query = ''
+		else {
+			await tick()
+			searchInput?.focus()
+		}
+	}
+	// A new folder or tag starts unsearched.
+	$effect(() => {
+		void ws.folder
+		void ws.tag
+		searching = false
+		query = ''
+	})
 	/** The header's icon: the tag's, or the folder's (a plain folder when it has none of its own). */
 	const headIcon = $derived(tag ? icons.tag(tag.id) : folder ? folderIcon(ws, folder) : null)
 	function setHeadIcon(icon: IconValue | null) {
@@ -77,6 +110,11 @@
 		list?.focus()
 	}
 
+	// A row's ⋯ (on hover, as a folder's): opens the same menu as a right-click, under the ⋯.
+	let pressedAction: HTMLElement | null = null
+	let menuAt = $state<ContextMenuOpen | null>(null)
+	const rowActions = (n: Note): RowAction[] => [{ id: 'menu', label: 'Note menu', icon: 'lucide:ellipsis', run: () => pressedAction && (menuAt = { at: pressedAction, value: n.id, opener: pressedAction }) }]
+
 	let entering = false
 	function enterKey(e: KeyboardEvent) {
 		if (e.key !== 'Enter') return
@@ -102,15 +140,33 @@
 			{/if}
 		{/snippet}
 		{#snippet actions()}
+			<Popover.Root>
+				<Popover.Trigger>
+					{#snippet child({ props })}
+						<Button {...props} variant="ghost" size="icon-sm" aria-label="Sort" data-active={sorter.custom || undefined} data-testid="sort-notes" {@attach shellTooltip({ text: tag ? 'Sort this tag’s notes' : 'Sort this folder' })}>
+							<ParasolIcon name="lucide:arrow-down-up" class="size-4" />
+						</Button>
+					{/snippet}
+				</Popover.Trigger>
+				<Popover.Content side="bottom" align="end" class="w-80 p-0" aria-label="Sort">
+					<SortPanel vm={sorter.vm} />
+				</Popover.Content>
+			</Popover.Root>
+			<Button variant="ghost" size="icon-sm" aria-label="Search Notes" aria-pressed={searching} onclick={toggleSearch} data-testid="search-notes" {@attach shellTooltip({ text: tag ? 'Search this tag’s notes' : 'Search this folder' })}>
+				<ParasolIcon name="lucide:search" class="size-4" />
+			</Button>
 			<Button variant="ghost" size="icon-sm" aria-label="New Note" disabled={!folder || !!tag || locked} onclick={onnew} data-testid="new-note" {@attach shellTooltip(newTip)}>
 				<ParasolIcon name="lucide:file-plus" class="size-4" />
 			</Button>
 		{/snippet}
 	</ListHeader>
+	{#if searching}
+		<ListSearch bind:value={query} bind:input={searchInput} list={list ?? undefined} listId="pw-notes" activeIndex={notes.findIndex((n) => n.id === ws.note)} label="Search notes" placeholder={tag ? `Search notes tagged ${tag.label}` : `Search ${folder?.name ?? 'notes'}`} shortcut={null} />
+	{/if}
 	<ContextMenu.Root bind:value={menuFor}>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="flex min-h-0 flex-1 flex-col" onkeydowncapture={enterKey} onkeydown={keys}>
-			<ListPane bind:this={list} items={notes} key={(n) => n.id} bind:selected={() => ws.note, (id) => (ws.note = id)} label="Notes" rowHeight="5rem" loading={!ws.ready} autoSelect onopen={(n) => onopen(n.id, entering)}>
+		<div class="flex min-h-0 flex-1 flex-col" onkeydowncapture={enterKey} onkeydown={keys} onpointerdowncapture={(e) => (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action'))}>
+			<ListPane bind:this={list} items={notes} key={(n) => n.id} listId="pw-notes" {query} bind:selected={() => ws.note, (id) => (ws.note = id)} label="Notes" rowHeight="5rem" actions={rowActions} loading={!ws.ready} autoSelect onopen={(n) => onopen(n.id, entering)}>
 				{#snippet row(n)}
 					<ContextMenu.Trigger value={n.id}>
 						{#snippet child({ props })}
@@ -119,7 +175,7 @@
 									{#snippet sub()}
 										<!-- Two lines under the title: the note's opening words, then its tags (or a placeholder that sets them). -->
 										<span class="pw-sub">
-											<span class="pw-snippet">{n.snippet || 'No additional text'}</span>
+											<span class="pw-snippet">{excerpts.get(n.id) ?? (n.snippet || 'No additional text')}</span>
 											<span class="pw-tags">
 												{#if tag}
 													<span class="pw-place">{placeOf(n.folder)}</span>
@@ -143,11 +199,12 @@
 					{#if locked}
 						<EmptyState icon="lucide:lock" title="Waiting for access" description="Click the folder in the sidebar to let Parasol Writer edit it." />
 					{:else}
-						<EmptyState icon="lucide:file-text" title="No notes" description={tag ? undefined : 'Make one with New Note.'} />
+						{#if query.trim()}<EmptyState icon="lucide:search" title="No matches" description="No note here has “{query.trim()}” in it." />{:else}<EmptyState icon="lucide:file-text" title="No notes" description={tag ? undefined : 'Make one with New Note.'} />{/if}
 					{/if}
 				{/snippet}
 			</ListPane>
 		</div>
+		<ContextMenu.Open at={menuAt} />
 		<ContextMenu.Content class="min-w-48" data-testid="note-menu">
 			{#if target}
 				{@const moves = movesFor(target)}
@@ -188,6 +245,24 @@
 	   one (only the page keeps its bar's rule, which sets the top matter off from the page). */
 	.pw-notes > :global(.parasol-list-header) {
 		box-shadow: none;
+	}
+	/* A row's ⋯: over its time at the top right, while the pointer is on the row or its menu is open. */
+	.pw-notes :global(.parasol-list-row) {
+		position: relative;
+	}
+	.pw-notes :global(.parasol-list-row-actions) {
+		position: absolute;
+		top: var(--parasol-space-2);
+		inset-inline-end: var(--parasol-space-2);
+		margin: 0;
+		opacity: 0;
+	}
+	/* In its place, the time steps aside. */
+	.pw-notes :global(.parasol-list-row:is(:hover, :focus-within, :has([data-state='open'])) .parasol-list-row-actions) {
+		opacity: 1;
+	}
+	.pw-notes :global(.parasol-list-row:is(:hover, :focus-within, :has([data-state='open'])) .parasol-list-item-meta) {
+		visibility: hidden;
 	}
 	/* A row's second and third lines: its opening words (one line), then its tags. */
 	.pw-sub {

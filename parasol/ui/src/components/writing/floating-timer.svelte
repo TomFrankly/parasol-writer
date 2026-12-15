@@ -5,7 +5,7 @@
 
     <FloatingTimer {timer} paper={pageIsPaper} offset={detailsOpen ? detailsWidth : 0} hidden={statusBarShown} />
 
-  `shown` defaults to writingModes.focus. `hidden` is for while the app shows its status line
+  `shown` defaults to writingModes.focus (and the Focus Mode setting Show timer). `hidden` is for while the app shows its status line
   anyway (the bottom edge revealed it); `offset` moves it left by a pane on the right (px);
   `onreveal` runs when the pointer comes onto it, for an app that brings its status line back
   then. It slides in and out on the motion tokens, and only fades under reduced motion.
@@ -14,7 +14,7 @@
 	import { fly } from 'svelte/transition'
 	import { motionReduced } from '../../motion/reduced'
 	import TimerControls from './timer-controls.svelte'
-	import { writingModes } from './setting.svelte'
+	import { writingModes, writingSetting } from './setting.svelte'
 	import type { WritingTimer } from './timer.svelte'
 
 	let {
@@ -45,7 +45,7 @@
 		'data-testid'?: string
 	} = $props()
 
-	const on = $derived((shown ?? writingModes.focus) && !hidden && timer.state !== 'idle')
+	const on = $derived((shown ?? (writingModes.focus && writingSetting.focus.timer)) && !hidden && timer.state !== 'idle')
 	const motion = () => (motionReduced() ? { y: 0, duration: 0 } : { y: 6, duration: 200 })
 </script>
 
