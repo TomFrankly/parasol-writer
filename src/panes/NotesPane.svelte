@@ -1,7 +1,7 @@
 <!--
   The second pane: the notes in the picked folder (or with the picked tag), newest first, each with
   its opening words and tags. A row drags onto a folder in the sidebar to move the note there, or
-  up and down the list to put it in place (the list becomes Manual, as in Notion; Bookmarks keep
+  up and down the list (a card among the gallery's) to put it in place (the list becomes Manual, as in Notion; Bookmarks keep
   their order in the bookmarks themselves). Under a folder's notes, its Attachments: the files that
   aren't notes, each opening in the note's place.
 -->
@@ -17,7 +17,7 @@
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import * as Popover from '@parasolui/ui/popover'
 	import { TagPicker } from '@parasolui/ui/tag-picker'
-	import { CellValue, SortPanel, fieldIcon } from '@parasolui/views'
+	import { CellValue, SortPanel, dropSpot, fieldIcon } from '@parasolui/views'
 	import { NoteSort } from '../lib/workspace/note-sort.svelte'
 	import type { NoteTags } from '../lib/workspace/note-tags.svelte'
 	import { EditableIcon } from '@parasolui/ui/icon-picker'
@@ -154,15 +154,16 @@
 		dragging = n.id
 	}
 
-	// ---- Dragging a note up or down the list puts it in place (not while searching).
+	// ---- Dragging a note up or down the list (or among the gallery's cards) puts it in place (not while searching).
 	let dragging = $state<string | null>(null)
 	let line: DropLine | null = null
 	/** Where the dragged note would land: before this note, or at the end (null). */
 	let landing: { before: string | null } | null = null
 	const rowsShown = (box: HTMLElement) => [...box.querySelectorAll<HTMLElement>('[data-note-id]')]
 	function overList(e: DragEvent) {
-		if (look.layout !== 'list' || !dragging || found || !e.dataTransfer?.types.includes(NOTE_DRAG)) return
+		if (look.layout === 'table' || !dragging || found || !e.dataTransfer?.types.includes(NOTE_DRAG)) return
 		const box = e.currentTarget as HTMLElement
+		if (look.layout === 'gallery') return overGallery(e, box, dragging)
 		const rows = rowsShown(box).filter((r) => r.dataset.noteId !== dragging)
 		if (!rows.length) return
 		e.preventDefault()
@@ -180,6 +181,16 @@
 		line ??= dropLine(box, box)
 		line.show({ x: b.left, y: (last ? b.bottom : b.top) - 1, w: b.width, h: 2 })
 	}
+	/** In the gallery, the views' grid drop: the card it goes before (by x and y), and a line between cards. */
+	function overGallery(e: DragEvent, box: HTMLElement, id: string) {
+		const spot = dropSpot(box, e.clientX, e.clientY, 'grid', [id])
+		if (!spot) return
+		e.preventDefault()
+		e.dataTransfer!.dropEffect = 'move'
+		landing = { before: spot.before }
+		line ??= dropLine(box, box)
+		line.show(spot.line)
+	}
 	function leaveList(e: DragEvent) {
 		const box = e.currentTarget as HTMLElement
 		if (e.relatedTarget instanceof Node && box.contains(e.relatedTarget)) return
@@ -189,6 +200,11 @@
 	}
 	function dropOnList(e: DragEvent) {
 		const id = dragging
+		// In the gallery, where it's let go (a drop can come before the last dragover's spot caught up).
+		if (look.layout === 'gallery' && id && !found) {
+			const spot = dropSpot(e.currentTarget as HTMLElement, e.clientX, e.clientY, 'grid', [id])
+			if (spot && landing) landing = { before: spot.before }
+		}
 		const to = landing
 		endDrag()
 		if (!id || !to) return
