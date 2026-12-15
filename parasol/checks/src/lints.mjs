@@ -707,7 +707,9 @@ function appTokens(rel, text) {
 	const out = { raw: [], outline: [], buttonHover: [] }
 	const blocks = styleBlocksAt(rel, text)
 	for (const { css, at } of blocks) {
-		const body = css.replace(/\/\*[\s\S]*?\*\//g, blank)
+		// An @font-face's descriptors name the font file's own weight and style, where var() can't go:
+		// not a value the tokens could give. (Patched in Parasol Writer's copy; see docs/build-log.md.)
+		const body = css.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/@font-face\s*\{[^{}]*\}/g, blank)
 		for (const m of body.matchAll(/(?:^|[;{}\s])([a-z][a-z-]*)\s*:\s*([^;{}]+)/g)) {
 			const prop = m[1]
 			const value = m[2].replace(/var\([^)]*\)/g, '')

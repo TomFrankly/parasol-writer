@@ -6,13 +6,21 @@
 -->
 <script lang="ts" module>
 	import type { SettingsPage } from '@parasolui/ui/desktop'
+	import { WRITING_SETTINGS_PAGE } from '@parasolui/ui/writing'
 
-	/** Settings' pages: the dialog's list, and the palette's "Appearance settings" (settingsActions in App.svelte). */
-	export const SETTINGS_PAGES: SettingsPage[] = [{ id: 'appearance', label: 'Appearance', icon: 'lucide:palette', keywords: ['Theme', 'Dark mode', 'Light mode', 'Look', 'Layout'] }]
+	/** Settings' pages: the dialog's list, and the palette's "<Page> settings" (settingsActions in App.svelte). */
+	export const SETTINGS_PAGES: SettingsPage[] = [
+		{ id: 'appearance', label: 'Appearance', icon: 'lucide:palette', keywords: ['Theme', 'Dark mode', 'Light mode', 'Look', 'Layout'] },
+		WRITING_SETTINGS_PAGE,
+		{ id: 'plugins', label: 'Plugins', icon: 'lucide:plug', keywords: ['Extensions', 'Side pane', 'Tabs', 'Headings', 'Timer', 'Pomodoro'] },
+	]
 </script>
 
 <script lang="ts">
-	import { SettingsDialog } from '@parasolui/ui/desktop'
+	import { SettingRow, SettingsDialog } from '@parasolui/ui/desktop'
+	import { Switch } from '@parasolui/ui/switch'
+	import { WritingSettings } from '@parasolui/ui/writing'
+	import type { PluginApp, PluginHost } from './lib/plugins/plugin.svelte'
 	import { AppearanceSettings } from '@parasolui/ui/appearance-settings'
 	import type { ThemeState } from '@parasolui/ui/theme'
 	import type { LookState } from '@parasolui/ui/look'
@@ -23,6 +31,8 @@
 		theme,
 		look,
 		oncustomize,
+		host,
+		app,
 	}: {
 		open?: boolean
 		/** The page shown, by id; null opens on the first. */
@@ -31,6 +41,8 @@
 		look: LookState
 		/** Customize the look beside the app (the sidebar's Theme menu); left out, its rows show here. */
 		oncustomize?: () => void
+		host: PluginHost
+		app: PluginApp
 	} = $props()
 </script>
 
@@ -38,6 +50,25 @@
 	{#snippet content(p)}
 		{#if p.id === 'appearance'}
 			<AppearanceSettings {theme} {look} {oncustomize} />
+		{:else if p.id === 'writing'}
+			<WritingSettings />
+		{:else if p.id === 'plugins'}
+			{#each host.plugins as plugin (plugin.id)}
+				{@const on = host.on(plugin.id)}
+				<SettingRow label={plugin.name} description={plugin.description}>
+					<Switch checked={on} onCheckedChange={(v) => host.set(plugin.id, v)} aria-label={plugin.name} data-testid="plugin-{plugin.id}" />
+				</SettingRow>
+				{#if on && plugin.settings}
+					{@const Rows = plugin.settings}
+					<div class="pw-plugin-rows"><Rows {app} /></div>
+				{/if}
+			{/each}
 		{/if}
 	{/snippet}
 </SettingsDialog>
+
+<style>
+	.pw-plugin-rows {
+		padding-inline-start: var(--parasol-space-6);
+	}
+</style>

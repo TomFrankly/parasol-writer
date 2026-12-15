@@ -28,6 +28,13 @@
 	import { closeRoot, openFolder, openPrivate, restoreRoots, unlockRoot } from './lib/workspace/roots'
 	import { canPickFolders } from './lib/fs/handle-fs'
 	import NotePage from './NotePage.svelte'
+	import SidePane from './panes/SidePane.svelte'
+	import { FloatingTimer, FocusExitButton, TextMenu, WritingMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
+	import type { WordCount } from '@parasolui/editor'
+	import { PluginHost, type PluginApp } from './lib/plugins/plugin.svelte'
+	import { BUILT_IN } from './plugins'
+	import { makeTimer, timerSetting } from './plugins/timer/timer'
+	import { reading } from './lib/reading.svelte'
 	import { NoteSession, type WriteReason } from './lib/editor/note-session.svelte'
 	import { noteSchema } from './lib/markdown/schema'
 
@@ -149,6 +156,66 @@
 		plainText.current = on
 	}
 
+	// The writing modes, the kit's: Focus for the window (the sidebar and the panes step away, and
+	// come back as they were), Paper and Hemingway for each note.
+	let paneWas: { notes: boolean; side: boolean } | null = null
+	focusWindow({
+		sidebar: { get: () => sidebarMode, set: (m) => (sidebarMode = m) },
+		onchange: (on) => {
+			if (on) {
+				paneWas = { notes: notesOpen, side: sideOpen }
+				notesOpen = sideOpen = false
+			} else if (paneWas) {
+				notesOpen = paneWas.notes
+				sideOpen = paneWas.side
+				paneWas = null
+			}
+		},
+	})
+	const paperOn = $derived(!!session && writingModes.on(session.id, 'paper'))
+	const hemingwayOn = $derived(!!session && writingModes.on(session.id, 'hemingway'))
+	// workaround: the writing modes' default keys aren't exported, so they're repeated here (as the Notes demo does).
+	const MODE_KEYS = { focus: 'Mod+Shift+M', hemingway: 'Mod+Alt+E', paper: 'Mod+Alt+P', plain: 'Mod+Alt+S' }
+	function setMode(mode: 'focus' | 'hemingway' | 'paper', on: boolean) {
+		if (mode === 'focus') writingModes.focus = on
+		else if (!session) return
+		else if (mode === 'paper') void setPaper(session.id, on)
+		else writingModes.set(session.id, mode, on)
+	}
+	/** The open note's word count, from the editor. */
+	let words = $state<WordCount | null>(null)
+	const statusShown = $derived(!!session && writingSetting.view.statusBar && !writingModes.focus)
+
+	// Plugins: the side pane's tabs, and their commands and settings.
+	const timer = makeTimer(
+		() => session?.id ?? null,
+		() => toaster.success('Time’s up. Nice work.'),
+	)
+	const pluginApp: PluginApp = {
+		ws,
+		get note() {
+			return note
+		},
+		get session() {
+			return session
+		},
+		get page() {
+			return session?.page ?? null
+		},
+		get editor() {
+			return plainOn ? null : editor
+		},
+		get section() {
+			return section
+		},
+		set section(p) {
+			section = p
+		},
+		timer,
+		showPage() {},
+		run: (id) => commands.run(id),
+	}
+
 	/** Runs a file action, says what went wrong if it fails, and offers Undo for what it did. */
 	async function act(what: () => Promise<{ step: FileStep; message: string } | null>) {
 		try {
@@ -268,11 +335,14 @@
 			group: 'Writing',
 			icon: 'lucide:code',
 			aliases: ['markdown', 'source mode'],
-			keys: ['Mod+Alt+S'],
+			keys: [MODE_KEYS.plain],
 			inFields: true,
 			enabled: () => !!session,
 			run: () => setPlain(!plainOn),
 		},
+		{ id: 'mode.focus', label: 'Focus Mode', labelNow: () => (writingModes.focus ? 'Turn Off Focus Mode' : 'Focus Mode'), group: 'Writing', icon: 'lucide:focus', keys: [MODE_KEYS.focus], inFields: true, run: () => setMode('focus', !writingModes.focus) },
+		{ id: 'mode.hemingway', label: 'Hemingway Mode', labelNow: () => (hemingwayOn ? 'Turn Off Hemingway Mode' : 'Hemingway Mode'), group: 'Writing', icon: 'lucide:feather', aliases: ['no backspace', 'forward only'], keys: [MODE_KEYS.hemingway], inFields: true, enabled: () => !!session && !plainOn, run: () => setMode('hemingway', !hemingwayOn) },
+		{ id: 'mode.paper', label: 'Paper Mode', labelNow: () => (paperOn ? 'Turn Off Paper Mode' : 'Paper Mode'), group: 'Writing', icon: 'lucide:file-text', aliases: ['sheet', 'desk'], keys: [MODE_KEYS.paper], inFields: true, enabled: () => !!session, run: () => setMode('paper', !paperOn) },
 		{ id: 'note.delete', label: 'Move Note to Trash', group: 'Notes', icon: 'lucide:trash-2', noRecent: true, enabled: () => !!note && writable(note.id), run: () => note && void trashNote(note.id) },
 		{ id: 'folder.new', label: 'New Folder', group: 'Folders', icon: 'lucide:folder-plus', keys: ['Mod+Alt+Shift+N'], inFields: true, enabled: () => writable(ws.folder), run: () => void newFolder() },
 		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: canPickFolders, run: () => void addFolder() },
@@ -312,6 +382,8 @@
 		...settingsActions(SETTINGS_PAGES, (id) => openSettings(id)),
 		themeAction(theme, () => ((paletteAt = 'theme.set'), (paletteOpen = true))),
 	)
+	const plugins = new PluginHost(BUILT_IN, commands, pluginApp)
+	const timerOn = $derived(plugins.on('timer'))
 	function tip(id: string): ShellTip {
 		const key = commands.get(id)?.keys?.[0]
 		return { text: commands.labelOf(id), keys: key ? bindingKeys(key, mac) : undefined }
@@ -368,7 +440,8 @@
 		{/snippet}
 		{#snippet overlay()}
 			<Toaster {toaster} undoKey />
-			<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} />
+			<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} />
+			{#if timerOn}<FloatingTimer {timer} paper={paperOn} />{/if}
 			<CommandPalette actions={commands} bind:open={paletteOpen} bind:at={paletteAt} placeholder="Search commands and notes" remember="parasol-writer:palette" />
 		{/snippet}
 		<div class="flex min-h-0 min-w-0 flex-1">
@@ -381,8 +454,27 @@
 					<NotesPane {ws} bind:list={noteList} newTip={tip('note.new')} onnew={() => void newNote()} onopen={openNote} ondelete={trashNote} onmove={moveNote} />
 				</DockPane>
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
-					<NotePage {session} title={note?.title ?? ''} bar={pageBar} {section} onsection={(p) => (section = p)} onready={(e) => (editor = e)} onrename={(t) => void renameNote(t)} plain={plainOn} />
+					<NotePage
+						{session}
+						title={note?.title ?? ''}
+						bar={pageBar}
+						{section}
+						onsection={(p) => (section = p)}
+						onready={(e) => (editor = e)}
+						onrename={(t) => void renameNote(t)}
+						onwords={(c) => (words = c)}
+						plain={plainOn}
+						paper={paperOn}
+						focus={writingModes.focus}
+						hemingway={hemingwayOn && !plainOn}
+					/>
+					{#if statusShown}
+						<WritingStatus words={words?.words ?? 0} selected={words?.selected ?? 0} bind:wpm={reading.current} timer={timerOn && timerSetting.current.statusBar ? timer : undefined} />
+					{/if}
 				</main>
+				<DockPane side="end" bind:open={sideOpen} defaultSize={260} min={200} max={420} room={320} label="Side pane width">
+					<SidePane host={plugins} app={pluginApp} closeTip={tip('view.side')} onclose={() => (sideOpen = false)} />
+				</DockPane>
 			{/if}
 		</div>
 	</DesktopShell>
@@ -396,6 +488,7 @@
 		{#if note}<span class="pw-bar-path">{ws.pathTo(note.folder).map((f) => f.name).join(' › ')}</span>{/if}
 	</div>
 	{#if session}
+		<FocusExitButton shortcut={MODE_KEYS.focus} />
 		<span class="pw-save" data-state={session.state} data-testid="save-state">
 			{#if session.state === 'unsaved'}Edited{:else if session.state === 'saving'}Saving…{:else if session.state === 'error'}Couldn’t save{/if}
 		</span>
@@ -411,9 +504,17 @@
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="min-w-56">
+				<WritingMenu
+					bind:paper={() => paperOn, (v) => setMode('paper', v)}
+					bind:hemingway={() => hemingwayOn, (v) => setMode('hemingway', v)}
+					onsettings={() => openSettings('writing')}
+					shortcuts={{ focus: MODE_KEYS.focus, hemingway: MODE_KEYS.hemingway, paper: MODE_KEYS.paper }}
+				/>
 				<DropdownMenu.CheckboxItem bind:checked={() => plainOn, (v) => setPlain(v)} data-testid="mode-plain">
-					<ParasolIcon name="lucide:code" />Plain Text Mode<DropdownMenu.Shortcut keys={bindingKeys('Mod+Alt+S', mac)} />
+					<ParasolIcon name="lucide:code" />Plain Text Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.plain, mac)} />
 				</DropdownMenu.CheckboxItem>
+				<DropdownMenu.Separator />
+				<TextMenu id={session.id} />
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item onSelect={() => void saveNow()}><ParasolIcon name="lucide:save" />Save<DropdownMenu.Shortcut keys={bindingKeys('Mod+S', mac)} /></DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={() => commands.run('note.move')}><ParasolIcon name="lucide:folder-input" />Move to…</DropdownMenu.Item>

@@ -4,7 +4,15 @@ import { expect, test, type Page } from '@playwright/test'
 async function fileText(page: Page, name: string): Promise<string> {
 	return page.evaluate(async (n) => {
 		const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Notes')
-		return (await (await dir.getFileHandle(n)).getFile()).text()
+		// A file mid-write can't be read for a moment.
+		for (let tries = 0; ; tries++) {
+			try {
+				return await (await (await dir.getFileHandle(n)).getFile()).text()
+			} catch (e) {
+				if (tries >= 5) throw e
+				await new Promise((r) => setTimeout(r, 50))
+			}
+		}
 	}, name)
 }
 async function writeFile(page: Page, name: string, text: string) {

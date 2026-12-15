@@ -29,9 +29,17 @@ export class HandleFS implements RootFS {
 		return out
 	}
 
-	async read(path: string) {
-		const f = await (await this.file(path)).getFile()
-		return { text: await f.text(), modified: f.lastModified }
+	async read(path: string): Promise<{ text: string; modified: number }> {
+		// A file being written (here or by another app) can't be read for a moment: try again then.
+		for (let tries = 0; ; tries++) {
+			try {
+				const f = await (await this.file(path)).getFile()
+				return { text: await f.text(), modified: f.lastModified }
+			} catch (e) {
+				if ((e as DOMException).name !== 'NotReadableError' || tries >= 3) throw e
+				await new Promise((r) => setTimeout(r, 50 * (tries + 1)))
+			}
+		}
 	}
 
 	async write(path: string, text: string) {

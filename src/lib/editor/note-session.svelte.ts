@@ -30,6 +30,8 @@ export class NoteSession {
 	/** Stays the same for this session, whatever the note is renamed to: the editor's key. */
 	readonly uid = ++uids
 	file = $state.raw<NoteFile | null>(null)
+	/** The page as it is now, edits included: for the headings, the word count and the plugins. */
+	page = $state.raw<Node | null>(null)
 	/** The file's text as last read or written. */
 	text = $state('')
 	/** The file's time as last read or written: a different one on disk is someone else's change. */
@@ -72,6 +74,7 @@ export class NoteSession {
 		this.text = text
 		this.modified = modified
 		this.file = readNote(text, this.schema)
+		this.page = this.file.doc
 		this.theirs = null
 		this.state = 'saved'
 		this.rev++
@@ -80,11 +83,13 @@ export class NoteSession {
 	/** A rich edit, handed over by the editor. */
 	edited(doc: Node) {
 		this.pending = { doc }
+		this.page = doc
 		this.queue()
 	}
 	/** A plain-text edit (Plain Text Mode): the file's whole text. */
 	typed(text: string) {
 		this.pending = { text }
+		this.page = readNote(text, this.schema).doc
 		this.queue()
 	}
 
