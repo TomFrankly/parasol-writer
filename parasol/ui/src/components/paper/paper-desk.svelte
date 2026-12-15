@@ -22,7 +22,7 @@
 	import { untrack } from 'svelte'
 	import type { PaperBackground } from './backgrounds.svelte'
 	import { PAPER_DESK_DEFAULT_COLOR } from './desk-colors.palette'
-	import { decodedPaper, paperDrawable, preloadPaper } from './preload'
+	import { decodedPaper, preloadPaper } from './preload'
 	import { createPaperMotion, paperMotionSupported, type PaperMotion, type PaperMotionSettings } from './paper-motion'
 
 	let {
@@ -113,8 +113,7 @@
 	})
 
 	$effect(() => {
-		// A picture its site served without CORS shows still: WebGL refuses it.
-		player?.setImage(paperDrawable(loaded) ? loaded : null)
+		player?.setImage(loaded)
 	})
 </script>
 

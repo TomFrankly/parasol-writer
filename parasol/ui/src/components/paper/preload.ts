@@ -31,10 +31,6 @@ export const PAPER_READY_TIMEOUT = 1200
  */
 const KEEP = 3
 const loads = new Map<string, Promise<HTMLImageElement>>()
-/** Pictures loaded without CORS (their site refused it): shown, but WebGL can't draw them. */
-const tainted = new WeakSet<HTMLImageElement>()
-/** Whether a loaded picture can be drawn into WebGL (motion), or only shown as a background. */
-export const paperDrawable = (img: HTMLImageElement | null) => !!img && !tainted.has(img)
 /** Of those, the ones decoded, ready to show at once. */
 const decoded = new Map<string, HTMLImageElement>()
 
@@ -48,14 +44,12 @@ export function preloadPaper(bg: PaperBackground | string | null | undefined): P
 		loads.delete(src)
 		loads.set(src, p)
 	} else {
-		const other = /^https?:/.test(src) && typeof location !== 'undefined' && new URL(src, location.href).origin !== location.origin
-		const load = (cors: boolean) => new Promise<HTMLImageElement>((resolve, reject) => {
+		p = new Promise<HTMLImageElement>((resolve, reject) => {
 			const img = new Image()
 			img.decoding = 'async'
 			// A picture from another site (a museum's) is drawn into WebGL for motion: it must be
 			// asked for with CORS, or the canvas is tainted and the texture refused.
-			if (cors) img.crossOrigin = 'anonymous'
-			else if (other) tainted.add(img)
+			if (/^https?:/.test(src) && typeof location !== 'undefined' && new URL(src, location.href).origin !== location.origin) img.crossOrigin = 'anonymous'
 			img.onload = () => {
 				const done = () => {
 					if (loads.get(src) === mine) decoded.set(src, img)
@@ -67,9 +61,6 @@ export function preloadPaper(bg: PaperBackground | string | null | undefined): P
 			img.onerror = () => reject(new Error(`Paper background failed to load: ${src}`))
 			img.src = src
 		})
-		// A site that doesn't answer CORS (or a cache or firewall in front of it that drops the header)
-		// still shows its picture as a plain background, only without motion.
-		p = other ? load(true).catch(() => load(false)) : load(false)
 		const mine = p
 		// A failed load can be tried again later.
 		p.catch(() => loads.get(src) === mine && loads.delete(src))
