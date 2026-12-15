@@ -462,3 +462,16 @@ Snags:
 Snags:
 
 - **kit bug**: an upload was only a blob URL, gone after a reload. The kit now takes an app's uploader: `setPaperUploader` in `parasol/ui/src/components/paper/backgrounds.svelte.ts`, used by `paper-background-picker.svelte`.
+
+## Same note in two panes
+
+- In Plain Text Mode, a note open in two panes stays in step: typing in one shows in the other as you type. Each pane keeps its own caret, selection and scroll; the other pane's typing merges in around them.
+- Both panes read the session's one text (`NoteSession.markdown`: what was last typed, or the page's unsaved edit, or the file), and the note still saves once, through its session.
+- Undo in a pane undoes that pane's typing (in both panes), as in a shared document: the other pane's typing isn't in its undo, and undo there never brings back what this pane removed. Once a pane has nothing left to undo, ⌘Z goes to the app's Edit History as before.
+- Plain Text Mode is the whole window's, not each pane's, so a rich pane beside a plain one doesn't happen.
+- Turning Plain Text Mode on right after typing on the page now shows that typing (it showed the text as last saved).
+
+Snags:
+
+- **kit bug**: MarkdownSource replaced its whole document (and undo) on any new `value`, so a second editor's typing would move the caret to the top and clear undo. Added a `shared` option: a new value comes in as just the part that differs, outside the undo history, with the selection mapped through it (`textChange` and `setText` in `parasol/editor/src/source/source-view.ts`, the prop in `MarkdownSource.svelte`, the option in `types.ts`). A change that came in that way isn't handed back through `onchange`, so nothing loops.
+- **setup problem**: the kit's own unit tests (`parasol/editor/src/source/source.test.ts`) don't run in this repo (no `@testing-library/svelte`, and Vitest only includes `src/`). The test added there for `shared` runs in the kit; here the e2e tests cover it.

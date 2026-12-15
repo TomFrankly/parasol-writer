@@ -166,3 +166,93 @@ test('a renamed note keeps its tab; a trashed one closes it', async ({ page }) =
 	await expect(tabs(page)).toHaveCount(0)
 	await expect(activePage(page)).toContainText('Your notes are plain Markdown files.')
 })
+
+// Plain Text Mode is the whole window's (not each pane's), so a rich pane beside a plain one
+// can't happen: two plain panes are the case to keep in step.
+test.describe('one note in two panes, in Plain Text Mode', () => {
+	/** Keeps the text of each write to a file (by name), from the page's start. */
+	async function recordWrites(page: Page) {
+		await page.addInitScript(() => {
+			const w = window as unknown as { writes: Record<string, string[]> }
+			w.writes = {}
+			const make = FileSystemFileHandle.prototype.createWritable
+			FileSystemFileHandle.prototype.createWritable = async function (this: FileSystemFileHandle, ...args: Parameters<typeof make>) {
+				const stream = await make.apply(this, args)
+				const write = stream.write.bind(stream)
+				const name = this.name
+				stream.write = (data: FileSystemWriteChunkType) => {
+					;(w.writes[name] ??= []).push(typeof data === 'string' ? data : '(data)')
+					return write(data)
+				}
+				return stream
+			}
+		})
+	}
+	const writes = (page: Page, name: string) => page.evaluate((n) => (window as unknown as { writes: Record<string, string[]> }).writes[n] ?? [], name)
+
+	async function split(page: Page) {
+		await page.keyboard.press(`${mod}+k`)
+		await page.keyboard.type('Split Right')
+		await page.keyboard.press('Enter')
+		await expect(page.locator('[data-dgroup]')).toHaveCount(2)
+		await page.keyboard.press('Meta+Alt+S')
+		const [left, right] = [page.locator('[data-dgroup]').nth(0), page.locator('[data-dgroup]').nth(1)]
+		const [l, r] = [left.getByTestId('plain-text').locator('.cm-content'), right.getByTestId('plain-text').locator('.cm-content')]
+		await expect(l).toContainText('Delete this note whenever you like.')
+		await expect(r).toContainText('Delete this note whenever you like.')
+		return { l, r }
+	}
+
+	test('typing in one shows in the other, its caret stays put, and the note saves once', async ({ page }) => {
+		await recordWrites(page)
+		const errors = await start(page)
+		const { l, r } = await split(page)
+		const before = (await writes(page, 'Welcome.md')).length
+		// The left pane types in the last paragraph: its caret is just after "[left]".
+		await l.getByText('Delete this note whenever you like.').click()
+		await page.keyboard.type('[left]')
+		await expect(r).toContainText('[left]')
+		// The right pane types above it, at the very top.
+		await r.click()
+		await page.keyboard.press(`${mod}+ArrowUp`)
+		await page.keyboard.type('Top. ')
+		await expect(l.locator('.cm-line').first()).toHaveText(/^Top\. /)
+		// Back in the left pane (focus only, no click): its caret is where it was, the text above it moved down.
+		await l.focus()
+		await page.keyboard.type('[again]')
+		await expect(l).toContainText('[left][again]')
+		await expect(r).toContainText('[left][again]')
+		await expect.poll(() => fileText(page, 'Welcome.md'), { timeout: 5000 }).toMatch(/^Top\. [\s\S]*\[left\]\[again\]/)
+		// One session saved it: each text written once, never again for the other pane's copy.
+		await page.waitForTimeout(1500)
+		const saved = (await writes(page, 'Welcome.md')).slice(before)
+		expect(saved.length).toBeGreaterThan(0)
+		expect(new Set(saved).size).toBe(saved.length)
+		expect(saved.at(-1)).toBe(await fileText(page, 'Welcome.md'))
+		expect(errors).toEqual([])
+	})
+
+	test('undo in a pane undoes its own typing, in both', async ({ page }) => {
+		const errors = await start(page)
+		const { l, r } = await split(page)
+		await l.getByText('Delete this note whenever you like.').click()
+		await page.keyboard.press('End')
+		await page.keyboard.type(' Left.')
+		await r.getByText('Delete this note whenever you like.').click()
+		await page.keyboard.press(`${mod}+ArrowUp`)
+		await page.keyboard.type('Right. ')
+		await expect(l).toContainText('Right. ')
+		await page.keyboard.press(`${mod}+z`)
+		await expect(r).not.toContainText('Right. ')
+		await expect(l).not.toContainText('Right. ')
+		await expect(l).toContainText('#welcome Left.')
+		await expect(r).toContainText('#welcome Left.')
+		await expect.poll(() => fileText(page, 'Welcome.md'), { timeout: 5000 }).toContain('#welcome Left.')
+		await page.waitForTimeout(1000)
+		expect(await fileText(page, 'Welcome.md')).not.toContain('Right. ')
+		// Redo brings it back in both.
+		await page.keyboard.press(`${mod}+Shift+z`)
+		await expect(l).toContainText('Right. ')
+		expect(errors).toEqual([])
+	})
+})

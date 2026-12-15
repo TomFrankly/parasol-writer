@@ -16,6 +16,12 @@ export type MarkdownSourceOptions = {
 	placeholder?: string
 	/** The whole text after each change. */
 	onchange?: (text: string) => void
+	/**
+	 * The text is edited elsewhere too (the same page in another pane): a new value comes in as just
+	 * the change it is, so the caret, the selection, the scroll and this editor's undo stay, and undo
+	 * here undoes only what was typed here. Off, a new value replaces the text and its undo.
+	 */
+	shared?: boolean
 }
 
 /** MarkdownSource's `onready`: the editor once CodeMirror has loaded. */

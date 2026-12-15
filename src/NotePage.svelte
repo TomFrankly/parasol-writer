@@ -52,7 +52,7 @@
 		focus?: boolean
 		hemingway?: boolean
 		plain?: boolean
-		/** The note is open in another pane too: this page follows the session's, so typing there shows here. */
+		/** The note is open in another pane too: this page (or its plain text) follows the session's, so typing there shows here. */
 		shared?: boolean
 	} = $props()
 
@@ -120,6 +120,9 @@
 	// Shared, the page follows the session's (PageEditor's `doc`); alone, it's read once (`initialDoc`).
 	// The editor is made again when that changes, from the page as it is now, edits included.
 	const key = $derived(session ? `${session.uid}:${session.rev}:${shared}` : '')
+	// Plain Text Mode always follows the session's text (the other panes' typing merges in), so a
+	// second pane opening the note doesn't make it again: only another version (an undo, a reload).
+	const plainKey = $derived(session ? `${session.uid}:${session.rev}` : '')
 	$effect(() => {
 		if (!session?.file || plain) untrack(() => onready(null))
 	})
@@ -148,11 +151,11 @@
 			{#if plain}
 				<div data-toc-content class="pw-plain">
 					{#if MarkdownSource}
-						{#key key}
-							<MarkdownSource value={untrack(() => s.text)} label="{title || 'Untitled'} note, Markdown" placeholder="Write in Markdown" onchange={(text: string) => s.typed(text)} data-testid="plain-text" />
+						{#key plainKey}
+							<MarkdownSource value={s.markdown} {shared} label="{title || 'Untitled'} note, Markdown" placeholder="Write in Markdown" onchange={(text: string) => s.typed(text)} data-testid="plain-text" />
 						{/key}
 					{:else}
-						<pre class="pw-plain-wait" aria-busy="true">{s.text}</pre>
+						<pre class="pw-plain-wait" aria-busy="true">{s.markdown}</pre>
 					{/if}
 				</div>
 			{:else}
