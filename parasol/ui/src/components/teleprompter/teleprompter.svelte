@@ -17,7 +17,9 @@
 	 *
 	 * Keys: Space plays and pauses; ↑/↓ go faster/slower while playing and move to the line before
 	 * or after while paused, each line landing on the reading line (in Manual, ↑/↓, ←/→ and Page Up/Down step back and on a chunk); + and − change the
-	 * text size; M mirrors; Home goes back to the start; Esc stops and closes.
+	 * text size; M mirrors; Home goes back to the start; Esc stops and closes. The toolbar's Settings
+	 * (or S) slides up a drawer with every setting (TeleprompterDrawer), changed as it plays; while
+	 * focus is in it the keys are its controls', and Esc closes it first.
 	 * The wheel or a touch drag scrolls by hand and pauses. The toolbar fades after 2s without the
 	 * pointer moving. Focus stays inside while open and goes back where it was on close.
 	 *
@@ -35,6 +37,7 @@
 	import { rememberFocus } from "../../restore-focus";
 	import { motion } from "@parasolui/tokens/native";
 	import { bezier, travelDuration } from "../../motion/travel";
+	import TeleprompterDrawer from "./teleprompter-drawer.svelte";
 		import {
 		LINE_HEIGHT,
 		anchorAt,
@@ -360,25 +363,40 @@
 	}
 
 	// ---- the toolbar ----------------------------------------------------------------------
+	/** The settings drawer is up. */
+	let drawer = $state(false);
+	const drawerId = `parasol-tp-drawer-${Math.random().toString(36).slice(2, 8)}`;
+	let drawerButton = $state<HTMLElement | null>(null);
+	function closeDrawer() {
+		drawer = false;
+		drawerButton?.focus();
+	}
 	let idleTimer: ReturnType<typeof setTimeout> | undefined;
 	function wake() {
 		idle = false;
 		clearTimeout(idleTimer);
-		idleTimer = setTimeout(() => (idle = true), IDLE_MS);
+		idleTimer = setTimeout(() => (idle = !drawer), IDLE_MS);
 	}
 	$effect(() => {
-		if (!open) return;
+		if (!open) {
+			drawer = false;
+			return;
+		}
 		wake();
 		return () => clearTimeout(idleTimer);
 	});
 
 	// ---- input ----------------------------------------------------------------------------
 	function focusables(): HTMLElement[] {
-		return root ? [...root.querySelectorAll<HTMLElement>("button:not([disabled])")] : [];
+		if (!root) return [];
+		return [...root.querySelectorAll<HTMLElement>("button:not([disabled]), [role='slider'], input:not([disabled])")].filter((el) => !el.closest("[inert]") && el.tabIndex >= 0);
 	}
 
 	function onkeydown(event: KeyboardEvent) {
 		if (event.metaKey || event.ctrlKey || event.altKey) return;
+		// In the drawer the keys are its controls' (a slider's arrows, a switch's Space): only Esc and Tab are ours.
+		const inDrawer = drawer && (event.target as Element | null)?.closest?.(".tp-drawer");
+		if (inDrawer && event.key !== "Escape" && event.key !== "Tab") return;
 		let handled = true;
 		switch (event.key) {
 			case " ":
@@ -420,8 +438,14 @@
 			case "Home":
 				top();
 				break;
+			case "s":
+			case "S":
+				if (drawer) closeDrawer();
+				else drawer = true;
+				break;
 			case "Escape":
-				close();
+				if (drawer) closeDrawer();
+				else close();
 				break;
 			case "Tab": {
 				// Focus stays inside: the toolbar's buttons, round and round.
@@ -443,6 +467,8 @@
 	}
 
 	function onwheel(event: WheelEvent) {
+		// The drawer scrolls itself when it's taller than its room.
+		if ((event.target as Element | null)?.closest?.(".tp-drawer")) return;
 		event.preventDefault();
 		const unit = event.deltaMode === 1 ? lineHeight : event.deltaMode === 2 ? (root?.clientHeight ?? 0) : 1;
 		pause();
@@ -627,6 +653,21 @@
 			>
 				<ParasolIcon name="lucide:flip-horizontal-2" />
 			</Button>
+			<Button
+				bind:ref={drawerButton}
+				variant="ghost"
+				size="icon-sm"
+				class="tp-btn"
+				aria-label="Settings"
+				aria-expanded={drawer}
+				aria-controls={drawerId}
+				aria-pressed={drawer}
+				onclick={() => (drawer ? closeDrawer() : (drawer = true))}
+				data-testid="teleprompter-settings"
+				{@attach shellTooltip({ text: "Settings", keys: "S" })}
+			>
+				<ParasolIcon name="lucide:settings-2" />
+			</Button>
 			<span class="sep" aria-hidden="true"></span>
 			<Button
 				variant="ghost"
@@ -639,6 +680,8 @@
 				<ParasolIcon name="lucide:x" />
 			</Button>
 		</div>
+
+		<TeleprompterDrawer bind:settings open={drawer} {lineHeight} onclose={closeDrawer} id={drawerId} />
 	</div>
 {/if}
 

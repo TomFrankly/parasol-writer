@@ -13,6 +13,7 @@ export {
 	SPLITS,
 	SPACING_RANGE,
 	READING_LINE_RANGE,
+	WIDTH_RANGE,
 	SPEED_RANGE,
 	SIZE_RANGE,
 	teleprompterSettings,

@@ -86,6 +86,8 @@ export const TELEPROMPTER_SHORTCUT = 'mod+alt+t'
 export const SPEED_RANGE = { min: 5, max: 200, step: 5 } as const
 export const SIZE_RANGE = { min: 24, max: 120, step: 4 } as const
 export const SPACING_RANGE = { min: 10, max: 120, step: 5 } as const
+/** Widest the text column gets, in px. */
+export const WIDTH_RANGE = { min: 300, max: 2000, step: 50 } as const
 export const READING_LINE_RANGE = { min: 20, max: 80, step: 5 } as const
 /** Smart chunks keep this many lines free at the bottom (Bifocal's). */
 export const SMART_BOTTOM_LINES = 3
@@ -107,7 +109,7 @@ export function teleprompterSettings(saved: Partial<TeleprompterSettings> | null
 	return {
 		speed: num(s.speed, d.speed, SPEED_RANGE),
 		fontSize: num(s.fontSize, d.fontSize, SIZE_RANGE),
-		width: typeof s.width === 'number' && Number.isFinite(s.width) ? clamp(s.width, 300, 2000) : d.width,
+		width: typeof s.width === 'number' && Number.isFinite(s.width) ? clamp(s.width, WIDTH_RANGE.min, WIDTH_RANGE.max) : d.width,
 		mirror: typeof s.mirror === 'boolean' ? s.mirror : d.mirror,
 		mode: isMode(s.mode) ? s.mode : d.mode,
 		split: isSplit(s.split) ? s.split : d.split,
