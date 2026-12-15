@@ -34,6 +34,8 @@
 	import * as Dialog from '@parasolui/ui/dialog'
 	import { HEADING_KEY, type Attachment, type Attachments, type ListItem } from '../lib/workspace/attachments.svelte'
 	import AttachmentRow from './AttachmentRow.svelte'
+	import NotesGallery from './NotesGallery.svelte'
+	import NotesTable from './NotesTable.svelte'
 
 	let {
 		ws,
@@ -159,7 +161,7 @@
 	let landing: { before: string | null } | null = null
 	const rowsShown = (box: HTMLElement) => [...box.querySelectorAll<HTMLElement>('[data-note-id]')]
 	function overList(e: DragEvent) {
-		if (!dragging || found || !e.dataTransfer?.types.includes(NOTE_DRAG)) return
+		if (look.layout !== 'list' || !dragging || found || !e.dataTransfer?.types.includes(NOTE_DRAG)) return
 		const box = e.currentTarget as HTMLElement
 		const rows = rowsShown(box).filter((r) => r.dataset.noteId !== dragging)
 		if (!rows.length) return
@@ -232,6 +234,12 @@
 		return id ? [{ id: 'menu', label: n ? 'Note menu' : 'Attachment menu', icon: 'lucide:ellipsis', run: () => pressedAction && (menuAt = { at: pressedAction, value: id, opener: pressedAction }) }] : []
 	}
 
+	// Gallery and Table (View Options' Layout): the app focuses `list`, and the search field's keys go to it.
+	let other = $state<NotesGallery | NotesTable | null>(null)
+	$effect(() => {
+		if (look.layout !== 'list' && other) list = other as unknown as ListPane<ListItem>
+	})
+
 	let entering = false
 	let lastDelete = -Infinity
 	function enterKey(e: KeyboardEvent) {
@@ -274,6 +282,14 @@
 	}
 </script>
 
+{#snippet noNotes()}
+	{#if locked}
+		<EmptyState icon="lucide:lock" title="Waiting for access" description="Click the folder in the sidebar to let Parasol Writer edit it." />
+	{:else}
+		{#if query.trim()}<EmptyState icon="lucide:search" title="No matches" description="No note here has “{query.trim()}” in it." />{:else}<EmptyState icon="lucide:file-text" title={ws.special === 'bookmarks' ? 'No bookmarks' : 'No notes'} description={ws.special === 'bookmarks' ? 'Bookmark a note from its bar, or drag one here.' : tag ? undefined : 'Make one with New Note.'} />{/if}
+	{/if}
+{/snippet}
+
 <section class="pw-notes flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label="Notes">
 	<ListHeader title={headTitle} count={special || tag || folder ? String(notes.length) : undefined}>
 		{#snippet leading()}
@@ -309,11 +325,16 @@
 		{/snippet}
 	</ListToolbar>
 	{#if searching}
-		<ListSearch bind:value={query} bind:input={searchInput} list={list ?? undefined} listId="pw-notes" activeIndex={items.findIndex((i) => i.key === selectedKey)} label="Search notes" placeholder={`Search ${scope}`} shortcut={null} />
+		<ListSearch bind:value={query} bind:input={searchInput} list={(look.layout === 'list' ? list : other) ?? undefined} listId="pw-notes" activeIndex={items.findIndex((i) => i.key === selectedKey)} label="Search notes" placeholder={`Search ${scope}`} shortcut={null} />
 	{/if}
 	<ContextMenu.Root bind:value={menuFor}>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="flex min-h-0 flex-1 flex-col" ondragover={overList} ondragleave={leaveList} ondrop={dropOnList} onkeydowncapture={enterKey} onkeydown={keys} onclickcapture={newTabClick} onauxclick={middleClick} onmousedown={(e) => e.button === 1 && rowOf(e) && e.preventDefault()} onpointerdowncapture={(e) => (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action'))}>
+			{#if look.layout === 'gallery'}
+				<NotesGallery bind:this={other} {notes} {files} {shownFiles} {tags} look={look.gallery} selected={selectedKey} {excerpts} {placeOf} showPlace={!!(tag || special)} autoselect={autoselect && selectedKey === null} loading={!ws.ready} onselect={select} onopen={(id) => onopen(id, entering)} onmenu={(at) => (menuAt = at)} ondragstart={dragStart} ondragend={endDrag} empty={noNotes} />
+			{:else if look.layout === 'table'}
+				<NotesTable bind:this={other} {notes} {shownFiles} {tags} {sorter} look={look.table} selected={selectedKey} {placeOf} showPlace={!!(tag || special)} autoselect={autoselect && selectedKey === null} loading={!ws.ready} onselect={select} onopen={(id) => onopen(id, entering)} onmenu={(at) => (menuAt = at)} ondragstart={dragStart} ondragend={endDrag} empty={noNotes} />
+			{:else}
 			<!-- It opens the first note only when none is open: another folder leaves the open note open. -->
 			<ListPane bind:this={list} {items} key={(i) => i.key} listId="pw-notes" {query} bind:selected={() => selectedKey, select} label="Notes" heading={(i) => (i.key === HEADING_KEY ? 'Attachments' : null)} headingHeight="calc(var(--parasol-space-5) + var(--parasol-leading-caption) + var(--parasol-space-2))" rowHeight={rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={autoselect && selectedKey === null} onopen={(i) => i.note && onopen(i.note.id, entering)}>
 				{#snippet row(item)}
@@ -354,14 +375,9 @@
 					</ContextMenu.Trigger>
 					{/if}
 				{/snippet}
-				{#snippet empty()}
-					{#if locked}
-						<EmptyState icon="lucide:lock" title="Waiting for access" description="Click the folder in the sidebar to let Parasol Writer edit it." />
-					{:else}
-						{#if query.trim()}<EmptyState icon="lucide:search" title="No matches" description="No note here has “{query.trim()}” in it." />{:else}<EmptyState icon="lucide:file-text" title={ws.special === 'bookmarks' ? 'No bookmarks' : 'No notes'} description={ws.special === 'bookmarks' ? 'Bookmark a note from its bar, or drag one here.' : tag ? undefined : 'Make one with New Note.'} />{/if}
-					{/if}
-				{/snippet}
+				{#snippet empty()}{@render noNotes()}{/snippet}
 			</ListPane>
+			{/if}
 		</div>
 		<ContextMenu.Open at={menuAt} />
 		<ContextMenu.Content class="min-w-48" data-testid="note-menu">

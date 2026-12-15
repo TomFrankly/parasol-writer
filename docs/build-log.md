@@ -475,3 +475,21 @@ Snags:
 
 - **kit bug**: MarkdownSource replaced its whole document (and undo) on any new `value`, so a second editor's typing would move the caret to the top and clear undo. Added a `shared` option: a new value comes in as just the part that differs, outside the undo history, with the selection mapped through it (`textChange` and `setText` in `parasol/editor/src/source/source-view.ts`, the prop in `MarkdownSource.svelte`, the option in `types.ts`). A change that came in that way isn't handed back through `onchange`, so nothing loops.
 - **setup problem**: the kit's own unit tests (`parasol/editor/src/source/source.test.ts`) don't run in this repo (no `@testing-library/svelte`, and Vitest only includes `src/`). The test added there for `shared` runs in the kit; here the e2e tests cover it.
+
+## Gallery and Table
+
+- View Options starts with a Layout switcher: List (as before), Gallery and Table. It's one setting for the whole app, kept in `list-look.svelte.ts` with the other options; each layout keeps its own options in its own part of the look (`gallery`, `table`), so a folder could later keep a look of its own.
+- Gallery (`src/panes/NotesGallery.svelte`): the kit's RecordCard for each note, in a grid that fills the notes pane, as many across as fit at the Card Size (Small, Medium, Large). Card Preview shows the note's opening words where a cover goes; under it the title, date and tags (or the folder, in All Notes, Bookmarks and a tag). ← → ↑ ↓ walk the cards, ↵ opens, the right-click menu and a ⋯ on hover work as in the list.
+- Table (`src/panes/NotesTable.svelte`): the kit's DataTable with Title, Modified, Tags, and Folder in All Notes, Bookmarks and tags. View Options shows or hides Modified, Tags and Folder. A click on Title's or Modified's header sets the folder's own sort (NoteSort), so the Sort button's count and panel follow it: A → Z, Z → A, then Manual.
+- Both keep the list's ways in: a click opens the note in the active tab, ⌘-click and a middle-click open a new tab (NotesPane finds the card or row by `data-note-id`), the open note shows as picked, search filters them, and a card or row drags onto a sidebar folder to move the note. Dragging to reorder is List's only.
+- Attachments come after the notes in both: cards with the picture's thumbnail or the kind's icon, or table rows (after an Attachments heading row) with Kind and Size.
+- No Created column: Writer only knows a note's modified time (the File System Access API has no created time).
+
+Snags:
+
+- **kit bug**: DataTable had no way to put attributes on a row, so a row couldn't be dragged, carry an id or take a right-click. Added a `rowProps` prop in `parasol/ui/src/desktop/DataTable.svelte`.
+- **docs gap**: the views' Gallery and Table only work over a ViewModel, with the views' own selection, opening and menus. A notes list with its own open note, tabs and menu is closer to the kit's RecordCard and DataTable, and nothing says which to reach for.
+- **docs gap**: DataTable sorts the rows itself, one column at a time. To let an app keep its own (multi-rule) sort, Writer gives each sortable column a `compare` that returns 0, so the header is a button and the rows keep the order they come in.
+- **docs gap**: DataTable's header click cycles A → Z, Z → A, then off. On a column already sorted Z → A (Modified, newest first), the first click takes the sort off, which reads as Manual.
+- **docs gap**: DataTable's `fit-content` columns take their full width before a `1fr` column gets any, so in a narrow pane the Title shrinks to its minimum while Tags and Kind keep theirs. Writer caps the other columns' widths.
+- **docs gap**: Gallery can't reorder in Manual cheaply: the list's drop line works on rows (above or below a row's middle). A grid needs the nearest card by x and y and a line between cards, about the size of the list's code again.

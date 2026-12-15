@@ -37,6 +37,7 @@
 		empty,
 		label = 'Table',
 		onopen,
+		rowProps,
 	}: {
 		/** The columns, in order: each one's key, header and sorting. */
 		columns: TableColumn<T>[]
@@ -60,6 +61,8 @@
 		label?: string
 		/** ↵ or a double-click on a row. */
 		onopen?: (row: T) => void
+		/** More attributes for a row (`data-*`, `draggable` and its handlers, `oncontextmenu`); the table's own role, selection and click win. */
+		rowProps?: (row: T) => Record<string, unknown>
 	} = $props()
 
 	const id = `parasol-table-${Math.random().toString(36).slice(2, 8)}`
@@ -162,6 +165,7 @@
 			<!-- The grid takes the keys (keydown above); a click only picks the row. -->
 			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
 			<div
+				{...rowProps?.(row)}
 				class="parasol-table-row"
 				role="row"
 				id={rowId(k)}
