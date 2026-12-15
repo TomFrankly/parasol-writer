@@ -34,6 +34,8 @@ export class NoteSession {
 	page = $state.raw<Node | null>(null)
 	/** The file's text as last read or written. */
 	text = $state('')
+	/** The text as last typed in Plain Text Mode, any pane; null when the page (or the file) is newer. */
+	private typedText = $state<string | null>(null)
 	/** The file's time as last read or written: a different one on disk is someone else's change. */
 	modified = 0
 	/** Bumped when the page must be read again from `file` (a change from outside, an undo). */
@@ -77,6 +79,7 @@ export class NoteSession {
 
 	private take(text: string, modified: number) {
 		this.text = text
+		this.typedText = null
 		this.modified = modified
 		this.file = readNote(text, this.schema)
 		this.page = this.file.doc
@@ -87,15 +90,29 @@ export class NoteSession {
 
 	/** A rich edit, handed over by the editor. */
 	edited(doc: Node) {
+		this.typedText = null
 		this.pending = { doc }
 		this.page = doc
 		this.queue()
 	}
 	/** A plain-text edit (Plain Text Mode): the file's whole text. */
 	typed(text: string) {
+		this.typedText = text
 		this.pending = { text }
 		this.page = readNote(text, this.schema).doc
 		this.queue()
+	}
+
+	/**
+	 * The note's Markdown as it is now, edits not yet saved included: what Plain Text Mode shows in
+	 * every pane, so typing in one shows in the others.
+	 */
+	get markdown(): string {
+		if (this.typedText !== null) return this.typedText
+		const p = this.pending
+		// A rich edit not saved yet (`page` is that edit: read so a change to it counts).
+		if (p && 'doc' in p && this.file && this.page === p.doc) return writeNote(this.file, p.doc)
+		return this.text
 	}
 
 	private queue() {

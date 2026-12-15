@@ -64,6 +64,22 @@ describe('MarkdownSource', () => {
 		expect(handle.view.state.doc.length).toBe(undoDepth)
 	})
 
+	it('shared, takes a new value as just its change: the caret stays, undo undoes only its own typing', async () => {
+		const { handle, onchange, rerender } = await open({ shared: true })
+		const { undo } = await import('@codemirror/commands')
+		const at = BODY.indexOf('Some')
+		handle.view.dispatch({ changes: { from: at, insert: 'Mine ' }, selection: { anchor: at + 5 } })
+		onchange.mockClear()
+		// The other editor typed at the very start.
+		await rerender({ value: 'Theirs ' + handle.text })
+		flushSync()
+		expect(onchange).not.toHaveBeenCalled()
+		expect(handle.view.state.selection.main.head).toBe(at + 5 + 7)
+		undo(handle.view)
+		expect(handle.text).toBe('Theirs ' + BODY)
+		expect(onchange).toHaveBeenLastCalledWith('Theirs ' + BODY)
+	})
+
 	it('wraps lines unless told not to, and can be read-only', async () => {
 		const a = await open()
 		expect(a.container.querySelector('.cm-lineWrapping')).not.toBeNull()
