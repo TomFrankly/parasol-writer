@@ -1,5 +1,5 @@
 <!--
-  The sidebar's rows: each opened folder (a root) and the folders inside it as a tree, then the
+  The sidebar's rows: All Notes and Bookmarks, then each opened folder (a root) and the folders inside it as a tree, then the
   tags. Folders drag onto each other (the kit's sidebarTree); notes drag onto folders from the
   notes list. A picked folder the browser hasn't let us write yet shows a lock: a click asks again.
 -->
@@ -15,6 +15,7 @@
 	import { folderIcon, icons, tileStyle } from '../lib/workspace/icons.svelte'
 	import { splitId, type Folder, type Tag, type Workspace } from '../lib/workspace/workspace.svelte'
 	import { NOTE_DRAG } from './drag'
+	import { bookmarks } from '../lib/workspace/bookmarks.svelte'
 
 	let {
 		ws,
@@ -22,6 +23,7 @@
 		renaming = $bindable(null),
 		onpick,
 		ontag,
+		onspecial,
 		onnewfolder,
 		onrename,
 		ondelete,
@@ -38,6 +40,8 @@
 		renaming?: string | null
 		onpick: (id: string, fromKeys: boolean) => void
 		ontag: (id: string, fromKeys: boolean) => void
+		/** All Notes or Bookmarks picked. */
+		onspecial: (which: 'all' | 'bookmarks') => void
 		onnewfolder: (parent: string) => void
 		onrename: (id: string, name: string) => void
 		ondelete: (id: string) => void
@@ -121,6 +125,11 @@
 			to.scrollIntoView({ block: 'nearest' })
 			return
 		}
+		const node = (e.currentTarget as HTMLElement).dataset.treeNode ?? ''
+		if (node.startsWith('special:')) {
+			if (e.key === 'ArrowRight' || e.key === 'Enter') (e.preventDefault(), onspecial(node.slice(8) as 'all' | 'bookmarks'))
+			return
+		}
 		if (tagId) {
 			if (e.key === 'ArrowRight' || e.key === 'Enter') (e.preventDefault(), ontag(tagId, true))
 			return
@@ -143,16 +152,42 @@
 	$effect(() => {
 		for (const f of ws.folders) if (f.parent === null && ws.open[f.id] === undefined) ws.setOpen(f.id, true)
 	})
+	const bookmarkCount = $derived.by(() => {
+		const have = new Set(ws.notes.map((n) => n.id))
+		return bookmarks.ids.filter((id) => have.has(id)).length
+	})
+	// A note dropped on Bookmarks is bookmarked.
+	let bookmarkDrop = $state(false)
+	function bookmarkOver(e: DragEvent) {
+		if (!e.dataTransfer?.types.includes(NOTE_DRAG)) return
+		e.preventDefault()
+		e.dataTransfer.dropEffect = 'link'
+		bookmarkDrop = true
+	}
+	function bookmarkDropped(e: DragEvent) {
+		const id = e.dataTransfer?.getData(NOTE_DRAG)
+		bookmarkDrop = false
+		if (!id) return
+		e.preventDefault()
+		if (!bookmarks.has(id)) bookmarks.toggle(id)
+	}
 	const tagFor = $derived(ws.tags.find((t) => t.id === tagMenuFor))
 </script>
 
 <div class="pw-nav" bind:this={box}>
+	<SidebarSection>
+		<SidebarItem icon="lucide:files" label="All Notes" count={ws.notes.length} active={ws.special === 'all'} class="pw-row" style={tileStyle({ type: 'icon', name: 'lucide:files' })} onclick={() => onspecial('all')} data-tree-node="special:all" onkeydown={(e: KeyboardEvent) => keys(e, null)} data-testid="all-notes" />
+		<SidebarItem icon="lucide:bookmark" label="Bookmarks" count={bookmarkCount || undefined} active={ws.special === 'bookmarks'} class="pw-row{bookmarkDrop ? ' pw-drop' : ''}" style={tileStyle({ type: 'icon', name: 'lucide:bookmark' })} onclick={() => onspecial('bookmarks')} data-tree-node="special:bookmarks" onkeydown={(e: KeyboardEvent) => keys(e, null)} ondragover={bookmarkOver} ondragleave={() => (bookmarkDrop = false)} ondrop={bookmarkDropped} data-testid="bookmarks" />
+	</SidebarSection>
 	<ContextMenu.Root bind:value={folderMenuFor}>
 		{@const target = ws.folders.find((f) => f.id === folderMenuFor)}
 		{@const targetRoot = target && target.parent === null ? ws.roots.find((r) => r.id === target.root) : undefined}
 		<div {@attach sidebarTree({ canDrop, drop, open: (id) => ws.setOpen(id, true) })}>
 			<SidebarSection label="Folders">
 				{#each ws.foldersIn(null) as f (f.id)}{@render tree(f)}{/each}
+				{#if !rail}
+					<SidebarItem icon="lucide:folder-input" label="Open Folder…" class="pw-row pw-add" onclick={onopenfolder} data-testid="sidebar-open-folder" />
+				{/if}
 			</SidebarSection>
 		</div>
 		<ContextMenu.Content class="min-w-48" data-testid="folder-menu">
@@ -213,7 +248,7 @@
 					icon: iconOf(f),
 					label: f.name,
 					count: locked ? undefined : (counts[f.id] ?? 0),
-					active: ws.folder === f.id && !ws.tag,
+					active: ws.folder === f.id && ws.inFolder,
 					style: tileStyle(iconOf(f)),
 					class: `pw-row${dropOn === f.id ? ' pw-drop' : ''}${f.parent === null ? ' pw-root' : ''}`,
 					onclick: (e: MouseEvent) => (locked ? onunlock(f.root) : onpick(f.id, e.detail === 0)),
@@ -266,7 +301,16 @@
 	   and the label at the notes list's inset, so the two panes line up. */
 	.pw-nav :global(.pw-row.parasol-sidebar-item) {
 		height: calc(var(--parasol-row-h) + var(--parasol-space-1));
-		gap: var(--parasol-space-2-5);
+		gap: var(--parasol-space-3);
+		/* Room for the tile's ring inside the row (the tree indents with its lists, not this). */
+		padding-inline-start: var(--parasol-space-3);
+	}
+	:global(.parasol-sidebar[data-mode='rail']) .pw-nav :global(.pw-row.parasol-sidebar-item) {
+		padding-inline-start: revert-layer;
+	}
+	/* Open Folder… reads as an action under the folders, not one of them. */
+	.pw-nav :global(.pw-row.pw-add) {
+		color: var(--muted-foreground);
 	}
 	/* The tile is drawn round the icon (a fill and a ring of the same color), so the icon keeps the
 	   kit's column and the label its inset. */
@@ -276,7 +320,7 @@
 	.pw-nav :global(.pw-row > .parasol-sidebar-icon[data-icon-type='icon']) {
 		border-radius: var(--parasol-radius-2);
 		background: var(--pw-tile, var(--parasol-tint-hover));
-		box-shadow: 0 0 0 var(--parasol-space-0-5) var(--pw-tile, var(--parasol-tint-hover));
+		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile, var(--parasol-tint-hover));
 		color: var(--pw-tile-ink, var(--muted-foreground));
 	}
 	/* A folder a note is dragged over: ringed, as the tree's own drop inside. */

@@ -91,6 +91,7 @@ export class HandleFS implements RootFS {
 
 	async rename(from: string, to: string) {
 		if (from === to) return
+		if (!from || !to) throw new Error('The root folder can’t be moved')
 		if (await this.stat(to)) throw new Error(`“${to}” already exists`)
 		const info = await this.stat(from)
 		if (!info) throw new Error(`“${from}” is gone`)
@@ -98,16 +99,23 @@ export class HandleFS implements RootFS {
 		const toParent = await this.dir(parentOf(to), true)
 		// Chromium moves files (and, in newer versions, folders) in place; else copy, then remove.
 		const h = info.kind === 'file' ? await fromParent.getFileHandle(baseName(from)) : await fromParent.getDirectoryHandle(baseName(from))
-		if (h.move) {
-			try {
-				await h.move(toParent, baseName(to))
-				return
-			} catch {
-				/* fall back to a copy */
-			}
-		}
+		// A browser that can move but failed to (a file held open, a case-only rename on a disk that
+		// ignores case) reports it: copying, then removing, could lose what it couldn't move.
+		if (h.move) return h.move(toParent, baseName(to))
 		await this.copy(from, to, info.kind)
-		await fromParent.removeEntry(baseName(from), { recursive: true })
+		// The copy is checked against the original before the original goes.
+		if ((await this.count(from)) !== (await this.count(to))) throw new Error(`“${baseName(from)}” couldn’t be copied whole, so it was left where it was`)
+		await fromParent.removeEntry(baseName(from), { recursive: info.kind === 'directory' })
+	}
+
+	/** How many files and folders are at a path, counting itself. */
+	private async count(path: string): Promise<number> {
+		const info = await this.stat(path)
+		if (!info) return 0
+		if (info.kind === 'file') return 1
+		let n = 1
+		for (const e of await this.list(path)) n += await this.count(`${path}/${e.name}`)
+		return n
 	}
 
 	private async copy(from: string, to: string, kind: 'file' | 'directory') {
@@ -128,8 +136,9 @@ export class HandleFS implements RootFS {
 		return parts ? parts.join('/') : null
 	}
 
-	async remove(path: string) {
-		await (await this.dir(parentOf(path))).removeEntry(baseName(path), { recursive: true })
+	async remove(path: string, { recursive = false } = {}) {
+		if (!path) throw new Error('The root folder can’t be removed')
+		await (await this.dir(parentOf(path))).removeEntry(baseName(path), { recursive })
 	}
 }
 

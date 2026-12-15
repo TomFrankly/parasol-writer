@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryFS } from '../fs/memory-fs'
-import { Workspace, idOf } from './workspace.svelte'
+import { Workspace, idOf, splitId, trashStamp } from './workspace.svelte'
 
 async function make(files: Record<string, string>) {
 	const fs = new MemoryFS(files)
@@ -62,5 +62,55 @@ describe('Workspace', () => {
 		const res = await ws.moveInto('r:A/n.md', 'r:B', 'note')
 		await fs.rename('B/n.md', 'elsewhere.md')
 		await expect(ws.undoStep(res!.step)).rejects.toThrow(/moved since/)
+	})
+	it('never trashes or moves an opened folder itself', async () => {
+		const { fs, ws } = await make({ 'a.md': 'x', 'Work/b.md': 'y' })
+		await expect(ws.trash(idOf('r', ''), 'folder')).rejects.toThrow()
+		await expect(ws.moveInto(idOf('r', ''), idOf('r', 'Work'), 'folder')).rejects.toThrow()
+		await expect(fs.remove('')).rejects.toThrow()
+		expect(fs.files.has('a.md')).toBe(true)
+	})
+	it('removes a folder with anything in it only when told to', async () => {
+		const { fs } = await make({ 'Work/b.md': 'y' })
+		await expect(fs.remove('Work')).rejects.toThrow()
+		expect(fs.files.has('Work/b.md')).toBe(true)
+	})
+	it('undoing New Folder leaves a folder that has notes in it since', async () => {
+		const { fs, ws } = await make({})
+		const r = await ws.newFolder(idOf('r', ''))
+		await fs.write(`${splitId(r.id).path}/kept.md`, 'hi')
+		await expect(ws.undoStep(r.step)).rejects.toThrow()
+		expect(fs.files.has(`${splitId(r.id).path}/kept.md`)).toBe(true)
+	})
+	it('empties old trash, but nothing when the clock looks wrong', async () => {
+		const day = 86_400_000
+		const now = Date.parse('2026-12-15T12:00:00Z')
+		const files = { [`.parasol/trash/${trashStamp(new Date(now - 40 * day))}/old.md`]: 'o', [`.parasol/trash/${trashStamp(new Date(now - 2 * day))}/new.md`]: 'n' }
+		const { fs, ws } = await make(files)
+		await ws.sweepTrash(ws.roots[0], now + 900 * day)
+		expect([...fs.files.keys()].filter((p) => p.startsWith('.parasol/trash')).length).toBe(2)
+		await ws.sweepTrash(ws.roots[0], now)
+		expect([...fs.files.keys()].filter((p) => p.startsWith('.parasol/trash')).map((p) => p.split('/').pop())).toEqual(['new.md'])
+	})
+	it('counts what a folder holds, notes and not', async () => {
+		const { ws } = await make({ 'Work/a.md': '', 'Work/Deep/b.md': '', 'Work/pic.png': '' })
+		expect(await ws.contents(idOf('r', 'Work'))).toEqual({ notes: 2, folders: 1, other: 1 })
+	})
+	it('lists the Trash, puts things back where they were, and deletes for good', async () => {
+		const { fs, ws } = await make({ 'Work/b.md': 'y', 'Ideas/one.md': '1', 'a.md': 'x' })
+		await ws.trash(idOf('r', 'Work/b.md'), 'note')
+		await ws.trash(idOf('r', 'Ideas'), 'folder')
+		const list = await ws.trashed()
+		expect(list.map((t) => [t.name, t.what]).sort()).toEqual([['Ideas', 'folder'], ['b', 'note']])
+		const note = list.find((t) => t.what === 'note')!
+		await fs.write('Work/b.md', 'another b')
+		const r = await ws.restore(note)
+		expect(r.id).toBe('r:Work/b 2.md')
+		expect(fs.files.get('Work/b 2.md')?.text ?? (await fs.read('Work/b 2.md')).text).toBe('y')
+		const left = await ws.trashed()
+		expect(left.map((t) => t.name)).toEqual(['Ideas'])
+		await ws.purge(left[0])
+		expect(await ws.trashed()).toEqual([])
+		expect([...fs.files.keys()].some((p) => p.startsWith('.parasol/trash'))).toBe(false)
 	})
 })

@@ -28,6 +28,7 @@
 		ws,
 		tags,
 		newTip,
+		cannew,
 		onnew,
 		onopen,
 		ondelete,
@@ -38,6 +39,8 @@
 		/** The notes' tags, set from a row's placeholder. */
 		tags: NoteTags
 		newTip: ShellTip
+		/** New Note has somewhere to go (the folder shown, or the default one). */
+		cannew: boolean
 		onnew: () => void
 		/** A row opened (↵ or a click); `fromKeys` from ↵. */
 		onopen: (id: string, fromKeys: boolean) => void
@@ -56,12 +59,13 @@
 	const excerpts = $derived(new Map(found?.map((f) => [f.note.id, f.excerpt])))
 	// Each folder's (and tag's) own sort, set with the views' Sort panel.
 	const sorter = new NoteSort()
-	$effect.pre(() => sorter.show(ws.tag ? `tag:${ws.tag}` : ws.folder))
+	$effect.pre(() => sorter.show(ws.special ? ws.special : ws.tag ? `tag:${ws.tag}` : ws.folder))
 	$effect(() => {
 		void JSON.stringify(sorter.vm.view.sorts)
 		sorter.keep()
 	})
-	const notes = $derived(found ? found.map((f) => f.note) : sorter.sort(ws.shown()))
+	// Bookmarks keep their own order (dragged), unless sorted.
+	const notes = $derived(found ? found.map((f) => f.note) : ws.special === 'bookmarks' && !sorter.custom ? ws.shown() : sorter.sort(ws.shown()))
 	async function toggleSearch() {
 		searching = !searching
 		if (!searching) query = ''
@@ -74,11 +78,17 @@
 	$effect(() => {
 		void ws.folder
 		void ws.tag
+		void ws.special
 		searching = false
 		query = ''
 	})
 	/** The header's icon: the tag's, or the folder's (a plain folder when it has none of its own). */
-	const headIcon = $derived(tag ? icons.tag(tag.id) : folder ? folderIcon(ws, folder) : null)
+	const SPECIAL = { all: { title: 'All Notes', icon: 'lucide:files' }, bookmarks: { title: 'Bookmarks', icon: 'lucide:bookmark' } } as const
+	const special = $derived(ws.special ? SPECIAL[ws.special] : null)
+	const headIcon = $derived<IconValue | null>(special ? { type: 'icon', name: special.icon } : tag ? icons.tag(tag.id) : folder ? folderIcon(ws, folder) : null)
+	const headTitle = $derived(special ? special.title : tag ? tag.label : (folder?.name ?? 'Notes'))
+	/** Where the list's search and sort say they look. */
+	const scope = $derived(special ? special.title : tag ? `notes tagged ${tag.label}` : (folder?.name ?? 'notes'))
 	function setHeadIcon(icon: IconValue | null) {
 		if (tag) icons.setTag(tag.id, icon)
 		else if (folder) icons.setFolder(folder.id, icon)
@@ -116,6 +126,7 @@
 	const rowActions = (n: Note): RowAction[] => [{ id: 'menu', label: 'Note menu', icon: 'lucide:ellipsis', run: () => pressedAction && (menuAt = { at: pressedAction, value: n.id, opener: pressedAction }) }]
 
 	let entering = false
+	let lastDelete = -Infinity
 	function enterKey(e: KeyboardEvent) {
 		if (e.key !== 'Enter') return
 		entering = true
@@ -125,15 +136,21 @@
 		if ((e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return
 		if ((e.key === 'Backspace' || e.key === 'Delete') && ws.note) {
 			e.preventDefault()
+			// One note per press: a held key, or a press just after one (the next note is picked by
+			// then), trashes nothing more.
+			if (e.repeat || performance.now() - lastDelete < 600) return
+			lastDelete = performance.now()
 			ondelete(ws.note)
 		}
 	}
 </script>
 
 <section class="pw-notes flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label="Notes">
-	<ListHeader title={tag ? tag.label : (folder?.name ?? 'Notes')} count={tag || folder ? String(notes.length) : undefined}>
+	<ListHeader title={headTitle} count={special || tag || folder ? String(notes.length) : undefined}>
 		{#snippet leading()}
-			{#if headIcon}
+			{#if headIcon && special}
+				<span class="pw-header-icon" style={tileStyle(headIcon)}><span class="pw-header-fixed"><ParasolIcon name={special.icon} class="size-4" /></span></span>
+			{:else if headIcon}
 				<span class="pw-header-icon" style={tileStyle(headIcon)}>
 					<EditableIcon value={headIcon} label={tag ? 'Tag icon' : 'Folder icon'} tip="Change Icon" onchange={setHeadIcon} data-testid="header-icon" />
 				</span>
@@ -143,7 +160,7 @@
 			<Popover.Root>
 				<Popover.Trigger>
 					{#snippet child({ props })}
-						<Button {...props} variant="ghost" size="icon-sm" aria-label="Sort" data-active={sorter.custom || undefined} data-testid="sort-notes" {@attach shellTooltip({ text: tag ? 'Sort this tag’s notes' : 'Sort this folder' })}>
+						<Button {...props} variant="ghost" size="icon-sm" aria-label="Sort" data-active={sorter.custom || undefined} data-testid="sort-notes" {@attach shellTooltip({ text: special ? `Sort ${special.title}` : tag ? 'Sort this tag’s notes' : 'Sort this folder' })}>
 							<ParasolIcon name="lucide:arrow-down-up" class="size-4" />
 						</Button>
 					{/snippet}
@@ -152,16 +169,16 @@
 					<SortPanel vm={sorter.vm} />
 				</Popover.Content>
 			</Popover.Root>
-			<Button variant="ghost" size="icon-sm" aria-label="Search Notes" aria-pressed={searching} onclick={toggleSearch} data-testid="search-notes" {@attach shellTooltip({ text: tag ? 'Search this tag’s notes' : 'Search this folder' })}>
+			<Button variant="ghost" size="icon-sm" aria-label="Search Notes" aria-pressed={searching} onclick={toggleSearch} data-testid="search-notes" {@attach shellTooltip({ text: special ? `Search ${special.title}` : tag ? 'Search this tag’s notes' : 'Search this folder' })}>
 				<ParasolIcon name="lucide:search" class="size-4" />
 			</Button>
-			<Button size="icon-sm" aria-label="New Note" disabled={!folder || !!tag || locked} onclick={onnew} data-testid="new-note" {@attach shellTooltip(newTip)}>
+			<Button size="icon-sm" aria-label="New Note" disabled={!cannew} onclick={onnew} data-testid="new-note" {@attach shellTooltip(newTip)}>
 				<ParasolIcon name="lucide:plus" class="size-4" />
 			</Button>
 		{/snippet}
 	</ListHeader>
 	{#if searching}
-		<ListSearch bind:value={query} bind:input={searchInput} list={list ?? undefined} listId="pw-notes" activeIndex={notes.findIndex((n) => n.id === ws.note)} label="Search notes" placeholder={tag ? `Search notes tagged ${tag.label}` : `Search ${folder?.name ?? 'notes'}`} shortcut={null} />
+		<ListSearch bind:value={query} bind:input={searchInput} list={list ?? undefined} listId="pw-notes" activeIndex={notes.findIndex((n) => n.id === ws.note)} label="Search notes" placeholder={`Search ${scope}`} shortcut={null} />
 	{/if}
 	<ContextMenu.Root bind:value={menuFor}>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -177,7 +194,7 @@
 										<span class="pw-sub">
 											<span class="pw-snippet">{excerpts.get(n.id) ?? (n.snippet || 'No additional text')}</span>
 											<span class="pw-tags">
-												{#if tag}
+												{#if tag || special}
 													<span class="pw-place">{placeOf(n.folder)}</span>
 												{:else if n.tags.length}
 													<CellValue field={tags.field} value={tags.of(n.id)} />
@@ -199,7 +216,7 @@
 					{#if locked}
 						<EmptyState icon="lucide:lock" title="Waiting for access" description="Click the folder in the sidebar to let Parasol Writer edit it." />
 					{:else}
-						{#if query.trim()}<EmptyState icon="lucide:search" title="No matches" description="No note here has “{query.trim()}” in it." />{:else}<EmptyState icon="lucide:file-text" title="No notes" description={tag ? undefined : 'Make one with New Note.'} />{/if}
+						{#if query.trim()}<EmptyState icon="lucide:search" title="No matches" description="No note here has “{query.trim()}” in it." />{:else}<EmptyState icon="lucide:file-text" title={ws.special === 'bookmarks' ? 'No bookmarks' : 'No notes'} description={ws.special === 'bookmarks' ? 'Bookmark a note from its bar, or drag one here.' : tag ? undefined : 'Make one with New Note.'} />{/if}
 					{/if}
 				{/snippet}
 			</ListPane>
@@ -323,6 +340,13 @@
 		flex: none;
 		align-items: center;
 		padding-inline: var(--parasol-space-1);
+	}
+	.pw-header-fixed {
+		display: flex;
+		border-radius: var(--parasol-radius-2);
+		background: var(--pw-tile);
+		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile);
+		color: var(--pw-tile-ink);
 	}
 	.pw-header-icon :global(.parasol-icon-value[data-icon-type='icon']) {
 		border-radius: var(--parasol-radius-2);

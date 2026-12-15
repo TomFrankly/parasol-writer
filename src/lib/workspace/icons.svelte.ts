@@ -62,8 +62,11 @@ export const icons = new Icons()
 const OPEN: IconValue = { type: 'icon', name: 'lucide:folder-open' }
 const DEVICE: IconValue = { type: 'icon', name: 'lucide:database' }
 const LOCKED: IconValue = { type: 'icon', name: 'lucide:lock' }
+const MEDIA: IconValue = { type: 'icon', name: 'lucide:image' }
+/** Folders that hold pictures and files for notes (Writer's own, and Obsidian's and others' usual names). */
+const MEDIA_NAMES = new Set(['attachments', 'attachment', 'assets', 'images', 'img', 'media', 'pictures', 'files', '_resources', 'resources'])
 /**
- * A folder's icon: its own (Change Icon), else a folder (open while it's the one shown, when
+ * A folder's icon: its own (Change Icon), else a folder (an image for one of pictures and files, as attachments; open while it's the one shown, when
  * `open`) or, for the folder kept in this browser, a database; a root waiting for access, a lock.
  */
 export function folderIcon(ws: Workspace, f: Folder, open = false): IconValue {
@@ -71,7 +74,8 @@ export function folderIcon(ws: Workspace, f: Folder, open = false): IconValue {
 	if (r && !r.fs) return LOCKED
 	if (icons.hasFolder(f.id)) return icons.folder(f.id)
 	if (r?.kind === 'private') return DEVICE
-	return open && ws.folder === f.id && !ws.tag ? OPEN : FOLDER
+	if (f.parent !== null && MEDIA_NAMES.has(f.name.toLowerCase())) return MEDIA
+	return open && ws.folder === f.id && ws.inFolder ? OPEN : FOLDER
 }
 
 /** An icon's tile hue: its color, gray for an uncolored icon; none for an emoji or a picture. */

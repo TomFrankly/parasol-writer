@@ -154,6 +154,14 @@ export class NoteSession {
 		this.state = 'saving'
 		try {
 			const disk = await this.fs.stat(this.path)
+			// The file went (trashed or moved while this save waited): writing would bring it back
+			// where it was. The text is kept here, and the note says so.
+			if (!disk && this.modified > 0) {
+				this.pendingText = next
+				this.error = 'This note was moved or moved to the Trash, so this change wasn’t saved'
+				this.state = 'error'
+				return
+			}
 			if (disk && disk.modified !== this.modified) {
 				const { text } = await this.fs.read(this.path)
 				if (text !== this.text) {

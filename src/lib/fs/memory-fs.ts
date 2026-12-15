@@ -59,8 +59,10 @@ export class MemoryFS implements RootFS {
 		this.dirs = new Set([...this.dirs].map(move))
 		await this.mkdir(parentOf(to))
 	}
-	async remove(path: string) {
+	async remove(path: string, { recursive = false } = {}) {
+		if (!path) throw new Error('The root folder can’t be removed')
 		const gone = (p: string) => p === path || p.startsWith(`${path}/`)
+		if (!recursive && [...this.files.keys(), ...this.dirs].some((p) => p.startsWith(`${path}/`))) throw new Error(`“${path}” isn’t empty`)
 		for (const p of [...this.files.keys()]) if (gone(p)) this.files.delete(p)
 		for (const p of [...this.dirs]) if (p && gone(p)) this.dirs.delete(p)
 	}

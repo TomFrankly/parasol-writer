@@ -58,19 +58,31 @@ export async function pruneRevisions(fs: RootFS, path: string, now = Date.now())
 	const cutoff = now - REVISION_DAYS * 86_400_000
 	const all = await listRevisions(fs, path)
 	for (const [i, r] of all.entries())
-		if (i >= REVISION_LIMIT || r.at < cutoff) await fs.remove(join(revisionsOf(path), r.name)).catch(() => {})
+		if (i >= REVISION_LIMIT || r.at < cutoff) await fs.remove(join(revisionsOf(path), r.name), { recursive: true }).catch(() => {})
 }
 
 /** Moves a note's or folder's revisions with it; nothing to move is fine. */
 export async function moveRevisions(fs: RootFS, from: string, to: string) {
 	if (!(await fs.stat(revisionsOf(from)))) return
 	if (!(await fs.stat(revisionsOf(to)))) return fs.rename(revisionsOf(from), revisionsOf(to))
-	// Revisions left at the new path (a note trashed from there): the two sets are merged.
-	for (const e of await fs.list(revisionsOf(from))) {
-		const at = join(revisionsOf(to), e.name)
-		if (!(await fs.stat(at))) await fs.rename(join(revisionsOf(from), e.name), at)
+	// Revisions left at the new path (a note trashed from there): the two sets are merged, folder by
+	// folder; a name in both keeps both, the moved one renamed. Nothing is left behind to remove.
+	await mergeInto(fs, revisionsOf(from), revisionsOf(to))
+}
+
+async function mergeInto(fs: RootFS, from: string, to: string) {
+	for (const e of await fs.list(from)) {
+		const src = join(from, e.name)
+		let at = join(to, e.name)
+		const there = await fs.stat(at)
+		if (there && e.kind === 'directory' && there.kind === 'directory') {
+			await mergeInto(fs, src, at)
+			continue
+		}
+		for (let i = 2; await fs.stat(at); i++) at = join(to, e.name.replace(/(\.[^.]*)?$/, ` ${i}$1`))
+		await fs.rename(src, at)
 	}
-	await fs.remove(revisionsOf(from)).catch(() => {})
+	await fs.remove(from).catch(() => {})
 }
 
 /** Decides when typing makes a revision: the first save of a note, then every 10 minutes. */

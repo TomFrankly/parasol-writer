@@ -11,7 +11,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { persisted } from '@parasolui/ui/persisted'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
-	import { CommandPalette, DesktopShell, DockPane, ListPane, shellTooltip, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarMode } from '@parasolui/ui/desktop'
+	import { CommandPalette, DesktopShell, DockPane, ListPane, shellTooltip, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarButton, type SidebarMode } from '@parasolui/ui/desktop'
 	import { Toaster } from '@parasolui/ui/toast'
 	import { ActionRegistry, bindingKeys, hostPlatform, type Item } from '@parasolui/ui/actions'
 	import { createTheme, themeAction } from '@parasolui/ui/theme'
@@ -24,12 +24,12 @@
 	import NotesPane from './panes/NotesPane.svelte'
 	import { toaster } from './toaster'
 	import { LOOK_KEY, THEME } from './theme-options'
-	import { Workspace, type FileStep, type Note } from './lib/workspace/workspace.svelte'
+	import { Workspace, type FileStep, type Note, type Trashed } from './lib/workspace/workspace.svelte'
 	import { closeRoot, openFolder, openPrivate, restoreRoots, unlockRoot } from './lib/workspace/roots'
 	import { canPickFolders } from './lib/fs/handle-fs'
 	import NotePage from './NotePage.svelte'
 	import SidePane from './panes/SidePane.svelte'
-	import { FloatingTimer, FocusExitButton, TextMenu, pageText, WritingMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
+	import { FloatingTimer, FocusExitButton, TextMenu, pageText, PaperMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import type { EditorMenuItem, WordCount } from '@parasolui/editor'
 	import { PluginHost, type PluginApp } from './lib/plugins/plugin.svelte'
 	import { BUILT_IN } from './plugins'
@@ -52,6 +52,9 @@
 	import { idOf, splitId } from './lib/workspace/workspace.svelte'
 	import { appSettings } from './lib/app-settings.svelte'
 	import { speller } from './lib/spelling/speller.svelte'
+	import TrashConfirm, { type TrashAsk } from './panes/TrashConfirm.svelte'
+	import TrashDialog from './panes/TrashDialog.svelte'
+	import { bookmarks } from './lib/workspace/bookmarks.svelte'
 	import { spelling } from './lib/spelling/spell-extension'
 	import SpellMenu from './lib/spelling/SpellMenu.svelte'
 	import { Teleprompter } from '@parasolui/ui/teleprompter'
@@ -165,7 +168,9 @@
 		if (session && to && to !== session.id) session.moved(to)
 		history.moved(move)
 		icons.moved(move)
+		bookmarks.moved(move)
 	}
+	ws.bookmarks = () => bookmarks.ids
 
 	// Undo: one history for typing and file actions (lib/history). ⌘Z in the page goes to it
 	// through the extension below; anywhere else, through the kit's undo router.
@@ -270,6 +275,8 @@
 	focusWindow({
 		sidebar: { get: () => sidebarMode, set: (m) => (sidebarMode = m) },
 		onchange: (on) => {
+			// The page fills the window, edge to edge: the inset (or floating) frame goes for now.
+			look.hold(on ? { layout: 'flush' } : null)
 			if (on) {
 				paneWas = { notes: notesOpen, side: sideOpen }
 				notesOpen = sideOpen = false
@@ -346,6 +353,19 @@
 		}
 	}
 
+	// The Trash.
+	let trashOpen = $state(false)
+	async function restoreTrashed(t: Trashed) {
+		const { id, step } = await ws.restore(t)
+		const message = `Restored ${t.name || 'Untitled'}`
+		const entry: Entry = history.file(message, step)
+		toaster.success(message, { action: { label: 'Undo', undo: true, onClick: () => history.undoEntry(entry) } })
+		if (t.what === 'note') {
+			const n = ws.notes.find((x) => x.id === id)
+			if (n) (ws.pickFolder(n.folder), (ws.note = id))
+		} else ws.pickFolder(id)
+	}
+
 	// Folders.
 	function pickFolder(id: string, fromKeys = false) {
 		ws.pickFolder(id)
@@ -374,15 +394,29 @@
 		const r = await ws.moveInto(id, into, 'folder')
 		return r && { step: r.step, message: `Moved to ${ws.folders.find((f) => f.id === into)?.name}` }
 	})
-	const trashFolder = (id: string) => act(async () => {
+	const trashFolderNow = (id: string) => act(async () => {
 		const name = ws.folders.find((f) => f.id === id)?.name
-		return { step: await ws.trash(id, 'folder'), message: `Moved ${name} to the trash` }
+		return { step: await ws.trash(id, 'folder'), message: `Moved ${name} to the Trash` }
 	})
+	/** A folder with many notes in it, or files the app doesn't show, is asked about first. */
+	let trashAsk = $state<TrashAsk | null>(null)
+	async function trashFolder(id: string): Promise<void> {
+		const name = ws.folders.find((f) => f.id === id)?.name ?? 'Folder'
+		let inside: Awaited<ReturnType<typeof ws.contents>>
+		try {
+			inside = await ws.contents(id)
+		} catch (e) {
+			toaster.error((e as Error).message)
+			return
+		}
+		if (inside.other === 0 && inside.notes <= 20 && inside.folders <= 5) return void trashFolderNow(id)
+		trashAsk = { name, ...inside, go: () => void trashFolderNow(id) }
+	}
 
 	// Notes.
 	/** Where New Note puts a note: the folder shown, or with a tag shown, the default folder. */
 	function newNoteFolder(): string | null {
-		if (!ws.tag) return writable(ws.folder) ? ws.folder : null
+		if (ws.inFolder) return writable(ws.folder) ? ws.folder : null
 		const pick = app.defaultFolder && ws.folders.some((f) => f.id === app.defaultFolder) ? app.defaultFolder : null
 		return pick && writable(pick) ? pick : (ws.folders.find((f) => f.parent === null && writable(f.id))?.id ?? null)
 	}
@@ -393,6 +427,7 @@
 			const { id, step } = await ws.newNote(at)
 			history.file('New Note', step)
 			if (ws.tag) ws.pickFolder(at)
+			else if (ws.special === 'bookmarks') bookmarks.toggle(id)
 			ws.note = id
 		} catch (e) {
 			toaster.error((e as Error).message)
@@ -412,7 +447,7 @@
 	})
 	const trashNote = (id: string) => act(async () => {
 		const title = ws.notes.find((n) => n.id === id)?.title
-		return { step: await ws.trash(id, 'note'), message: `Moved ${title || 'Untitled'} to the trash` }
+		return { step: await ws.trash(id, 'note'), message: `Moved ${title || 'Untitled'} to the Trash` }
 	})
 	function openNote(_id: string, fromKeys: boolean) {
 		if (fromKeys) root?.querySelector<HTMLElement>('[data-testid="page"] [contenteditable]')?.focus()
@@ -539,6 +574,10 @@
 		{ id: 'mode.teleprompter', label: 'Teleprompter', group: 'Writing', icon: 'lucide:presentation', aliases: ['read aloud', 'script', 'autocue'], keys: [MODE_KEYS.teleprompter], inFields: true, enabled: () => !!session, run: () => openPrompter() },
 		{ id: 'note.delete', label: 'Move Note to Trash', group: 'Notes', icon: 'lucide:trash-2', noRecent: true, enabled: () => !!note && writable(note.id), run: () => note && void trashNote(note.id) },
 		{ id: 'folder.new', label: 'New Folder', group: 'Folders', icon: 'lucide:folder-plus', keys: ['Mod+Alt+Shift+N'], inFields: true, enabled: () => writable(ws.folder), run: () => void newFolder() },
+		{ id: 'note.bookmark', label: 'Bookmark', labelNow: () => (bookmarks.has(note?.id) ? 'Remove Bookmark' : 'Bookmark'), group: 'Notes', icon: 'lucide:bookmark', aliases: ['favorite', 'star', 'pin'], enabled: () => !!note, run: () => note && bookmarks.toggle(note.id) },
+		{ id: 'view.all', label: 'All Notes', group: 'View', icon: 'lucide:files', run: () => ws.pickSpecial('all') },
+		{ id: 'view.bookmarks', label: 'Bookmarks', group: 'View', icon: 'lucide:bookmark', run: () => ws.pickSpecial('bookmarks') },
+		{ id: 'trash.open', label: 'Open Trash', group: 'Notes', icon: 'lucide:trash', aliases: ['deleted', 'restore', 'recycle bin', 'bin'], enabled: () => ws.roots.some((r) => r.fs), run: () => (trashOpen = true) },
 		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: canPickFolders, run: () => void addFolder() },
 		{ id: 'folder.private', label: 'Keep Notes in This Browser', group: 'Folders', icon: 'lucide:database', enabled: () => !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws) },
 		{ id: 'folder.rename', label: 'Rename Folder', group: 'Folders', icon: 'lucide:pencil', enabled: () => !!folder && folder.parent !== null && writable(folder.id), run: () => folder && ((sidebarMode = 'open'), (renaming = folder.id)) },
@@ -592,6 +631,17 @@
 		themePage = 'look'
 		themeOpen = true
 	}
+	/** A breadcrumb's folder: shown in the notes list (opened, if it was hidden). */
+	function openCrumb(id: string) {
+		notesOpen = true
+		goToFolder(id)
+	}
+	function openCrumbNote(id: string) {
+		notesOpen = true
+		const n = ws.notes.find((x) => x.id === id)
+		if (n && ws.inFolder && ws.folder !== n.folder) goToFolder(n.folder)
+		void tick().then(() => noteList?.focus())
+	}
 	function goToFolder(id: string) {
 		for (const f of ws.pathTo(id).slice(0, -1)) ws.setOpen(f.id, true)
 		pickFolder(id)
@@ -599,12 +649,13 @@
 	function goToNote(id: string) {
 		const n = ws.notes.find((x) => x.id === id)
 		if (!n) return
-		if (!(ws.tag && n.tags.some((t) => t.toLowerCase() === ws.tag))) ws.pickFolder(n.folder)
+		const shown = ws.special === 'all' || (ws.special === 'bookmarks' && bookmarks.has(n.id)) || (ws.tag && n.tags.some((t) => t.toLowerCase() === ws.tag))
+		if (!shown) ws.pickFolder(n.folder)
 		ws.note = n.id
 	}
 
 	const empty = $derived(started && ws.roots.length === 0)
-	const searchTip = { text: 'Search notes', keys: bindingKeys('Mod+P', mac) }
+	const sideButtons: SidebarButton[] = [{ icon: 'lucide:search', label: 'Search', keys: 'Mod+P', onclick: () => commands.run('note.open'), testid: 'search' }]
 	const settingsTip = { text: 'Settings', keys: bindingKeys('Mod+,', mac) }
 </script>
 
@@ -614,13 +665,14 @@
 	<DesktopShell fill="window">
 		{#snippet sidebar()}
 			{#if !empty}
-				<Sidebar title="Parasol Writer" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={360}>
+				<Sidebar label="Parasol Writer" header={sideHead} buttons={sideButtons} bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={360}>
 					<FolderNav
 						{ws}
 						rail={sidebarMode !== 'open'}
 						bind:renaming
 						onpick={pickFolder}
 						ontag={pickTag}
+						onspecial={(k) => ws.pickSpecial(k)}
 						onnewfolder={(id) => void newFolder(id)}
 						onrename={renameFolder}
 						ondelete={trashFolder}
@@ -638,6 +690,8 @@
 			{#if prompter}
 				<Teleprompter open content={prompter.content} title={prompter.title} bind:settings={writingSetting.teleprompter} onclose={() => (prompter = null)} />
 			{/if}
+			<TrashConfirm bind:ask={trashAsk} />
+			<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />
 			<SpellMenu {speller} onsettings={() => openSettings('spelling')} />
 			<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => ws.note && void exportNote(ws, ws.note)} onexportall={() => void exportAllNotes()} />
 			{#if DEV}<MarkupMode app="Parasol Writer" />{/if}
@@ -651,7 +705,7 @@
 				<Welcome onfolder={() => void addFolder()} onprivate={() => void openPrivate(ws)} />
 			{:else}
 				<DockPane side="start" bind:open={notesOpen} defaultSize={280} min={220} max={420} room={320} label="Notes width">
-					<NotesPane {ws} {tags} bind:list={noteList} newTip={tip('note.new')} onnew={() => void newNote()} onopen={openNote} ondelete={trashNote} onmove={moveNote} />
+					<NotesPane {ws} {tags} bind:list={noteList} newTip={tip('note.new')} cannew={!!newNoteFolder()} onnew={() => void newNote()} onopen={openNote} ondelete={trashNote} onmove={moveNote} />
 				</DockPane>
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
 					<NotePage
@@ -686,9 +740,21 @@
 	<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
 		<ParasolIcon name="lucide:panel-left" class="size-4" />
 	</Button>
-	<div class="pw-bar-place">
-		{#if note}<span class="pw-bar-path">{ws.pathTo(note.folder).map((f) => f.name).join(' › ')}</span>{/if}
-	</div>
+	<nav class="pw-bar-place" aria-label="Where this note is">
+		{#if note}
+			<ol class="pw-crumbs">
+				{#each ws.pathTo(note.folder) as f (f.id)}
+					<li>
+						<Button variant="ghost" size="xs" class="pw-crumb" onclick={() => openCrumb(f.id)} data-testid="crumb" {@attach shellTooltip(`Show ${f.name}`)}><span class="pw-crumb-text">{f.name}</span></Button>
+						<ParasolIcon name="lucide:chevron-right" class="pw-crumb-sep size-3.5" aria-hidden="true" />
+					</li>
+				{/each}
+				<li>
+					<Button variant="ghost" size="xs" class="pw-crumb" aria-current="page" onclick={() => openCrumbNote(note.id)} data-testid="crumb-note" {@attach shellTooltip('Show in Notes List')}><span class="pw-crumb-text">{note.title || 'Untitled'}</span></Button>
+				</li>
+			</ol>
+		{/if}
+	</nav>
 	{#if session}
 		<FocusExitButton shortcut={MODE_KEYS.focus} />
 		<span class="pw-save" data-state={session.state} data-testid="save-state">
@@ -696,6 +762,20 @@
 		</span>
 		{#if session.state === 'error'}
 			<Button variant="ghost" size="sm" onclick={() => session?.retry()}>Try Again</Button>
+		{/if}
+		{@const marked = bookmarks.has(session.id)}
+		<Button variant="ghost" size="icon-sm" class="pw-bookmark" aria-label={marked ? 'Remove Bookmark' : 'Bookmark'} aria-pressed={marked} onclick={() => session && bookmarks.toggle(session.id)} data-testid="bookmark" {@attach shellTooltip(marked ? 'Remove Bookmark' : 'Bookmark')}>
+			{#if marked}
+				<ParasolIcon name="lucide:bookmark-check" class="pw-bookmark-on size-4" />
+				<ParasolIcon name="lucide:bookmark-x" class="pw-bookmark-off size-4" />
+			{:else}
+				<ParasolIcon name="lucide:bookmark" class="size-4" />
+			{/if}
+		</Button>
+		{#if !writingModes.focus}
+			<Button variant="ghost" size="icon-sm" aria-label="Focus Mode" onclick={() => commands.run('mode.focus')} data-testid="focus-button" {@attach shellTooltip(tip('mode.focus'))}>
+				<ParasolIcon name="lucide:scan" class="size-4" />
+			</Button>
 		{/if}
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
@@ -705,19 +785,31 @@
 					</Button>
 				{/snippet}
 			</DropdownMenu.Trigger>
-			<DropdownMenu.Content align="end" class="min-w-56">
-				<WritingMenu
-					bind:paper={() => paperOn, (v) => setMode('paper', v)}
-					bind:hemingway={() => hemingwayOn, (v) => setMode('hemingway', v)}
-					onteleprompter={() => openPrompter()}
-					onsettings={() => openSettings('editor')}
-					shortcuts={{ focus: MODE_KEYS.focus, hemingway: MODE_KEYS.hemingway, paper: MODE_KEYS.paper, teleprompter: MODE_KEYS.teleprompter }}
-				/>
+			<DropdownMenu.Content align="end" class="min-w-60">
+				<!-- Text, then the writing modes (Paper's options under it while it's on), the Teleprompter, then the file. -->
+				<TextMenu id={session.id} appWidth />
+				<DropdownMenu.Separator />
+				<DropdownMenu.CheckboxItem bind:checked={() => hemingwayOn, (v) => setMode('hemingway', v)} disabled={plainOn} data-testid="writing-hemingway">
+					<ParasolIcon name="lucide:feather" />Hemingway Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.hemingway, mac)} />
+				</DropdownMenu.CheckboxItem>
+				<DropdownMenu.CheckboxItem bind:checked={() => paperOn, (v) => setMode('paper', v)} data-testid="writing-paper">
+					<ParasolIcon name="lucide:file-text" />Paper Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.paper, mac)} />
+				</DropdownMenu.CheckboxItem>
+				{#if paperOn}
+					<DropdownMenu.Sub>
+						<DropdownMenu.SubTrigger data-testid="paper-options"><ParasolIcon name="lucide:sliders-horizontal" />Paper Mode Options</DropdownMenu.SubTrigger>
+						<DropdownMenu.SubContent class="min-w-60">
+							<PaperMenu />
+						</DropdownMenu.SubContent>
+					</DropdownMenu.Sub>
+				{/if}
 				<DropdownMenu.CheckboxItem bind:checked={() => plainOn, (v) => setPlain(v)} data-testid="mode-plain">
 					<ParasolIcon name="lucide:code" />Plain Text Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.plain, mac)} />
 				</DropdownMenu.CheckboxItem>
 				<DropdownMenu.Separator />
-				<TextMenu id={session.id} appWidth />
+				<DropdownMenu.Item onSelect={() => openPrompter()} data-testid="writing-teleprompter">
+					<ParasolIcon name="lucide:presentation" />Teleprompter<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.teleprompter, mac)} />
+				</DropdownMenu.Item>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item onSelect={() => void saveNow()}><ParasolIcon name="lucide:save" />Save<DropdownMenu.Shortcut keys={bindingKeys('Mod+S', mac)} /></DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={() => commands.run('note.move')}><ParasolIcon name="lucide:folder-input" />Move to…</DropdownMenu.Item>
@@ -732,12 +824,18 @@
 	{/if}
 {/snippet}
 
+{#snippet sideHead()}
+	<Button variant="ghost" size="sm" class="pw-side-new" disabled={!newNoteFolder()} onclick={() => commands.run('note.new')} data-testid="sidebar-new-note" {@attach shellTooltip(tip('note.new'))}>
+		<ParasolIcon name="lucide:square-pen" class="size-4" />New Note
+	</Button>
+{/snippet}
+
 {#snippet foot()}
 	<SidebarSection>
 		{#if pwa.installable}
 			<SidebarItem icon="lucide:download" label="Install App" push={false} onclick={() => void pwa.install()} data-testid="install" />
 		{/if}
-		<SidebarItem icon="lucide:search" label="Search" title={searchTip} push={false} onclick={() => commands.run('note.open')} data-testid="search" />
+		<SidebarItem icon="lucide:trash" label="Trash" push={false} onclick={() => (trashOpen = true)} data-testid="trash" />
 		<SidebarItem icon="lucide:settings" label="Settings" title={settingsTip} push={false} onclick={() => openSettings()} data-testid="settings" />
 		<ThemeMenu {theme} {look} bind:open={themeOpen} bind:page={themePage} side="right" align="end">
 			{#snippet trigger(props)}<SidebarItem {...props} icon="lucide:palette" label="Theme" />{/snippet}
@@ -765,7 +863,54 @@
 		min-width: 0;
 		align-items: center;
 	}
-	.pw-bar-path,
+	.pw-crumbs {
+		display: flex;
+		align-items: center;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		& > li {
+			display: flex;
+			align-items: center;
+			min-width: 0;
+		}
+		/* The note's own crumb gives way last. */
+		& > li:last-child {
+			flex: 0 1 auto;
+		}
+		& > li:not(:last-child) {
+			flex: 0 3 auto;
+		}
+	}
+	/* The kit's ghost button, its text the bar's caption size, cut short when the bar is narrow. */
+	.pw-crumbs :global(.pw-crumb) {
+		min-width: 0;
+		max-width: 100%;
+		color: var(--muted-foreground);
+		font-size: var(--parasol-type-caption);
+		font-weight: var(--parasol-font-weight-regular);
+	}
+	.pw-crumbs :global(.pw-crumb[aria-current='page']) {
+		color: var(--foreground);
+	}
+	.pw-crumb-text {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.pw-crumbs :global(.pw-crumb-sep) {
+		flex: none;
+		color: var(--subtle-foreground);
+	}
+	/* A bookmarked note's bookmark is ticked; pointed at, it shows it would come off. */
+	:global(.pw-bookmark .pw-bookmark-off),
+	:global(.pw-bookmark:hover .pw-bookmark-on) {
+		display: none;
+	}
+	:global(.pw-bookmark:hover .pw-bookmark-off) {
+		display: block;
+	}
 	.pw-save {
 		overflow: hidden;
 		text-overflow: ellipsis;

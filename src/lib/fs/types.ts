@@ -30,7 +30,11 @@ export interface RootFS {
 	mkdir(path: string): Promise<void>
 	/** Moves or renames a file or folder. `to` must not exist. */
 	rename(from: string, to: string): Promise<void>
-	remove(path: string): Promise<void>
+	/**
+	 * Deletes a file, or an empty folder; a folder with anything in it only with `recursive`. Never
+	 * the root itself (an empty path). Only the app's own folder (.parasol) is ever removed whole.
+	 */
+	remove(path: string, opts?: { recursive?: boolean }): Promise<void>
 	/** null when nothing is at `path`. */
 	stat(path: string): Promise<FileInfo | null>
 	/** The path of a file handle inside this root (a note opened from Finder), or null when it's elsewhere. */

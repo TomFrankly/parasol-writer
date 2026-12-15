@@ -44,12 +44,11 @@ test('Focus Mode puts the panes away and brings them back', async ({ page }) => 
 test('Paper Mode and Hemingway Mode turn on from the note menu', async ({ page }) => {
 	const { ed } = await start(page)
 	await page.getByTestId('note-menu-button').click()
-	await expect(page.getByTestId('writing-menu')).toBeVisible()
-	await page.getByTestId('writing-menu').hover()
+	// No Writing submenu: the modes are in the menu itself, Paper's options under it once it's on.
+	await expect(page.getByTestId('paper-options')).toHaveCount(0)
 	await page.getByTestId('writing-paper').click()
 	await expect(page.locator('article.dv-page.paper')).toBeVisible()
-	// A ticked mode keeps the menu open: Escape closes the submenu, then the menu.
-	await page.keyboard.press('Escape')
+	await expect(page.getByTestId('paper-options')).toBeVisible()
 	await page.keyboard.press('Escape')
 	await expect(page.getByRole('menu')).toHaveCount(0)
 	await ed.getByText('Delete this note').click()
@@ -108,4 +107,22 @@ test('Nebula Sans can be picked as the editor font', async ({ page }) => {
 	await page.keyboard.press('Escape')
 	await expect.poll(() => ed.evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Nebula Sans')
 	await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Nebula Sans"'))).toBe(true)
+})
+
+test('the note bar: breadcrumbs open their folder, Bookmark and Focus Mode are buttons', async ({ page }) => {
+	const { ed } = await start(page)
+	await expect(ed).toBeVisible()
+	await page.getByTestId('notes-toggle').click()
+	await expect(page.getByTestId('new-note')).not.toBeInViewport()
+	await page.getByTestId('crumb').first().click()
+	await expect(page.getByTestId('new-note')).toBeInViewport()
+	await expect(page.getByTestId('crumb-note')).toHaveAttribute('aria-current', 'page')
+	await page.getByTestId('bookmark').click()
+	await expect(page.getByTestId('bookmark')).toHaveAttribute('aria-pressed', 'true')
+	await page.getByTestId('bookmarks').click()
+	await expect(page.getByTestId('note')).toHaveCount(1)
+	await page.getByTestId('all-notes').click()
+	await expect(page.locator('.parasol-list-header-title')).toHaveText('All Notes')
+	await page.getByTestId('focus-button').click()
+	await expect(page.getByTestId('focus-button')).toHaveCount(0)
 })
