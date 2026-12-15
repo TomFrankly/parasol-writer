@@ -12,7 +12,7 @@
 	let { files, ws }: { files: Attachments; ws: Workspace } = $props()
 
 	const file = $derived(files.current)
-	const facts = $derived(file && files.facts?.id === file.id ? files.facts : null)
+	const facts = $derived(file ? (files.facts[file.id] ?? null) : null)
 	const when = (at: number) => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 	const fields = $derived<DetailField[]>(
 		file

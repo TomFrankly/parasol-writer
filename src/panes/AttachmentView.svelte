@@ -9,11 +9,11 @@
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { EmptyState, shellTooltip } from '@parasolui/ui/desktop'
-	import { KIND_ICON, fileSize, kindLabel, type Attachments } from '../lib/workspace/attachments.svelte'
+	import { KIND_ICON, fileSize, kindLabel, type Attachment, type Attachments } from '../lib/workspace/attachments.svelte'
 
-	let { files, bar }: { files: Attachments; bar: Snippet } = $props()
+	/** `file`: the attachment this tab shows (null while a kept tab's file is read). */
+	let { files, file, bar }: { files: Attachments; file: Attachment | null; bar: Snippet } = $props()
 
-	const file = $derived(files.current)
 	let src = $state<string | null>(null)
 	let failed = $state<string | null>(null)
 	let zoomed = $state(false)
@@ -39,7 +39,7 @@
 		a.download = file.name
 		a.click()
 	}
-	const facts = (extra: { width?: number; height?: number; duration?: number }) => file && (files.facts = { ...(files.facts?.id === file.id ? files.facts : {}), id: file.id, ...extra })
+	const facts = (extra: { width?: number; height?: number; duration?: number }) => file && (files.facts[file.id] = { ...files.facts[file.id], ...extra })
 </script>
 
 <div class="flex min-h-0 min-w-0 flex-1 flex-col">

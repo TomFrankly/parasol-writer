@@ -1,7 +1,7 @@
 /**
  * The open tabs and their splits: the kit's ContentTabs (its DocLayout drawn by DocGroups), with
- * each tab's document a key for what it shows. Today a tab shows a note (`note:<note id>`); the
- * key leaves room for a tab that shows another kind of file (`file:<id>`).
+ * each tab's document a key for what it shows: a note (`note:<note id>`) or an attachment, any
+ * other file in the folder (`file:<id>`).
  *
  * Kept in this browser (localStorage), so a reload opens the same tabs and splits. Note ids carry
  * their opened folder's id, so tabs of a folder that's closed, or a note that's gone, drop out on
@@ -28,8 +28,8 @@ export const noteOfTab = (key: string | undefined | null): string | null => {
 	const t = tabOf(key)
 	return t?.kind === 'note' ? t.id : null
 }
-/** Only notes for now: a kept `file:` tab (from a later version) is dropped. */
-const isKey = (k: string) => /^note:.+:/.test(k)
+/** A note's or an attachment's tab: anything else kept (from a later version) is dropped. */
+const isKey = (k: string) => /^(note|file):.+:/.test(k)
 
 /** The tabs kept from last time (checked), and kept again as they change. */
 export function noteTabs(storage: Storage | undefined = globalThis.localStorage): ContentTabs {

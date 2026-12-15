@@ -90,13 +90,10 @@
 	const shownFiles = $derived(query.trim() ? files.items.filter((a) => a.name.toLowerCase().includes(query.trim().toLowerCase())) : files.items)
 	const items = $derived<ListItem[]>([...notes.map((n) => ({ key: n.id, note: n })), ...(shownFiles.length ? [{ key: HEADING_KEY }, ...shownFiles.map((f) => ({ key: f.id, file: f }))] : [])])
 	const selectedKey = $derived(files.open ?? ws.note)
-	/** A row picked (a click, the keys): a note opens in the page, an attachment in its place (the list's heading is never picked). */
+	/** A row picked (a click, the keys): a note or an attachment opens in the active tab (the list's heading is never picked). */
 	function select(id: string | null) {
 		if (id && files.has(id)) files.pick(id)
-		else {
-			files.close()
-			ws.note = id
-		}
+		else ws.note = id
 	}
 	async function toggleSearch() {
 		searching = !searching
@@ -226,7 +223,12 @@
 		setTimeout(() => (entering = false))
 	}
 	/** ⌘-click (Ctrl-click) on a row: Open in New Tab, before the list picks the row. A middle-click opens it behind. */
-	const rowOf = (e: MouseEvent) => ((e.target as Element).closest('.parasol-list-row-action') ? null : ((e.target as Element).closest<HTMLElement>('[data-note-id]')?.dataset.noteId ?? null))
+	const rowOf = (e: MouseEvent) => {
+		const t = e.target as Element
+		if (t.closest('.parasol-list-row-action')) return null
+		const row = t.closest<HTMLElement>('[data-note-id], [data-file-id]')
+		return row?.dataset.noteId ?? row?.dataset.fileId ?? null
+	}
 	function newTabClick(e: MouseEvent) {
 		if (!onopennew || !(e.metaKey || e.ctrlKey) || e.button !== 0) return
 		const id = rowOf(e)

@@ -3,8 +3,9 @@
  * else). The notes list shows them under the folder's notes, and one opens in the note's place.
  *
  * The workspace keeps notes only; this reads a folder's other files when the list shows that folder
- * (and again whenever the workspace re-reads the disk). An open attachment is `open`; it shows in the
- * open tabs' place, and picking a note closes it.
+ * (and again whenever the workspace re-reads the disk). An attachment opens in a tab, as a note does
+ * (`file:<id>`): the attachments open in tabs are `opened`, wherever their folder is, and the one in
+ * the active tab is `current` (the app sets it from the tabs).
  */
 import { isNote, join } from '../fs/types'
 import { idOf, splitId, type Note, type Workspace } from './workspace.svelte'
@@ -66,13 +67,13 @@ export function kindOf(name: string): AttachmentKind {
 }
 
 /** The kind's icon (lucide), as Finder and Google Drive mark a file by its type. */
-export const KIND_ICON: Record<AttachmentKind, string> = {
+export const KIND_ICON = {
 	image: 'lucide:image',
 	pdf: 'lucide:file-text',
 	audio: 'lucide:music',
 	video: 'lucide:video',
 	other: 'lucide:file',
-}
+} as const satisfies Record<AttachmentKind, string>
 
 /** "PNG image", "PDF document", "MP3 audio": Finder's Kind. */
 export function kindLabel(a: { name: string; kind: AttachmentKind }): string {
@@ -108,10 +109,16 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
 export class Attachments {
 	/** The shown folder's attachments, by name. */
 	items = $state<Attachment[]>([])
-	/** The open attachment (kept while the list shows another folder, as the open note is). */
+	/** The attachment in the active tab, set by the app from its tabs. */
 	current = $state<Attachment | null>(null)
-	/** Facts read from the file as it shows: an image's size, a recording's length. */
-	facts = $state<{ id: string; width?: number; height?: number; duration?: number } | null>(null)
+	/** The attachments open in tabs, by id (their folder may not be the one the list shows). */
+	opened = $state<Record<string, Attachment>>({})
+	/** Ids of attachments open in tabs that are gone from disk: their tabs close. */
+	missing = $state<string[]>([])
+	/** Facts read from each file as it shows: an image's size, a recording's length. */
+	facts = $state<Record<string, { width?: number; height?: number; duration?: number }>>({})
+	/** Opens an attachment in a tab: the app's tabs set it. */
+	onopen: (id: string, newTab: boolean, background: boolean) => void = () => {}
 
 	private urls = new Map<string, { modified: number; url: string }>()
 	private gen = 0
@@ -126,13 +133,6 @@ export class Attachments {
 				void ws.folders
 				void this.load(folder, deep)
 			})
-			// A note picked anywhere (the list, the palette, a link, another tab) closes the attachment.
-			let was = ws.note
-			$effect(() => {
-				const now = ws.note
-				if (now && now !== was) this.current = null
-				was = now
-			})
 		})
 	}
 
@@ -144,16 +144,43 @@ export class Attachments {
 		return this.items.some((a) => a.id === id)
 	}
 
-	/** Opens one of the list's attachments, in the tabs' place (they stay open behind it). */
-	pick(id: string) {
-		const a = this.items.find((x) => x.id === id)
-		if (!a) return
-		this.current = a
-		this.facts = null
+	/** One shown in the list or open in a tab. */
+	get(id: string): Attachment | null {
+		return this.opened[id] ?? this.items.find((a) => a.id === id) ?? null
 	}
 
-	close() {
-		this.current = null
+	/** Opens one of the list's attachments in the active tab (or a new one), as a note opens. */
+	pick(id: string, newTab = false, background = false) {
+		const a = this.items.find((x) => x.id === id)
+		if (!a) return
+		this.opened[id] = a
+		this.onopen(id, newTab, background)
+	}
+
+	/**
+	 * The attachments open in tabs are these: the others are let go, and one not known yet (a tab
+	 * kept from last time) is read from disk; one that isn't there is `missing`.
+	 */
+	keep(ids: string[]) {
+		const want = new Set(ids)
+		for (const id of Object.keys(this.opened)) if (!want.has(id)) delete this.opened[id]
+		for (const id of want) if (!this.opened[id] && !this.missing.includes(id)) void this.find(id)
+		this.prune()
+	}
+
+	private async find(id: string): Promise<void> {
+		const local = this.items.find((a) => a.id === id)
+		if (local) return void (this.opened[id] = local)
+		const fs = this.ws.rootOf(id)?.fs
+		// A folder still waiting for access: its tab waits too.
+		if (!fs) return
+		const { root, path } = splitId(id)
+		const info = await fs.stat(path).catch((): null => null)
+		if (!info) return void (this.missing = [...this.missing, id])
+		const at = path.lastIndexOf('/')
+		const dir = at < 0 ? '' : path.slice(0, at)
+		const name = path.slice(at + 1)
+		this.opened[id] = { id, root, path, folder: idOf(root, dir), name, kind: kindOf(name), size: info.size ?? 0, modified: info.modified ?? 0 }
 	}
 
 	private async load(folder: string | null, deep: boolean) {
@@ -181,13 +208,15 @@ export class Attachments {
 		await walk(path)
 		if (gen !== this.gen) return
 		this.items = out
-		// The open one follows a change on disk (a new size), and closes once it's gone from its own folder.
-		const cur = this.current
-		if (cur) {
+		// One open in a tab follows a change on disk (a new size); gone from its own folder, its tabs close.
+		const gone: string[] = []
+		for (const cur of Object.values(this.opened)) {
 			const now = out.find((a) => a.id === cur.id)
-			if (now && (now.modified !== cur.modified || now.size !== cur.size)) this.current = now
-			else if (!now && cur.folder === folder && !(await fs.stat(cur.path).catch((): null => null))) this.current = null
+			if (now && (now.modified !== cur.modified || now.size !== cur.size)) this.opened[cur.id] = now
+			else if (!now && (cur.folder === folder || (deep && cur.folder.startsWith(folder.endsWith(':') ? folder : `${folder}/`))) && !(await fs.stat(cur.path).catch((): null => null))) gone.push(cur.id)
 		}
+		if (gen !== this.gen) return
+		if (gone.length) this.missing = [...this.missing, ...gone]
 		this.prune()
 	}
 
@@ -208,8 +237,7 @@ export class Attachments {
 
 	/** Lets go of the URLs of attachments no longer shown or open. */
 	private prune() {
-		const keep = new Set(this.items.map((a) => a.id))
-		if (this.current) keep.add(this.current.id)
+		const keep = new Set([...this.items.map((a) => a.id), ...Object.keys(this.opened)])
 		for (const [id, u] of this.urls)
 			if (!keep.has(id)) {
 				URL.revokeObjectURL(u.url)

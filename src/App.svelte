@@ -31,7 +31,7 @@
 	import SidePane from './panes/SidePane.svelte'
 	import AttachmentView from './panes/AttachmentView.svelte'
 	import { fullScreen } from './lib/fullscreen.svelte'
-	import { Attachments, type ListItem } from './lib/workspace/attachments.svelte'
+	import { Attachments, KIND_ICON, type Attachment, type ListItem } from './lib/workspace/attachments.svelte'
 	import { FloatingTimer, FocusExitButton, TextMenu, pageDesk, pageText, PaperMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import type { EditorMenuItem, WordCount } from '@parasolui/editor'
 	import { PluginHost, type PluginApp } from './lib/plugins/plugin.svelte'
@@ -148,9 +148,10 @@
 		})
 		untrack(() => views.sync(want))
 	})
-	/** A tab's note still exists (or is in an opened folder that's waiting for access, so can't be listed). */
+	/** A tab's note or attachment still exists (or is in an opened folder that's waiting for access, so can't be listed). */
 	function tabExists(key: string): boolean {
 		const t = tabOf(key)
+		if (t?.kind === 'file') return !!ws.rootOf(t.id) && !files.missing.includes(t.id)
 		if (t?.kind !== 'note') return false
 		const root = ws.rootOf(t.id)
 		return !!root && (!root.fs || ws.notes.some((n) => n.id === t.id))
@@ -166,27 +167,40 @@
 		if (!ws.ready) return
 		void ws.notes
 		void ws.roots
+		void files.missing
 		const picked = ws.note
 		void tabs.layout.doc
 		untrack(() => {
 			const pruned = pruneTabs(tabs, tabExists) > 0
+			// The attachments open in tabs (one kept from last time is read from disk), and the active tab's.
+			files.keep(tabs.keys.map(tabOf).flatMap((t) => (t?.kind === 'file' ? [t.id] : [])))
+			const active = tabOf(tabs.layout.doc)
 			if (picked !== pickedWas && picked && noteOfTab(tabs.layout.doc) !== picked) tabs.show(tabKey('note', picked))
 			const shown = noteOfTab(tabs.layout.doc)
 			if (ws.note !== shown) ws.note = shown
+			files.current = active?.kind === 'file' ? files.get(active.id) : null
 			pickedWas = ws.note
 			if (tabs.has || pruned) closedAll = false
 			else if (hadTabs) closedAll = true
 			hadTabs = tabs.has
 			// Each tab's last title, for its tab while the notes are read on the next start.
-			for (const k of tabs.keys) tabs.note(k, ws.notes.find((n) => n.id === noteOfTab(k))?.title)
+			for (const k of tabs.keys) tabs.note(k, ws.notes.find((n) => n.id === noteOfTab(k))?.title ?? files.opened[tabOf(k)?.id ?? '']?.name)
 		})
 	})
 	/** Open in New Tab (a row's menu, ⌘-click); `background` (a middle-click) leaves the open tab open. */
 	function openInNewTab(id: string, background = false) {
-		tabs.openNew(tabKey('note', id), background)
+		if (files.has(id)) files.pick(id, true, background)
+		else tabs.openNew(tabKey('note', id), background)
 	}
-	/** How a tab shows: its note's title. */
+	// An attachment picked in the list opens in the active tab (or goes to its tab), as a note does.
+	files.onopen = (id, newTab, background) => (newTab ? tabs.openNew(tabKey('file', id), background) : tabs.show(tabKey('file', id)))
+	/** How a tab shows: its note's title, or its file's name and kind. */
 	function tabItem(key: string) {
+		const t = tabOf(key)
+		if (t?.kind === 'file') {
+			const a = files.get(t.id)
+			return { label: a?.name ?? (tabs.titles[key] || t.id.slice(t.id.lastIndexOf('/') + 1)), icon: a ? KIND_ICON[a.kind] : ('lucide:file' as const) }
+		}
 		const id = noteOfTab(key)
 		if (!id) return undefined
 		const n = ws.notes.find((x) => x.id === id)
@@ -714,7 +728,7 @@
 	}
 	const noteOf = (s: NoteSession | null) => (s ? (ws.notes.find((n) => n.id === s.id) ?? null) : null)
 	/** Where the open attachment is: its folders, then the file. */
-	const fileCrumbs = $derived(files.current ? [...ws.pathTo(files.current.folder).map((f) => ({ id: f.id, label: f.name, icon: folderIcon(ws, f) })), { id: files.current.id, label: files.current.name, icon: 'lucide:paperclip' }] : [])
+	const fileCrumbs = (a: Attachment | null) => (a ? [...ws.pathTo(a.folder).map((f) => ({ id: f.id, label: f.name, icon: folderIcon(ws, f) })), { id: a.id, label: a.name, icon: KIND_ICON[a.kind] }] : [])
 	function goToFolder(id: string) {
 		for (const f of ws.pathTo(id).slice(0, -1)) ws.setOpen(f.id, true)
 		pickFolder(id)
@@ -799,21 +813,22 @@
 					<NotesPane {ws} {files} {tags} bind:list={noteList} newTip={tip('note.new')} cannew={!!newNoteFolder()} onnew={() => void newNote()} onopen={openNote} onopennew={openInNewTab} autoselect={!closedAll && !tabs.has} ondelete={trashNote} onmove={moveNote} />
 				</DockPane>
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
-					<!-- An open attachment shows in the tabs' place; they stay open behind it. -->
-					{#if files.current}<AttachmentView {files} bar={fileBar} />{/if}
-					<div class={files.current ? 'hidden' : 'flex min-h-0 min-w-0 flex-1 flex-col'}>
 					<!-- One note shows no tab bar; a second tab (⌘-click, Open in New Tab) or a split brings it. -->
 					<DocGroups layout={tabs.layout} item={tabItem} label="Open notes" hideSingle splitKey={false} canClose={tabs.canClose} minWidth={320} testid="note-tabs">
 						{#snippet children({ group })}
+							{@const t = tabOf(group.tabs.doc)}
 							{@const v = views.get(group.id)}
-							{#if v}{@render pane(v)}{/if}
+							{#if t?.kind === 'file'}
+								{@const a = files.get(t.id)}
+								{#snippet bar()}{@render fileBar(group.id, a)}{/snippet}
+								<AttachmentView {files} file={a} {bar} />
+							{:else if v}{@render pane(v)}{/if}
 						{/snippet}
 						{#snippet empty()}
 							{@const v = views.get(tabs.layout.group.id)}
 							{#if v}{@render pane(v)}{/if}
 						{/snippet}
 					</DocGroups>
-					</div>
 					{#if statusShown}
 						<WritingStatus words={words?.words ?? 0} selected={words?.selected ?? 0} bind:wpm={reading.current} timer={timerOn && timerSetting.current.statusBar ? timer : undefined} />
 					{/if}
@@ -849,14 +864,14 @@
 	/>
 {/snippet}
 
-{#snippet fileBar()}
-	<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
+{#snippet fileBar(group: string, a: Attachment | null)}
+	{#if group === corners.first}<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
 		<ParasolIcon name="lucide:panel-left" class="size-4" />
-	</Button>
+	</Button>{/if}
 	<div class="pw-bar-place">
-		<Breadcrumbs items={fileCrumbs} label="Where this file is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
+		<Breadcrumbs items={fileCrumbs(a)} label="Where this file is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
 	</div>
-	{#if !sideOpen}
+	{#if !sideOpen && group === corners.last}
 		<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.side')} onclick={() => commands.run('view.side')} data-testid="side-toggle" {@attach shellTooltip(tip('view.side'))}>
 			<ParasolIcon name="lucide:panel-right" class="size-4" />
 		</Button>

@@ -59,7 +59,7 @@ test('opening a picture shows it, and the side pane its size and dimensions', as
 	const img = page.getByTestId('attachment-image')
 	await expect(img).toBeVisible()
 	await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(40)
-	// It shows in the note's place (the note's tab stays open behind it).
+	// It opens in the active tab, in the note's place.
 	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeHidden()
 	const info = page.getByTestId('attachment-info')
 	await expect(info).toContainText('Red square.png')
@@ -92,4 +92,27 @@ test('the keys step from the notes over the heading into the attachments and bac
 	await page.keyboard.press('ArrowUp')
 	// Past the heading, onto the last note.
 	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
+})
+
+test('an attachment opens in its own tab: ⌘-click, its name on the tab, and kept after a reload', async ({ page }) => {
+	const { errors } = await start(page)
+	await addFiles(page)
+	await page.locator('[data-testid="attachment"][data-kind="image"]').click({ modifiers: ['ControlOrMeta'] })
+	const tabs = page.getByTestId('note-tabs').getByRole('tab')
+	await expect(tabs).toHaveCount(2)
+	await expect(tabs.nth(1)).toContainText('Red square.png')
+	await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
+	await expect(page.getByTestId('attachment-image')).toBeVisible()
+	// The note's tab is still there: back to it, and to the picture again.
+	await tabs.nth(0).click()
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
+	await tabs.nth(1).click()
+	await expect(page.getByTestId('attachment-image')).toBeVisible()
+	await expect(page.getByTestId('attachment-info')).toContainText('Red square.png')
+	// A reload brings the file's tab back, read from disk.
+	await page.reload()
+	await expect(tabs).toHaveCount(2)
+	await expect(tabs.nth(1)).toContainText('Red square.png')
+	await expect(page.getByTestId('attachment-image')).toBeVisible()
+	expect(errors).toEqual([])
 })
