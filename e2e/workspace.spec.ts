@@ -1,0 +1,71 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function start(page: Page) {
+	const errors: string[] = []
+	page.on('pageerror', (e) => errors.push(e.message))
+	await page.goto('/')
+	await page.getByTestId('welcome-private').click()
+	await expect(page.getByTestId('note').first()).toBeVisible()
+	return errors
+}
+
+test('browser storage starts with a welcome note and its tag', async ({ page }) => {
+	const errors = await start(page)
+	await expect(page.getByTestId('note')).toHaveCount(1)
+	await expect(page.getByTestId('note')).toContainText('Welcome')
+	await expect(page.getByTestId('tag')).toContainText(['welcome'])
+	await page.screenshot({ path: 'test-results/workspace.png' })
+	expect(errors).toEqual([])
+})
+
+test('new notes and folders, kept after a reload', async ({ page }) => {
+	await start(page)
+	await page.getByTestId('new-note').click()
+	await expect(page.getByTestId('note')).toHaveCount(2)
+	await expect(page.getByTestId('note').first()).toContainText('Untitled')
+	await page.keyboard.press('Meta+Alt+Shift+N')
+	const name = page.getByRole('textbox', { name: 'Folder name' })
+	await name.fill('Drafts')
+	await name.press('Enter')
+	await expect(page.getByTestId('folder')).toContainText(['Drafts'])
+	await page.reload()
+	await expect(page.getByTestId('folder')).toContainText(['Drafts'])
+	await expect(page.getByTestId('note')).toHaveCount(2)
+})
+
+test('a note dragged onto a folder moves there, and Undo brings it back', async ({ page }) => {
+	await start(page)
+	await page.keyboard.press('Meta+Alt+Shift+N')
+	const name = page.getByRole('textbox', { name: 'Folder name' })
+	await name.fill('Archive')
+	await name.press('Enter')
+	await page.getByTestId('root-folder').click()
+	await page.getByTestId('note').first().dragTo(page.getByTestId('folder').filter({ hasText: 'Archive' }))
+	await expect(page.getByTestId('note')).toHaveCount(0)
+	await page.getByRole('button', { name: 'Undo' }).click()
+	await expect(page.getByTestId('note')).toHaveCount(1)
+})
+
+test('Move to Trash, then Undo', async ({ page }) => {
+	await start(page)
+	await page.getByTestId('note').first().click({ button: 'right' })
+	await page.getByTestId('note-menu-delete').click()
+	await expect(page.getByTestId('note')).toHaveCount(0)
+	await page.getByRole('button', { name: 'Undo' }).click()
+	await expect(page.getByTestId('note')).toHaveCount(1)
+})
+
+test('folders nest at any depth and drag into each other', async ({ page }) => {
+	await start(page)
+	for (const n of ['A', 'B']) {
+		await page.getByTestId('root-folder').click()
+		await page.keyboard.press('Meta+Alt+Shift+N')
+		const name = page.getByRole('textbox', { name: 'Folder name' })
+		await name.fill(n)
+		await name.press('Enter')
+	}
+	await page.getByTestId('folder').filter({ hasText: 'B' }).dragTo(page.getByTestId('folder').filter({ hasText: 'A' }))
+	await expect(page.getByTestId('folder')).toContainText(['A', 'B'])
+	// B is inside A now: picking A and making a folder puts C under A, beside B.
+	await expect(page.locator('[data-tree-node$=":A/B"]')).toBeVisible()
+})

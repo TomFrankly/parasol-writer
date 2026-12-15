@@ -11,6 +11,7 @@
 */
 @import 'tailwindcss' source('.');
 @import '@parasolui/ui/styles/parasol.css';
+@import '@parasolui/views/styles/views.css';
 
 html,
 body {

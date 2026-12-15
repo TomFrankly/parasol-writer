@@ -1,0 +1,94 @@
+/**
+ * Opening the workspace's roots: a folder the person picks, or the browser's private storage, and
+ * the ones opened before (from IndexedDB) on start.
+ */
+import { HandleFS, canPickFolders, permitted, privateRoot } from '../fs/handle-fs'
+import { forgetRoot, saveRoot, savedRoots, type SavedRoot } from '../fs/handles-db'
+import type { Root, Workspace } from './workspace.svelte'
+
+const WELCOME = `# Welcome to Parasol Writer
+
+Your notes are plain Markdown files. Everything you write here is saved as you type.
+
+- Make a note with **New Note** (⌥⌘N), a folder with **New Folder**.
+- Drag notes onto folders, and folders into each other.
+- Tag a note by writing \`#\` before a word anywhere in it, like \`#ideas\`.
+
+Delete this note whenever you like. #welcome
+`
+
+/** The handles of picked folders, so a locked one can ask for leave again from a click. */
+const handles = new Map<string, FileSystemDirectoryHandle>()
+
+const newId = () => Math.random().toString(36).slice(2, 10)
+
+async function rootFrom(saved: SavedRoot, ask = false): Promise<Root> {
+	if (saved.kind === 'private') return { id: saved.id, name: saved.name, kind: 'private', fs: new HandleFS(await privateRoot()) }
+	handles.set(saved.id, saved.handle!)
+	const ok = await permitted(saved.handle!, ask)
+	return { id: saved.id, name: saved.name, kind: 'folder', fs: ok ? new HandleFS(saved.handle!) : null }
+}
+
+/** Opens the roots used before. Picked folders the browser hasn't let us write yet come back locked. */
+export async function restoreRoots(ws: Workspace) {
+	let saved: SavedRoot[] = []
+	try {
+		saved = await savedRoots()
+	} catch {
+		/* no IndexedDB (a private window in some browsers): start empty */
+	}
+	for (const s of saved) ws.addRoot(await rootFrom(s).catch((): Root => ({ id: s.id, name: s.name, kind: s.kind, fs: null })))
+	await ws.refresh()
+	for (const r of ws.roots) void ws.sweepTrash(r)
+}
+
+/** Asks for leave to write a locked folder (must run from a click). */
+export async function unlockRoot(ws: Workspace, id: string): Promise<boolean> {
+	const h = handles.get(id)
+	const r = ws.roots.find((x) => x.id === id)
+	if (!h || !r) return false
+	if (!(await permitted(h, true))) return false
+	ws.addRoot({ ...r, fs: new HandleFS(h) })
+	await ws.refresh(id)
+	return true
+}
+
+/** Shows the folder picker and opens what's picked. Null when the person cancels. */
+export async function openFolder(ws: Workspace): Promise<Root | null> {
+	if (!canPickFolders()) return null
+	let handle: FileSystemDirectoryHandle
+	try {
+		handle = await window.showDirectoryPicker!({ id: 'parasol-writer', mode: 'readwrite' })
+	} catch {
+		return null
+	}
+	for (const [id, h] of handles) if (await h.isSameEntry(handle)) return ws.roots.find((r) => r.id === id) ?? null
+	const saved: SavedRoot = { id: newId(), name: handle.name, kind: 'folder', handle }
+	await saveRoot(saved).catch(() => {})
+	const root = await rootFrom(saved)
+	ws.addRoot(root)
+	await ws.refresh(root.id)
+	ws.pickFolder(`${root.id}:`)
+	return root
+}
+
+/** Opens the browser's private storage, with a first note in it the first time. */
+export async function openPrivate(ws: Workspace): Promise<Root> {
+	const had = ws.roots.find((r) => r.kind === 'private')
+	if (had) return had
+	const saved: SavedRoot = { id: 'private', name: 'On This Device', kind: 'private' }
+	await saveRoot(saved).catch(() => {})
+	const root = await rootFrom(saved)
+	if (!(await root.fs!.list('')).length) await root.fs!.write('Welcome.md', WELCOME)
+	ws.addRoot(root)
+	await ws.refresh(root.id)
+	ws.pickFolder(`${root.id}:`)
+	return root
+}
+
+/** Takes a root out of the workspace. Its files stay where they are. */
+export async function closeRoot(ws: Workspace, id: string) {
+	await forgetRoot(id).catch(() => {})
+	handles.delete(id)
+	ws.removeRoot(id)
+}

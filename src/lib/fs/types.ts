@@ -1,0 +1,39 @@
+/**
+ * The file system a workspace root reads and writes. Paths are relative to the root, joined with
+ * "/", with no leading slash; "" is the root itself. One implementation (handle-fs.ts) serves both
+ * a real folder the person picked (File System Access) and the browser's private storage (OPFS).
+ */
+export type EntryKind = 'file' | 'directory'
+
+export type Entry = { name: string; kind: EntryKind }
+
+export type FileInfo = {
+	/** Last-modified time, ms since 1970. Directories report 0. */
+	modified: number
+	size: number
+	kind: EntryKind
+}
+
+export interface RootFS {
+	/** The entries directly in a folder, unsorted. */
+	list(path: string): Promise<Entry[]>
+	read(path: string): Promise<{ text: string; modified: number }>
+	/**
+	 * Writes a file whole. The browser writes to a swap file and swaps it in when the write closes,
+	 * so a crash mid-save never leaves a half-written note. Parent folders are made as needed.
+	 */
+	write(path: string, text: string): Promise<{ modified: number }>
+	mkdir(path: string): Promise<void>
+	/** Moves or renames a file or folder. `to` must not exist. */
+	rename(from: string, to: string): Promise<void>
+	remove(path: string): Promise<void>
+	/** null when nothing is at `path`. */
+	stat(path: string): Promise<FileInfo | null>
+}
+
+export const join = (...parts: string[]) => parts.filter(Boolean).join('/')
+export const parentOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
+export const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+/** "Notes/Trip.md" → "Trip"; a folder's own name is kept whole. */
+export const stem = (name: string) => name.replace(/\.(md|markdown)$/i, '')
+export const isNote = (name: string) => /\.(md|markdown)$/i.test(name)

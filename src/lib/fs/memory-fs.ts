@@ -1,0 +1,55 @@
+/** A RootFS in memory, for tests. */
+import { baseName, parentOf, type Entry, type FileInfo, type RootFS } from './types'
+
+export class MemoryFS implements RootFS {
+	files = new Map<string, { text: string; modified: number }>()
+	dirs = new Set<string>([''])
+	private clock = 1
+
+	constructor(files: Record<string, string> = {}) {
+		for (const [p, t] of Object.entries(files)) this.put(p, t)
+	}
+
+	private put(path: string, text: string) {
+		for (let p = parentOf(path); p; p = parentOf(p)) this.dirs.add(p)
+		this.files.set(path, { text, modified: this.clock++ })
+	}
+
+	async list(path: string): Promise<Entry[]> {
+		if (!this.dirs.has(path)) throw new Error(`no folder ${path}`)
+		const out: Entry[] = []
+		const under = (p: string) => parentOf(p) === path
+		for (const d of this.dirs) if (d && under(d)) out.push({ name: baseName(d), kind: 'directory' })
+		for (const f of this.files.keys()) if (under(f)) out.push({ name: baseName(f), kind: 'file' })
+		return out
+	}
+	async read(path: string) {
+		const f = this.files.get(path)
+		if (!f) throw new Error(`no file ${path}`)
+		return { ...f }
+	}
+	async write(path: string, text: string) {
+		this.put(path, text)
+		return { modified: this.files.get(path)!.modified }
+	}
+	async mkdir(path: string) {
+		for (let p = path; p; p = parentOf(p)) this.dirs.add(p)
+	}
+	async stat(path: string): Promise<FileInfo | null> {
+		const f = this.files.get(path)
+		if (f) return { kind: 'file', modified: f.modified, size: f.text.length }
+		return this.dirs.has(path) ? { kind: 'directory', modified: 0, size: 0 } : null
+	}
+	async rename(from: string, to: string) {
+		if (await this.stat(to)) throw new Error(`“${to}” already exists`)
+		const move = (p: string) => (p === from ? to : p.startsWith(`${from}/`) ? to + p.slice(from.length) : p)
+		this.files = new Map([...this.files].map(([p, f]) => [move(p), f]))
+		this.dirs = new Set([...this.dirs].map(move))
+		await this.mkdir(parentOf(to))
+	}
+	async remove(path: string) {
+		const gone = (p: string) => p === path || p.startsWith(`${path}/`)
+		for (const p of [...this.files.keys()]) if (gone(p)) this.files.delete(p)
+		for (const p of [...this.dirs]) if (p && gone(p)) this.dirs.delete(p)
+	}
+}

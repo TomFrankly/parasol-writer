@@ -50,3 +50,75 @@ Snags:
 - **setup problem**: the starter's own `.gitignore` is two lines (`node_modules`, `dist`). Fine for a
   private app, not for a public one: Writer's covers env files, keys, `.wrangler/`, logs, editor and
   OS files. The starter could ship the fuller one, since every app copies it.
+
+## Milestone 2: workspace and files
+
+### Step 2.1: Markdown that round-trips
+
+Docs used: `parasol/editor/src/markdown/*` (fromMarkdown, writeMarkdown), `docs/editor/markdown.md`.
+
+Files: `src/lib/markdown/{schema.ts,note-file.ts,note-file.test.ts}`, `src/lib/markdown/fixtures/*.md`
+(Obsidian, a GitHub README, Jekyll, Hugo with TOML, a Bear export, iA Writer, mixed plain Markdown,
+and the kit's own block test).
+
+The kit's writer normalizes Markdown (`__bold__` → `**bold**`, `*` bullets → `-`, setext headings →
+`#`), so writing a whole note back after one edit would rewrite lines the person never touched.
+`note-file.ts` keeps each run of unedited blocks as the exact text it was read from, and writes only
+the blocks that changed through the kit's writer. Front matter (YAML `---` or TOML `+++`), the BOM,
+CRLF line ends, blank-line runs and a missing final newline are all kept. 18 tests cover saving with
+no edit (byte for byte, every fixture), one edited block, a deleted block and an added one.
+
+Snags:
+
+- **kit bug**: the reader turns some common Markdown into something else, and the writer then writes
+  that back: raw HTML blocks (`<div>`, `<details>`) become paragraphs whose `<` is escaped, `[[Wiki
+  links]]` and reference-style links (`[docs][ref]`) are escaped, `$$` math blocks collapse into one
+  paragraph, and Obsidian callouts (`> [!note]`) read as plain quotes. Writer keeps them as they were
+  while they're not edited; once edited, the kit's form is written. Fix in the kit:
+  `parasol/editor/src/markdown/read.ts` should keep an HTML block as a raw block node (as `htmlComments`
+  does for comments), and `write.ts` shouldn't escape `[[` or `[x][ref]` when the reference is defined.
+- **docs gap**: no doc says the writer normalizes. An app that saves to files (not JSON) needs to know
+  before it starts; a "Saving as Markdown files" section in `docs/editor/markdown.md` should point at
+  `writeMarkdownCached` and say what changes.
+
+### Step 2.2: the file system, the workspace, and file actions
+
+Docs used: the Notes demo (`apps/site/src/demos/notes/App.svelte`, `store.svelte.ts`),
+`parasol/ui/src/desktop/sidebar-tree.ts`, `SidebarItem.svelte`, `ListPane.svelte`.
+
+Files: `src/lib/fs/{types.ts,handle-fs.ts,handles-db.ts,names.ts,memory-fs.ts,dom.d.ts}`,
+`src/lib/workspace/{workspace.svelte.ts,roots.ts,tags.ts}` and their tests,
+`src/panes/{FolderNav.svelte,NotesPane.svelte,drag.ts}`, `src/Welcome.svelte`, `src/App.svelte`,
+`src/lib/dates.ts`, `e2e/workspace.spec.ts`, `vitest.config.ts`.
+
+- One `RootFS` over a directory handle serves both a picked folder (File System Access) and the
+  browser's private storage (OPFS); e2e tests run on OPFS. Picked folders' handles are kept in
+  IndexedDB, and a folder the browser hasn't let us write after a reload shows a lock until clicked.
+- Saves use `createWritable()`, which writes a swap file and swaps it in on close.
+- File names are made safe for macOS, Windows and Linux (`names.ts`), and a taken name gets a number
+  ("Untitled 2"), case-insensitively.
+- Moving to the trash moves the file to `.parasol/trash/<time>/<path>` in its own root; trash older
+  than 30 days is emptied on start. `.parasol` and other dot-folders are hidden from the tree.
+- Every file action returns a step (create, mkdir, move, trash) that can be undone and redone, each
+  checking the disk is as the step left it first (`undoStep`/`redoStep`). The toast's Undo uses it now;
+  the edit history (Milestone 5) will keep them.
+- Tags come from front matter `tags:` and inline `#tags` outside code.
+- Folders drag into each other with the kit's `sidebarTree`; notes drag from the list onto folders
+  with the browser's drag and drop. The left pane's rows are taller and their icons sit on a tile
+  drawn round them, so the tree lines up with the notes list's rows.
+
+Snags:
+
+- **docs gap**: `sidebarTree`'s before/after zones assume rows have an order the app keeps. Folders
+  on disk have none (they sort by name), so Writer treats before/after as "beside it" (into the same
+  parent). The doc could say how to use it for name-sorted trees, or the attachment could take
+  `zones: ['inside']`.
+- **docs gap**: InlineEdit puts `data-testid` on its text field, not on a wrapper; tests that look for
+  a field inside the test id find nothing. One line in the component's header would save the hunt.
+- **setup problem**: the starter's `vitest` setup (Writer's own) needs `@sveltejs/vite-plugin-svelte`
+  in `vitest.config.ts` to test a `.svelte.ts` store; the kit's tests do this, but the starter has none
+  to copy from.
+- **kit bug**: parasol-check's `sidebar-icon-column` rightly stops moving a sidebar icon, but
+  SidebarSection has no actions slot, so an "Open Folder" button on a section's heading has to be
+  placed over it with absolute positioning (as the Notes demo does: its own `workaround:` comment).
+  Fix: give `SidebarSection` an `actions` snippet (`parasol/ui/src/desktop/SidebarSection.svelte`).
