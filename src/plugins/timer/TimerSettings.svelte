@@ -8,8 +8,8 @@
 
 	let { app }: { app: PluginApp } = $props()
 	const CLOSES = [
-		{ value: 'pause', label: 'Pause', description: 'Asks to pick up where you left off' },
-		{ value: 'stop', label: 'Stop', description: 'Ends the session' },
+		{ value: 'pause', label: 'Pause' },
+		{ value: 'stop', label: 'Stop' },
 	] as const
 </script>
 
@@ -23,7 +23,7 @@
 	<Select.Root type="single" value={timerSetting.current.onReload} onValueChange={(v) => v && (timerSetting.current.onReload = v as 'pause' | 'stop')}>
 		<Select.Trigger size="sm" aria-label="When the app closes" data-testid="timer-setting-close">{CLOSES.find((c) => c.value === timerSetting.current.onReload)?.label}</Select.Trigger>
 		<Select.Content align="end">
-			{#each CLOSES as c (c.value)}<Select.Item value={c.value} label={c.label} description={c.description} />{/each}
+			{#each CLOSES as c (c.value)}<Select.Item value={c.value} label={c.label} />{/each}
 		</Select.Content>
 	</Select.Root>
 </SettingRow>

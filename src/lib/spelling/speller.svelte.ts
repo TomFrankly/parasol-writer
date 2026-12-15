@@ -67,6 +67,20 @@ export class Speller {
 		if (!this.#customSet.has(lower)) this.custom.current = [...this.custom.current, word].sort((a, b) => a.localeCompare(b))
 		this.changed()
 	}
+	/** Adds a list of words at once; returns how many were new. */
+	addAll(words: string[]): number {
+		const seen = new Set(this.#customSet)
+		const fresh: string[] = []
+		for (const w of words) {
+			const lower = w.toLowerCase()
+			if (!w || seen.has(lower)) continue
+			seen.add(lower)
+			fresh.push(w)
+		}
+		if (fresh.length) this.custom.current = [...this.custom.current, ...fresh].sort((a, b) => a.localeCompare(b))
+		this.changed()
+		return fresh.length
+	}
 	remove(word: string) {
 		this.custom.current = this.custom.current.filter((w) => w.toLowerCase() !== word.toLowerCase())
 		this.changed()

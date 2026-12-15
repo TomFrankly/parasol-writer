@@ -73,8 +73,11 @@
 
 <style>
 	:global(.parasol-font-trigger) {
+		/* As wide as its font's name, like a Select's trigger beside it, up to a long name's room. */
 		justify-content: space-between;
-		width: calc(var(--parasol-space-12) * 4);
+		gap: var(--parasol-space-1-5);
+		width: fit-content;
+		max-width: calc(var(--parasol-space-12) * 4);
 	}
 	.parasol-font-name {
 		min-width: 0;

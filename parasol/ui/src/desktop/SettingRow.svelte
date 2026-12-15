@@ -148,7 +148,10 @@
 		overflow-wrap: anywhere;
 		color: var(--foreground);
 	}
-	.parasol-setting:has(.parasol-setting-description) .parasol-setting-label {
+	/* Every name on a page in the one weight, with a description under it or not (a row without one
+	   read as a lesser setting beside one with). A side panel's tight rows stay regular, so Changed's
+	   medium weight still stands out there. */
+	.parasol-setting:not([data-size='sm']) .parasol-setting-label {
 		font-weight: 500;
 	}
 	.parasol-setting-control {

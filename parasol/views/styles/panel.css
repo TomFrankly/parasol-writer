@@ -47,7 +47,9 @@
 	padding: var(--parasol-space-1);
 	border: 1px solid var(--border);
 	border-radius: var(--parasol-radius-8);
-	background: var(--background);
+	/* The surface it sits on (a popover, a glass menu, a side pane), drawn by its border: the page's
+	   background here was darker than the popover in dark themes, and opaque under glass. */
+	background: transparent;
 }
 .dvp-card.moving {
 	opacity: 0.4;

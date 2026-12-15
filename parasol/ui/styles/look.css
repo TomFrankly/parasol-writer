@@ -108,6 +108,17 @@
 		--parasol-look-panel-keep: 68%;
 		--parasol-look-panel-filter: blur(34px) saturate(1.8);
 	}
+	/* Dark themes keep more of the panel: a dark panel over a light or busy page shows through far
+	   more than a light one does, and its text loses contrast first. */
+	:scope.dark[data-parasol-panels='tint'] {
+		--parasol-look-panel-keep: 94%;
+	}
+	:scope.dark[data-parasol-panels='glass'] {
+		--parasol-look-panel-keep: 88%;
+	}
+	:scope.dark[data-parasol-panels='frost'] {
+		--parasol-look-panel-keep: 76%;
+	}
 
 	/* The dither's band: a 4 × 4 ordered (Bayer) pattern that fills in toward the bottom. The Icons
 	   pattern is dissolved through it too. */
@@ -527,6 +538,11 @@
 		   the page on the lighter popover colour read as a second, paler panel. */
 		:scope[data-parasol-panels]:not([data-parasol-panels-on='sidebar']) [data-slot='dialog-content'].parasol-settings-dialog:not([data-parasol-solid]) {
 			background-color: color-mix(in srgb, var(--sidebar) var(--parasol-look-panel-keep), transparent);
+			/* A data view on a settings page (a word list) is the dialog's surface too, not an opaque
+			   block of the page colour; its sticky header and frozen column take the solid sidebar colour,
+			   so rows scrolling under them don't show through. */
+			--color-parasol-view-bg: transparent;
+			--parasol-sticky-fill: var(--sidebar);
 		}
 		:scope[data-parasol-panels]:not([data-parasol-panels-on='sidebar']) [data-slot='dialog-content'] .parasol-settings.split .parasol-settings-list {
 			background-color: transparent;

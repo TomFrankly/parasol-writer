@@ -11,7 +11,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { persisted } from '@parasolui/ui/persisted'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
-	import { CommandPalette, DesktopShell, DockPane, ListPane, shellTooltip, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarButton, type SidebarMode } from '@parasolui/ui/desktop'
+	import { Breadcrumbs, CommandPalette, DesktopShell, DockPane, ListPane, shellTooltip, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarButton, type SidebarMode } from '@parasolui/ui/desktop'
 	import { Toaster } from '@parasolui/ui/toast'
 	import { ActionRegistry, bindingKeys, hostPlatform, type Item } from '@parasolui/ui/actions'
 	import { createTheme, themeAction } from '@parasolui/ui/theme'
@@ -43,7 +43,7 @@
 	import { NoteTags } from './lib/workspace/note-tags.svelte'
 	import { searchNotes } from './lib/workspace/note-search'
 	import { shortDate } from './lib/dates'
-	import { icons } from './lib/workspace/icons.svelte'
+	import { folderIcon, icons } from './lib/workspace/icons.svelte'
 	import { paletteHue } from './lib/palette-hues'
 	import { DEV, devActions } from './dev/dev-actions'
 	import { MarkupMode } from '@parasolui/markup'
@@ -636,12 +636,8 @@
 		notesOpen = true
 		goToFolder(id)
 	}
-	function openCrumbNote(id: string) {
-		notesOpen = true
-		const n = ws.notes.find((x) => x.id === id)
-		if (n && ws.inFolder && ws.folder !== n.folder) goToFolder(n.folder)
-		void tick().then(() => noteList?.focus())
-	}
+	/** Where the open note is: its folders, then the note (the kit's Breadcrumbs). */
+	const crumbs = $derived(note ? [...ws.pathTo(note.folder).map((f) => ({ id: f.id, label: f.name, icon: folderIcon(ws, f) })), { id: note.id, label: note.title || 'Untitled', icon: 'lucide:file-text' }] : [])
 	function goToFolder(id: string) {
 		for (const f of ws.pathTo(id).slice(0, -1)) ws.setOpen(f.id, true)
 		pickFolder(id)
@@ -740,21 +736,9 @@
 	<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
 		<ParasolIcon name="lucide:panel-left" class="size-4" />
 	</Button>
-	<nav class="pw-bar-place" aria-label="Where this note is">
-		{#if note}
-			<ol class="pw-crumbs">
-				{#each ws.pathTo(note.folder) as f (f.id)}
-					<li>
-						<Button variant="ghost" size="xs" class="pw-crumb" onclick={() => openCrumb(f.id)} data-testid="crumb" {@attach shellTooltip(`Show ${f.name}`)}><span class="pw-crumb-text">{f.name}</span></Button>
-						<ParasolIcon name="lucide:chevron-right" class="pw-crumb-sep size-3.5" aria-hidden="true" />
-					</li>
-				{/each}
-				<li>
-					<Button variant="ghost" size="xs" class="pw-crumb" aria-current="page" onclick={() => openCrumbNote(note.id)} data-testid="crumb-note" {@attach shellTooltip('Show in Notes List')}><span class="pw-crumb-text">{note.title || 'Untitled'}</span></Button>
-				</li>
-			</ol>
-		{/if}
-	</nav>
+	<div class="pw-bar-place">
+		<Breadcrumbs items={crumbs} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
+	</div>
 	{#if session}
 		<FocusExitButton shortcut={MODE_KEYS.focus} />
 		<span class="pw-save" data-state={session.state} data-testid="save-state">
@@ -862,46 +846,6 @@
 		flex: 1;
 		min-width: 0;
 		align-items: center;
-	}
-	.pw-crumbs {
-		display: flex;
-		align-items: center;
-		min-width: 0;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		& > li {
-			display: flex;
-			align-items: center;
-			min-width: 0;
-		}
-		/* The note's own crumb gives way last. */
-		& > li:last-child {
-			flex: 0 1 auto;
-		}
-		& > li:not(:last-child) {
-			flex: 0 3 auto;
-		}
-	}
-	/* The kit's ghost button, its text the bar's caption size, cut short when the bar is narrow. */
-	.pw-crumbs :global(.pw-crumb) {
-		min-width: 0;
-		max-width: 100%;
-		color: var(--muted-foreground);
-		font-size: var(--parasol-type-caption);
-		font-weight: var(--parasol-font-weight-regular);
-	}
-	.pw-crumbs :global(.pw-crumb[aria-current='page']) {
-		color: var(--foreground);
-	}
-	.pw-crumb-text {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.pw-crumbs :global(.pw-crumb-sep) {
-		flex: none;
-		color: var(--subtle-foreground);
 	}
 	/* A bookmarked note's bookmark is ticked; pointed at, it shows it would come off. */
 	:global(.pw-bookmark .pw-bookmark-off),

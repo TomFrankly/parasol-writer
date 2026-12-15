@@ -18,9 +18,9 @@ export const STRENGTH_ORDER: Strength[] = ['subtle', 'medium', 'bold']
 /** Each panel level: how much of the panel's colour stays, and the saturate() behind it. */
 export const PANELS = {
 	solid: { keep: 1, saturate: 1 },
-	tint: { keep: 0.86, saturate: 1 },
-	glass: { keep: 0.72, saturate: 1.5 },
-	frost: { keep: 0.58, saturate: 1.8 },
+	tint: { keep: 0.9, saturate: 1 },
+	glass: { keep: 0.82, saturate: 1.5 },
+	frost: { keep: 0.68, saturate: 1.8 },
 } as const
 export type PanelLevel = keyof typeof PANELS
 /** A sidebar with no fill of its own, on the window (the look's Sidebar: Window). */

@@ -160,7 +160,7 @@
 <Select.Root type="single" value={tx.lineHeight === null ? 'default' : String(tx.lineHeight)} onValueChange={(k) => k && (tx.lineHeight = k === 'default' ? null : Number(k))}>
 				<Select.Trigger size="sm" aria-label="Line spacing" data-testid="writing-text-line">{lineName(tx.lineHeight)}</Select.Trigger>
 				<Select.Content align="end">
-					<Select.Item value="default" label="Default" description="{LINE_HEIGHT_BASE}, the page’s own" />
+					<Select.Item value="default" label="Default" />
 					{#each LINE_SPACINGS as n (n)}<Select.Item value={String(n)} label={lineName(n)} />{/each}
 				</Select.Content>
 			</Select.Root>
@@ -300,7 +300,7 @@
 			<Select.Root type="single" value={tp.mode} onValueChange={(v) => v && (t.mode = v as TeleprompterMode)}>
 				<Select.Trigger size="sm" aria-label="Scrolling" data-testid="writing-prompter-mode">{MODES.find((m) => m.value === tp.mode)?.label}</Select.Trigger>
 				<Select.Content align="end">
-					{#each MODES as m (m.value)}<Select.Item value={m.value} label={m.label} description={m.description} />{/each}
+					{#each MODES as m (m.value)}<Select.Item value={m.value} label={m.label} />{/each}
 				</Select.Content>
 			</Select.Root>
 		</SettingRow>
@@ -324,7 +324,7 @@
 			<Select.Root type="single" value={tp.split} onValueChange={(v) => v && (t.split = v as TeleprompterSplit)}>
 				<Select.Trigger size="sm" aria-label="Split by" data-testid="writing-prompter-split">{SPLITS.find((o) => o.value === tp.split)?.label}</Select.Trigger>
 				<Select.Content align="end">
-					{#each SPLITS as o (o.value)}<Select.Item value={o.value} label={o.label} description={o.description} />{/each}
+					{#each SPLITS as o (o.value)}<Select.Item value={o.value} label={o.label} />{/each}
 				</Select.Content>
 			</Select.Root>
 		</SettingRow>

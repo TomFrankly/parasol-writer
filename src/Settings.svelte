@@ -85,7 +85,7 @@
 					<Select.Root type="single" value={s.defaultFolder ?? firstFolder} onValueChange={(v) => v && (s.defaultFolder = v === firstFolder ? null : v)}>
 						<Select.Trigger size="sm" aria-label="Default folder" data-testid="settings-default-folder">{folderName}</Select.Trigger>
 						<Select.Content align="end">
-							<Select.Item value={firstFolder} label="First folder" description="The first in the sidebar" />
+							<Select.Item value={firstFolder} label="First folder" />
 							{#each folders as f (f.id)}<Select.Item value={f.id} label={f.name} />{/each}
 						</Select.Content>
 					</Select.Root>

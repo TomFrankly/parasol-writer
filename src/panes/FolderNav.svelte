@@ -69,8 +69,11 @@
 		requestAnimationFrame(() => requestAnimationFrame(() => (picking = { kind, id })))
 	}
 	function picked(icon: IconValue | null) {
+		const was = picking && (picking.kind === 'tag' ? icons.tag(picking.id) : iconOf(ws.folders.find((f) => f.id === picking?.id) ?? ws.folders[0]))
 		if (picking?.kind === 'folder') icons.setFolder(picking.id, icon)
 		else if (picking) icons.setTag(picking.id, icon)
+		// Color recolors the icon shown: the picker stays open for the icon itself (as EditableIcon's).
+		if (icon && was && icon.type === 'icon' && was.type === 'icon' && icon.name === was.name) return
 		const id = picking && (picking.kind === 'tag' ? `tag:${picking.id}` : picking.id)
 		picking = null
 		void tick().then(() => row(id)?.focus())

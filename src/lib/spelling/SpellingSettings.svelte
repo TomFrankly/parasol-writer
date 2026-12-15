@@ -12,6 +12,10 @@
 	import { untrack } from 'svelte'
 	import { appSettings } from '../app-settings.svelte'
 	import { DICTIONARIES, speller } from './speller.svelte'
+	import { Button } from '@parasolui/ui/button'
+	import * as Dialog from '@parasolui/ui/dialog'
+	import { ParasolIcon } from '@parasolui/ui/icon'
+	import WordListEditor from './WordListEditor.svelte'
 
 	const s = appSettings.current
 	const WORD = 'word'
@@ -41,6 +45,21 @@
 			speller.changed()
 		}),
 	)
+	// Import Words: a list pasted or typed one to a line (commas and spaces split words too).
+	let importing = $state(false)
+	let list = $state('')
+	const listed = $derived([...new Set(list.split(/[\s,;]+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean))])
+	const fresh = $derived(listed.filter((w) => !speller.custom.current.some((c) => c.toLowerCase() === w.toLowerCase())))
+	function openImport() {
+		list = ''
+		importing = true
+	}
+	function importWords() {
+		if (!fresh.length) return
+		speller.addAll(fresh)
+		importing = false
+	}
+
 	$effect(() => {
 		const words = speller.custom.current
 		untrack(() => {
@@ -61,29 +80,70 @@
 	</Select.Root>
 </SettingRow>
 <section class="pw-words" aria-labelledby="pw-words-heading">
-	<h2 class="pw-words-heading" id="pw-words-heading">Your Dictionary</h2>
-	<p class="pw-words-note">Words you added. They’re never underlined, in any language.</p>
+	<div class="pw-words-head">
+		<div class="pw-words-text">
+			<h2 class="pw-words-heading" id="pw-words-heading">Your Dictionary</h2>
+			<p class="pw-words-note">Words you added. They’re never underlined, in any language.</p>
+		</div>
+		<Button variant="outline" size="sm" onclick={openImport} data-testid="words-import"><ParasolIcon name="lucide:list-plus" class="size-4" />Import Words…</Button>
+	</div>
 	<div class="pw-words-table" data-testid="custom-words">
 		<ViewHost {source} {view} toolbar="compact" newRow="top" newLabel="New word" searchPlaceholder="Find words" />
 	</div>
 </section>
 
+<Dialog.Root bind:open={importing}>
+	<Dialog.Content look="surface" size="sm" data-testid="words-import-dialog">
+		<Dialog.Header>
+			<Dialog.Title>Import Words</Dialog.Title>
+			<Dialog.Description>Paste or type words, one on each line.</Dialog.Description>
+		</Dialog.Header>
+		<Dialog.Body>
+			{#if importing}<WordListEditor bind:value={list} label="Words to import" placeholder="One word on each line" onsubmit={importWords} data-testid="words-import-text" />{/if}
+			<p class="pw-words-count" aria-live="polite">{fresh.length ? `${fresh.length} new ${fresh.length === 1 ? 'word' : 'words'}` : listed.length ? 'Already in your dictionary' : ''}</p>
+		</Dialog.Body>
+		<Dialog.Footer>
+			<Dialog.Cancel>Cancel</Dialog.Cancel>
+			<Button disabled={!fresh.length} onclick={importWords} data-testid="words-import-go">{fresh.length > 1 ? `Add ${fresh.length} Words` : 'Add Word'}</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
+
 <style>
+	.pw-words-head {
+		display: flex;
+		align-items: flex-end;
+		gap: var(--parasol-space-3);
+	}
+	.pw-words-text {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: var(--parasol-space-1);
+		min-width: 0;
+	}
+	.pw-words-count {
+		min-height: 1lh;
+		margin: var(--parasol-space-2) 0 0;
+		font-size: var(--parasol-type-label);
+		color: var(--muted-foreground);
+	}
 	.pw-words {
 		display: flex;
 		flex-direction: column;
 		gap: var(--parasol-space-1);
 		margin-top: var(--parasol-space-6);
 	}
+	/* Named as a setting row is (the table is its control, under it), not as a page's section. */
 	.pw-words-heading {
 		margin: 0;
-		font-size: var(--parasol-type-caption);
-		font-weight: var(--parasol-font-weight-semibold);
-		color: var(--subtle-foreground);
+		font-size: var(--parasol-type-body);
+		font-weight: var(--parasol-font-weight-medium);
+		color: var(--foreground);
 	}
 	.pw-words-note {
 		margin: 0;
-		font-size: var(--parasol-type-caption);
+		font-size: var(--parasol-type-label);
 		color: var(--muted-foreground);
 	}
 	.pw-words-table {
