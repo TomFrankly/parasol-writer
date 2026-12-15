@@ -1,5 +1,5 @@
 <!--
-  Note Info: where the open note's file is, when it last changed, its words and characters, its
+  Note Info: where the open note's file is, when it was made and last changed, its words and characters, its
   reading time and its tags.
 -->
 <script lang="ts">
@@ -22,6 +22,7 @@
 			? [
 					{ key: 'file', label: 'File', icon: 'lucide:file-text', value: app.session.path.split('/').pop() ?? '' },
 					{ key: 'folder', label: 'Folder', icon: 'lucide:folder', value: place },
+					...(app.note.created ? [{ key: 'created' as const, label: 'Created', icon: 'lucide:calendar' as const, value: shortDate(app.note.created), copy: '' }] : []),
 					{ key: 'modified', label: 'Modified', icon: 'lucide:clock', value: shortDate(app.note.modified), copy: '' },
 					{ key: 'words', label: 'Words', icon: 'lucide:hash', value: words.toLocaleString('en-US'), copy: '' },
 					{ key: 'characters', label: 'Characters', icon: 'lucide:type', value: text.length.toLocaleString('en-US'), copy: '' },

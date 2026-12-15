@@ -11,10 +11,10 @@ import { APP_KEY } from '../../theme-options'
 export type Layout = 'list' | 'gallery' | 'table'
 export type CardSize = 'small' | 'medium' | 'large'
 /** The Table's columns a person can hide (Title always shows). */
-export type TableColumnId = 'modified' | 'tags' | 'folder'
+export type TableColumnId = 'modified' | 'created' | 'tags' | 'folder'
 /** Gallery: Notion's Card Size and Card Preview (the note's opening words over its title). */
 export type GalleryLook = { size: CardSize; preview: boolean }
-/** Table: the columns hidden. */
+/** Table: the columns hidden (Created starts hidden, as Finder's Date Created). */
 export type TableLook = { hidden: TableColumnId[] }
 /**
  * One look for the whole app. Each layout keeps its options in its own part, so a folder could
@@ -22,7 +22,7 @@ export type TableLook = { hidden: TableColumnId[] }
  */
 export type ListLook = { layout: Layout; dateAbove: boolean; wrapTitles: boolean; preview: 0 | 1 | 2 | 3; empty: boolean; gallery: GalleryLook; table: TableLook }
 const KEY = `${APP_KEY}:list-look`
-export const LIST_LOOK: ListLook = { layout: 'list', dateAbove: true, wrapTitles: true, preview: 2, empty: false, gallery: { size: 'medium', preview: true }, table: { hidden: [] } }
+export const LIST_LOOK: ListLook = { layout: 'list', dateAbove: true, wrapTitles: true, preview: 2, empty: false, gallery: { size: 'medium', preview: true }, table: { hidden: ['created'] } }
 
 function load(): ListLook {
 	try {
