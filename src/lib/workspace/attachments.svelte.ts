@@ -3,8 +3,8 @@
  * else). The notes list shows them under the folder's notes, and one opens in the note's place.
  *
  * The workspace keeps notes only; this reads a folder's other files when the list shows that folder
- * (and again whenever the workspace re-reads the disk). An open attachment is `open`; while one is
- * open no note is (`ws.note` is null), and picking a note closes it.
+ * (and again whenever the workspace re-reads the disk). An open attachment is `open`; it shows in the
+ * open tabs' place, and picking a note closes it.
  */
 import { isNote, join } from '../fs/types'
 import { idOf, splitId, type Note, type Workspace } from './workspace.svelte'
@@ -126,9 +126,12 @@ export class Attachments {
 				void ws.folders
 				void this.load(folder, deep)
 			})
-			// A note picked anywhere (the list, the palette, a link) closes the attachment.
+			// A note picked anywhere (the list, the palette, a link, another tab) closes the attachment.
+			let was = ws.note
 			$effect(() => {
-				if (ws.note) this.current = null
+				const now = ws.note
+				if (now && now !== was) this.current = null
+				was = now
 			})
 		})
 	}
@@ -141,13 +144,12 @@ export class Attachments {
 		return this.items.some((a) => a.id === id)
 	}
 
-	/** Opens one of the list's attachments (the note open till now closes). */
+	/** Opens one of the list's attachments, in the tabs' place (they stay open behind it). */
 	pick(id: string) {
 		const a = this.items.find((x) => x.id === id)
 		if (!a) return
 		this.current = a
 		this.facts = null
-		this.ws.note = null
 	}
 
 	close() {

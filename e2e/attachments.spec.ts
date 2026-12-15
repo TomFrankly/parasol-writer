@@ -60,8 +60,8 @@ test('opening a picture shows it, and the side pane its size and dimensions', as
 	const img = page.getByTestId('attachment-image')
 	await expect(img).toBeVisible()
 	await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(40)
-	// No note is open in its place.
-	await expect(page.locator('[data-testid="page"] .ProseMirror')).toHaveCount(0)
+	// It shows in the note's place (the note's tab stays open behind it).
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeHidden()
 	const info = page.getByTestId('attachment-info')
 	await expect(info).toContainText('Red square.png')
 	await expect(info).toContainText('PNG image')

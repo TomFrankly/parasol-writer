@@ -432,3 +432,23 @@ Snags:
 - **docs gap**: DetailFields always opens with a section gap, so a pane that starts with it gets an empty band at the top. Writer clears the margin, as Note Info already did.
 - **setup problem**: a worktree with no `node_modules` of its own resolves the kit from the main checkout, outside Vite's allowed folders, so the theme CSS and the paintings 404 and one settings test fails. `npm ci` in the worktree fixes it.
 - **setup problem**: the e2e config always starts its dev server on port 5411, the same port as the dev server Thomas runs, so the suite can't run beside it. A copy of the config on another port works.
+
+## Tabs and splits
+
+- Notes open in tabs. A click in the notes list shows the note in the open tab (or goes to its tab if one has it). ⌘-click, a middle-click (in the background) or Open in New Tab in a row's menu opens a new tab. A tab closes with its ×, a middle-click or ⌘W (Close Tab). Tabs reorder by drag, and a tab's title is its note's title.
+- One tab shows no tab bar. Closing the last tab leaves the note area empty, as VS Code and Obsidian do; picking a note opens it again.
+- Dragging a tab to a pane's edge splits it, and so do Split Right and Split Down (a tab's menu, the command bar). Each pane has its own tabs, open note and editor; dividers resize; a pane closes with its last tab.
+- The active pane's note is the open note: the list's selection, the breadcrumbs, the side pane, the ⋯ menu, Focus Mode and the other commands follow it.
+- Tabs and the layout are kept per workspace in localStorage. A trashed note's tabs close; a renamed or moved note's tabs follow it.
+- One note open in two panes has one copy of its text and one save; the two editors follow each other.
+- Tabs hold `note:<id>` keys, ready for other kinds (attachments) later.
+
+Snags:
+
+- **docs gap**: the kit's `TabBar` is a phone's bottom tab bar. Editor tabs are `@parasolui/ui/tab-strip` (ContentTabs, DocLayout, DocGroups), and nothing points there.
+- **kit bug**: DocGroups always took ⌘\ (split), which the app uses for the sidebar. Added a `splitKey` prop in `parasol/ui/src/components/tab-strip/doc-groups.svelte`.
+- **kit bug**: tab and group menus used sentence case ("Close other tabs", "Split right"). Title Case in `doc-tabs.svelte` and `doc-groups.svelte`.
+- **kit bug**: closing the pane with the focused editor threw `state_unsafe_mutation`: the page blurs while Svelte removes it, and the blur handler set `typing`. `parasol/editor/src/ui/PageEditor.svelte` sets it only when it changes (touch screens can still hit it).
+- **docs gap**: PageEditor reads `initialDoc` once and follows `doc`; a page shown twice needs `doc`, which the docs don't connect to splits.
+- **setup problem**: `playwright.config.ts` had fixed ports, so a second checkout couldn't run the tests beside the dev server. `PW_PORT` and `PW_PWA_PORT` now set them.
+- **setup problem**: ⌘W closes the browser tab in an ordinary browser tab (it's on the kit's reserved list); in the installed app it closes the note tab.
