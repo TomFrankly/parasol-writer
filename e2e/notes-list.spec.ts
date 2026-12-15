@@ -66,7 +66,7 @@ test('a folder keeps its own sort', async ({ page }) => {
 	expect(errors).toEqual([])
 })
 
-test('dragging a note up the list puts it there; the folder becomes Manual', async ({ page }) => {
+test('dragging a note in a sorted folder asks to remove the sort, then puts it there (Manual)', async ({ page }) => {
 	const { errors } = await start(page)
 	for (let i = 0; i < 2; i++) {
 		await page.getByTestId('new-note').click()
@@ -75,8 +75,18 @@ test('dragging a note up the list puts it there; the folder becomes Manual', asy
 	await expect.poll(() => titles(page)).toEqual(['Untitled 2', 'Untitled', 'Welcome'])
 	// Welcome onto the top half of Note 2.
 	const top = (await page.getByTestId('note').first().boundingBox())!
-	await page.getByTestId('note').filter({ hasText: 'Welcome' }).dragTo(page.getByTestId('note').first(), { targetPosition: { x: top.width / 2, y: 4 } })
+	const sort = page.getByTestId('sort-notes')
+	await expect(sort).toContainText('1') // newest first: one sort, so the badge shows
+	const drag = () => page.getByTestId('note').filter({ hasText: 'Welcome' }).dragTo(page.getByTestId('note').first(), { targetPosition: { x: top.width / 2, y: 4 } })
+	// Cancel keeps the sort and the order.
+	await drag()
+	await expect(page.getByTestId('unsort-confirm')).toContainText('sorted by Modified')
+	await page.getByRole('button', { name: 'Cancel' }).click()
+	await expect.poll(() => titles(page)).toEqual(['Untitled 2', 'Untitled', 'Welcome'])
+	await drag()
+	await page.getByTestId('unsort-confirm-go').click()
 	await expect.poll(() => titles(page)).toEqual(['Welcome', 'Untitled 2', 'Untitled'])
+	await expect(sort).not.toContainText('1') // Manual: no sorts, no badge
 	// Then down to the end.
 	const last = (await page.getByTestId('note').last().boundingBox())!
 	await page.getByTestId('note').first().dragTo(page.getByTestId('note').last(), { targetPosition: { x: last.width / 2, y: last.height - 4 } })
@@ -86,5 +96,19 @@ test('dragging a note up the list puts it there; the folder becomes Manual', asy
 	await expect.poll(() => titles(page)).toEqual(['Untitled', 'Welcome', 'Untitled 2'])
 	await page.reload()
 	await expect.poll(() => titles(page)).toEqual(['Untitled', 'Welcome', 'Untitled 2'])
+	expect(errors).toEqual([])
+})
+
+test('another folder in the list leaves the open note open', async ({ page }) => {
+	const { errors } = await start(page)
+	await page.getByTestId('new-note').click()
+	await expect(page.getByTestId('crumbs')).toContainText('Untitled')
+	await page.getByTestId('bookmarks').click()
+	await expect(page.getByTestId('note')).toHaveCount(0)
+	await expect(page.getByTestId('crumbs')).toContainText('Untitled')
+	await page.getByTestId('all-notes').click()
+	await expect(page.getByTestId('note')).toHaveCount(2)
+	await expect(page.getByTestId('crumbs')).toContainText('Untitled')
+	await expect(page.locator('[data-testid="note"][aria-selected="true"], [aria-selected="true"] [data-testid="note"]')).toContainText('Untitled')
 	expect(errors).toEqual([])
 })

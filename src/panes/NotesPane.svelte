@@ -27,6 +27,8 @@
 	import { NOTE_DRAG } from './drag'
 	import { bookmarks } from '../lib/workspace/bookmarks.svelte'
 	import { dropLine, type DropLine } from '@parasolui/ui/drag'
+	import { PanelButton } from '@parasolui/ui/panel-button'
+	import * as Dialog from '@parasolui/ui/dialog'
 
 	let {
 		ws,
@@ -154,8 +156,15 @@
 		const ids = notes.map((n) => n.id).filter((x) => x !== id)
 		const at = to.before ? ids.indexOf(to.before) : ids.length
 		ids.splice(at < 0 ? ids.length : at, 0, id)
-		if (ws.special === 'bookmarks' && sorter.manual) bookmarks.order(ids)
-		else sorter.place(ids)
+		// A sorted list asks first: a drag puts its notes in your own order, which ends the sort.
+		if (sorter.manual) place(ids)
+		else unsort = { ids, by: sorter.vm.view.sorts.map((r) => sorter.vm.field(r.field)?.name ?? r.field) }
+	}
+	/** A drop on a sorted list, waiting on "Remove Sort?": the order it would make, and what it's sorted by. */
+	let unsort = $state<{ ids: string[]; by: string[] } | null>(null)
+	function place(ids: string[]) {
+		sorter.place(ids)
+		if (ws.special === 'bookmarks') bookmarks.order(ids)
 	}
 	function endDrag() {
 		dragging = null
@@ -214,18 +223,10 @@
 			{/if}
 		{/snippet}
 		{#snippet actions()}
-			<Popover.Root>
-				<Popover.Trigger>
-					{#snippet child({ props })}
-						<Button {...props} variant="ghost" size="icon-sm" aria-label="Sort" data-active={sorter.custom || undefined} data-testid="sort-notes" {@attach shellTooltip({ text: special ? `Sort ${special.title}` : tag ? 'Sort this tag’s notes' : 'Sort this folder' })}>
-							<ParasolIcon name="lucide:arrow-down-up" class="size-4" />
-						</Button>
-					{/snippet}
-				</Popover.Trigger>
-				<Popover.Content side="bottom" align="end" class="w-80 p-0" aria-label="Sort">
-					<SortPanel vm={sorter.vm} />
-				</Popover.Content>
-			</Popover.Root>
+			<!-- With sorts, the count and the primary color, as a database's Sort button (no sorts is Manual). -->
+			<PanelButton icon="lucide:arrow-down-up" label="Sort" count={sorter.vm.view.sorts.length} countText={(n) => (n === 1 ? '1 sort' : `${n} sorts`)} labels="hide" align="end" class="w-80" data-testid="sort-notes">
+				<SortPanel vm={sorter.vm} />
+			</PanelButton>
 			<Button variant="ghost" size="icon-sm" aria-label="Search Notes" aria-pressed={searching} onclick={toggleSearch} data-testid="search-notes" {@attach shellTooltip({ text: special ? `Search ${special.title}` : tag ? 'Search this tag’s notes' : 'Search this folder' })}>
 				<ParasolIcon name="lucide:search" class="size-4" />
 			</Button>
@@ -240,7 +241,8 @@
 	<ContextMenu.Root bind:value={menuFor}>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="flex min-h-0 flex-1 flex-col" ondragover={overList} ondragleave={leaveList} ondrop={dropOnList} onkeydowncapture={enterKey} onkeydown={keys} onpointerdowncapture={(e) => (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action'))}>
-			<ListPane bind:this={list} items={notes} key={(n) => n.id} listId="pw-notes" {query} bind:selected={() => ws.note, (id) => (ws.note = id)} label="Notes" rowHeight="5rem" actions={rowActions} loading={!ws.ready} autoSelect onopen={(n) => onopen(n.id, entering)}>
+			<!-- It opens the first note only when none is open: another folder leaves the open note open. -->
+			<ListPane bind:this={list} items={notes} key={(n) => n.id} listId="pw-notes" {query} bind:selected={() => ws.note, (id) => (ws.note = id)} label="Notes" rowHeight="5rem" actions={rowActions} loading={!ws.ready} autoSelect={ws.note === null} onopen={(n) => onopen(n.id, entering)}>
 				{#snippet row(n)}
 					<ContextMenu.Trigger value={n.id}>
 						{#snippet child({ props })}
@@ -313,6 +315,26 @@
 		</Popover.Content>
 	</Popover.Root>
 </section>
+
+<Dialog.Root bind:open={() => !!unsort, (v) => !v && (unsort = null)}>
+	<Dialog.Content placement="card" variant="confirm" showCloseButton={false} growCard={false} data-testid="unsort-confirm">
+		<Dialog.Title>Remove the sort?</Dialog.Title>
+		<Dialog.Description>
+			“{headTitle}” is sorted by {unsort?.by.join(', then ')}. To put the note where you dropped it, its notes go in your own order instead (Manual).
+		</Dialog.Description>
+		<Dialog.Footer>
+			<Button variant="outline" onclick={() => (unsort = null)}>Cancel</Button>
+			<Dialog.Action
+				onclick={() => {
+					const ids = unsort?.ids
+					unsort = null
+					if (ids) place(ids)
+				}}
+				data-testid="unsort-confirm-go">Remove Sort</Dialog.Action
+			>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
 
 <style>
 	/* workaround: ListHeader always draws a rule under itself; the list and the side pane go without
