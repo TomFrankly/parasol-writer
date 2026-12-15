@@ -37,8 +37,7 @@ async function addFiles(page: Page) {
 test('a folder lists its attachments under its notes: a picture’s thumbnail, a PDF’s icon', async ({ page }) => {
 	const { errors } = await start(page)
 	await addFiles(page)
-	await expect(page.getByTestId('attachments-heading')).toContainText('Attachments')
-	await expect(page.getByTestId('attachments-heading')).toContainText('3')
+	await expect(page.getByTestId('list-heading')).toHaveText('Attachments')
 	const rows = page.getByTestId('attachment')
 	await expect(rows).toHaveCount(3)
 	await expect(rows.locator('.parasol-list-item-title')).toHaveText(['Archive.zip', 'Red square.png', 'Report.pdf'])

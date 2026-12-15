@@ -73,10 +73,6 @@
 		overflow-y: auto;
 		padding: var(--parasol-inset);
 	}
-	/* workaround: DetailFields always starts a new section (a section gap above it); here it's the pane's first part. */
-	.pw-att-info > :global(.parasol-fields) {
-		margin-top: 0;
-	}
 	.pw-att-links {
 		display: flex;
 		flex-direction: column;

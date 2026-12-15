@@ -90,14 +90,8 @@
 	const shownFiles = $derived(query.trim() ? files.items.filter((a) => a.name.toLowerCase().includes(query.trim().toLowerCase())) : files.items)
 	const items = $derived<ListItem[]>([...notes.map((n) => ({ key: n.id, note: n })), ...(shownFiles.length ? [{ key: HEADING_KEY }, ...shownFiles.map((f) => ({ key: f.id, file: f }))] : [])])
 	const selectedKey = $derived(files.open ?? ws.note)
-	/** A row picked (a click, the keys): a note opens in the page, an attachment in its place; the heading passes the pick on. */
+	/** A row picked (a click, the keys): a note opens in the page, an attachment in its place (the list's heading is never picked). */
 	function select(id: string | null) {
-		if (id === HEADING_KEY) {
-			const h = items.findIndex((i) => i.key === HEADING_KEY)
-			const was = items.findIndex((i) => i.key === selectedKey)
-			// Moving up from an attachment lands on the last note; down (or from nothing), on the first attachment.
-			id = (was > h ? items[h - 1]?.key : undefined) ?? items[h + 1]?.key ?? null
-		}
 		if (id && files.has(id)) files.pick(id)
 		else {
 			files.close()
@@ -302,18 +296,11 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="flex min-h-0 flex-1 flex-col" ondragover={overList} ondragleave={leaveList} ondrop={dropOnList} onkeydowncapture={enterKey} onkeydown={keys} onclickcapture={newTabClick} onauxclick={middleClick} onmousedown={(e) => e.button === 1 && rowOf(e) && e.preventDefault()} onpointerdowncapture={(e) => (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action'))}>
 			<!-- It opens the first note only when none is open: another folder leaves the open note open. -->
-			<ListPane bind:this={list} {items} key={(i) => i.key} listId="pw-notes" {query} bind:selected={() => selectedKey, select} label="Notes" rowHeight={rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={autoselect && selectedKey === null} onopen={(i) => i.note && onopen(i.note.id, entering)}>
+			<ListPane bind:this={list} {items} key={(i) => i.key} listId="pw-notes" {query} bind:selected={() => selectedKey, select} label="Notes" heading={(i) => (i.key === HEADING_KEY ? 'Attachments' : null)} headingHeight="calc(var(--parasol-space-5) + var(--parasol-leading-caption) + var(--parasol-space-2))" rowHeight={rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={autoselect && selectedKey === null} onopen={(i) => i.note && onopen(i.note.id, entering)}>
 				{#snippet row(item)}
 					{#if item.file}
 						<AttachmentRow {files} file={item.file} {look} />
-					{:else if !item.note}
-						<!-- The Attachments heading: a click on it picks nothing. -->
-						<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-						<div class="pw-files-head" onclick={(e) => e.stopPropagation()} data-testid="attachments-heading">
-							<span class="pw-files-title">Attachments</span>
-							<span class="pw-files-count">{shownFiles.length}</span>
-						</div>
-					{:else}
+					{:else if item.note}
 					{@const n = item.note}
 					<ContextMenu.Trigger value={n.id}>
 						{#snippet child({ props })}
@@ -457,27 +444,6 @@
 	}
 	.pw-place {
 		color: var(--muted-foreground);
-	}
-	/* The Attachments heading: a section's label at the foot of its row, the row's room above it
-	   setting the section off from the notes (the list's rows are one height). */
-	.pw-files-head {
-		display: flex;
-		flex: 1;
-		align-self: stretch;
-		align-items: flex-end;
-		gap: var(--parasol-space-2);
-		padding-block-end: var(--parasol-space-1);
-		border-block-end: 1px solid var(--border-subtle);
-		font-size: var(--parasol-type-caption);
-		line-height: var(--parasol-leading-caption);
-		color: var(--muted-foreground);
-	}
-	.pw-files-title {
-		font-weight: var(--parasol-font-weight-semibold);
-		color: var(--foreground);
-	}
-	.pw-notes :global(.parasol-list-row:has(.pw-files-head)) {
-		background: none;
 	}
 	/* An empty Tags: the views' faint placeholder (an empty property in a list row), a click on which sets it. */
 	.pw-tags :global(.pw-tags-placeholder) {
