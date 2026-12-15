@@ -30,6 +30,7 @@
 	import NotePage from './NotePage.svelte'
 	import SidePane from './panes/SidePane.svelte'
 	import AttachmentView from './panes/AttachmentView.svelte'
+	import { fullScreen } from './lib/fullscreen.svelte'
 	import { Attachments, type ListItem } from './lib/workspace/attachments.svelte'
 	import { FloatingTimer, FocusExitButton, TextMenu, pageDesk, pageText, PaperMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import type { EditorMenuItem, WordCount } from '@parasolui/editor'
@@ -359,7 +360,7 @@
 		const page = activePage()?.querySelector<HTMLElement>('.ProseMirror')
 		if (page && note) prompter = { content: page, title: note.title || 'Untitled' }
 	}
-	const MODE_KEYS = { focus: 'Mod+Shift+M', hemingway: 'Mod+Alt+E', paper: 'Mod+Alt+P', plain: 'Mod+Alt+S', teleprompter: 'Mod+Alt+R' }
+	const MODE_KEYS = { fullScreen: 'Mod+Alt+F', focus: 'Mod+Shift+M', hemingway: 'Mod+Alt+E', paper: 'Mod+Alt+P', plain: 'Mod+Alt+S', teleprompter: 'Mod+Alt+R' }
 	function setMode(mode: 'focus' | 'hemingway' | 'paper', on: boolean, s = session) {
 		if (mode === 'focus') writingModes.focus = on
 		else if (!s) return
@@ -631,6 +632,7 @@
 			enabled: () => !!session,
 			run: () => setPlain(!plainOn),
 		},
+		{ id: 'view.fullscreen', label: 'Enter Full Screen', labelNow: () => (fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen'), group: 'View', icon: 'lucide:maximize', aliases: ['fullscreen', 'full screen', 'present'], keys: [MODE_KEYS.fullScreen], inFields: true, enabled: () => fullScreen.can, run: () => void fullScreen.toggle() },
 		{ id: 'mode.focus', label: 'Focus Mode', labelNow: () => (writingModes.focus ? 'Turn Off Focus Mode' : 'Focus Mode'), group: 'Writing', icon: 'lucide:focus', keys: [MODE_KEYS.focus], inFields: true, run: () => setMode('focus', !writingModes.focus) },
 		{ id: 'mode.hemingway', label: 'Hemingway Mode', labelNow: () => (hemingwayOn ? 'Turn Off Hemingway Mode' : 'Hemingway Mode'), group: 'Writing', icon: 'lucide:feather', aliases: ['no backspace', 'forward only'], keys: [MODE_KEYS.hemingway], inFields: true, enabled: () => !!session && !plainOn, run: () => setMode('hemingway', !hemingwayOn) },
 		{ id: 'mode.paper', label: 'Paper Mode', labelNow: () => (paperOn ? 'Turn Off Paper Mode' : 'Paper Mode'), group: 'Writing', icon: 'lucide:file-text', aliases: ['sheet', 'desk'], keys: [MODE_KEYS.paper], inFields: true, enabled: () => !!session, run: () => setMode('paper', !paperOn) },
@@ -926,6 +928,11 @@
 				<DropdownMenu.CheckboxItem bind:checked={() => plainHere, (on) => setPlain(on)} data-testid="mode-plain">
 					<ParasolIcon name="lucide:code" />Plain Text Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.plain, mac)} />
 				</DropdownMenu.CheckboxItem>
+				{#if fullScreen.can}
+					<DropdownMenu.Item onSelect={() => void fullScreen.toggle()} data-testid="full-screen">
+						<ParasolIcon name={fullScreen.on ? 'lucide:minimize' : 'lucide:maximize'} />{fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen'}<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.fullScreen, mac)} />
+					</DropdownMenu.Item>
+				{/if}
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item onSelect={() => openPrompter()} data-testid="writing-teleprompter">
 					<ParasolIcon name="lucide:presentation" />Teleprompter<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.teleprompter, mac)} />
