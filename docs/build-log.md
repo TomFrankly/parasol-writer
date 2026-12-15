@@ -122,3 +122,44 @@ Snags:
   SidebarSection has no actions slot, so an "Open Folder" button on a section's heading has to be
   placed over it with absolute positioning (as the Notes demo does: its own `workaround:` comment).
   Fix: give `SidebarSection` an `actions` snippet (`parasol/ui/src/desktop/SidebarSection.svelte`).
+
+## Milestone 3: editor and saving
+
+### Step 3.1: the page, autosave and outside changes
+
+Docs used: the Notes demo's `NotePage.svelte`, `parasol/editor/src/ui/PageEditor.svelte`'s props
+(`initialDoc`, `output: 'node'`, `htmlComments`, `footnotes`, `find`, `extensions`),
+`parasol/editor/src/source` (MarkdownSource), `parasol/views/src/page/PageShell.svelte`.
+
+Files: `src/NotePage.svelte`, `src/lib/editor/note-session.svelte.ts`, `src/App.svelte`,
+`e2e/editor.spec.ts`.
+
+- `NoteSession` holds one open note: the file as read, the page, and its save state (saved, edited,
+  saving, conflict, error). The page hands over its document (`output: 'node'`), the note's
+  Markdown is written with the round-trip layer, and the file is written only when the Markdown
+  changed. Saves come a moment after typing stops, when the window loses focus, when another note
+  opens, and on ⌘S; leaving the page with unsaved edits asks first.
+- Before writing, the session checks the file's time on disk. A different one with different text
+  means another app changed it: nothing is overwritten, and a bar under the top bar offers Use
+  Theirs or Keep Mine. A note with no unsaved edits takes the outside change by itself; the open note
+  is looked at every 2 seconds while the window shows, and the tree is read again on focus.
+- The title is the file's name: typing it renames the file on Enter, on leaving the title, or after
+  a pause, with a safe name and a number if it's taken. The open note follows the rename.
+- Plain Text Mode (⌥⌘S) shows the whole file, front matter included, in the kit's MarkdownSource and
+  saves exactly what's typed.
+- e2e (OPFS): typing changes only the edited line on disk, ⌘S saves, the title renames the file,
+  Plain Text Mode edits the file, and both kinds of outside change.
+
+Snags:
+
+- **kit bug**: `svelte-check` now warns in the kit's own `parasol/editor/src/ui/SlashMenu.svelte:78`
+  ("This reference only captures the initial value of `docked`"). It's a warning, so `npm run check`
+  passes, but every app that uses the editor sees it. Fix: `const visible = untrack(() => docked) ?
+  visibleArea() : null`, or read `docked` in a `$derived`.
+- **docs gap**: `PageEditor`'s `onchange` hands the page over a moment after typing stops, so a save
+  state read right after a keystroke still says "saved". An app showing "Edited" has to mark the note
+  edited from its own key handling or accept the delay; the prop's doc could say how long the pause is
+  (it's in the source as the hand-over wait) and that `flush()` hands over at once.
+- **docs gap**: nothing says an app can give `PageEditor` a document made with a different schema
+  instance (`readNote` uses `pageSchemaWith(...)`; the editor builds its own). It works (the editor
+  re-reads a node of another schema), but a line in `initialDoc`'s doc would save the doubt.

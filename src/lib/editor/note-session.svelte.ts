@@ -21,9 +21,14 @@ export type SaveState = 'saved' | 'unsaved' | 'saving' | 'conflict' | 'error'
 /** How long after the last change a save starts, ms. */
 const SAVE_AFTER = 700
 
+let uids = 0
+
 export class NoteSession {
-	readonly id: string
-	readonly path: string
+	/** The note's id and path: they change when the note is renamed or moved while open. */
+	id = $state('')
+	path = $state('')
+	/** Stays the same for this session, whatever the note is renamed to: the editor's key. */
+	readonly uid = ++uids
 	file = $state.raw<NoteFile | null>(null)
 	/** The file's text as last read or written. */
 	text = $state('')
@@ -48,6 +53,12 @@ export class NoteSession {
 		/** Told after each write, with the text before and after (the edit history and the index). */
 		private onwrite: (s: NoteSession, before: string, after: string, why: WriteReason) => void,
 	) {
+		this.id = id
+		this.path = splitId(id).path
+	}
+
+	/** The note was renamed or moved while open. */
+	moved(id: string) {
 		this.id = id
 		this.path = splitId(id).path
 	}

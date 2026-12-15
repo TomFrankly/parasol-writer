@@ -5,8 +5,13 @@
   buttons all run the same thing.
 -->
 <script lang="ts">
-	import { onMount, tick } from 'svelte'
-	import { CommandPalette, DesktopShell, DockPane, EmptyState, ListPane, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarMode } from '@parasolui/ui/desktop'
+	import { onMount, tick, untrack } from 'svelte'
+	import type { PageEditorHandle, SectionStep } from '@parasolui/editor'
+	import { Button } from '@parasolui/ui/button'
+	import { ParasolIcon } from '@parasolui/ui/icon'
+	import { persisted } from '@parasolui/ui/persisted'
+	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
+	import { CommandPalette, DesktopShell, DockPane, ListPane, shellTooltip, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarMode } from '@parasolui/ui/desktop'
 	import { Toaster } from '@parasolui/ui/toast'
 	import { ActionRegistry, bindingKeys, hostPlatform, type Item } from '@parasolui/ui/actions'
 	import { createTheme, themeAction } from '@parasolui/ui/theme'
@@ -22,6 +27,9 @@
 	import { Workspace, type FileStep, type Note } from './lib/workspace/workspace.svelte'
 	import { closeRoot, openFolder, openPrivate, restoreRoots, unlockRoot } from './lib/workspace/roots'
 	import { canPickFolders } from './lib/fs/handle-fs'
+	import NotePage from './NotePage.svelte'
+	import { NoteSession, type WriteReason } from './lib/editor/note-session.svelte'
+	import { noteSchema } from './lib/markdown/schema'
 
 	const theme = createTheme(THEME)
 	const look = createLook({ key: LOOK_KEY, theme })
@@ -60,6 +68,86 @@
 	const note = $derived(ws.notes.find((n) => n.id === ws.note) ?? null)
 	const folder = $derived(ws.folders.find((f) => f.id === ws.folder) ?? null)
 	const writable = (id: string | null | undefined) => !!id && !!ws.rootOf(id)?.fs
+
+	// The open note: read when it's picked, saved as it's edited (NoteSession).
+	let session = $state<NoteSession | null>(null)
+	let editor = $state<PageEditorHandle | null>(null)
+	let section = $state<SectionStep[]>([])
+	$effect(() => {
+		const id = ws.note
+		untrack((): void => void openSession(id))
+	})
+	async function openSession(id: string | null) {
+		if (session && session.id === id) return
+		const old = session
+		// The page hands over what's still typed in it, then the note it belonged to saves.
+		editor?.flush()
+		if (old) void old.save()
+		section = []
+		if (!id || !writable(id)) {
+			session = null
+			return
+		}
+		const s = new NoteSession(id, ws.fsOf(id), noteSchema, written)
+		session = s
+		try {
+			await s.load()
+		} catch (e) {
+			toaster.error(`Couldn’t open the note: ${(e as Error).message}`)
+			if (session === s) session = null
+		}
+	}
+	function written(s: NoteSession, _before: string, after: string, _why: WriteReason) {
+		ws.noteWritten(s.id, after, s.modified)
+	}
+	// A rename or move (here or by an undo) takes the open note with it.
+	ws.onrekey = (move) => {
+		const to = session && move(session.id)
+		if (session && to && to !== session.id) session.moved(to)
+	}
+	/** Saves the open note now (⌘S, the window losing focus). */
+	async function saveNow() {
+		editor?.flush()
+		await session?.save()
+	}
+	async function renameNote(title: string) {
+		if (!session) return
+		try {
+			await ws.renameNote(session.id, title)
+		} catch (e) {
+			toaster.error((e as Error).message)
+		}
+	}
+	onMount(() => {
+		const away = (): void => void saveNow()
+		const leave = (e: BeforeUnloadEvent) => {
+			editor?.flush()
+			void session?.save()
+			if (session?.dirty) e.preventDefault()
+		}
+		// Another app's change to the open note: looked for every few seconds while the window shows.
+		const look = setInterval(() => {
+			if (document.visibilityState !== 'visible' || !session) return
+			void session.check().then((r) => {
+				if (r === 'gone') void ws.refresh()
+			})
+		}, 2000)
+		window.addEventListener('blur', away)
+		window.addEventListener('beforeunload', leave)
+		return () => {
+			clearInterval(look)
+			window.removeEventListener('blur', away)
+			window.removeEventListener('beforeunload', leave)
+		}
+	})
+	/** Plain Text Mode: every note's Markdown as plain text, as Obsidian's Source mode. Kept in this browser. */
+	const plainText = persisted<boolean>('parasol-writer:plain-text', false, { valid: (v) => typeof v === 'boolean' })
+	const plainOn = $derived(!!session && plainText.current)
+	function setPlain(on: boolean) {
+		if (on) editor?.flush()
+		else if (session) void session.save().then(() => session && session.rev++)
+		plainText.current = on
+	}
 
 	/** Runs a file action, says what went wrong if it fails, and offers Undo for what it did. */
 	async function act(what: () => Promise<{ step: FileStep; message: string } | null>) {
@@ -172,6 +260,19 @@
 			pageSearched: false,
 			run: () => ((paletteAt = 'note.move'), (paletteOpen = true)),
 		},
+		{ id: 'note.save', label: 'Save', group: 'Notes', icon: 'lucide:save', keys: ['Mod+S'], inFields: true, enabled: () => !!session, run: () => void saveNow() },
+		{
+			id: 'mode.plain',
+			label: 'Plain Text Mode',
+			labelNow: () => (plainOn ? 'Turn Off Plain Text Mode' : 'Plain Text Mode'),
+			group: 'Writing',
+			icon: 'lucide:code',
+			aliases: ['markdown', 'source mode'],
+			keys: ['Mod+Alt+S'],
+			inFields: true,
+			enabled: () => !!session,
+			run: () => setPlain(!plainOn),
+		},
 		{ id: 'note.delete', label: 'Move Note to Trash', group: 'Notes', icon: 'lucide:trash-2', noRecent: true, enabled: () => !!note && writable(note.id), run: () => note && void trashNote(note.id) },
 		{ id: 'folder.new', label: 'New Folder', group: 'Folders', icon: 'lucide:folder-plus', keys: ['Mod+Alt+Shift+N'], inFields: true, enabled: () => writable(ws.folder), run: () => void newFolder() },
 		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: canPickFolders, run: () => void addFolder() },
@@ -279,13 +380,48 @@
 				<DockPane side="start" bind:open={notesOpen} defaultSize={280} min={220} max={420} room={320} label="Notes width">
 					<NotesPane {ws} bind:list={noteList} newTip={tip('note.new')} onnew={() => void newNote()} onopen={openNote} ondelete={trashNote} onmove={moveNote} />
 				</DockPane>
-				<main class="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="page">
-					<EmptyState icon="lucide:file-text" title={note ? note.title || 'Untitled' : 'No note selected'} />
+				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
+					<NotePage {session} title={note?.title ?? ''} bar={pageBar} {section} onsection={(p) => (section = p)} onready={(e) => (editor = e)} onrename={(t) => void renameNote(t)} plain={plainOn} />
 				</main>
 			{/if}
 		</div>
 	</DesktopShell>
 </div>
+
+{#snippet pageBar()}
+	<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
+		<ParasolIcon name="lucide:panel-left" class="size-4" />
+	</Button>
+	<div class="pw-bar-place">
+		{#if note}<span class="pw-bar-path">{ws.pathTo(note.folder).map((f) => f.name).join(' › ')}</span>{/if}
+	</div>
+	{#if session}
+		<span class="pw-save" data-state={session.state} data-testid="save-state">
+			{#if session.state === 'unsaved'}Edited{:else if session.state === 'saving'}Saving…{:else if session.state === 'error'}Couldn’t save{/if}
+		</span>
+		{#if session.state === 'error'}
+			<Button variant="ghost" size="sm" onclick={() => session?.retry()}>Try Again</Button>
+		{/if}
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger>
+				{#snippet child({ props })}
+					<Button {...props} variant="ghost" size="icon-sm" aria-label="Note menu" data-testid="note-menu-button" {@attach shellTooltip('Note menu')}>
+						<ParasolIcon name="lucide:ellipsis" class="size-4" />
+					</Button>
+				{/snippet}
+			</DropdownMenu.Trigger>
+			<DropdownMenu.Content align="end" class="min-w-56">
+				<DropdownMenu.CheckboxItem bind:checked={() => plainOn, (v) => setPlain(v)} data-testid="mode-plain">
+					<ParasolIcon name="lucide:code" />Plain Text Mode<DropdownMenu.Shortcut keys={bindingKeys('Mod+Alt+S', mac)} />
+				</DropdownMenu.CheckboxItem>
+				<DropdownMenu.Separator />
+				<DropdownMenu.Item onSelect={() => void saveNow()}><ParasolIcon name="lucide:save" />Save<DropdownMenu.Shortcut keys={bindingKeys('Mod+S', mac)} /></DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={() => commands.run('note.move')}><ParasolIcon name="lucide:folder-input" />Move to…</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={() => commands.run('note.delete')}><ParasolIcon name="lucide:trash-2" />Move to Trash</DropdownMenu.Item>
+			</DropdownMenu.Content>
+		</DropdownMenu.Root>
+	{/if}
+{/snippet}
 
 {#snippet foot()}
 	<SidebarSection>
@@ -296,3 +432,23 @@
 		</ThemeMenu>
 	</SidebarSection>
 {/snippet}
+
+<style>
+	.pw-bar-place {
+		display: flex;
+		flex: 1;
+		min-width: 0;
+		align-items: center;
+	}
+	.pw-bar-path,
+	.pw-save {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: var(--parasol-type-caption);
+		color: var(--muted-foreground);
+	}
+	.pw-save[data-state='error'] {
+		color: var(--destructive);
+	}
+</style>

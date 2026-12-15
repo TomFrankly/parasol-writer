@@ -6,9 +6,7 @@ import { HandleFS, canPickFolders, permitted, privateRoot } from '../fs/handle-f
 import { forgetRoot, saveRoot, savedRoots, type SavedRoot } from '../fs/handles-db'
 import type { Root, Workspace } from './workspace.svelte'
 
-const WELCOME = `# Welcome to Parasol Writer
-
-Your notes are plain Markdown files. Everything you write here is saved as you type.
+const WELCOME = `Your notes are plain Markdown files. Everything you write here is saved as you type.
 
 - Make a note with **New Note** (⌥⌘N), a folder with **New Folder**.
 - Drag notes onto folders, and folders into each other.
