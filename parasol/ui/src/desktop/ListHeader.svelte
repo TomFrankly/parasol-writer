@@ -57,7 +57,8 @@
 		gap: 0.5rem;
 		flex: none;
 		min-height: calc(var(--parasol-control-h-md) + var(--parasol-inset));
-		padding-inline: var(--parasol-list-edge, var(--parasol-inset)) var(--parasol-list-edge-end, var(--parasol-inset));
+		/* Its start lines up with the rows' text below it: the list's edge plus a row's own inset (ListPane). */
+		padding-inline: calc(var(--parasol-list-edge, var(--parasol-inset)) + 0.5rem) var(--parasol-list-edge-end, var(--parasol-inset));
 		box-shadow: inset 0 -1px 0 var(--border-subtle);
 	}
 	/* A leading button's box starts on the box edge, like the search field's. */

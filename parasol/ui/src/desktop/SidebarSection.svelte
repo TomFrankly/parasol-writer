@@ -45,7 +45,8 @@
 	   row of the one before; under it, only a little, so it belongs to its own rows. */
 	.parasol-sidebar-label {
 		margin-top: var(--parasol-space-2);
-		padding: var(--parasol-space-1) var(--parasol-space-2);
+		/* Its text starts where the rows' icons do (SidebarItem's 0.75rem inset). */
+		padding: var(--parasol-space-1) 0.75rem;
 		font-size: var(--parasol-type-caption);
 		line-height: var(--parasol-leading-caption);
 		font-weight: 500;

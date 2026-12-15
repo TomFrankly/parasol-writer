@@ -208,8 +208,6 @@
 					<ContextMenu.Separator />
 					<ContextMenu.Item onSelect={() => onclose(targetRoot.id)}><ParasolIcon name="lucide:x" />Close Folder</ContextMenu.Item>
 				{/if}
-				<ContextMenu.Separator />
-				<ContextMenu.Item onSelect={onopenfolder} data-testid="open-folder"><ParasolIcon name="lucide:folder-input" />Open Folder…</ContextMenu.Item>
 			{/if}
 		</ContextMenu.Content>
 	</ContextMenu.Root>

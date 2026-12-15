@@ -762,7 +762,6 @@
 		<Breadcrumbs items={crumbs} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
 	</div>
 	{#if session}
-		<FocusExitButton shortcut={MODE_KEYS.focus} />
 		<span class="pw-save" data-state={session.state} data-testid="save-state">
 			{#if session.state === 'unsaved'}Edited{:else if session.state === 'saving'}Saving…{:else if session.state === 'error'}Couldn’t save{/if}
 		</span>
@@ -778,7 +777,10 @@
 				<ParasolIcon name="lucide:bookmark" class="size-4" />
 			{/if}
 		</Button>
-		{#if !writingModes.focus}
+		<!-- Focus Mode's button and its way out share a place, so the bar doesn't shift. -->
+		{#if writingModes.focus}
+			<FocusExitButton shortcut={MODE_KEYS.focus} />
+		{:else}
 			<Button variant="ghost" size="icon-sm" aria-label="Focus Mode" onclick={() => commands.run('mode.focus')} data-testid="focus-button" {@attach shellTooltip(tip('mode.focus'))}>
 				<ParasolIcon name="lucide:scan" class="size-4" />
 			</Button>
@@ -863,6 +865,13 @@
 {/snippet}
 
 <style>
+	/* New Note lines up with the sidebar's rows below it: its icon over theirs, its label over theirs. */
+	:global(.pw-side-new) {
+		margin-inline-start: calc(-1 * var(--parasol-space-2));
+		border-inline-start-width: 0; /* a ghost's border is clear; without it the icon sits on the rows' line */
+		padding-inline-start: var(--parasol-space-3);
+		gap: var(--parasol-space-3);
+	}
 	.pw-bar-place {
 		display: flex;
 		flex: 1;
