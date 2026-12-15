@@ -493,3 +493,20 @@ Snags:
 - **docs gap**: DataTable's header click cycles A → Z, Z → A, then off. On a column already sorted Z → A (Modified, newest first), the first click takes the sort off, which reads as Manual.
 - **docs gap**: DataTable's `fit-content` columns take their full width before a `1fr` column gets any, so in a narrow pane the Title shrinks to its minimum while Tags and Kind keep theirs. Writer caps the other columns' widths.
 - **docs gap**: Gallery can't reorder in Manual cheaply: the list's drop line works on rows (above or below a row's middle). A grid needs the nearest card by x and y and a line between cards, about the size of the list's code again.
+
+## Installed app title bar
+
+- The manifest asks for `window-controls-overlay`. Installed from Chrome or Edge on a desktop, the title bar's chevron collapses it, and the panes' top rows become the title bar: the sidebar's header sits beside macOS's traffic lights with its toggle just past them, and the notes list's header, the tab and page bars and the side pane's bar share that row. Their empty parts drag the window; their buttons, tabs and fields still click.
+- The sidebar's header reads [toggle] … [Search] [New Note], in the overlay and out of it. New Note is an icon button now (named "New Note", its tooltip the command's).
+- Whichever row the window's buttons reach makes room for them: the sidebar's header when it's open; the notes list's header when the sidebar is a rail (the rail's own button goes under the lights); the page bar when both are hidden (Focus mode); on Windows, the top-right row keeps clear of minimize, maximize and close. Breadcrumbs in a cramped bar shrink with an ellipsis rather than move to a second row.
+- In the overlay, the rows are the strip's height and start at the window's top edge, so their buttons line up with the lights; the card layouts (Inset, Floating, Islands) drop their gap above the panes there.
+- Installed with the title bar showing, the flush layout gets a 1px line (`--border-subtle`) along the app's top edge, where the title bar would otherwise run straight into the panes. Not in a browser tab, in the overlay or in the card layouts.
+- `src/lib/window-controls.ts` follows `navigator.windowControlsOverlay` (`data-wco` on `<html>`, each row's room in `--pw-wco-row-start` / `--pw-wco-row-end`) and `(display-mode: standalone)` (`data-installed`); the styles are `src/window-controls.css`.
+
+Snags:
+
+- **kit bug**: the Sidebar always put its collapse button last in its header, after the title and `buttons`, so it couldn't sit beside the traffic lights. Added `toggleAt: 'start' | 'end'` (default `end`) in `parasol/ui/src/desktop/Sidebar.svelte`: `start` draws the button first, with the header's start padding matched to it.
+- **kit bug** (suggestion, not changed): DesktopShell's `titleBar` is a separate strip above the main area, for Electron's hiddenInset. It doesn't fit an overlay that comes and goes, or panes whose own top rows are the title bar. A `titleBar="overlay"` mode driven by `navigator.windowControlsOverlay`, doing what `window-controls.ts` does for the kit's pane heads, would let other apps have this.
+- **kit bug**: each pane head sets its height and padding in its own scoped styles, at different weights (the rail's header outweighs the others), so the overlay's sizes in `window-controls.css` are `!important`. A kit-level hook (a `--parasol-pane-head-h` that every head reads, and a start/end inset variable) would remove that.
+- **docs gap**: Chromium can't emulate `display-mode` (`page.emulateMedia` has no such feature, and CDP's `setEmulatedMedia` ignores it). The tests answer that query from a stubbed `matchMedia`, which is why the line keys off `data-installed` rather than only the media query.
+- **setup problem**: Playwright can't turn on the real overlay either; `e2e/window-controls.spec.ts` stubs `navigator.windowControlsOverlay` with a rect for macOS (lights in the first 78px) and one for Windows (buttons in the last 138px). The real strip's height and the lights' place come from Chrome; check by eye after installing.

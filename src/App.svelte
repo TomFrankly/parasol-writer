@@ -11,7 +11,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { persisted } from '@parasolui/ui/persisted'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
-	import { Breadcrumbs, CommandPalette, DesktopShell, DockPane, ListPane, shellTooltip, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarButton, type SidebarMode } from '@parasolui/ui/desktop'
+	import { Breadcrumbs, CommandPalette, DesktopShell, DockPane, ListPane, shellTooltip, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarMode } from '@parasolui/ui/desktop'
 	import { Toaster } from '@parasolui/ui/toast'
 	import { ActionRegistry, bindingKeys, hostPlatform, type Item } from '@parasolui/ui/actions'
 	import { createTheme, themeAction } from '@parasolui/ui/theme'
@@ -742,7 +742,7 @@
 	}
 
 	const empty = $derived(started && ws.roots.length === 0)
-	const sideButtons: SidebarButton[] = [{ icon: 'lucide:search', label: 'Search', keys: 'Mod+P', onclick: () => commands.run('note.open'), testid: 'search' }]
+	const searchTip = { text: 'Search', keys: bindingKeys('Mod+P', mac) }
 	const settingsTip = { text: 'Settings', keys: bindingKeys('Mod+,', mac) }
 </script>
 
@@ -752,7 +752,7 @@
 	<DesktopShell fill="window">
 		{#snippet sidebar()}
 			{#if !empty}
-				<Sidebar label="Parasol Writer" header={sideHead} buttons={sideButtons} bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={360}>
+				<Sidebar label="Parasol Writer" header={sideHead} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={360}>
 					<FolderNav
 						{ws}
 						rail={sidebarMode !== 'open'}
@@ -967,9 +967,15 @@
 {/snippet}
 
 {#snippet sideHead()}
-	<Button variant="ghost" size="sm" class="pw-side-new" disabled={!newNoteFolder()} onclick={() => commands.run('note.new')} data-testid="sidebar-new-note" {@attach shellTooltip(tip('note.new'))}>
-		<ParasolIcon name="lucide:square-pen" class="size-4" />New Note
-	</Button>
+	<!-- The sidebar's toggle leads the row (beside an installed app's traffic lights); Search and New Note end it. -->
+	<div class="pw-side-head">
+		<Button variant="ghost" size="icon-sm" aria-label="Search" onclick={() => commands.run('note.open')} data-testid="search" {@attach shellTooltip(searchTip)}>
+			<ParasolIcon name="lucide:search" class="size-4" />
+		</Button>
+		<Button variant="ghost" size="icon-sm" aria-label="New Note" disabled={!newNoteFolder()} onclick={() => commands.run('note.new')} data-testid="sidebar-new-note" {@attach shellTooltip(tip('note.new'))}>
+			<ParasolIcon name="lucide:square-pen" class="size-4" />
+		</Button>
+	</div>
 {/snippet}
 
 {#snippet foot()}
@@ -1005,12 +1011,10 @@
 		padding: var(--parasol-space-2) var(--parasol-space-3);
 		border-top: 1px solid var(--border-subtle);
 	}
-	/* New Note lines up with the sidebar's rows below it: its icon over theirs, its label over theirs. */
-	:global(.pw-side-new) {
-		margin-inline-start: calc(-1 * var(--parasol-space-2));
-		border-inline-start-width: 0; /* a ghost's border is clear; without it the icon sits on the rows' line */
-		padding-inline-start: var(--parasol-space-3);
-		gap: var(--parasol-space-3);
+	.pw-side-head {
+		display: flex;
+		justify-content: flex-end;
+		gap: var(--parasol-space-0-5);
 	}
 	.pw-bar-place {
 		display: flex;

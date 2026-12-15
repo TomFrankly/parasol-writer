@@ -3,6 +3,10 @@
  * only know light or dark; this keeps one tag set to the chosen theme's own background, read from
  * the page at the window's top edge (what the title bar sits on: the sidebar, or the page in some
  * layouts), and updates it whenever the theme (a class on <html>) or the system's mode changes.
+ *
+ * With the Window Controls Overlay on (src/lib/window-controls.ts) there is no title bar to color;
+ * on Windows the color is still the background of its minimize, maximize and close buttons, so it
+ * keeps following the top-left: the same surface the app draws there.
  */
 /** The first painted background under the window's top-left corner, walking out to <body>. */
 function topColor(): string {
@@ -30,7 +34,7 @@ export function followThemeColor(root: HTMLElement = document.documentElement) {
 		clearTimeout(wait)
 		wait = setTimeout(() => requestAnimationFrame(() => (paint(), setTimeout(paint, 300))), 100)
 	}
-	new MutationObserver(soon).observe(root, { attributes: true, attributeFilter: ['class', 'style'] })
+	new MutationObserver(soon).observe(root, { attributes: true, attributeFilter: ['class', 'style', 'data-wco', 'data-parasol-layout'] })
 	matchMedia('(prefers-color-scheme: dark)').addEventListener('change', soon)
 	// The look (inset, flush) and a sidebar shown or hidden change what's at the top edge.
 	new MutationObserver(soon).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-layout', 'data-look', 'class'] })
