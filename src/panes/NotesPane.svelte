@@ -32,7 +32,7 @@
 	import ViewOptions from './ViewOptions.svelte'
 	import { cardLines, listLook, rowHeightOf, showsEmpty } from '../lib/workspace/list-look.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
-	import { HEADING_KEY, type Attachments, type ListItem } from '../lib/workspace/attachments.svelte'
+	import { HEADING_KEY, type Attachment, type Attachments, type ListItem } from '../lib/workspace/attachments.svelte'
 	import AttachmentRow from './AttachmentRow.svelte'
 
 	let {
@@ -126,6 +126,20 @@
 	const locked = $derived(!!folder && !ws.roots.find((r) => r.id === folder.root)?.fs)
 	let menuFor = $state<unknown>()
 	const target = $derived(ws.notes.find((n) => n.id === menuFor))
+	const targetFile = $derived(typeof menuFor === 'string' && files.has(menuFor) ? files.get(menuFor) : null)
+	/** The attachment asked about before it's deleted. */
+	let deleting = $state<Attachment | null>(null)
+	let deleteError = $state<string | null>(null)
+	async function deleteFile() {
+		const a = deleting
+		if (!a) return
+		try {
+			await files.remove(a.id)
+			deleting = null
+		} catch (e) {
+			deleteError = (e as Error).message
+		}
+	}
 	/** Folders a note can move to: the others in its own opened folder (moving between roots isn't supported). */
 	const movesFor = (n: Note) => ws.folders.filter((f) => f.root === n.root && f.id !== n.folder)
 	const placeOf = (id: string) => ws.pathTo(id).map((f) => f.name).join(' › ')
@@ -213,7 +227,10 @@
 	// A row's ⋯ (on hover, as a folder's): opens the same menu as a right-click, under the ⋯.
 	let pressedAction: HTMLElement | null = null
 	let menuAt = $state<ContextMenuOpen | null>(null)
-	const rowActions = ({ note: n }: ListItem): RowAction[] => (n ? [{ id: 'menu', label: 'Note menu', icon: 'lucide:ellipsis', run: () => pressedAction && (menuAt = { at: pressedAction, value: n.id, opener: pressedAction }) }] : [])
+	const rowActions = ({ note: n, file: f }: ListItem): RowAction[] => {
+		const id = n?.id ?? f?.id
+		return id ? [{ id: 'menu', label: n ? 'Note menu' : 'Attachment menu', icon: 'lucide:ellipsis', run: () => pressedAction && (menuAt = { at: pressedAction, value: id, opener: pressedAction }) }] : []
+	}
 
 	let entering = false
 	let lastDelete = -Infinity
@@ -301,7 +318,12 @@
 			<ListPane bind:this={list} {items} key={(i) => i.key} listId="pw-notes" {query} bind:selected={() => selectedKey, select} label="Notes" heading={(i) => (i.key === HEADING_KEY ? 'Attachments' : null)} headingHeight="calc(var(--parasol-space-5) + var(--parasol-leading-caption) + var(--parasol-space-2))" rowHeight={rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={autoselect && selectedKey === null} onopen={(i) => i.note && onopen(i.note.id, entering)}>
 				{#snippet row(item)}
 					{#if item.file}
-						<AttachmentRow {files} file={item.file} {look} />
+						{@const f = item.file}
+						<ContextMenu.Trigger value={f.id}>
+							{#snippet child({ props })}
+								<div {...props} class="flex h-full w-full min-w-0 flex-1"><AttachmentRow {files} file={f} {look} /></div>
+							{/snippet}
+						</ContextMenu.Trigger>
 					{:else if item.note}
 					{@const n = item.note}
 					<ContextMenu.Trigger value={n.id}>
@@ -359,9 +381,27 @@
 				</DropdownMenu.Sub>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item onSelect={() => ondelete(target.id)} data-testid="note-menu-delete"><ParasolIcon name="lucide:trash-2" />Move to Trash</DropdownMenu.Item>
+			{:else if targetFile}
+				{@const f = targetFile}
+				{#if onopennew}
+					<DropdownMenu.Item onSelect={() => onopennew(f.id, false)} data-testid="file-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</DropdownMenu.Item>
+				{/if}
+				<DropdownMenu.Item onSelect={() => void files.download(f.id)} data-testid="file-menu-download"><ParasolIcon name="lucide:download" />Download</DropdownMenu.Item>
+				<DropdownMenu.Separator />
+				<DropdownMenu.Item variant="destructive" onSelect={() => ((deleteError = null), (deleting = f))} data-testid="file-menu-delete"><ParasolIcon name="lucide:trash-2" />Delete…</DropdownMenu.Item>
 			{/if}
 		</ContextMenu.Content>
 	</ContextMenu.Root>
+	<Dialog.Root bind:open={() => !!deleting, (v) => !v && (deleting = null)}>
+		<Dialog.Content placement="card" variant="confirm" showCloseButton={false} growCard={false} data-testid="file-delete-confirm">
+			<Dialog.Title>Delete “{deleting?.name}”?</Dialog.Title>
+			<Dialog.Description>{deleteError ?? 'It’s deleted from its folder on this device. This can’t be undone.'}</Dialog.Description>
+			<Dialog.Footer>
+				<Button variant="outline" onclick={() => (deleting = null)}>Cancel</Button>
+				<Dialog.Action destructive onclick={() => void deleteFile()} data-testid="file-delete-go">Delete</Dialog.Action>
+			</Dialog.Footer>
+		</Dialog.Content>
+	</Dialog.Root>
 	<Popover.Root bind:open={() => !!tagsFor, (v) => !v && (tagsFor = null)}>
 		<Popover.Content customAnchor={tagsAt} side="bottom" align="start" class="w-64 p-0" aria-label="Tags" data-testid="tags-picker">
 			{#if tagsFor}

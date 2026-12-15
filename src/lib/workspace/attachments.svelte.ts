@@ -220,6 +220,28 @@ export class Attachments {
 		this.prune()
 	}
 
+	/** Deletes the file from its folder (asked about first): its tabs close, its row goes. */
+	async remove(id: string): Promise<void> {
+		const a = this.get(id)
+		const fs = this.ws.rootOf(id)?.fs
+		if (!a || !fs) throw new Error('This folder needs access first')
+		await fs.remove(a.path)
+		this.items = this.items.filter((x) => x.id !== id)
+		this.missing = [...this.missing, id]
+		delete this.facts[id]
+	}
+
+	/** Saves a copy where the browser saves downloads. */
+	async download(id: string): Promise<void> {
+		const a = this.get(id)
+		if (!a) return
+		const link = document.createElement('a')
+		// link-ok: a blob URL the app made from the file's own bytes, never a typed or read address.
+		link.href = await this.url(a)
+		link.download = a.name
+		link.click()
+	}
+
 	/** A blob URL for an attachment's bytes (made once, made again when the file changes). */
 	async url(a: Attachment): Promise<string> {
 		const hit = this.urls.get(a.id)
