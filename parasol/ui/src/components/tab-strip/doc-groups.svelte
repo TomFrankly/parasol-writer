@@ -60,6 +60,7 @@
 		onempty,
 		canClose,
 		hideSingle = false,
+		splitKey = true,
 		class: cls = '',
 		testid,
 	}: {
@@ -93,6 +94,8 @@
 		onempty?: () => void
 		/** No tab bar while there's one group with one tab (or none). */
 		hideSingle?: boolean
+		/** ⌘\ (Ctrl+\) splits the active group. False leaves the key to the app (its own Toggle Sidebar, say). Default: true. */
+		splitKey?: boolean
 		/** Asked before tabs close (a document with unsaved edits asks first, as VS Code's editors do); false keeps them open. */
 		canClose?: (docs: Doc[]) => boolean | Promise<boolean>
 		/** Classes added to the root element. */
@@ -103,10 +106,10 @@
 
 	const GAP = 1
 	const MOVES: [SplitSide, string][] = [
-		['left', 'Move to the group on the left'],
-		['right', 'Move to the group on the right'],
-		['up', 'Move to the group above'],
-		['down', 'Move to the group below'],
+		['left', 'Move to Left Group'],
+		['right', 'Move to Right Group'],
+		['up', 'Move to Group Above'],
+		['down', 'Move to Group Below'],
 	]
 	const MIN = $derived({ row: minWidth, column: minHeight })
 	const many = $derived(layout.groups.length > 1)
@@ -163,7 +166,7 @@
 		if (!split || event.defaultPrevented) return
 		const mod = event.metaKey || event.ctrlKey
 		const g = layout.group
-		if (mod && !event.altKey && event.key === '\\') {
+		if (splitKey && mod && !event.altKey && event.key === '\\') {
 			event.preventDefault()
 			layout.split(g.id, 'right')
 			void focusOpenTab()
@@ -381,10 +384,10 @@
 			/>
 			{#snippet tabMenu(t: DocTab)}
 				<ContextMenu.Item onSelect={() => layout.split(g.id, 'right', { doc: g.tabs.tabs.find((x) => x.id === t.id)?.doc })}>
-					<ParasolIcon name="lucide:columns-2" />Split right
+					<ParasolIcon name="lucide:columns-2" />Split Right
 				</ContextMenu.Item>
 				<ContextMenu.Item onSelect={() => layout.split(g.id, 'down', { doc: g.tabs.tabs.find((x) => x.id === t.id)?.doc })}>
-					<ParasolIcon name="lucide:rows-2" />Split down
+					<ParasolIcon name="lucide:rows-2" />Split Down
 				</ContextMenu.Item>
 				{#each MOVES as [side, text] (side)}
 					{#if layout.neighbour(g.id, side)}

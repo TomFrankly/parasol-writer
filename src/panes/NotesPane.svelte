@@ -39,6 +39,8 @@
 		cannew,
 		onnew,
 		onopen,
+		onopennew,
+		autoselect = true,
 		ondelete,
 		onmove,
 		list = $bindable(null),
@@ -52,6 +54,10 @@
 		onnew: () => void
 		/** A row opened (↵ or a click); `fromKeys` from ↵. */
 		onopen: (id: string, fromKeys: boolean) => void
+		/** Open in New Tab: the row menu, ⌘-click (Ctrl-click), or a middle-click (`background`: the open tab stays). */
+		onopennew?: (id: string, background: boolean) => void
+		/** With no note open, the list opens its first. */
+		autoselect?: boolean
 		ondelete: (id: string) => void
 		onmove: (id: string, folderId: string) => void
 		list?: ListPane<Note> | null
@@ -201,6 +207,23 @@
 		entering = true
 		setTimeout(() => (entering = false))
 	}
+	/** ⌘-click (Ctrl-click) on a row: Open in New Tab, before the list picks the row. A middle-click opens it behind. */
+	const rowOf = (e: MouseEvent) => ((e.target as Element).closest('.parasol-list-row-action') ? null : ((e.target as Element).closest<HTMLElement>('[data-note-id]')?.dataset.noteId ?? null))
+	function newTabClick(e: MouseEvent) {
+		if (!onopennew || !(e.metaKey || e.ctrlKey) || e.button !== 0) return
+		const id = rowOf(e)
+		if (!id) return
+		e.preventDefault()
+		e.stopPropagation()
+		onopennew(id, false)
+	}
+	function middleClick(e: MouseEvent) {
+		if (!onopennew || e.button !== 1) return
+		const id = rowOf(e)
+		if (!id) return
+		e.preventDefault()
+		onopennew(id, true)
+	}
 	function keys(e: KeyboardEvent) {
 		if ((e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return
 		if ((e.key === 'Backspace' || e.key === 'Delete') && ws.note) {
@@ -253,9 +276,9 @@
 	{/if}
 	<ContextMenu.Root bind:value={menuFor}>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="flex min-h-0 flex-1 flex-col" ondragover={overList} ondragleave={leaveList} ondrop={dropOnList} onkeydowncapture={enterKey} onkeydown={keys} onpointerdowncapture={(e) => (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action'))}>
+		<div class="flex min-h-0 flex-1 flex-col" ondragover={overList} ondragleave={leaveList} ondrop={dropOnList} onkeydowncapture={enterKey} onkeydown={keys} onclickcapture={newTabClick} onauxclick={middleClick} onmousedown={(e) => e.button === 1 && rowOf(e) && e.preventDefault()} onpointerdowncapture={(e) => (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action'))}>
 			<!-- It opens the first note only when none is open: another folder leaves the open note open. -->
-			<ListPane bind:this={list} items={notes} key={(n) => n.id} listId="pw-notes" {query} bind:selected={() => ws.note, (id) => (ws.note = id)} label="Notes" rowHeight={rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={ws.note === null} onopen={(n) => onopen(n.id, entering)}>
+			<ListPane bind:this={list} items={notes} key={(n) => n.id} listId="pw-notes" {query} bind:selected={() => ws.note, (id) => (ws.note = id)} label="Notes" rowHeight={rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={autoselect && ws.note === null} onopen={(n) => onopen(n.id, entering)}>
 				{#snippet row(n)}
 					<ContextMenu.Trigger value={n.id}>
 						{#snippet child({ props })}
@@ -297,6 +320,10 @@
 		<ContextMenu.Content class="min-w-48" data-testid="note-menu">
 			{#if target}
 				{@const moves = movesFor(target)}
+				{#if onopennew}
+					<DropdownMenu.Item onSelect={() => onopennew(target.id, false)} data-testid="note-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</DropdownMenu.Item>
+					<DropdownMenu.Separator />
+				{/if}
 				<DropdownMenu.Sub>
 					<DropdownMenu.SubTrigger disabled={!moves.length}><ParasolIcon name="lucide:folder-input" />Move to</DropdownMenu.SubTrigger>
 					<DropdownMenu.SubContent class="min-w-48">

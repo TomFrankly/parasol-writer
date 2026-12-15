@@ -32,6 +32,7 @@
 		focus = false,
 		hemingway = false,
 		plain = false,
+		shared = false,
 	}: {
 		session: NoteSession | null
 		/** The note's title: its file's name. */
@@ -51,6 +52,8 @@
 		focus?: boolean
 		hemingway?: boolean
 		plain?: boolean
+		/** The note is open in another pane too: this page follows the session's, so typing there shows here. */
+		shared?: boolean
 	} = $props()
 
 	// The title as typed; renamed on blur, Enter, or after a pause. A new note's file is "Untitled"
@@ -114,7 +117,9 @@
 	function changed(s: NoteSession, doc: unknown) {
 		s.edited((doc as Node | null) ?? noteSchema.node('doc', null, [noteSchema.node('paragraph')]))
 	}
-	const key = $derived(session ? `${session.uid}:${session.rev}` : '')
+	// Shared, the page follows the session's (PageEditor's `doc`); alone, it's read once (`initialDoc`).
+	// The editor is made again when that changes, from the page as it is now, edits included.
+	const key = $derived(session ? `${session.uid}:${session.rev}:${shared}` : '')
 	$effect(() => {
 		if (!session?.file || plain) untrack(() => onready(null))
 	})
@@ -155,7 +160,8 @@
 					<div data-toc-content>
 						<PageEditor
 							id={String(s.uid)}
-							initialDoc={untrack(() => s.file!.doc)}
+							doc={shared ? s.page : undefined}
+							initialDoc={shared ? undefined : untrack(() => s.page ?? s.file!.doc)}
 							label="{title || 'Untitled'} note"
 							output="node"
 							htmlComments

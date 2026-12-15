@@ -64,6 +64,9 @@
 	import { exportAll, exportNote } from './lib/export/export'
 	import { tooltips } from '@parasolui/ui/tooltip'
 	import { setMotion } from '@parasolui/ui/motion'
+	import { DocGroups } from '@parasolui/ui/tab-strip'
+	import { NoteViews, type NoteView } from './lib/editor/note-views.svelte'
+	import { cornerGroups, noteOfTab, noteTabs, pruneTabs, rekeyTabs, tabKey, tabOf } from './lib/workspace/tabs.svelte'
 
 	const theme = createTheme(THEME)
 	// A first visit's look: Inset, with glass on menus, popovers, the command bar and dialogs.
@@ -116,35 +119,75 @@
 	const folder = $derived(ws.folders.find((f) => f.id === ws.folder) ?? null)
 	const writable = (id: string | null | undefined) => !!id && !!ws.rootOf(id)?.fs
 
-	// The open note: read when it's picked, saved as it's edited (NoteSession).
-	let session = $state<NoteSession | null>(null)
-	let editor = $state<PageEditorHandle | null>(null)
-	let section = $state<SectionStep[]>([])
-	$effect(() => {
-		const id = ws.note
-		untrack((): void => void openSession(id))
+	// The open notes, as tabs that split side by side or stacked (the kit's ContentTabs and DocGroups).
+	// Each group of tabs (a pane) has its own editor (NoteViews); the active group's open note is
+	// `ws.note`, so the notes list, the breadcrumbs, the side pane and every command follow it.
+	const tabs = noteTabs()
+	const views = new NoteViews({
+		make: (id) => (writable(id) ? new NoteSession(id, ws.fsOf(id), noteSchema, written) : null),
+		extensions: () => [undoKeys, spelling(speller)],
+		opened: () => history.close(),
+		error: (m) => toaster.error(m),
 	})
-	async function openSession(id: string | null) {
-		if (session && session.id === id) return
-		const old = session
-		// The page hands over what's still typed in it, then the note it belonged to saves.
-		editor?.flush()
-		if (old) void old.save()
-		section = []
-		if (!id || !writable(id)) {
-			session = null
-			return
-		}
-		history.close()
-		const s = new NoteSession(id, ws.fsOf(id), noteSchema, written)
-		session = s
-		try {
-			await s.load()
-		} catch (e) {
-			toaster.error(`Couldn’t open the note: ${(e as Error).message}`)
-			if (session === s) session = null
-		}
+	/** The active pane, and what it shows: the note being worked on. */
+	const view = $derived(views.get(tabs.layout.activeId) ?? null)
+	const session = $derived(view?.session ?? null)
+	const editor = $derived(view?.editor ?? null)
+	const section = $derived(view?.section ?? [])
+	// Each group's editor shows its open note (before the DOM updates, so a new pane draws at once).
+	$effect.pre(() => {
+		if (!ws.ready) return
+		const want = tabs.layout.groups.map((g): [string, string | null] => {
+			const id = noteOfTab(g.tabs.doc)
+			return [g.id, id && writable(id) ? id : null]
+		})
+		untrack(() => views.sync(want))
+	})
+	/** A tab's note still exists (or is in an opened folder that's waiting for access, so can't be listed). */
+	function tabExists(key: string): boolean {
+		const t = tabOf(key)
+		if (t?.kind !== 'note') return false
+		const root = ws.rootOf(t.id)
+		return !!root && (!root.fs || ws.notes.some((n) => n.id === t.id))
 	}
+	// The active tab and `ws.note` follow each other: a note picked elsewhere (the list, search, New
+	// Note) shows in the active tab (or goes to its tab, if it has one), and a tab picked, closed or
+	// moved makes its note the picked one. A note that's gone closes its tabs.
+	let pickedWas: string | null = null
+	let hadTabs = false
+	/** The last tab was closed: the list doesn't open its first note (the note area stays empty until a note is picked). A note that's gone takes its tab with it, and then the list does. */
+	let closedAll = $state(false)
+	$effect.pre(() => {
+		if (!ws.ready) return
+		void ws.notes
+		void ws.roots
+		const picked = ws.note
+		void tabs.layout.doc
+		untrack(() => {
+			const pruned = pruneTabs(tabs, tabExists) > 0
+			if (picked !== pickedWas && picked && noteOfTab(tabs.layout.doc) !== picked) tabs.show(tabKey('note', picked))
+			const shown = noteOfTab(tabs.layout.doc)
+			if (ws.note !== shown) ws.note = shown
+			pickedWas = ws.note
+			if (tabs.has || pruned) closedAll = false
+			else if (hadTabs) closedAll = true
+			hadTabs = tabs.has
+			// Each tab's last title, for its tab while the notes are read on the next start.
+			for (const k of tabs.keys) tabs.note(k, ws.notes.find((n) => n.id === noteOfTab(k))?.title)
+		})
+	})
+	/** Open in New Tab (a row's menu, ⌘-click); `background` (a middle-click) leaves the open tab open. */
+	function openInNewTab(id: string, background = false) {
+		tabs.openNew(tabKey('note', id), background)
+	}
+	/** How a tab shows: its note's title. */
+	function tabItem(key: string) {
+		const id = noteOfTab(key)
+		if (!id) return undefined
+		const n = ws.notes.find((x) => x.id === id)
+		return { label: (n ? n.title : tabs.titles[key]) || 'Untitled', icon: 'lucide:file-text' as const }
+	}
+	const corners = $derived(cornerGroups(tabs))
 	function written(s: NoteSession, before: string, after: string, why: WriteReason) {
 		ws.noteWritten(s.id, after, s.modified)
 		history.written(s, before, after, why)
@@ -166,16 +209,17 @@
 			const to = move(id)
 			if (to && to !== id) pageDesk.move(id, to)
 		}
-		if (session) {
-			const to = move(session.id)
-			if (to && to !== session.id)
+		for (const s of views.sessions) {
+			const to = move(s.id)
+			if (to && to !== s.id)
 				for (const mode of ['paper', 'hemingway'] as const) {
-					const on = writingModes.on(session.id, mode)
+					const on = writingModes.on(s.id, mode)
 					if (on !== writingModes.on(to, mode)) writingModes.set(to, mode, on)
 				}
 		}
-		const to = session && move(session.id)
-		if (session && to && to !== session.id) session.moved(to)
+		// Open notes and their tabs take the new ids.
+		views.moved(move)
+		rekeyTabs(tabs, move)
 		history.moved(move)
 		icons.moved(move)
 		bookmarks.moved(move)
@@ -191,6 +235,10 @@
 		},
 		get editor() {
 			return plainOn ? null : editor
+		},
+		open: (id) => {
+			const o = views.of(id, tabs.layout.activeId)
+			return o && { session: o.session, editor: plainText.current ? null : o.editor }
 		},
 		error: (m) => toaster.error(m),
 	})
@@ -226,22 +274,20 @@
 			'Mod-y': { run: () => (history.redo(), true), priority: 100 },
 		}),
 	}
-	const extensions = [undoKeys, spelling(speller)]
 	/** Right-click on one selected word: add it to your dictionary (spell check on, not added yet). */
 	function textItems(text: string): EditorMenuItem[] {
 		const word = text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
 		if (!speller.on || !/^[\p{L}\p{N}][\p{L}\p{N}'’-]*$/u.test(word) || speller.custom.current.some((w) => w.toLowerCase() === word.toLowerCase())) return []
 		return [{ id: 'add-to-dictionary', label: `Add “${word}” to Dictionary`, icon: 'lucide:book-plus', run: () => speller.add(word) }]
 	}
-	/** Saves the open note now (⌘S, the window losing focus). */
+	/** Saves the open notes now (⌘S, the window losing focus). */
 	async function saveNow() {
-		editor?.flush()
-		await session?.save()
+		views.flush()
+		await Promise.all(views.sessions.map((s) => s.save()))
 	}
-	async function renameNote(title: string) {
-		if (!session) return
+	async function renameNote(s: NoteSession | null, title: string) {
+		if (!s) return
 		try {
-			const s = session
 			const r = await s.hold(() => ws.renameNote(s.id, title))
 			if (r) history.file(`Renamed to ${title}`, r.step)
 		} catch (e) {
@@ -251,16 +297,17 @@
 	onMount(() => {
 		const away = (): void => void saveNow()
 		const leave = (e: BeforeUnloadEvent) => {
-			editor?.flush()
-			void session?.save()
-			if (session?.dirty) e.preventDefault()
+			views.flush()
+			for (const s of views.sessions) void s.save()
+			if (views.sessions.some((s) => s.dirty)) e.preventDefault()
 		}
-		// Another app's change to the open note: looked for every few seconds while the window shows.
+		// Another app's change to an open note: looked for every few seconds while the window shows.
 		const look = setInterval(() => {
-			if (document.visibilityState !== 'visible' || !session) return
-			void session.check().then((r) => {
-				if (r === 'gone') void ws.refresh()
-			})
+			if (document.visibilityState !== 'visible') return
+			for (const s of views.sessions)
+				void s.check().then((r) => {
+					if (r === 'gone') void ws.refresh()
+				})
 		}, 2000)
 		window.addEventListener('blur', away)
 		window.addEventListener('beforeunload', leave)
@@ -274,8 +321,8 @@
 	const plainText = persisted<boolean>('parasol-writer:plain-text', false, { valid: (v) => typeof v === 'boolean' })
 	const plainOn = $derived(!!session && plainText.current)
 	function setPlain(on: boolean) {
-		if (on) editor?.flush()
-		else if (session) void session.save().then(() => session && session.rev++)
+		if (on) views.flush()
+		else for (const s of views.sessions) void s.save().then(() => s.rev++)
 		plainText.current = on
 	}
 
@@ -299,22 +346,24 @@
 	})
 	const paperOn = $derived(!!session && writingModes.on(session.id, 'paper'))
 	const hemingwayOn = $derived(!!session && writingModes.on(session.id, 'hemingway'))
+	/** The active pane's page (in a split, each pane has one). */
+	const activePage = () => root?.querySelector<HTMLElement>('[data-dgroup][data-active] [data-testid="page"]') ?? root?.querySelector<HTMLElement>('[data-testid="page"]') ?? null
 	// workaround: the writing modes' default keys aren't exported, so they're repeated here (as the Notes demo does).
 	// The Teleprompter: the open note's page, read-only, scrolling over the whole window.
 	let prompter = $state<{ content: HTMLElement; title: string } | null>(null)
 	function openPrompter() {
-		const page = root?.querySelector<HTMLElement>('[data-testid="page"] .ProseMirror')
+		const page = activePage()?.querySelector<HTMLElement>('.ProseMirror')
 		if (page && note) prompter = { content: page, title: note.title || 'Untitled' }
 	}
 	const MODE_KEYS = { focus: 'Mod+Shift+M', hemingway: 'Mod+Alt+E', paper: 'Mod+Alt+P', plain: 'Mod+Alt+S', teleprompter: 'Mod+Alt+R' }
-	function setMode(mode: 'focus' | 'hemingway' | 'paper', on: boolean) {
+	function setMode(mode: 'focus' | 'hemingway' | 'paper', on: boolean, s = session) {
 		if (mode === 'focus') writingModes.focus = on
-		else if (!session) return
-		else if (mode === 'paper') void setPaper(session.id, on)
-		else writingModes.set(session.id, mode, on)
+		else if (!s) return
+		else if (mode === 'paper') void setPaper(s.id, on)
+		else writingModes.set(s.id, mode, on)
 	}
 	/** The open note's word count, from the editor. */
-	let words = $state<WordCount | null>(null)
+	const words = $derived<WordCount | null>(view?.words ?? null)
 	const statusShown = $derived(!!session && writingSetting.view.statusBar && !writingModes.focus)
 
 	// Plugins: the side pane's tabs, and their commands and settings.
@@ -340,7 +389,7 @@
 			return section
 		},
 		set section(p) {
-			section = p
+			if (view) view.section = p
 		},
 		timer,
 		history,
@@ -460,7 +509,7 @@
 		return { step: await ws.trash(id, 'note'), message: `Moved ${title || 'Untitled'} to the Trash` }
 	})
 	function openNote(_id: string, fromKeys: boolean) {
-		if (fromKeys) root?.querySelector<HTMLElement>('[data-testid="page"] [contenteditable]')?.focus()
+		if (fromKeys) void tick().then(() => activePage()?.querySelector<HTMLElement>('[contenteditable]')?.focus())
 	}
 
 	// Roots.
@@ -621,6 +670,13 @@
 		},
 		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => (notesOpen ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, run: () => (notesOpen = !notesOpen) },
 		{ id: 'view.side', label: 'Show or Hide Side Pane', labelNow: () => (sideOpen ? 'Hide Side Pane' : 'Show Side Pane'), group: 'View', icon: 'lucide:panel-right', keys: ['Mod+Shift+\\'], inFields: true, run: () => (sideOpen = !sideOpen) },
+		{ id: 'tab.close', label: 'Close Tab', group: 'Tabs', icon: 'lucide:x', keys: ['Mod+W'], inFields: true, enabled: () => tabs.has, run: () => void tabs.close() },
+		{ id: 'tab.closeOthers', label: 'Close Other Tabs', group: 'Tabs', icon: 'lucide:x', enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => void tabs.closeOthers() },
+		{ id: 'tab.reopen', label: 'Reopen Closed Tab', group: 'Tabs', icon: 'lucide:rotate-ccw', enabled: () => tabs.closed.length > 0, run: () => void tabs.reopen() },
+		{ id: 'tab.next', label: 'Next Tab', group: 'Tabs', icon: 'lucide:arrow-right', enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => tabs.step(1) },
+		{ id: 'tab.previous', label: 'Previous Tab', group: 'Tabs', icon: 'lucide:arrow-left', enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => tabs.step(-1) },
+		{ id: 'tab.splitRight', label: 'Split Right', group: 'Tabs', icon: 'lucide:columns-2', aliases: ['side by side', 'open to the side'], enabled: () => tabs.has, run: () => void tabs.split('right') },
+		{ id: 'tab.splitDown', label: 'Split Down', group: 'Tabs', icon: 'lucide:rows-2', enabled: () => tabs.has, run: () => void tabs.split('down') },
 		{ id: 'app.settings', label: 'Settings', group: 'App', icon: 'lucide:settings', keys: ['Mod+,'], inFields: true, run: () => openSettings() },
 		...settingsActions(SETTINGS_PAGES, (id) => openSettings(id)),
 		themeAction(theme, () => ((paletteAt = 'theme.set'), (paletteOpen = true))),
@@ -646,8 +702,11 @@
 		notesOpen = true
 		goToFolder(id)
 	}
-	/** Where the open note is: its folders, then the note (the kit's Breadcrumbs). */
-	const crumbs = $derived(note ? [...ws.pathTo(note.folder).map((f) => ({ id: f.id, label: f.name, icon: folderIcon(ws, f) })), { id: note.id, label: note.title || 'Untitled', icon: 'lucide:file-text' }] : [])
+	/** Where a pane's note is: its folders, then the note (the kit's Breadcrumbs). */
+	function crumbsOf(n: Note | null) {
+		return n ? [...ws.pathTo(n.folder).map((f) => ({ id: f.id, label: f.name, icon: folderIcon(ws, f) })), { id: n.id, label: n.title || 'Untitled', icon: 'lucide:file-text' }] : []
+	}
+	const noteOf = (s: NoteSession | null) => (s ? (ws.notes.find((n) => n.id === s.id) ?? null) : null)
 	function goToFolder(id: string) {
 		for (const f of ws.pathTo(id).slice(0, -1)) ws.setOpen(f.id, true)
 		pickFolder(id)
@@ -729,25 +788,20 @@
 				<Welcome onfolder={() => void addFolder()} onprivate={() => void openPrivate(ws)} />
 			{:else}
 				<DockPane side="start" bind:open={notesOpen} defaultSize={280} min={220} max={420} room={320} label="Notes width">
-					<NotesPane {ws} {tags} bind:list={noteList} newTip={tip('note.new')} cannew={!!newNoteFolder()} onnew={() => void newNote()} onopen={openNote} ondelete={trashNote} onmove={moveNote} />
+					<NotesPane {ws} {tags} bind:list={noteList} newTip={tip('note.new')} cannew={!!newNoteFolder()} onnew={() => void newNote()} onopen={openNote} onopennew={openInNewTab} autoselect={!closedAll && !tabs.has} ondelete={trashNote} onmove={moveNote} />
 				</DockPane>
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
-					<NotePage
-						{session}
-						title={note?.title ?? ''}
-						bar={pageBar}
-						{section}
-						onsection={(p) => (section = p)}
-						onready={(e) => (editor = e)}
-						menuItems={textItems}
-						onrename={(t) => void renameNote(t)}
-						onwords={(c) => (words = c)}
-						{extensions}
-						plain={plainOn}
-						paper={paperOn}
-						focus={writingModes.focus}
-						hemingway={hemingwayOn && !plainOn}
-					/>
+					<!-- One note shows no tab bar; a second tab (⌘-click, Open in New Tab) or a split brings it. -->
+					<DocGroups layout={tabs.layout} item={tabItem} label="Open notes" hideSingle splitKey={false} canClose={tabs.canClose} minWidth={320} testid="note-tabs">
+						{#snippet children({ group })}
+							{@const v = views.get(group.id)}
+							{#if v}{@render pane(v)}{/if}
+						{/snippet}
+						{#snippet empty()}
+							{@const v = views.get(tabs.layout.group.id)}
+							{#if v}{@render pane(v)}{/if}
+						{/snippet}
+					</DocGroups>
 					{#if statusShown}
 						<WritingStatus words={words?.words ?? 0} selected={words?.selected ?? 0} bind:wpm={reading.current} timer={timerOn && timerSetting.current.statusBar ? timer : undefined} />
 					{/if}
@@ -760,22 +814,50 @@
 	</DesktopShell>
 </div>
 
-{#snippet pageBar()}
-	<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
+{#snippet pane(v: NoteView)}
+	{@const vn = noteOf(v.session)}
+	{@const plain = !!v.session && plainText.current}
+	{#snippet bar()}{@render pageBar(v, vn)}{/snippet}
+	<NotePage
+		session={v.session}
+		title={vn?.title ?? ''}
+		{bar}
+		section={v.section}
+		onsection={(p) => (v.section = p)}
+		onready={(e) => (v.editor = e)}
+		menuItems={textItems}
+		onrename={(t) => void renameNote(v.session, t)}
+		onwords={(c) => (v.words = c)}
+		extensions={v.extensions}
+		shared={views.shared(v)}
+		{plain}
+		paper={!!v.session && writingModes.on(v.session.id, 'paper')}
+		focus={writingModes.focus}
+		hemingway={!!v.session && writingModes.on(v.session.id, 'hemingway') && !plain}
+	/>
+{/snippet}
+
+{#snippet pageBar(v: NoteView, vn: Note | null)}
+	<!-- The notes list's button leads the top-left pane's bar, the side pane's ends the top-right one's. -->
+	{#if v.group === corners.first}<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
 		<ParasolIcon name="lucide:panel-left" class="size-4" />
-	</Button>
+	</Button>{/if}
 	<div class="pw-bar-place">
-		<Breadcrumbs items={crumbs} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
+		<Breadcrumbs items={crumbsOf(vn)} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
 	</div>
-	{#if session}
+	{#if v.session}
+		{@const session = v.session}
+		{@const paperHere = writingModes.on(session.id, 'paper')}
+		{@const hemingwayHere = writingModes.on(session.id, 'hemingway')}
+		{@const plainHere = plainText.current}
 		<span class="pw-save" data-state={session.state} data-testid="save-state">
 			{#if session.state === 'unsaved'}Edited{:else if session.state === 'saving'}Saving…{:else if session.state === 'error'}Couldn’t save{/if}
 		</span>
 		{#if session.state === 'error'}
-			<Button variant="ghost" size="sm" onclick={() => session?.retry()}>Try Again</Button>
+			<Button variant="ghost" size="sm" onclick={() => session.retry()}>Try Again</Button>
 		{/if}
 		{@const marked = bookmarks.has(session.id)}
-		<Button variant="ghost" size="icon-sm" class="pw-bookmark" aria-label={marked ? 'Remove Bookmark' : 'Bookmark'} aria-pressed={marked} onclick={() => session && bookmarks.toggle(session.id)} data-testid="bookmark" {@attach shellTooltip(marked ? 'Remove Bookmark' : 'Bookmark')}>
+		<Button variant="ghost" size="icon-sm" class="pw-bookmark" aria-label={marked ? 'Remove Bookmark' : 'Bookmark'} aria-pressed={marked} onclick={() => bookmarks.toggle(session.id)} data-testid="bookmark" {@attach shellTooltip(marked ? 'Remove Bookmark' : 'Bookmark')}>
 			{#if marked}
 				<ParasolIcon name="lucide:bookmark-check" class="pw-bookmark-on size-4" />
 				<ParasolIcon name="lucide:bookmark-x" class="pw-bookmark-off size-4" />
@@ -803,21 +885,21 @@
 				<!-- Text, then the writing modes (Paper's options under it while it's on), the Teleprompter, then the file. -->
 				<TextMenu id={session.id} appWidth />
 				<DropdownMenu.Separator />
-				<DropdownMenu.CheckboxItem bind:checked={() => hemingwayOn, (v) => setMode('hemingway', v)} disabled={plainOn} data-testid="writing-hemingway">
+				<DropdownMenu.CheckboxItem bind:checked={() => hemingwayHere && !plainHere, (on) => setMode('hemingway', on, session)} disabled={plainHere} data-testid="writing-hemingway">
 					<ParasolIcon name="lucide:feather" />Hemingway Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.hemingway, mac)} />
 				</DropdownMenu.CheckboxItem>
-				<DropdownMenu.CheckboxItem bind:checked={() => paperOn, (v) => setMode('paper', v)} data-testid="writing-paper">
+				<DropdownMenu.CheckboxItem bind:checked={() => paperHere, (on) => setMode('paper', on, session)} data-testid="writing-paper">
 					<ParasolIcon name="lucide:file-text" />Paper Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.paper, mac)} />
 				</DropdownMenu.CheckboxItem>
-				{#if paperOn}
+				{#if paperHere}
 					<DropdownMenu.Sub>
 						<DropdownMenu.SubTrigger data-testid="paper-options"><ParasolIcon name="lucide:sliders-horizontal" />Paper Mode Options</DropdownMenu.SubTrigger>
 						<DropdownMenu.SubContent class="min-w-60">
-							<PaperMenu page={note?.id ?? null} onmore={() => (deskOpen = true)} />
+							<PaperMenu page={session.id} onmore={() => (deskOpen = true)} />
 						</DropdownMenu.SubContent>
 					</DropdownMenu.Sub>
 				{/if}
-				<DropdownMenu.CheckboxItem bind:checked={() => plainOn, (v) => setPlain(v)} data-testid="mode-plain">
+				<DropdownMenu.CheckboxItem bind:checked={() => plainHere, (on) => setPlain(on)} data-testid="mode-plain">
 					<ParasolIcon name="lucide:code" />Plain Text Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.plain, mac)} />
 				</DropdownMenu.CheckboxItem>
 				<DropdownMenu.Separator />
@@ -831,7 +913,7 @@
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 	{/if}
-	{#if !sideOpen}
+	{#if !sideOpen && v.group === corners.last}
 		<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.side')} onclick={() => commands.run('view.side')} data-testid="side-toggle" {@attach shellTooltip(tip('view.side'))}>
 			<ParasolIcon name="lucide:panel-right" class="size-4" />
 		</Button>

@@ -30,6 +30,8 @@ export type AppHistoryHost = {
 	readonly ws: Workspace
 	readonly session: NoteSession | null
 	readonly editor: PageEditorHandle | null
+	/** A note's open session in any pane (a split shows more than one), with an editor showing it. */
+	open?(id: string): { session: NoteSession; editor: PageEditorHandle | null } | null
 	/** Says what went wrong (a toast). */
 	error(message: string): void
 }
@@ -164,8 +166,9 @@ export class AppHistory {
 	 */
 	change(id: string, edit: (text: string) => string): Promise<void> {
 		return this.queue(async () => {
-			const { session, editor, ws } = this.host
-			if (session?.id === id) {
+			const { ws } = this.host
+			const { session, editor } = this.openOf(id)
+			if (session) {
 				editor?.flush()
 				await session.save()
 				const after = edit(session.text)
@@ -195,10 +198,18 @@ export class AppHistory {
 		if (top?.work.kind === 'text') top.work.open = false
 	}
 
+	/** The note's session and editor when it's open, in the active pane or another. */
+	private openOf(id: string): { session: NoteSession | null; editor: PageEditorHandle | null } {
+		const { session, editor } = this.host
+		if (session?.id === id) return { session, editor }
+		return this.host.open?.(id) ?? { session: null, editor: null }
+	}
+
 	/** Puts a note's text from `from` to `to`, if it's still `from` on disk. */
 	private async putText(work: TextWork, from: string, to: string, why: 'undo' | 'redo') {
-		const { session, editor, ws } = this.host
-		if (session?.id === work.id) {
+		const { ws } = this.host
+		const { session, editor } = this.openOf(work.id)
+		if (session) {
 			editor?.flush()
 			await session.save()
 			if (session.text !== from) throw new Error(`${titleOf(ws, work.id)} changed since. Restore an earlier version from Edit History instead.`)

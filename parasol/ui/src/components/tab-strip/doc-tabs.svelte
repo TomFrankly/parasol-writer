@@ -401,9 +401,9 @@
 		<ContextMenu.Content class="min-w-52" data-testid="doc-tabs-menu">
 			{#if menuTab}
 				{#if onclose}
-					<ContextMenu.Item onSelect={() => close([menuTab.id])}><ParasolIcon name="lucide:x" />Close</ContextMenu.Item>
-					<ContextMenu.Item disabled={items.length < 2} onSelect={() => close(items.filter((t) => t.id !== menuTab.id && !t.pinned).map((t) => t.id))}>Close other tabs</ContextMenu.Item>
-					<ContextMenu.Item disabled={menuIndex >= items.length - 1} onSelect={() => close(items.slice(menuIndex + 1).filter((t) => !t.pinned).map((t) => t.id))}>Close tabs to the right</ContextMenu.Item>
+					<ContextMenu.Item onSelect={() => close([menuTab.id])}><ParasolIcon name="lucide:x" />Close Tab</ContextMenu.Item>
+					<ContextMenu.Item disabled={items.length < 2} onSelect={() => close(items.filter((t) => t.id !== menuTab.id && !t.pinned).map((t) => t.id))}>Close Other Tabs</ContextMenu.Item>
+					<ContextMenu.Item disabled={menuIndex >= items.length - 1} onSelect={() => close(items.slice(menuIndex + 1).filter((t) => !t.pinned).map((t) => t.id))}>Close Tabs to the Right</ContextMenu.Item>
 				{/if}
 				{#if onpin}
 					{#if onclose}<ContextMenu.Separator />{/if}

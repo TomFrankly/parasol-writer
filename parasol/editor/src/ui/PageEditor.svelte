@@ -741,7 +741,9 @@
 		view.dom.addEventListener('keydown', barKey)
 		// The same page shown another way (Open in, Focus mode) makes this editor anew: carry the caret over.
 		view.dom.addEventListener('focus', () => ((focused = true), touch && (typing = true)))
-		view.dom.addEventListener('blur', () => ((focused = false), (typing = false), (blurredAt = Date.now())))
+		// A focused page taken out of the document (its pane closed) blurs while Svelte removes it, when
+		// setting state is an error: `typing` is set only when it changes (on a touch screen, while typing).
+		view.dom.addEventListener('blur', () => ((focused = false), typing && (typing = false), (blurredAt = Date.now())))
 		if (!untrack(() => readOnly) && restoreCaret(owner, view)) focused = true
 		untrack(() => onready?.({ view: view!, history, reveal: (target) => !!view && reveal(view, target), flush: save, editLink, canEditLink }))
 		// A drag from the page's margin selects whole blocks: the margin is the host's box area (an
