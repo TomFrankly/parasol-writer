@@ -291,3 +291,46 @@ Snags:
   drew nothing offline. Changed to `lucide:clock`.
 - Not done: the history isn't kept across reloads (it's in memory), and a trashed note's revisions
   stay at its old path rather than going to the trash with it.
+
+## Milestone 6: PWA install
+
+### Step 6.1: manifest, service worker, install and Open With
+
+Docs used: none in the kit: it has no PWA part or guide (no manifest, service worker, install
+prompt or launchQueue anywhere in `packages/` or `docs/`). The kit's toaster (`ToastInput.duration:
+Infinity`) for the update prompt, and `SidebarItem` for Install App.
+
+Files: `public/manifest.webmanifest`, `index.html` (manifest link, theme colors),
+`build/service-worker.ts` (+ `vite.config.ts`, `tsconfig.json`), `src/lib/pwa.svelte.ts`,
+`src/lib/fs/{types.ts,handle-fs.ts}` (`resolve`), `src/App.svelte`, `playwright.config.ts`,
+`e2e/pwa.spec.ts`, `.gitignore`.
+
+- Manifest: standalone window, `file_handlers` for `.md` and `.markdown` (Open With in Finder and
+  Explorer once installed), `launch_handler` focus-existing. Its icons are
+  `public/icons/icon-{192,512,maskable-512}.png`, which the logo session makes (the names are in
+  the shared notes folder); until they land, Chrome won't offer to install.
+- Service worker: a 60-line Vite plugin, no library. At build it writes `sw.js` with every built
+  file and every file in `public/` (but `sounds/`), cached under the build's version. Page loads
+  get the cached `index.html`, so the app opens with no network once opened.
+- Updates: a new build installs beside the old and waits; the app shows "A new version is ready"
+  with Reload (and a Reload to Update command), which lets it take over and reloads. Looked for when
+  the window comes back and hourly.
+- Install App: shows in the sidebar's footer, and as a command, while Chrome or Edge offers to
+  install (`beforeinstallprompt`); it opens the browser's own dialog.
+- Open With: notes the installed app is launched with (`launchQueue`) open when they're inside a
+  folder open here (found with `FileSystemDirectoryHandle.resolve`); otherwise a toast says so and
+  offers Open Folder….
+- e2e: a second Playwright project runs the production build (`vite preview`, port 5412):
+  manifest, opens offline, a new version (a changed `sw.js`) waits and Reload switches to it,
+  Install App, and Open With for a note inside and outside the open folder.
+
+Snags:
+
+- **docs gap**: the kit has nothing for installable apps: no manifest template, service worker,
+  install button or update prompt. Every Parasol UI app that's a PWA will write the same
+  `build/service-worker.ts` and `src/lib/pwa.svelte.ts`; they'd fit in the kit's Vite plugin
+  (`parasol({ pwa: … })`) and a `@parasolui/ui/pwa` entry.
+- **setup problem**: Chrome has a native `window.launchQueue`, so the e2e mock has to use
+  `Object.defineProperty`; plain assignment is ignored. And Playwright's `context.route` didn't
+  catch the service worker's update fetch, so the update test changes `dist-e2e/sw.js` on disk.
+- One full e2e run (of five) had one `toBeVisible` failure that didn't come back; not traced.

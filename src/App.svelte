@@ -40,6 +40,8 @@
 	import { installUndoRouter } from '@parasolui/ui/undo'
 	import type { Extension } from '@parasolui/editor'
 	import { AppHistory, type Entry } from './lib/history/app-history.svelte'
+	import { pwa } from './lib/pwa.svelte'
+	import { idOf, splitId } from './lib/workspace/workspace.svelte'
 
 	const theme = createTheme(THEME)
 	const look = createLook({ key: LOOK_KEY, theme })
@@ -48,7 +50,10 @@
 	const ws = new Workspace()
 	let started = $state(false)
 	onMount(() => {
-		void restoreRoots(ws).then(() => (started = true))
+		const restored = restoreRoots(ws).then(() => (started = true))
+		// The installed app: its service worker, the install prompt, and notes opened from Finder.
+		pwa.start()
+		pwa.onFiles((files) => void restored.then(() => openFiles(files)))
 		// Changes made in other apps show when the window comes back.
 		const back = (): void => {
 			if (document.visibilityState === 'visible' && ws.roots.length) void ws.refresh()
@@ -332,6 +337,35 @@
 		if (!(await unlockRoot(ws, id))) toaster.error('Parasol Writer needs leave to edit that folder.')
 	}
 
+	// The installed app.
+	/** Notes opened from Finder or Explorer: shown when they're in a folder that's open here. */
+	async function openFiles(files: FileSystemFileHandle[]) {
+		for (const file of files) {
+			let found: string | null = null
+			for (const r of ws.roots) {
+				const path = r.fs?.resolve ? await r.fs.resolve(file) : null
+				if (path) {
+					found = idOf(r.id, path)
+					break
+				}
+			}
+			if (found) {
+				await ws.refresh(splitId(found).root)
+				goToNote(found)
+			} else
+				toaster.show({
+					status: 'info',
+					title: `“${file.name}” isn’t in a folder you’ve opened`,
+					description: 'Open its folder to edit it here.',
+					action: { label: 'Open Folder…', onClick: () => void addFolder() },
+				})
+		}
+	}
+	$effect(() => {
+		if (!pwa.updateReady) return
+		toaster.show({ id: 'app-update', status: 'info', title: 'A new version is ready', duration: Infinity, action: { label: 'Reload', onClick: () => pwa.update() } })
+	})
+
 	// Every command, once.
 	const commands = new ActionRegistry().register(
 		{ id: 'app.palette', label: 'Search commands', group: 'App', keys: ['Mod+K'], hidden: true, inFields: true, run: () => ((paletteAt = null), (paletteOpen = !paletteOpen)) },
@@ -364,6 +398,8 @@
 			pageSearched: false,
 			run: () => ((paletteAt = 'note.move'), (paletteOpen = true)),
 		},
+		{ id: 'app.install', label: 'Install App', group: 'App', icon: 'lucide:download', enabled: () => pwa.installable, run: () => void pwa.install() },
+		{ id: 'app.update', label: 'Reload to Update', group: 'App', icon: 'lucide:refresh-cw', enabled: () => pwa.updateReady, run: () => pwa.update() },
 		{ id: 'edit.undo', label: 'Undo', labelNow: () => history.undoLabel, group: 'Edit', icon: 'lucide:undo-2', keys: ['Mod+Z'], enabled: () => history.canUndo, run: () => history.undo() },
 		{ id: 'edit.redo', label: 'Redo', labelNow: () => history.redoLabel, group: 'Edit', icon: 'lucide:redo-2', keys: ['Mod+Shift+Z'], enabled: () => history.canRedo, run: () => history.redo() },
 		{ id: 'note.save', label: 'Save', group: 'Notes', icon: 'lucide:save', keys: ['Mod+S'], inFields: true, enabled: () => !!session, run: () => void saveNow() },
@@ -566,6 +602,9 @@
 
 {#snippet foot()}
 	<SidebarSection>
+		{#if pwa.installable}
+			<SidebarItem icon="lucide:download" label="Install App" push={false} onclick={() => void pwa.install()} data-testid="install" />
+		{/if}
 		<SidebarItem icon="lucide:search" label="Search" title={searchTip} push={false} onclick={() => commands.run('app.palette')} data-testid="search" />
 		<SidebarItem icon="lucide:settings" label="Settings" title={settingsTip} push={false} onclick={() => openSettings()} data-testid="settings" />
 		<ThemeMenu {theme} {look} bind:open={themeOpen} bind:page={themePage} side="right" align="end">

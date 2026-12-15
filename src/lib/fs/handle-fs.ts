@@ -111,6 +111,11 @@ export class HandleFS implements RootFS {
 		for (const e of await this.list(from)) await this.copy(`${from}/${e.name}`, `${to}/${e.name}`, e.kind)
 	}
 
+	async resolve(file: FileSystemFileHandle) {
+		const parts = await this.root.resolve(file).catch((): null => null)
+		return parts ? parts.join('/') : null
+	}
+
 	async remove(path: string) {
 		await (await this.dir(parentOf(path))).removeEntry(baseName(path), { recursive: true })
 	}

@@ -10,6 +10,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
 import { parasol } from '@parasolui/ui/vite'
 import { THEME } from './src/theme-options'
+import { serviceWorker } from './build/service-worker'
 
 export default defineConfig({
 	plugins: [
@@ -24,6 +25,8 @@ export default defineConfig({
 			// puts the saved theme on the page before the first frame, so a reload doesn't flash the default theme.
 			theme: THEME,
 		}),
+		// sw.js, which caches the build so the installed app opens offline (build/service-worker.ts).
+		serviceWorker(),
 	],
 	// A fixed port, so the address doesn't change between runs. Give a new app a port of its own.
 	server: { port: Number(process.env.PORT) || 5410, strictPort: true },

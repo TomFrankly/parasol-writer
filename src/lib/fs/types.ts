@@ -29,6 +29,8 @@ export interface RootFS {
 	remove(path: string): Promise<void>
 	/** null when nothing is at `path`. */
 	stat(path: string): Promise<FileInfo | null>
+	/** The path of a file handle inside this root (a note opened from Finder), or null when it's elsewhere. */
+	resolve?(file: FileSystemFileHandle): Promise<string | null>
 }
 
 export const join = (...parts: string[]) => parts.filter(Boolean).join('/')

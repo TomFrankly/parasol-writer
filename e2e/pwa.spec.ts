@@ -1,0 +1,98 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+
+// The production build (vite preview), with its service worker.
+
+async function start(page: Page) {
+	const errors: string[] = []
+	page.on('pageerror', (e) => errors.push(e.message))
+	await page.goto('/')
+	await page.getByTestId('welcome-private').click()
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
+	return errors
+}
+/** Waits until the service worker has installed and controls the page. */
+async function controlled(page: Page) {
+	await page.evaluate(() => navigator.serviceWorker.ready)
+	await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+}
+
+test('the manifest names the app, its icons and the files it opens', async ({ page }) => {
+	await page.goto('/')
+	const href = await page.locator('link[rel="manifest"]').getAttribute('href')
+	const manifest = await (await page.request.get(href!)).json()
+	expect(manifest.name).toBe('Parasol Writer')
+	expect(manifest.display).toBe('standalone')
+	expect(manifest.icons.map((i: { sizes: string }) => i.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']))
+	expect(manifest.file_handlers[0].accept['text/markdown']).toEqual(['.md', '.markdown'])
+})
+
+test('once opened, the app opens with no network', async ({ page, context }) => {
+	const errors = await start(page)
+	await controlled(page)
+	await context.setOffline(true)
+	await page.reload()
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toContainText('Your notes are plain Markdown files')
+	await context.setOffline(false)
+	expect(errors).toEqual([])
+})
+
+test('a new version waits, then Reload switches to it', async ({ page }) => {
+	await start(page)
+	await controlled(page)
+	// A new build: the same worker with another cache name, as a deploy would make.
+	const file = 'dist-e2e/sw.js'
+	const original = readFileSync(file, 'utf8')
+	writeFileSync(file, original.replace(/const CACHE = "([^"]+)"/, 'const CACHE = "$1-next"'))
+	try {
+		await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r!.update()))
+		await expect(page.getByText('A new version is ready')).toBeVisible({ timeout: 10_000 })
+		await page.getByRole('button', { name: 'Reload' }).click()
+		await expect.poll(() => page.evaluate(() => caches.keys()), { timeout: 10_000 }).toEqual([expect.stringMatching(/-next$/)])
+		await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
+	} finally {
+		writeFileSync(file, original)
+	}
+})
+
+test('the Install App button shows when the browser offers it', async ({ page }) => {
+	await start(page)
+	await expect(page.getByTestId('install')).toHaveCount(0)
+	await page.evaluate(() => {
+		const e = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+			prompt: async (): Promise<void> => void ((window as unknown as { prompted: boolean }).prompted = true),
+			userChoice: Promise.resolve({ outcome: 'accepted' }),
+		})
+		dispatchEvent(e)
+	})
+	await page.getByTestId('install').click()
+	await expect(page.getByTestId('install')).toHaveCount(0)
+	expect(await page.evaluate(() => (window as unknown as { prompted: boolean }).prompted)).toBe(true)
+})
+
+test('a note opened from Finder shows when it’s in an open folder, and says why when it isn’t', async ({ page }) => {
+	// launchQueue, as Chrome gives an installed app that a file was opened with.
+	await page.addInitScript(() => {
+		const w = window as unknown as { launch: (files: unknown[]) => void }
+		let consumer: ((p: { files: unknown[] }) => void) | null = null
+		const waiting: unknown[][] = []
+		// Chrome has its own launchQueue, which assigning wouldn't replace.
+		Object.defineProperty(window, 'launchQueue', {
+			configurable: true,
+			value: { setConsumer: (c: typeof consumer) => ((consumer = c), waiting.splice(0).forEach((files) => c!({ files }))) },
+		})
+		w.launch = (files) => (consumer ? consumer({ files }) : waiting.push(files))
+	})
+	await start(page)
+	await page.evaluate(async () => {
+		const opfs = await navigator.storage.getDirectory()
+		const notes = await opfs.getDirectoryHandle('Notes')
+		const w = await (await notes.getFileHandle('Trip.md', { create: true })).createWritable()
+		await w.write('Pack the tent.\n')
+		await w.close()
+		const outside = await opfs.getFileHandle('Elsewhere.md', { create: true })
+		;(window as unknown as { launch: (f: unknown[]) => void }).launch([await notes.getFileHandle('Trip.md'), outside])
+	})
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toContainText('Pack the tent.')
+	await expect(page.getByText('“Elsewhere.md” isn’t in a folder you’ve opened')).toBeVisible()
+})

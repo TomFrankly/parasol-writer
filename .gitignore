@@ -52,3 +52,4 @@ desktop.ini
 
 # Timer sounds from a private source: kept out until cleared to be public.
 public/sounds/*.mp3
+dist-e2e/
