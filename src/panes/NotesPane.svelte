@@ -2,7 +2,8 @@
   The second pane: the notes in the picked folder (or with the picked tag), newest first, each with
   its opening words and tags. A row drags onto a folder in the sidebar to move the note there, or
   up and down the list to put it in place (the list becomes Manual, as in Notion; Bookmarks keep
-  their order in the bookmarks themselves).
+  their order in the bookmarks themselves). Under a folder's notes, its Attachments: the files that
+  aren't notes, each opening in the note's place.
 -->
 <script lang="ts">
 	import { EmptyState, ListHeader, ListPane, ListRow, ListSearch, ListToolbar, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
@@ -31,9 +32,12 @@
 	import ViewOptions from './ViewOptions.svelte'
 	import { cardLines, listLook, rowHeightOf, showsEmpty } from '../lib/workspace/list-look.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
+	import { HEADING_KEY, type Attachments, type ListItem } from '../lib/workspace/attachments.svelte'
+	import AttachmentRow from './AttachmentRow.svelte'
 
 	let {
 		ws,
+		files,
 		tags,
 		newTip,
 		cannew,
@@ -44,6 +48,8 @@
 		list = $bindable(null),
 	}: {
 		ws: Workspace
+		/** The shown folder's attachments, and the open one. */
+		files: Attachments
 		/** The notes' tags, set from a row's placeholder. */
 		tags: NoteTags
 		newTip: ShellTip
@@ -54,7 +60,7 @@
 		onopen: (id: string, fromKeys: boolean) => void
 		ondelete: (id: string) => void
 		onmove: (id: string, folderId: string) => void
-		list?: ListPane<Note> | null
+		list?: ListPane<ListItem> | null
 	} = $props()
 
 	const folder = $derived(ws.folders.find((f) => f.id === ws.folder) ?? null)
@@ -74,6 +80,24 @@
 	})
 	// Bookmarks in Manual keep the bookmarks' own order.
 	const notes = $derived(found ? found.map((f) => f.note) : ws.special === 'bookmarks' && sorter.manual ? ws.shown() : sorter.sort(ws.shown()))
+	// The folder's attachments under its notes, after a heading (searching: those whose name matches).
+	const shownFiles = $derived(query.trim() ? files.items.filter((a) => a.name.toLowerCase().includes(query.trim().toLowerCase())) : files.items)
+	const items = $derived<ListItem[]>([...notes.map((n) => ({ key: n.id, note: n })), ...(shownFiles.length ? [{ key: HEADING_KEY }, ...shownFiles.map((f) => ({ key: f.id, file: f }))] : [])])
+	const selectedKey = $derived(files.open ?? ws.note)
+	/** A row picked (a click, the keys): a note opens in the page, an attachment in its place; the heading passes the pick on. */
+	function select(id: string | null) {
+		if (id === HEADING_KEY) {
+			const h = items.findIndex((i) => i.key === HEADING_KEY)
+			const was = items.findIndex((i) => i.key === selectedKey)
+			// Moving up from an attachment lands on the last note; down (or from nothing), on the first attachment.
+			id = (was > h ? items[h - 1]?.key : undefined) ?? items[h + 1]?.key ?? null
+		}
+		if (id && files.has(id)) files.pick(id)
+		else {
+			files.close()
+			ws.note = id
+		}
+	}
 	async function toggleSearch() {
 		searching = !searching
 		if (!searching) query = ''
@@ -192,7 +216,7 @@
 	// A row's ⋯ (on hover, as a folder's): opens the same menu as a right-click, under the ⋯.
 	let pressedAction: HTMLElement | null = null
 	let menuAt = $state<ContextMenuOpen | null>(null)
-	const rowActions = (n: Note): RowAction[] => [{ id: 'menu', label: 'Note menu', icon: 'lucide:ellipsis', run: () => pressedAction && (menuAt = { at: pressedAction, value: n.id, opener: pressedAction }) }]
+	const rowActions = ({ note: n }: ListItem): RowAction[] => (n ? [{ id: 'menu', label: 'Note menu', icon: 'lucide:ellipsis', run: () => pressedAction && (menuAt = { at: pressedAction, value: n.id, opener: pressedAction }) }] : [])
 
 	let entering = false
 	let lastDelete = -Infinity
@@ -249,14 +273,25 @@
 		{/snippet}
 	</ListToolbar>
 	{#if searching}
-		<ListSearch bind:value={query} bind:input={searchInput} list={list ?? undefined} listId="pw-notes" activeIndex={notes.findIndex((n) => n.id === ws.note)} label="Search notes" placeholder={`Search ${scope}`} shortcut={null} />
+		<ListSearch bind:value={query} bind:input={searchInput} list={list ?? undefined} listId="pw-notes" activeIndex={items.findIndex((i) => i.key === selectedKey)} label="Search notes" placeholder={`Search ${scope}`} shortcut={null} />
 	{/if}
 	<ContextMenu.Root bind:value={menuFor}>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="flex min-h-0 flex-1 flex-col" ondragover={overList} ondragleave={leaveList} ondrop={dropOnList} onkeydowncapture={enterKey} onkeydown={keys} onpointerdowncapture={(e) => (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action'))}>
 			<!-- It opens the first note only when none is open: another folder leaves the open note open. -->
-			<ListPane bind:this={list} items={notes} key={(n) => n.id} listId="pw-notes" {query} bind:selected={() => ws.note, (id) => (ws.note = id)} label="Notes" rowHeight={rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={ws.note === null} onopen={(n) => onopen(n.id, entering)}>
-				{#snippet row(n)}
+			<ListPane bind:this={list} {items} key={(i) => i.key} listId="pw-notes" {query} bind:selected={() => selectedKey, select} label="Notes" rowHeight={rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={selectedKey === null} onopen={(i) => i.note && onopen(i.note.id, entering)}>
+				{#snippet row(item)}
+					{#if item.file}
+						<AttachmentRow {files} file={item.file} {look} />
+					{:else if !item.note}
+						<!-- The Attachments heading: a click on it picks nothing. -->
+						<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+						<div class="pw-files-head" onclick={(e) => e.stopPropagation()} data-testid="attachments-heading">
+							<span class="pw-files-title">Attachments</span>
+							<span class="pw-files-count">{shownFiles.length}</span>
+						</div>
+					{:else}
+					{@const n = item.note}
 					<ContextMenu.Trigger value={n.id}>
 						{#snippet child({ props })}
 							{@const excerpt = excerpts.get(n.id)}
@@ -283,6 +318,7 @@
 							</div>
 						{/snippet}
 					</ContextMenu.Trigger>
+					{/if}
 				{/snippet}
 				{#snippet empty()}
 					{#if locked}
@@ -394,6 +430,27 @@
 	}
 	.pw-place {
 		color: var(--muted-foreground);
+	}
+	/* The Attachments heading: a section's label at the foot of its row, the row's room above it
+	   setting the section off from the notes (the list's rows are one height). */
+	.pw-files-head {
+		display: flex;
+		flex: 1;
+		align-self: stretch;
+		align-items: flex-end;
+		gap: var(--parasol-space-2);
+		padding-block-end: var(--parasol-space-1);
+		border-block-end: 1px solid var(--border-subtle);
+		font-size: var(--parasol-type-caption);
+		line-height: var(--parasol-leading-caption);
+		color: var(--muted-foreground);
+	}
+	.pw-files-title {
+		font-weight: var(--parasol-font-weight-semibold);
+		color: var(--foreground);
+	}
+	.pw-notes :global(.parasol-list-row:has(.pw-files-head)) {
+		background: none;
 	}
 	/* An empty Tags: the views' faint placeholder (an empty property in a list row), a click on which sets it. */
 	.pw-tags :global(.pw-tags-placeholder) {

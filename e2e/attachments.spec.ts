@@ -1,0 +1,96 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function start(page: Page) {
+	const errors: string[] = []
+	page.on('pageerror', (e) => errors.push(e.message))
+	await page.goto('/')
+	await page.getByTestId('welcome-private').click()
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
+	return { errors }
+}
+
+const PDF = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n'
+
+/** A 40 × 30 picture, a PDF, a zip and a note that links the picture, in the private folder; then the app reads the disk again. */
+async function addFiles(page: Page) {
+	await page.evaluate(async (pdf) => {
+		const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Notes')
+		const put = async (name: string, data: Blob | string) => {
+			const w = await (await dir.getFileHandle(name, { create: true })).createWritable()
+			await w.write(data)
+			await w.close()
+		}
+		const canvas = document.createElement('canvas')
+		canvas.width = 40
+		canvas.height = 30
+		const g = canvas.getContext('2d')!
+		g.fillStyle = '#c33'
+		g.fillRect(0, 0, 40, 30)
+		await put('Red square.png', await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/png')))
+		await put('Report.pdf', pdf)
+		await put('Archive.zip', 'not really a zip')
+		await put('Gallery.md', '# Gallery\n\n![](Red%20square.png)\n')
+		window.dispatchEvent(new Event('focus'))
+	}, PDF)
+}
+
+test('a folder lists its attachments under its notes: a picture’s thumbnail, a PDF’s icon', async ({ page }) => {
+	const { errors } = await start(page)
+	await addFiles(page)
+	await expect(page.getByTestId('attachments-heading')).toContainText('Attachments')
+	await expect(page.getByTestId('attachments-heading')).toContainText('3')
+	const rows = page.getByTestId('attachment')
+	await expect(rows).toHaveCount(3)
+	await expect(rows.locator('.parasol-list-item-title')).toHaveText(['Archive.zip', 'Red square.png', 'Report.pdf'])
+	// The picture's own thumbnail; the PDF and the zip their kind's icon.
+	const picture = page.locator('[data-testid="attachment"][data-kind="image"]')
+	await expect(picture.locator('img')).toHaveAttribute('src', /^blob:/)
+	await expect.poll(() => picture.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(40)
+	await expect(page.locator('[data-testid="attachment"][data-kind="pdf"] [data-testid="attachment-icon"]')).toBeVisible()
+	await expect(page.locator('[data-testid="attachment"][data-kind="pdf"]')).toContainText('PDF document')
+	// The notes come first, and keep their own rows.
+	await expect(page.getByTestId('note')).toHaveCount(2)
+	expect(errors).toEqual([])
+})
+
+test('opening a picture shows it, and the side pane its size and dimensions', async ({ page }) => {
+	const { errors } = await start(page)
+	await addFiles(page)
+	await page.locator('[data-testid="attachment"][data-kind="image"]').click()
+	const img = page.getByTestId('attachment-image')
+	await expect(img).toBeVisible()
+	await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(40)
+	// No note is open in its place.
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toHaveCount(0)
+	const info = page.getByTestId('attachment-info')
+	await expect(info).toContainText('Red square.png')
+	await expect(info).toContainText('PNG image')
+	await expect(info.locator('[data-field="size"]')).toContainText('bytes')
+	await expect(info.locator('[data-field="dimensions"]')).toHaveText('40 × 30')
+	await expect(info.getByTestId('attachment-backlink')).toHaveText('Gallery')
+	// A note picked again takes the page back.
+	await page.getByTestId('note').filter({ hasText: 'Welcome' }).click()
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
+	await expect(page.getByTestId('attachment-info')).toHaveCount(0)
+	expect(errors).toEqual([])
+})
+
+test('the keys step from the notes over the heading into the attachments and back', async ({ page }) => {
+	await start(page)
+	await addFiles(page)
+	await expect(page.getByTestId('attachment')).toHaveCount(3)
+	await page.getByTestId('note').last().click()
+	await page.locator('#pw-notes').focus()
+	await page.keyboard.press('ArrowDown')
+	await expect(page.getByTestId('attachment-other')).toBeVisible()
+	await expect(page.getByTestId('attachment-download')).toBeVisible()
+	await page.keyboard.press('ArrowDown')
+	await expect(page.getByTestId('attachment-image')).toBeVisible()
+	await page.keyboard.press('ArrowDown')
+	await expect(page.getByTestId('attachment-pdf')).toBeVisible()
+	await page.keyboard.press('ArrowUp')
+	await page.keyboard.press('ArrowUp')
+	await page.keyboard.press('ArrowUp')
+	// Past the heading, onto the last note.
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
+})
