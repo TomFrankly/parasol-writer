@@ -16,6 +16,7 @@
 		"test:e2e": "playwright test"
 	},
 	"dependencies": {
+		"@iconify-json/lucide": "1.2.154",
 		"@iconify/svelte": "4.2.0",
 		"@internationalized/date": "3.12.4",
 		"@parasolui/editor": "*",

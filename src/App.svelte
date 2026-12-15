@@ -29,7 +29,7 @@
 	import { canPickFolders } from './lib/fs/handle-fs'
 	import NotePage from './NotePage.svelte'
 	import SidePane from './panes/SidePane.svelte'
-	import { FloatingTimer, FocusExitButton, TextMenu, WritingMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
+	import { FloatingTimer, FocusExitButton, TextMenu, pageText, WritingMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import type { WordCount } from '@parasolui/editor'
 	import { PluginHost, type PluginApp } from './lib/plugins/plugin.svelte'
 	import { BUILT_IN } from './plugins'
@@ -40,6 +40,12 @@
 	import { installUndoRouter } from '@parasolui/ui/undo'
 	import type { Extension } from '@parasolui/editor'
 	import { AppHistory, type Entry } from './lib/history/app-history.svelte'
+	import { NoteTags } from './lib/workspace/note-tags.svelte'
+	import { icons } from './lib/workspace/icons.svelte'
+	import { paletteHue } from './lib/palette-hues'
+	import { DEV, devActions } from './dev/dev-actions'
+	import { MarkupMode } from '@parasolui/markup'
+	import { emoji, lucideIcons, recentIcons, setIconSources } from '@parasolui/ui/icon-value'
 	import { pwa } from './lib/pwa.svelte'
 	import { idOf, splitId } from './lib/workspace/workspace.svelte'
 
@@ -119,9 +125,26 @@
 	}
 	// A rename or move (here or by an undo) takes the open note, and the history's entries, with it.
 	ws.onrekey = (move) => {
+		// A note's own text settings and writing modes are kept under its id: they follow it.
+		for (const [id, own] of Object.entries(pageText.saved())) {
+			const to = move(id)
+			if (to && to !== id) {
+				pageText.set(to, own)
+				pageText.drop(id)
+			}
+		}
+		if (session) {
+			const to = move(session.id)
+			if (to && to !== session.id)
+				for (const mode of ['paper', 'hemingway'] as const) {
+					const on = writingModes.on(session.id, mode)
+					if (on !== writingModes.on(to, mode)) writingModes.set(to, mode, on)
+				}
+		}
 		const to = session && move(session.id)
 		if (session && to && to !== session.id) session.moved(to)
 		history.moved(move)
+		icons.moved(move)
 	}
 
 	// Undo: one history for typing and file actions (lib/history). ⌘Z in the page goes to it
@@ -138,6 +161,26 @@
 	})
 	$effect(() => installUndoRouter())
 	$effect(() => () => history.dispose())
+	// The notes' tags, set from a list row or Note Info: written to the front matter, one undo each.
+	const tags = new NoteTags({
+		ws,
+		change: (id, edit) => history.change(id, edit),
+		hueOf: (t) => {
+			const i = icons.tag(t)
+			return i.type === 'icon' ? i.color : undefined
+		},
+	})
+	$effect(() => tags.sync())
+	// The icon picker's icons come from the app's own copy of Lucide (its own chunk, loaded when the
+	// picker first shows), so it works offline; emoji's names load from Iconify when online.
+	setIconSources([
+		recentIcons,
+		lucideIcons(
+			() => import('@iconify-json/lucide/icons.json'),
+			() => import('@iconify-json/lucide/info.json'),
+		),
+		emoji(),
+	])
 	const undoKeys: Extension = {
 		name: 'app-undo',
 		// Before the kit's history keys (priority 0): the app's history decides, and calls the
@@ -157,7 +200,8 @@
 	async function renameNote(title: string) {
 		if (!session) return
 		try {
-			const r = await ws.renameNote(session.id, title)
+			const s = session
+			const r = await s.hold(() => ws.renameNote(s.id, title))
 			if (r) history.file(`Renamed to ${title}`, r.step)
 		} catch (e) {
 			toaster.error((e as Error).message)
@@ -251,6 +295,7 @@
 		},
 		timer,
 		history,
+		tags,
 		showPage() {},
 		run: (id) => commands.run(id),
 	}
@@ -258,7 +303,8 @@
 	/** Runs a file action, says what went wrong if it fails, and offers Undo for what it did. */
 	async function act(what: () => Promise<{ step: FileStep; message: string } | null>) {
 		try {
-			const done = await what()
+			const s = session
+			const done = s ? await s.hold(what) : await what()
 			if (!done) return
 			const { step, message } = done
 			const entry: Entry = history.file(message, step)
@@ -456,6 +502,7 @@
 		{ id: 'app.settings', label: 'Settings', group: 'App', icon: 'lucide:settings', keys: ['Mod+,'], inFields: true, run: () => openSettings() },
 		...settingsActions(SETTINGS_PAGES, (id) => openSettings(id)),
 		themeAction(theme, () => ((paletteAt = 'theme.set'), (paletteOpen = true))),
+		...devActions(() => (plainOn ? null : editor)),
 	)
 	const plugins = new PluginHost(BUILT_IN, commands, pluginApp)
 	const timerOn = $derived(plugins.on('timer'))
@@ -516,8 +563,9 @@
 		{#snippet overlay()}
 			<Toaster {toaster} undoKey />
 			<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} />
+			{#if DEV}<MarkupMode app="Parasol Writer" />{/if}
 			{#if timerOn}<FloatingTimer {timer} paper={paperOn} />{/if}
-			<CommandPalette actions={commands} bind:open={paletteOpen} bind:at={paletteAt} placeholder="Search commands and notes" remember="parasol-writer:palette" />
+			<CommandPalette actions={commands} hues={paletteHue} bind:open={paletteOpen} bind:at={paletteAt} placeholder="Search commands and notes" remember="parasol-writer:palette" />
 		{/snippet}
 		<div class="flex min-h-0 min-w-0 flex-1">
 			{#if !started}
@@ -526,7 +574,7 @@
 				<Welcome onfolder={() => void addFolder()} onprivate={() => void openPrivate(ws)} />
 			{:else}
 				<DockPane side="start" bind:open={notesOpen} defaultSize={280} min={220} max={420} room={320} label="Notes width">
-					<NotesPane {ws} bind:list={noteList} newTip={tip('note.new')} onnew={() => void newNote()} onopen={openNote} ondelete={trashNote} onmove={moveNote} />
+					<NotesPane {ws} {tags} bind:list={noteList} newTip={tip('note.new')} onnew={() => void newNote()} onopen={openNote} ondelete={trashNote} onmove={moveNote} />
 				</DockPane>
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
 					<NotePage
@@ -598,6 +646,11 @@
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 	{/if}
+	{#if !sideOpen}
+		<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.side')} onclick={() => commands.run('view.side')} data-testid="side-toggle" {@attach shellTooltip(tip('view.side'))}>
+			<ParasolIcon name="lucide:panel-right" class="size-4" />
+		</Button>
+	{/if}
 {/snippet}
 
 {#snippet foot()}
@@ -610,6 +663,19 @@
 		<ThemeMenu {theme} {look} bind:open={themeOpen} bind:page={themePage} side="right" align="end">
 			{#snippet trigger(props)}<SidebarItem {...props} icon="lucide:palette" label="Theme" />{/snippet}
 		</ThemeMenu>
+		{#if DEV}
+			<!-- Dev builds only: the Dev group's commands, as a flyout. -->
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}<SidebarItem {...props} icon="lucide:wrench" label="Dev" push={false} data-testid="dev-menu" />{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content side="right" align="end" class="min-w-52" data-testid="dev-menu-items">
+					{#each commands.list().filter((a) => a.group === 'Dev') as a (a.id)}
+						<DropdownMenu.Item disabled={!commands.isEnabled(a)} onSelect={() => commands.run(a.id)} data-testid={a.id}><ParasolIcon name={a.icon ?? 'lucide:wrench'} />{commands.labelOf(a.id)}</DropdownMenu.Item>
+					{/each}
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+		{/if}
 	</SidebarSection>
 {/snippet}
 

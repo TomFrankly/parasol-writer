@@ -50,6 +50,18 @@ export class HandleFS implements RootFS {
 		return { modified: (await h.getFile()).lastModified }
 	}
 
+	async writeBytes(path: string, data: Blob) {
+		const h = await this.file(path, true)
+		const w = await h.createWritable()
+		await w.write(data)
+		await w.close()
+		return { modified: (await h.getFile()).lastModified }
+	}
+
+	async readBytes(path: string): Promise<Blob> {
+		return (await this.file(path)).getFile()
+	}
+
 	async mkdir(path: string) {
 		await this.dir(path, true)
 	}

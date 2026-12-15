@@ -660,7 +660,7 @@
 		margin-top: calc((var(--dv-title-line) - var(--parasol-space-6)) / 2);
 	}
 	.dv-title-field::placeholder {
-		color: var(--muted-foreground);
+		color: var(--color-parasol-placeholder);
 	}
 	/* With a host's body that doesn't flow (a relation tab's data view), the body is the column's
 	   last part, at the text's width, a pane tall: scrolled to the end it fills the pane, and

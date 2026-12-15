@@ -143,7 +143,10 @@
 }
 .pm-doc .flat-list-item[data-kind='ordered']::after {
 	content: attr(data-ordinal) '.';
-	width: var(--parasol-space-5);
+	/* Held by its right edge, on one line: "10." grows into the margin instead of wrapping its period. */
+	left: auto;
+	right: calc(100% - var(--parasol-space-5));
+	white-space: nowrap;
 	text-align: right;
 	font-variant-numeric: tabular-nums;
 	color: var(--muted-foreground);
@@ -154,7 +157,7 @@
 }
 .pm-doc .flat-list-item[data-kind='ordered'][data-digits='3']::after,
 .pm-doc .flat-list-item[data-kind='ordered'][data-digits='4']::after {
-	width: var(--parasol-space-8);
+	right: calc(100% - var(--parasol-space-8));
 }
 .pm-doc .flat-list-item[data-kind='todo']::after {
 	content: '';

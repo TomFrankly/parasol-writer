@@ -6,15 +6,20 @@
   rows that going there would undo, so you see what you'd lose before you click.
 
     <HistoryPanel stack={history} />
+
+  `newestFirst` turns it over (most recent at the top, Start at the bottom), as Google Docs' and
+  Figma's version lists read.
 -->
 <script lang="ts">
 	import type { CommandStack, Done } from '../command-stack.svelte'
 
-	let { stack, label = 'History' }: {
+	let { stack, label = 'History', newestFirst = false }: {
 		/** The CommandStack whose history it lists. */
 		stack: CommandStack
 		/** The list's accessible name. Default: 'History'. */
 		label?: string
+		/** The most recent entry at the top, Start at the bottom. Default: false (oldest at the top). */
+		newestFirst?: boolean
 	} = $props()
 
 	/** Every entry in order: done, then undone (the next to redo first). */
@@ -28,10 +33,17 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <ol class="parasol-history" aria-label={label} onpointerleave={() => (aim = null)} onfocusout={() => (aim = null)}>
-	{@render row(null, 0)}
-	{#each rows as d, i (d.id)}
-		{@render row(d, i + 1)}
-	{/each}
+	{#if newestFirst}
+		{#each rows.map((d, i) => [d, i + 1] as const).reverse() as [d, place] (d.id)}
+			{@render row(d, place)}
+		{/each}
+		{@render row(null, 0)}
+	{:else}
+		{@render row(null, 0)}
+		{#each rows as d, i (d.id)}
+			{@render row(d, i + 1)}
+		{/each}
+	{/if}
 </ol>
 
 {#snippet row(d: Done | null, place: number)}

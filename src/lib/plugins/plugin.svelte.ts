@@ -24,6 +24,7 @@ import { persisted } from '@parasolui/ui/persisted'
 import type { Note, Workspace } from '../workspace/workspace.svelte'
 import type { NoteSession } from '../editor/note-session.svelte'
 import type { AppHistory } from '../history/app-history.svelte'
+import type { NoteTags } from '../workspace/note-tags.svelte'
 
 /** What a plugin can read and do: the app's state, live. */
 export type PluginApp = {
@@ -42,6 +43,8 @@ export type PluginApp = {
 	readonly timer: WritingTimer
 	/** The app's undo history and the open note's revisions. */
 	readonly history: AppHistory
+	/** The notes' tags: a note's tags, set as one undoable change. */
+	readonly tags: NoteTags
 	/** Shows the page (on a narrow window the side pane may cover it). */
 	showPage(): void
 	/** Runs one of the app's commands by id. */

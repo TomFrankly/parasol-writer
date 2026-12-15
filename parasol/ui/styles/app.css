@@ -130,6 +130,7 @@
  */
 [data-slot][data-parasol-menu][role='menu']:has(
 		.parasol-menu-row > svg:first-child:not([data-menu-trailing]),
+		.parasol-menu-row > [data-menu-icon]:first-child,
 		.parasol-menu-row > [data-slot$='-indicator']:first-child + svg,
 		.parasol-menu-row > [data-slot='dropdown-menu-item-label']:first-child > svg:first-child
 	) {
@@ -138,6 +139,7 @@
 [data-slot][data-parasol-menu]
 	.parasol-menu-row:is(
 		:has(> svg:first-child:not([data-menu-trailing])),
+		:has(> [data-menu-icon]:first-child),
 		:has(> [data-slot$='-indicator']:first-child + svg),
 		:has(> [data-slot='dropdown-menu-item-label']:first-child > svg:first-child)
 	) {

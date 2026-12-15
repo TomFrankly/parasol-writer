@@ -5,12 +5,14 @@
 -->
 <script lang="ts">
 	import { tick } from 'svelte'
-	import { SidebarItem, SidebarSection, shellTooltip, sidebarTree, treeKeyTarget, type TreeDropZone } from '@parasolui/ui/desktop'
-	import { Button } from '@parasolui/ui/button'
+	import { SidebarItem, SidebarSection, sidebarTree, treeKeyTarget, type TreeDropZone } from '@parasolui/ui/desktop'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { InlineEdit } from '@parasolui/ui/inline-edit'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
 	import type { IconValue } from '@parasolui/ui/icon-value'
+	import { IconPicker } from '@parasolui/ui/icon-picker'
+	import * as Popover from '@parasolui/ui/popover'
+	import { folderIcon, icons, tileStyle } from '../lib/workspace/icons.svelte'
 	import { splitId, type Folder, type Tag, type Workspace } from '../lib/workspace/workspace.svelte'
 	import { NOTE_DRAG } from './drag'
 
@@ -53,18 +55,26 @@
 	/** The folder a note is being dragged over. */
 	let dropOn = $state<string | null>(null)
 
-	const FOLDER: IconValue = { type: 'icon', name: 'lucide:folder' }
-	const OPEN: IconValue = { type: 'icon', name: 'lucide:folder-open' }
-	const DEVICE: IconValue = { type: 'icon', name: 'lucide:database' }
-	const LOCKED: IconValue = { type: 'icon', name: 'lucide:lock' }
-	const TAG: IconValue = { type: 'icon', name: 'lucide:hash' }
-	function iconOf(f: Folder): IconValue {
-		if (f.parent === null) {
-			const r = ws.roots.find((x) => x.id === f.root)
-			if (r && !r.fs) return LOCKED
-			if (r?.kind === 'private') return DEVICE
-		}
-		return ws.folder === f.id && !ws.tag ? OPEN : FOLDER
+	const iconOf = (f: Folder): IconValue => folderIcon(ws, f, true)
+
+	// workaround: IconPicker opens only from its own button, so a row's menu anchors one in a Popover.
+	// Change Icon from a folder's or a tag's menu: the picker beside its row.
+	let picking = $state<{ kind: 'folder' | 'tag'; id: string } | null>(null)
+	function changeIcon(kind: 'folder' | 'tag', id: string) {
+		// After the menu has closed and put focus back on its row, so the picker's search keeps it.
+		requestAnimationFrame(() => requestAnimationFrame(() => (picking = { kind, id })))
+	}
+	function picked(icon: IconValue | null) {
+		if (picking?.kind === 'folder') icons.setFolder(picking.id, icon)
+		else if (picking) icons.setTag(picking.id, icon)
+		const id = picking && (picking.kind === 'tag' ? `tag:${picking.id}` : picking.id)
+		picking = null
+		void tick().then(() => row(id)?.focus())
+	}
+	/** The picker opened from a menu: its search takes focus (not the popover's first button). */
+	function pickerFocus(e: Event) {
+		e.preventDefault()
+		requestAnimationFrame(() => box?.ownerDocument.querySelector<HTMLInputElement>('[role="dialog"][data-testid="icon-picker"] input')?.focus())
 	}
 	const counts = $derived.by(() => {
 		const c: Record<string, number> = {}
@@ -140,19 +150,15 @@
 	<ContextMenu.Root bind:value={folderMenuFor}>
 		{@const target = ws.folders.find((f) => f.id === folderMenuFor)}
 		{@const targetRoot = target && target.parent === null ? ws.roots.find((r) => r.id === target.root) : undefined}
-		<div class="pw-section" {@attach sidebarTree({ canDrop, drop, open: (id) => ws.setOpen(id, true) })}>
+		<div {@attach sidebarTree({ canDrop, drop, open: (id) => ws.setOpen(id, true) })}>
 			<SidebarSection label="Folders">
 				{#each ws.foldersIn(null) as f (f.id)}{@render tree(f)}{/each}
 			</SidebarSection>
-			{#if !rail}
-				<Button variant="ghost" size="icon-xs" class="pw-section-add" aria-label="Open Folder" onclick={onopenfolder} data-testid="open-folder" {@attach shellTooltip('Open Folder…')}>
-					<ParasolIcon name="lucide:folder-input" class="size-3.5" />
-				</Button>
-			{/if}
 		</div>
 		<ContextMenu.Content class="min-w-48" data-testid="folder-menu">
 			{#if target}
 				<ContextMenu.Item onSelect={() => onnewfolder(target.id)} data-testid="folder-menu-new"><ParasolIcon name="lucide:folder-plus" />New Folder</ContextMenu.Item>
+				<ContextMenu.Item onSelect={() => changeIcon('folder', target.id)} data-testid="folder-menu-icon"><ParasolIcon name="lucide:smile" />Change Icon</ContextMenu.Item>
 				{#if target.parent !== null}
 					<ContextMenu.Item onSelect={() => (renaming = target.id)}><ParasolIcon name="lucide:pencil" />Rename<ContextMenu.Shortcut keys="F2" /></ContextMenu.Item>
 					<ContextMenu.Separator />
@@ -164,6 +170,8 @@
 					<ContextMenu.Separator />
 					<ContextMenu.Item onSelect={() => onclose(targetRoot.id)}><ParasolIcon name="lucide:x" />Close Folder</ContextMenu.Item>
 				{/if}
+				<ContextMenu.Separator />
+				<ContextMenu.Item onSelect={onopenfolder} data-testid="open-folder"><ParasolIcon name="lucide:folder-input" />Open Folder…</ContextMenu.Item>
 			{/if}
 		</ContextMenu.Content>
 	</ContextMenu.Root>
@@ -174,10 +182,20 @@
 				{#each ws.tags as t (t.id)}{@render tagRow(t)}{/each}
 			</SidebarSection>
 			<ContextMenu.Content class="min-w-48">
-				{#if tagFor}<ContextMenu.Item onSelect={() => ontag(tagFor.id, false)}><ParasolIcon name="lucide:hash" />Show Notes</ContextMenu.Item>{/if}
+				{#if tagFor}
+					<ContextMenu.Item onSelect={() => ontag(tagFor.id, false)}><ParasolIcon name="lucide:hash" />Show Notes</ContextMenu.Item>
+					<ContextMenu.Item onSelect={() => changeIcon('tag', tagFor.id)} data-testid="tag-menu-icon"><ParasolIcon name="lucide:smile" />Change Icon</ContextMenu.Item>
+				{/if}
 			</ContextMenu.Content>
 		</ContextMenu.Root>
 	{/if}
+	<Popover.Root bind:open={() => !!picking, (v) => !v && (picking = null)}>
+		<Popover.Content customAnchor={picking ? row(picking.kind === 'tag' ? `tag:${picking.id}` : picking.id) : null} side="right" align="start" class="h-[min(26rem,70vh)] w-[min(24rem,calc(100vw-1rem))] p-0" trapFocus={false} onOpenAutoFocus={pickerFocus} aria-label={picking?.kind === 'tag' ? 'Change the tag icon' : 'Change the folder icon'} data-testid="icon-picker">
+			{#if picking}
+				<IconPicker value={picking.kind === 'tag' ? icons.tag(picking.id) : iconOf(ws.folders.find((f) => f.id === picking?.id) ?? ws.folders[0])} label={picking.kind === 'tag' ? 'Tag icon' : 'Folder icon'} onpick={(icon) => picked(icon)} onremove={() => picked(null)} />
+			{/if}
+		</Popover.Content>
+	</Popover.Root>
 </div>
 
 {#snippet tree(f: Folder)}
@@ -196,6 +214,7 @@
 					label: f.name,
 					count: locked ? undefined : (counts[f.id] ?? 0),
 					active: ws.folder === f.id && !ws.tag,
+					style: tileStyle(iconOf(f)),
 					class: `pw-row${dropOn === f.id ? ' pw-drop' : ''}${f.parent === null ? ' pw-root' : ''}`,
 					onclick: (e: MouseEvent) => (locked ? onunlock(f.root) : onpick(f.id, e.detail === 0)),
 					onkeydown: (e: KeyboardEvent) => (props.onkeydown(e), keys(e, f)),
@@ -227,7 +246,8 @@
 		{#snippet child({ props })}
 			<SidebarItem
 				{...props}
-				icon={TAG}
+				icon={icons.tag(t.id)}
+				style={tileStyle(icons.tag(t.id))}
 				label={t.label}
 				count={t.count}
 				active={ws.tag === t.id}
@@ -250,37 +270,18 @@
 	}
 	/* The tile is drawn round the icon (a fill and a ring of the same color), so the icon keeps the
 	   kit's column and the label its inset. */
-	.pw-nav :global(.pw-row > .parasol-sidebar-icon) {
+	/* workaround: the kit has no icon tile outside the palette, so this draws one on its icon's classes. */
+	/* A folder's or tag's icon on a tile of its color's tint, in the hue's text color (the command
+	   palette's tiles). An emoji or a picture has no tile. */
+	.pw-nav :global(.pw-row > .parasol-sidebar-icon[data-icon-type='icon']) {
 		border-radius: var(--parasol-radius-2);
-		background: var(--parasol-tint-hover);
-		box-shadow: 0 0 0 var(--parasol-space-0-5) var(--parasol-tint-hover);
-		color: var(--muted-foreground);
-	}
-	.pw-nav :global(.pw-row[data-active] > .parasol-sidebar-icon) {
-		color: var(--foreground);
+		background: var(--pw-tile, var(--parasol-tint-hover));
+		box-shadow: 0 0 0 var(--parasol-space-0-5) var(--pw-tile, var(--parasol-tint-hover));
+		color: var(--pw-tile-ink, var(--muted-foreground));
 	}
 	/* A folder a note is dragged over: ringed, as the tree's own drop inside. */
 	.pw-nav :global(.pw-row.pw-drop) {
 		background: var(--parasol-tint-hover);
 		box-shadow: inset 0 0 0 1.5px var(--primary);
-	}
-	/* workaround: SidebarSection has no actions slot, so Open Folder is placed over its heading. */
-	.pw-section {
-		position: relative;
-	}
-	.pw-section > :global(.pw-section-add) {
-		position: absolute;
-		inset-block-start: 0;
-		inset-inline-end: var(--parasol-space-1);
-		opacity: 0;
-	}
-	.pw-section:hover > :global(.pw-section-add),
-	.pw-section:focus-within > :global(.pw-section-add) {
-		opacity: 1;
-	}
-	@media (hover: none) {
-		.pw-section > :global(.pw-section-add) {
-			opacity: 1;
-		}
 	}
 </style>

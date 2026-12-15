@@ -1,14 +1,12 @@
 import type { Plugin } from '../../lib/plugins/plugin.svelte'
-import TimerTab from './TimerTab.svelte'
 import TimerSettings from './TimerSettings.svelte'
 
 export const writingTimer: Plugin = {
 	id: 'timer',
 	name: 'Writing Timer',
-	description: 'A Pomodoro timer: in the side pane and the status bar, with a log of sessions for each note.',
+	description: 'A Pomodoro timer in the status bar.',
 	icon: 'lucide:timer',
 	settings: TimerSettings,
-	tabs: [{ id: 'timer', label: 'Writing Timer', icon: 'lucide:timer', component: TimerTab }],
 	commands: (app) => [
 		{
 			id: 'timer.toggle',

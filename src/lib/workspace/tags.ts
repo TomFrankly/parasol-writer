@@ -32,6 +32,43 @@ function prose(body: string): string {
 		.replace(/<[^>]+>/g, '')
 }
 
+/** The `#tags` in a note's body (not its front matter). */
+export function bodyTags(text: string): string[] {
+	const fm = FRONT.exec(text)
+	const body = fm ? text.slice(fm[0].length) : text
+	return [...prose(body).matchAll(INLINE)].map((m) => m[1].replace(/\/+$/, '')).filter((t) => t && !/^\d+$/.test(t))
+}
+
+/**
+ * The note's text with its tags set to `tags`: the front matter's `tags:` is rewritten (made, or
+ * dropped when it's left empty), as Obsidian writes it. A `#tag` in the body stays where it is, so
+ * it isn't repeated in the front matter, and taking it off the list leaves it in the body.
+ */
+export function withTags(text: string, tags: string[]): string {
+	const bom = text.startsWith('\uFEFF') ? '\uFEFF' : ''
+	const raw = text.slice(bom.length)
+	const eol = raw.includes('\r\n') ? '\r\n' : '\n'
+	const inline = new Set(bodyTags(raw).map((t) => t.toLowerCase()))
+	const seen = new Set<string>()
+	const front = tags
+		.map((t) => t.trim().replace(/^#/, ''))
+		.filter((t) => t && !inline.has(t.toLowerCase()) && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()))
+	const line = front.length ? `tags: [${front.join(', ')}]` : null
+	const fm = FRONT.exec(raw)
+	if (!fm) return line ? `${bom}---${eol}${line}${eol}---${eol}${raw}` : text
+	const lines = fm[1].split(/\r?\n/)
+	const at = lines.findIndex((l) => /^(tags|tag|keywords):/i.test(l))
+	if (at >= 0) {
+		let end = at + 1
+		if (!lines[at].replace(/^[^:]+:\s*/, '').trim()) while (end < lines.length && /^\s*-\s+/.test(lines[end])) end++
+		lines.splice(at, end - at, ...(line ? [line] : []))
+	} else if (line) lines.push(line)
+	const rest = raw.slice(fm[0].length)
+	if (!lines.some((l) => l.trim())) return bom + rest
+	const close = /\r?\n(---|\.\.\.)[ \t]*(\r?\n|$)/.exec(fm[0].slice(fm[0].indexOf(fm[1]) + fm[1].length))
+	return `${bom}---${eol}${lines.join(eol)}${eol}${close?.[1] ?? '---'}${close?.[2] ?? eol}${rest}`
+}
+
 export function tagsOf(text: string): string[] {
 	const fm = FRONT.exec(text)
 	const found = fm ? frontTags(fm[1]) : []

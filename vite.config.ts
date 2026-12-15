@@ -11,6 +11,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { parasol } from '@parasolui/ui/vite'
 import { THEME } from './src/theme-options'
 import { serviceWorker } from './build/service-worker'
+import { markup } from '@parasolui/markup/vite'
 
 export default defineConfig({
 	plugins: [
@@ -27,6 +28,8 @@ export default defineConfig({
 		}),
 		// sw.js, which caches the build so the installed app opens offline (build/service-worker.ts).
 		serviceWorker(),
+		// Dev builds: Markup mode's source tags and search (the Dev menu). A build carries none of it.
+		markup(),
 	],
 	// A fixed port, so the address doesn't change between runs. Give a new app a port of its own.
 	server: { port: Number(process.env.PORT) || 5410, strictPort: true },

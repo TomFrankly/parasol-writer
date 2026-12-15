@@ -7,12 +7,13 @@
 	import { untrack, type Component, type Snippet } from 'svelte'
 	import type { Node } from 'prosemirror-model'
 	import { HeadingPathBar, PageShell } from '@parasolui/views'
+	import { notePictures, savePictures } from './lib/editor/pictures'
 	import PageEditor from '@parasolui/editor/page-editor'
 	import type { PageEditorHandle, SectionStep } from '@parasolui/editor'
 	import type { Extension, WordCount } from '@parasolui/editor'
 	import { EmptyState } from '@parasolui/ui/desktop'
 	import { Button } from '@parasolui/ui/button'
-	import { writingSetting } from '@parasolui/ui/writing'
+	import { pageText, writingSetting } from '@parasolui/ui/writing'
 	import type { NoteSession } from './lib/editor/note-session.svelte'
 	import { noteSchema } from './lib/markdown/schema'
 
@@ -49,18 +50,24 @@
 		plain?: boolean
 	} = $props()
 
-	// The title as typed; renamed on blur, Enter, or after a pause.
+	// The title as typed; renamed on blur, Enter, or after a pause. A new note's file is "Untitled"
+	// (or "Untitled 2"): its title shows empty, with the placeholder, until it's given a name.
+	const unnamed = (t: string) => /^Untitled(?: \d+)?$/.test(t)
 	let draft = $state('')
-	let draftFor = ''
+	let draftFor: number | undefined
+	let typing = false
 	$effect(() => {
-		const key = `${session?.uid}:${title}`
-		if (key !== draftFor) {
-			draftFor = key
-			draft = title
+		const uid = session?.uid
+		const t = unnamed(title) ? '' : title
+		// Another note, or a rename from elsewhere (an undo): the field follows, unless it's being typed in.
+		if (uid !== draftFor || !typing) {
+			draftFor = uid
+			draft = t
 		}
 	})
 	let renameTimer: ReturnType<typeof setTimeout> | null = null
 	function titleInput(e: Event & { currentTarget: HTMLTextAreaElement }) {
+		typing = true
 		draft = e.currentTarget.value
 		if (renameTimer) clearTimeout(renameTimer)
 		renameTimer = setTimeout(commitTitle, 1500)
@@ -71,10 +78,33 @@
 		const t = draft.trim()
 		if (t && t !== title) onrename(t)
 	}
+	function titleBlur() {
+		typing = false
+		commitTitle()
+	}
+
+	// Plain Text Mode's editor is its own chunk. It's loaded once the app is idle (and its
+	// monospace font with it), so the first switch draws it at once, with its own line height,
+	// instead of the page's styles showing first and then jumping.
+	// Pictures pasted or dropped in are saved beside the note (lib/editor/pictures).
+	const pictures = notePictures(() => session)
+	// …and so are pictures that come in as data (pasted HTML, a note that held them).
+	const saving = savePictures(pictures.uploads)
+	const allExtensions = $derived([...extensions, saving])
 
 	let MarkdownSource = $state<Component<any> | null>(null)
+	const loadSource = () => {
+		if (!MarkdownSource) void import('@parasolui/editor/source').then((m) => (MarkdownSource ??= m.MarkdownSource))
+		void document.fonts?.load('1em ui-monospace, monospace').catch(() => {})
+	}
 	$effect(() => {
-		if (plain && !MarkdownSource) void import('@parasolui/editor/source').then((m) => (MarkdownSource = m.MarkdownSource))
+		if (plain) loadSource()
+	})
+	$effect(() => {
+		const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 1500))
+		const cancel = window.cancelIdleCallback ?? window.clearTimeout
+		const h = idle(loadSource)
+		return () => cancel(h)
 	})
 
 	/** The editor's hand-over: the page, or null when it's empty. */
@@ -92,13 +122,14 @@
 		focusOnMount={false}
 		title={draft}
 		ontitleinput={titleInput}
-		ontitleblur={commitTitle}
+		ontitleblur={titleBlur}
 		ontitlekeydown={(e) => e.key === 'Enter' && commitTitle()}
 		toc={false}
 		label={session ? `${title || 'Untitled'} note` : 'Note'}
 		empty={session?.file ? undefined : none}
 		subbar={session?.state === 'conflict' ? conflict : section.length ? path : undefined}
 		{bar}
+		text={session ? pageText.text(session.id) : undefined}
 		{paper}
 		{focus}
 		data-testid="page"
@@ -126,7 +157,9 @@
 							htmlComments
 							footnotes
 							find
-							{extensions}
+							extensions={allExtensions}
+							tableTools
+							services={pictures}
 							{onwords}
 							section={section.length ? section : null}
 							onsectiongone={() => onsection([])}

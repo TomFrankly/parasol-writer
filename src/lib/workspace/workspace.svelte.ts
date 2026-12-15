@@ -137,6 +137,7 @@ export class Workspace {
 
 	/** Reads every root again (or one), keeping what's picked if it's still there. */
 	async refresh(only?: string) {
+		const gen = ++this.gen
 		const folders: Folder[] = only ? this.folders.filter((f) => f.root !== only) : []
 		const notes: Note[] = only ? this.notes.filter((n) => n.root !== only) : []
 		for (const root of this.roots) {
@@ -147,6 +148,8 @@ export class Workspace {
 			}
 			await this.walk(root, '', null, folders, notes)
 		}
+		// A rename, a move or a later read changed things while this one read the disk: its list is stale.
+		if (gen !== this.gen) return
 		this.folders = folders
 		this.notes = notes
 		const ids = new Set(notes.map((n) => n.id))
@@ -288,8 +291,12 @@ export class Workspace {
 		return { id: idOf(root, to), step: { kind: 'move', root, from: path, to, what } as FileStep }
 	}
 
+	/** Bumped by each read of the disk and each rename or move, so a read that's overtaken is dropped. */
+	private gen = 0
+
 	/** Keeps what's picked, open and cached when a path changes under it. */
 	private rekey(root: string, from: string, to: string) {
+		this.gen++
 		const move = (id: string | null) => {
 			if (!id) return id
 			const s = splitId(id)
@@ -298,6 +305,19 @@ export class Workspace {
 			if (s.path.startsWith(`${from}/`)) return idOf(root, to + s.path.slice(from.length))
 			return id
 		}
+		// The lists follow at once, so the notes list never shows a note that's no longer there.
+		this.folders = this.folders.map((f) => {
+			const id = move(f.id)!
+			if (id === f.id) return f
+			const path = splitId(id).path
+			return { ...f, id, path, name: path ? baseName(path) : f.name, parent: move(f.parent) }
+		})
+		this.notes = this.notes.map((n) => {
+			const id = move(n.id)!
+			if (id === n.id) return n
+			const path = splitId(id).path
+			return { ...n, id, path, folder: move(n.folder)!, title: stem(baseName(path)) }
+		})
 		this.note = move(this.note)
 		this.folder = move(this.folder)
 		this.open = Object.fromEntries(Object.entries(this.open).map(([k, v]) => [move(k)!, v]))

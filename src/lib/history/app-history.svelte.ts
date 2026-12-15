@@ -101,6 +101,12 @@ export class AppHistory {
 	}
 
 	/** Runs undo work after what's queued; a failure is said, and stops nothing after it. */
+	/** A file step, with the open note's saving held while its file may move. */
+	private held(work: () => Promise<void>): Promise<void> {
+		const s = this.host.session
+		return s ? s.hold(work) : work()
+	}
+
 	private queue(work: () => Promise<void>) {
 		this.chain = this.chain.then(work).catch((e: unknown) => this.host.error((e as Error).message ?? String(e)))
 		return this.chain
@@ -116,8 +122,8 @@ export class AppHistory {
 	file(label: string, step: FileStep): Entry {
 		return this.stack.push({
 			label,
-			undo: () => void this.queue(() => this.host.ws.undoStep(step)),
-			redo: () => void this.queue(() => this.host.ws.redoStep(step)),
+			undo: () => void this.queue(() => this.held(() => this.host.ws.undoStep(step))),
+			redo: () => void this.queue(() => this.held(() => this.host.ws.redoStep(step))),
 			work: { kind: 'file', step },
 		} as Entry) as Entry
 	}
@@ -140,7 +146,8 @@ export class AppHistory {
 			else top.work.after = after
 			return
 		}
-		const label = why === 'restore' ? `Restored a version of ${titleOf(this.host.ws, s.id)}` : `Edited ${titleOf(this.host.ws, s.id)}`
+		const title = titleOf(this.host.ws, s.id)
+		const label = why === 'restore' ? `Restored a version of ${title}` : why === 'tags' ? `Changed tags of ${title}` : `Edited ${title}`
 		// A restore is an entry of its own: typing after it starts a new one.
 		const work: TextWork = { kind: 'text', id: s.id, before, after, open: why === 'edit' }
 		this.stack.push({
@@ -149,6 +156,37 @@ export class AppHistory {
 			redo: () => void this.queue(() => this.putText(work, work.before, work.after, 'redo')),
 			work,
 		} as Entry)
+	}
+
+	/**
+	 * Changes a note's text other than by typing (its tags, from the notes list or Note Info), open
+	 * or not, as one entry that undoes.
+	 */
+	change(id: string, edit: (text: string) => string): Promise<void> {
+		return this.queue(async () => {
+			const { session, editor, ws } = this.host
+			if (session?.id === id) {
+				editor?.flush()
+				await session.save()
+				const after = edit(session.text)
+				if (after !== session.text) await session.replace(after, 'tags')
+				return
+			}
+			const fs = ws.fsOf(id)
+			const { path } = splitId(id)
+			const { text: before } = await fs.read(path)
+			const after = edit(before)
+			if (after === before) return
+			const { modified } = await fs.write(path, after)
+			ws.noteWritten(id, after, modified)
+			const work: TextWork = { kind: 'text', id, before, after, open: false }
+			this.stack.push({
+				label: `Changed tags of ${titleOf(ws, id)}`,
+				undo: () => void this.queue(() => this.putText(work, work.after, work.before, 'undo')),
+				redo: () => void this.queue(() => this.putText(work, work.before, work.after, 'redo')),
+				work,
+			} as Entry)
+		})
 	}
 
 	/** Ends the stretch of typing (another note opened): the next save starts a new entry. */

@@ -23,6 +23,10 @@ export interface RootFS {
 	 * so a crash mid-save never leaves a half-written note. Parent folders are made as needed.
 	 */
 	write(path: string, text: string): Promise<{ modified: number }>
+	/** Writes a file's bytes whole (a pasted picture), as `write`. */
+	writeBytes(path: string, data: Blob): Promise<{ modified: number }>
+	/** A file's bytes (a picture a note shows). */
+	readBytes(path: string): Promise<Blob>
 	mkdir(path: string): Promise<void>
 	/** Moves or renames a file or folder. `to` must not exist. */
 	rename(from: string, to: string): Promise<void>

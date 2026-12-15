@@ -63,10 +63,17 @@
 	}
 </script>
 
+<!-- A row's value takes the room of its longest choice, so picking one never makes the menu wider or narrower. -->
+{#snippet fit(shown: string, all: string[])}
+	<span class="parasol-text-menu-fit"
+		><span>{shown}</span>{#each all as label (label)}<span class="parasol-text-menu-fit-ghost" aria-hidden="true">{label}</span>{/each}</span
+	>
+{/snippet}
+
 {#if parts.includes('size')}
 	<DropdownMenu.Sub>
 		<DropdownMenu.SubTrigger disabled={off} data-testid="page-font-size"
-			><span class="parasol-text-menu-icon" aria-hidden="true">Aa</span><span class="whitespace-nowrap">Font Size</span><span class="parasol-text-menu-value">{sizeName(shown.size)}</span></DropdownMenu.SubTrigger
+			><span class="parasol-text-menu-icon" data-menu-icon aria-hidden="true">Aa</span><span class="whitespace-nowrap">Font Size</span><span class="parasol-text-menu-value">{@render fit(sizeName(shown.size), FONT_SIZES.map((x) => x.label))}</span></DropdownMenu.SubTrigger
 		>
 		<DropdownMenu.SubContent class="min-w-48" data-testid="page-font-sizes">
 			<DropdownMenu.RadioGroup value={sizeValue} onValueChange={(v) => v && pickSize(v)}>
@@ -82,7 +89,7 @@
 {#if parts.includes('font')}
 	<DropdownMenu.Sub>
 		<DropdownMenu.SubTrigger disabled={off} data-testid="page-font-style"
-			><span class="parasol-text-menu-icon parasol-text-menu-icon-italic" aria-hidden="true">Ff</span><span class="whitespace-nowrap">Font Style</span><span class="parasol-text-menu-value">{fontName(shown.font)}</span></DropdownMenu.SubTrigger
+			><span class="parasol-text-menu-icon parasol-text-menu-icon-italic" data-menu-icon aria-hidden="true">Ff</span><span class="whitespace-nowrap">Font Style</span><span class="parasol-text-menu-value">{@render fit(fontName(shown.font), fonts.map((x) => x.label))}</span></DropdownMenu.SubTrigger
 		>
 		<DropdownMenu.SubContent class="min-w-60" data-testid="page-font-styles">
 			<DropdownMenu.RadioGroup value={fontValue} onValueChange={(v) => v && pickFont(v)}>
@@ -98,7 +105,7 @@
 {#if parts.includes('width')}
 	<DropdownMenu.Sub>
 		<DropdownMenu.SubTrigger disabled={off} data-testid="page-text-width"
-			><ParasolIcon name="lucide:move-horizontal" /><span class="whitespace-nowrap">Text Width</span><span class="parasol-text-menu-value">{textWidthLabel(shown.width)}</span></DropdownMenu.SubTrigger
+			><ParasolIcon name="lucide:move-horizontal" /><span class="whitespace-nowrap">Text Width</span><span class="parasol-text-menu-value">{@render fit(textWidthLabel(shown.width), TEXT_WIDTHS.map((x) => x.label))}</span></DropdownMenu.SubTrigger
 		>
 		<DropdownMenu.SubContent class="min-w-48" data-testid="page-text-widths">
 			<DropdownMenu.RadioGroup value={widthValue} onValueChange={(v) => v && pickWidth(v)}>
@@ -134,6 +141,18 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		color: var(--muted-foreground);
+	}
+	.parasol-text-menu-fit {
+		display: inline-grid;
+		justify-items: end;
+	}
+	.parasol-text-menu-fit > span {
+		grid-area: 1 / 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.parasol-text-menu-fit-ghost {
+		visibility: hidden;
 	}
 	.parasol-text-menu-value + :global(svg) {
 		margin-inline-start: 0;

@@ -14,7 +14,7 @@ import type { RootFS } from '../fs/types'
 import { splitId } from '../workspace/workspace.svelte'
 
 /** Why a note's text changed: typed here, changed by another app, or put back (undo, a revision). */
-export type WriteReason = 'edit' | 'outside' | 'restore' | 'undo' | 'redo'
+export type WriteReason = 'edit' | 'outside' | 'restore' | 'undo' | 'redo' | 'tags'
 
 export type SaveState = 'saved' | 'unsaved' | 'saving' | 'conflict' | 'error'
 
@@ -59,6 +59,11 @@ export class NoteSession {
 		this.path = splitId(id).path
 	}
 
+	/** The folder the note is in: its pictures are kept beside it. */
+	get files(): RootFS {
+		return this.fs
+	}
+
 	/** The note was renamed or moved while open. */
 	moved(id: string) {
 		this.id = id
@@ -101,6 +106,24 @@ export class NoteSession {
 
 	get dirty() {
 		return !!this.pending || this.state === 'unsaved' || this.state === 'saving'
+	}
+
+	/**
+	 * Runs a change to the note's file (a rename, a move) with saving held: what's typed is saved
+	 * first, and no save starts until it's done, so none writes to a path that's moving.
+	 */
+	async hold<T>(fn: () => Promise<T>): Promise<T> {
+		await this.save()
+		while (this.saving) await this.saving
+		let done = (): void => {}
+		this.saving = new Promise<void>((r) => (done = r))
+		try {
+			return await fn()
+		} finally {
+			this.saving = null
+			done()
+			if (this.pending) this.queue()
+		}
 	}
 
 	/** Saves now what's waiting. Resolves once it's on disk (or failed). */
@@ -215,7 +238,13 @@ export class NoteSession {
 		while (this.saving) await this.saving
 		const before = this.text
 		const { modified } = await this.fs.write(this.path, text)
+		const page = this.page
 		this.take(text, modified)
+		// Only the front matter changed (its tags): the page as shown stays, caret and undo with it.
+		if (page && this.file?.doc.eq(page)) {
+			this.page = page
+			this.rev--
+		}
 		this.onwrite(this, before, text, why)
 	}
 }

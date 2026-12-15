@@ -79,7 +79,7 @@ test('Edit History lists what was done and goes back to the start', async ({ pag
 	await expect.poll(() => fileText(page, 'Welcome.md')).toContain('More.')
 	await sideTab(page, 'Edit History').click()
 	const list = page.getByTestId('history-list')
-	await expect(list.getByRole('button')).toHaveText([/Start/, /New Note/, /Edited Welcome/])
+	await expect(list.getByRole('button')).toHaveText([/Edited Welcome/, /New Note/, /Start/])
 	await list.getByRole('button', { name: 'Start' }).click()
 	await expect(page.getByTestId('note')).toHaveCount(1)
 	await expect.poll(() => fileText(page, 'Welcome.md')).not.toContain('More.')
@@ -100,7 +100,8 @@ test('a version can be compared and restored, and Undo takes the restore back', 
 	await page.getByTestId('version-restore').click()
 	await expect.poll(() => fileText(page, 'Welcome.md')).toBe(original)
 	await expect(editor(page)).not.toContainText('Changed.')
-	await page.getByTestId('history-undo').click()
+	await editor(page).click()
+	await page.keyboard.press('ControlOrMeta+z')
 	await expect.poll(() => fileText(page, 'Welcome.md')).toContain('Changed.')
 })
 

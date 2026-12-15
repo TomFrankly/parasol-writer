@@ -3,59 +3,50 @@
   reading time and its tags.
 -->
 <script lang="ts">
-	import { EmptyState } from '@parasolui/ui/desktop'
+	import { DetailFields, EmptyState, type DetailField } from '@parasolui/ui/desktop'
 	import { countWords } from '@parasolui/editor'
 	import { readingText } from '@parasolui/ui/writing'
 	import { reading } from '../../lib/reading.svelte'
 	import type { PluginApp } from '../../lib/plugins/plugin.svelte'
 	import { shortDate } from '../../lib/dates'
-	import { tagsOf } from '../../lib/workspace/tags'
+	import { PageProperties } from '@parasolui/views'
 
 	let { app }: { app: PluginApp } = $props()
 
 	const text = $derived(app.page?.textBetween(0, app.page.content.size, '\n', ' ') ?? '')
 	const words = $derived(app.page ? countWords(app.page) : 0)
 	const place = $derived(app.note ? [app.ws.rootOf(app.note.id)?.name ?? '', ...app.ws.pathTo(app.note.folder).slice(1).map((f) => f.name)].filter(Boolean).join(' › ') : '')
-	const tags = $derived(app.session ? tagsOf(app.session.text) : [])
+	// The kit's property list (label beside value; stacked when the pane is narrow).
+	const facts = $derived<DetailField[]>(
+		app.note && app.session
+			? [
+					{ key: 'file', label: 'File', icon: 'lucide:file-text', value: app.session.path.split('/').pop() ?? '' },
+					{ key: 'folder', label: 'Folder', icon: 'lucide:folder', value: place },
+					{ key: 'modified', label: 'Modified', icon: 'lucide:clock', value: shortDate(app.note.modified), copy: '' },
+					{ key: 'words', label: 'Words', icon: 'lucide:hash', value: words.toLocaleString('en-US'), copy: '' },
+					{ key: 'characters', label: 'Characters', icon: 'lucide:type', value: text.length.toLocaleString('en-US'), copy: '' },
+					{ key: 'reading', label: 'Reading time', icon: 'lucide:book-open', value: readingText(words, reading.current), copy: '' },
+				]
+			: [],
+	)
 </script>
 
 {#if app.note && app.session}
-	<dl class="pw-info" data-testid="note-info">
-		<dt>File</dt>
-		<dd class="pw-info-file">{app.session.path.split('/').pop()}</dd>
-		<dt>Folder</dt>
-		<dd>{place}</dd>
-		<dt>Modified</dt>
-		<dd>{shortDate(app.note.modified)}</dd>
-		<dt>Words</dt>
-		<dd data-testid="note-info-words">{words.toLocaleString('en-US')}</dd>
-		<dt>Characters</dt>
-		<dd>{text.length.toLocaleString('en-US')}</dd>
-		<dt>Reading time</dt>
-		<dd>{readingText(words, reading.current)}</dd>
-		<dt>Tags</dt>
-		<dd>{tags.length ? tags.map((t) => `#${t}`).join(' ') : 'None'}</dd>
-	</dl>
+	<div class="pw-info" data-testid="note-info">
+		<PageProperties vm={app.tags.vm} id={app.note.id} fields={[app.tags.field]} testid="note-info-tags" />
+		<DetailFields fields={facts} />
+	</div>
 {:else}
 	<EmptyState icon="lucide:info" title="No note selected" />
 {/if}
 
 <style>
 	.pw-info {
-		display: grid;
-		grid-template-columns: auto 1fr;
-		gap: var(--parasol-space-2) var(--parasol-space-3);
-		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: var(--parasol-space-1);
+		min-height: 0;
+		overflow-y: auto;
 		padding: var(--parasol-inset);
-		font-size: var(--parasol-type-caption);
-	}
-	.pw-info dt {
-		color: var(--muted-foreground);
-	}
-	.pw-info dd {
-		margin: 0;
-		min-width: 0;
-		overflow-wrap: anywhere;
-		color: var(--foreground);
 	}
 </style>

@@ -32,6 +32,18 @@ export class MemoryFS implements RootFS {
 		this.put(path, text)
 		return { modified: this.files.get(path)!.modified }
 	}
+	/** Bytes kept beside the text map (pictures), by path. */
+	bytes = new Map<string, Blob>()
+	async writeBytes(path: string, data: Blob) {
+		this.put(path, '')
+		this.bytes.set(path, data)
+		return { modified: this.files.get(path)!.modified }
+	}
+	async readBytes(path: string): Promise<Blob> {
+		const b = this.bytes.get(path)
+		if (!b) throw new Error(`no file ${path}`)
+		return b
+	}
 	async mkdir(path: string) {
 		for (let p = path; p; p = parentOf(p)) this.dirs.add(p)
 	}

@@ -28,7 +28,20 @@
 </script>
 
 {#if app.session}
-	<PageOutline headings={heads} {active} onjump={(i) => void jump(i)} ondrill={drill} empty="Headings in this note show here." data-testid="headings" />
+	<div class="pw-outline">
+		<PageOutline headings={heads} {active} onjump={(i) => void jump(i)} ondrill={drill} empty="Headings in this note show here." data-testid="headings" />
+	</div>
 {:else}
 	<EmptyState icon="lucide:list" title="No note selected" />
 {/if}
+
+<style>
+	/* Room round the list (and its empty message), as a reading app's outline pane has. */
+	.pw-outline {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		scrollbar-gutter: stable;
+		padding: var(--parasol-space-4) var(--parasol-space-3) var(--parasol-space-4) var(--parasol-space-4);
+	}
+</style>

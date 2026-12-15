@@ -334,3 +334,27 @@ Snags:
   `Object.defineProperty`; plain assignment is ignored. And Playwright's `context.route` didn't
   catch the service worker's update fetch, so the update test changes `dist-e2e/sw.js` on disk.
 - One full e2e run (of five) had one `toBeVisible` failure that didn't come back; not traced.
+
+## Feedback round 1
+
+Fixes and changes from Thomas's first look at the app.
+
+- Notes list: each note shows one line of its text, then a line for its tags. A note with no tags shows a "Tags" placeholder that sets them in place (TagPicker). The Info tab sets tags too (PageProperties), and its other properties use DetailFields, so they stack in a narrow side pane. Tags are written to the note's front matter (`tags: [a, b]`, `withTags`); `#tags` in the text stay where they are. Each tag change is one undo step.
+- Folder and tag icons: Change Icon on a folder's or tag's menu, and on the icon beside the name at the top of the notes list (IconPicker, Lucide bundled, so it works offline). Icons are kept in localStorage, not in the user's folder. The hover Open Folder button is now an item on the folder menu.
+- Pictures pasted or dropped into a note are saved to an `attachments` folder beside it and linked by a relative path. A picture that arrives as data (pasted Markdown or HTML, or a note that already held one) is saved there too, and its link replaces the data, so a note's Markdown never holds a picture's bytes.
+- Font Size, Font Style and Text Width now apply (also in Paper mode). Plain Text Mode's editor loads while the app is idle, so it doesn't shift on first use. History shows the newest edit first, with no Undo/Redo buttons. The timer has no side-pane tab, just the status bar. The page title of an unnamed note shows as a placeholder. The side pane has a button to bring it back. The notes list and side pane have no rule under their headers; the page keeps its rule.
+- Renaming a note while it saves no longer shows "Couldn't open the note": renames, moves and undo wait for the save in progress (`NoteSession.hold`).
+- Tables: row and column grips drag (PageEditor `tableTools`).
+- Command palette groups are colored (`src/lib/palette-hues.ts`).
+- Dev builds only: a Dev menu in the sidebar and a Dev group in ⌘K, with Markup Mode (the kit's `@parasolui/markup`, copied to `parasol/markup`, Option-Shift-M) and Insert Sample Blocks (`src/dev/samples.ts`, one of each block the editor writes).
+
+Snags:
+
+- **kit bug**: the page title's placeholder used the text color. Fixed in `parasol/views/src/page/PageShell.svelte`.
+- **kit bug**: the text menu's Aa/Ff icons were indented, and the menu changed width with its values. Fixed in `parasol/ui/src/components/writing/text-menu.svelte` and `parasol/ui/styles/app.css`.
+- **kit bug**: on sidebar collapse, the page slid over the open side pane; on expand it left a gap before it. Fixed in `parasol/ui/src/desktop/Sidebar.svelte` (`rowUnits`). The page is still laid out at its final width at once (the kit's motion rule never animates width).
+- **kit bug**: numbered list markers past 9 wrapped their period. Fixed in `parasol/editor/styles/editor-doc.css`.
+- **docs gap**: table grips show but don't drag without PageEditor's `tableTools`, which is off by default.
+- **docs gap**: an ordered list's start number (`8.`) is dropped when a note is read.
+- **docs gap**: HistoryPanel had no newest-first order; added `newestFirst` in `parasol/ui/src/desktop/HistoryPanel.svelte`.
+- All of these were sent to the kit with exact files and fixes.

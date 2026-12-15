@@ -47,7 +47,6 @@
 		gap: var(--parasol-space-2);
 		min-height: calc(var(--parasol-control-h-md) + var(--parasol-inset));
 		padding-inline: var(--parasol-inset);
-		box-shadow: inset 0 -1px 0 var(--border-subtle);
 	}
 	:global(.pw-side-panel) {
 		flex: 1;

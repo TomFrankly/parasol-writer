@@ -62,13 +62,14 @@ test('Paper Mode and Hemingway Mode turn on from the note menu', async ({ page }
 
 test('a plugin turned off takes its tab and commands away', async ({ page }) => {
 	await start(page)
-	await expect(sideTab(page, 'Writing Timer')).toBeVisible()
+	await expect(sideTab(page, 'Edit History')).toBeVisible()
 	await expect(page.getByTestId('status-timer')).toBeVisible()
 	await page.keyboard.press('Meta+,')
 	await page.getByRole('dialog').getByText('Plugins', { exact: true }).click()
 	await page.getByTestId('plugin-timer').click()
+	await page.getByTestId('plugin-edit-history').click()
 	await page.keyboard.press('Escape')
-	await expect(sideTab(page, 'Writing Timer')).toHaveCount(0)
+	await expect(sideTab(page, 'Edit History')).toHaveCount(0)
 	await expect(page.getByTestId('status-timer')).toHaveCount(0)
 	await page.keyboard.press('Meta+K')
 	await page.keyboard.type('Start Timer')
@@ -76,17 +77,14 @@ test('a plugin turned off takes its tab and commands away', async ({ page }) => 
 	await page.keyboard.press('Escape')
 	await page.reload()
 	await expect(page.getByTestId('side-tabs')).toBeVisible()
-	await expect(sideTab(page, 'Writing Timer')).toHaveCount(0)
+	await expect(sideTab(page, 'Edit History')).toHaveCount(0)
 })
 
-test('the writing timer starts from its tab and shows in the status bar', async ({ page }) => {
+test('the writing timer starts from the status bar, with no side-pane tab', async ({ page }) => {
 	await start(page)
-	await sideTab(page, 'Writing Timer').click()
-	await page.getByTestId('timer-tab-dial-start').click()
-	await expect(page.getByTestId('timer-tab-pause')).toBeVisible()
-	await page.getByTestId('timer-tab-stop').click()
-	await expect(page.getByTestId('timer-tab-dial-start')).toBeVisible()
-	await expect(page.getByTestId('timer-tab')).toContainText('of 25m')
+	await expect(sideTab(page, 'Writing Timer')).toHaveCount(0)
+	await page.getByTestId('status-timer-start').click()
+	await expect(page.getByTestId('status-timer-start')).toHaveCount(0)
 })
 
 test('the word count shows under the page', async ({ page }) => {
@@ -96,7 +94,7 @@ test('the word count shows under the page', async ({ page }) => {
 	await page.keyboard.press('End')
 	await page.keyboard.type(' one two three')
 	await sideTab(page, 'Note Info').click()
-	const before = Number((await page.getByTestId('note-info-words').textContent())?.replace(/,/g, ''))
+	const before = Number((await page.locator('[data-field="words"]').textContent())?.replace(/,/g, ''))
 	expect(before).toBeGreaterThan(30)
 })
 

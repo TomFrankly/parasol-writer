@@ -8,12 +8,20 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
+	import * as Popover from '@parasolui/ui/popover'
+	import { TagPicker } from '@parasolui/ui/tag-picker'
+	import { CellValue, fieldIcon } from '@parasolui/views'
+	import type { NoteTags } from '../lib/workspace/note-tags.svelte'
+	import { EditableIcon } from '@parasolui/ui/icon-picker'
+	import type { IconValue } from '@parasolui/ui/icon-value'
+	import { folderIcon, icons, tileStyle } from '../lib/workspace/icons.svelte'
 	import type { Note, Workspace } from '../lib/workspace/workspace.svelte'
 	import { shortDate } from '../lib/dates'
 	import { NOTE_DRAG } from './drag'
 
 	let {
 		ws,
+		tags,
 		newTip,
 		onnew,
 		onopen,
@@ -22,6 +30,8 @@
 		list = $bindable(null),
 	}: {
 		ws: Workspace
+		/** The notes' tags, set from a row's placeholder. */
+		tags: NoteTags
 		newTip: ShellTip
 		onnew: () => void
 		/** A row opened (↵ or a click); `fromKeys` from ↵. */
@@ -34,6 +44,12 @@
 	const folder = $derived(ws.folders.find((f) => f.id === ws.folder) ?? null)
 	const tag = $derived(ws.tags.find((t) => t.id === ws.tag) ?? null)
 	const notes = $derived(ws.shown())
+	/** The header's icon: the tag's, or the folder's (a plain folder when it has none of its own). */
+	const headIcon = $derived(tag ? icons.tag(tag.id) : folder ? folderIcon(ws, folder) : null)
+	function setHeadIcon(icon: IconValue | null) {
+		if (tag) icons.setTag(tag.id, icon)
+		else if (folder) icons.setFolder(folder.id, icon)
+	}
 	const locked = $derived(!!folder && !ws.roots.find((r) => r.id === folder.root)?.fs)
 	let menuFor = $state<unknown>()
 	const target = $derived(ws.notes.find((n) => n.id === menuFor))
@@ -47,6 +63,20 @@
 		e.dataTransfer.setData('text/plain', n.title)
 		e.dataTransfer.effectAllowed = 'move'
 	}
+	// A row's Tags placeholder opens the views' chip picker under it.
+	let tagsFor = $state<string | null>(null)
+	let tagsAt = $state<HTMLElement | null>(null)
+	function pickTags(e: MouseEvent, id: string) {
+		e.stopPropagation()
+		const b = e.currentTarget as HTMLElement
+		tagsAt = b.parentElement ?? b
+		tagsFor = id
+	}
+	function closeTags() {
+		tagsFor = null
+		list?.focus()
+	}
+
 	let entering = false
 	function enterKey(e: KeyboardEvent) {
 		if (e.key !== 'Enter') return
@@ -62,8 +92,15 @@
 	}
 </script>
 
-<section class="flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label="Notes">
-	<ListHeader title={tag ? `#${tag.label}` : (folder?.name ?? 'Notes')} count={tag || folder ? String(notes.length) : undefined}>
+<section class="pw-notes flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label="Notes">
+	<ListHeader title={tag ? tag.label : (folder?.name ?? 'Notes')} count={tag || folder ? String(notes.length) : undefined}>
+		{#snippet leading()}
+			{#if headIcon}
+				<span class="pw-header-icon" style={tileStyle(headIcon)}>
+					<EditableIcon value={headIcon} label={tag ? 'Tag icon' : 'Folder icon'} tip="Change Icon" onchange={setHeadIcon} data-testid="header-icon" />
+				</span>
+			{/if}
+		{/snippet}
 		{#snippet actions()}
 			<Button variant="ghost" size="icon-sm" aria-label="New Note" disabled={!folder || !!tag || locked} onclick={onnew} data-testid="new-note" {@attach shellTooltip(newTip)}>
 				<ParasolIcon name="lucide:file-plus" class="size-4" />
@@ -80,11 +117,21 @@
 							<div {...props} class="flex h-full w-full min-w-0 flex-1 items-center" draggable="true" ondragstart={(e) => dragStart(e, n)} data-testid="note">
 								<ListRow title={n.title || 'Untitled'} meta={n.modified ? shortDate(n.modified) : ''}>
 									{#snippet sub()}
+										<!-- Two lines under the title: the note's opening words, then its tags (or a placeholder that sets them). -->
 										<span class="pw-sub">
 											<span class="pw-snippet">{n.snippet || 'No additional text'}</span>
-											{#if tag ? true : n.tags.length}
-												<span class="pw-tags">{tag ? placeOf(n.folder) : n.tags.map((t) => `#${t}`).join('  ')}</span>
-											{/if}
+											<span class="pw-tags">
+												{#if tag}
+													<span class="pw-place">{placeOf(n.folder)}</span>
+												{:else if n.tags.length}
+													<CellValue field={tags.field} value={tags.of(n.id)} />
+												{:else}
+													<!-- Out of the tab order, as a list row's values are: the row is one stop (Note Info sets tags from the keys). -->
+													<Button variant="ghost" size="xs" class="pw-tags-placeholder" tabindex={-1} aria-label="Set Tags" onclick={(e: MouseEvent) => pickTags(e, n.id)} data-testid="tags-placeholder">
+														<ParasolIcon name={fieldIcon(tags.field)} class="size-3.5 shrink-0" />Tags
+													</Button>
+												{/if}
+											</span>
 										</span>
 									{/snippet}
 								</ListRow>
@@ -117,9 +164,32 @@
 			{/if}
 		</ContextMenu.Content>
 	</ContextMenu.Root>
+	<Popover.Root bind:open={() => !!tagsFor, (v) => !v && (tagsFor = null)}>
+		<Popover.Content customAnchor={tagsAt} side="bottom" align="start" class="w-64 p-0" aria-label="Tags" data-testid="tags-picker">
+			{#if tagsFor}
+				{@const id = tagsFor}
+				<TagPicker
+					options={tags.field.options ?? []}
+					value={tags.of(id)}
+					multiple
+					label="Tags options"
+					autofocus
+					onchange={(ids) => tags.set(id, ids)}
+					oncreate={(name) => tags.add(id, name)}
+					onclose={(why) => why !== 'blur' && closeTags()}
+				/>
+			{/if}
+		</Popover.Content>
+	</Popover.Root>
 </section>
 
 <style>
+	/* workaround: ListHeader always draws a rule under itself; the list and the side pane go without
+	   one (only the page keeps its bar's rule, which sets the top matter off from the page). */
+	.pw-notes > :global(.parasol-list-header) {
+		box-shadow: none;
+	}
+	/* A row's second and third lines: its opening words (one line), then its tags. */
 	.pw-sub {
 		display: flex;
 		flex-direction: column;
@@ -128,7 +198,7 @@
 		flex: 1;
 	}
 	.pw-snippet,
-	.pw-tags {
+	.pw-place {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -136,14 +206,60 @@
 		font-size: var(--parasol-type-caption);
 		color: var(--subtle-foreground);
 	}
-	.pw-snippet {
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
-		white-space: normal;
-	}
 	.pw-tags {
+		display: flex;
+		align-items: center;
+		min-width: 0;
+		height: var(--parasol-control-h-xs);
+		overflow: hidden;
+	}
+	.pw-place {
 		color: var(--muted-foreground);
+	}
+	/* An empty Tags: the views' faint placeholder (an empty property in a list row), a click on which sets it. */
+	.pw-tags :global(.pw-tags-placeholder) {
+		gap: var(--parasol-space-1);
+		height: auto;
+		min-height: 0;
+		padding-block: 0;
+		padding-inline: var(--parasol-space-1);
+		margin-inline-start: calc(-1 * var(--parasol-space-1));
+		border-radius: var(--parasol-radius-4);
+		font-size: var(--parasol-type-caption);
+		font-weight: inherit;
+		color: var(--muted-foreground);
+		opacity: 0.6;
+		cursor: pointer;
+		transition:
+			opacity var(--parasol-duration-fast),
+			background-color var(--parasol-duration-fast);
+	}
+	.pw-tags :global(.pw-tags-placeholder:hover),
+	.pw-tags :global(.pw-tags-placeholder:focus-visible) {
+		opacity: 1;
+		color: var(--foreground);
+		background: var(--accent);
+	}
+	/* workaround: the kit has no icon tile outside the palette, so this draws one on its icon's classes. */
+	/* The header's icon at its full 1rem on a tile of its color's tint, 0.25rem round it (the palette
+	   tile's size and corner). */
+	.pw-header-icon {
+		display: flex;
+		flex: none;
+		align-items: center;
+		padding-inline: var(--parasol-space-1);
+	}
+	.pw-header-icon :global(.parasol-icon-value[data-icon-type='icon']) {
+		border-radius: var(--parasol-radius-2);
+		background: var(--pw-tile);
+		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile);
+		color: var(--pw-tile-ink);
+	}
+	/* workaround: EditableIcon can't be given its shape, so its fill hides under the tile: pointed at
+	   or focused, the tile itself deepens. */
+	.pw-header-icon :global(.parasol-editable-icon:is(:hover, :focus-visible, [aria-expanded='true']) .parasol-icon-value[data-icon-type='icon']) {
+		--pw-tile-hover: color-mix(in oklch, var(--pw-tile), var(--pw-tile-ink) 18%);
+		background: var(--pw-tile-hover);
+		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile-hover);
 	}
 </style>

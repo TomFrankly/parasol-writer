@@ -265,7 +265,30 @@
 	// edge. Anything else beside the nav slides to its new place with a transform, an end pane
 	// inside it held still (nitpick fm4qpek36n).
 	let nav = $state<HTMLElement | null>(null)
-	let seen: { width: number; left: number; top: number; height: number; scroll: number; places: Map<HTMLElement, Place>; holds: Map<HTMLElement, Place>; mains: Map<HTMLElement, Edges>; ghost: HTMLElement } | null = null
+	let seen: { width: number; left: number; top: number; height: number; scroll: number; places: Map<HTMLElement, Place>; holds: Map<HTMLElement, Place>; mains: Map<HTMLElement, Edges>; units: Map<HTMLElement, Box>; ghost: HTMLElement } | null = null
+	type Box = { left: number; right: number; top: number; width: number; inside: Map<HTMLElement, Place> }
+	const inFlow = (el: HTMLElement) => [...el.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !/^(absolute|fixed)$/.test(getComputedStyle(c).position))
+	/**
+	 * A main area that holds an open end pane (a list, the page and a side pane in one row): what's
+	 * in the row is taken one by one, so the pane that takes up the change in width doesn't slide
+	 * whole over the end pane (or leave a gap before it). Each pane beside it slides; that one keeps
+	 * its far edge, its near edge follows the Sidebar's (followSidebar) and its content slides.
+	 */
+	function rowUnits(main: HTMLElement): Map<HTMLElement, Box> {
+		const out = new Map<HTMLElement, Box>()
+		const walk = (el: HTMLElement) => {
+			for (const c of inFlow(el)) {
+				if (c.matches(END_PANE)) continue
+				if (c.querySelector(END_PANE)) walk(c)
+				else {
+					const r = c.getBoundingClientRect()
+					out.set(c, { left: r.left, right: r.right, top: r.top, width: r.width, inside: placesOf(inFlow(c)) })
+				}
+			}
+		}
+		walk(main)
+		return out
+	}
 	/** Ends a main area's motion from the last change at once (before measuring for the next). */
 	let stopMains: (() => void)[] = []
 	const isMain = (el: HTMLElement) => el.classList.contains('parasol-desktop-main')
@@ -287,13 +310,15 @@
 		const pushed = followers(nav)
 		// What's in the main area slides with its edge, as everything beside the nav does, so the
 		// content travels with the edge instead of the edge wiping across content that stays put.
-		const inMain = pushed.filter(isMain).flatMap((m) => [...m.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !/^(absolute|fixed)$/.test(getComputedStyle(c).position)))
+		const rows = pushed.filter((m) => isMain(m) && !!m.querySelector(END_PANE))
+		const units = new Map(rows.flatMap((m) => [...rowUnits(m)]))
+		const inMain = pushed.filter((m) => isMain(m) && !rows.includes(m)).flatMap(inFlow)
 		const movers = [...pushed.filter((m) => !isMain(m)), ...inMain].filter((m) => !m.matches(END_PANE))
 		const mains = new Map(pushed.filter(isMain).map((m) => {
 			const e = m.getBoundingClientRect()
 			return [m, { left: e.left, right: e.right }] as const
 		}))
-		seen = { width: r.width, left: r.left, top: r.top, height: r.height, scroll: nav.querySelector('.parasol-sidebar-body')?.scrollTop ?? 0, places: placesOf(movers), holds: placesOf(endPanes(movers)), mains, ghost }
+		seen = { width: r.width, left: r.left, top: r.top, height: r.height, scroll: nav.querySelector('.parasol-sidebar-body')?.scrollTop ?? 0, places: placesOf(movers), holds: placesOf(endPanes(movers)), mains, units, ghost }
 	})
 	$effect(() => {
 		void mode
@@ -306,13 +331,27 @@
 		const now = nav.getBoundingClientRect().width
 		const delta = now - before.width
 		if (duration <= 0 || Math.abs(delta) < 1) return
+		// A row's panes: the one whose width changed follows the edge; the others slide (rowUnits).
+		const places = new Map(before.places)
+		const grows: [HTMLElement, Edges][] = []
+		for (const [el, was] of before.units) {
+			if (!el.isConnected) continue
+			if (Math.abs(el.getBoundingClientRect().width - was.width) < 1) places.set(el, { left: was.left, top: was.top })
+			else {
+				grows.push([el, { left: was.left, right: was.right }])
+				for (const [c, p] of was.inside) places.set(c, p)
+			}
+		}
+		const follow = (easing: string) => {
+			for (const [m, was] of [...before.mains, ...grows]) stopMains.push(followSidebar(m, was, { duration, easing: resolveEasing(m, easing) }))
+		}
 		// The nav's own corners (a card in Islands), so its moving edge is rounded as its still one is.
 		const ns = getComputedStyle(nav)
 		const round = `round ${[ns.borderTopLeftRadius, ns.borderTopRightRadius, ns.borderBottomRightRadius, ns.borderBottomLeftRadius].map((c) => c || '0px').join(' ')}`
 		if (delta > 0) {
 			nav.animate([{ clipPath: `inset(0 ${delta}px 0 0 ${round})` }, { clipPath: `inset(0 0 0 0 ${round})` }], { duration, easing: resolveEasing(nav, EASE_IN) })
-			playFlip(before.places, { duration, easing: EASE_IN, axis: 'x', hold })
-			for (const [m, was] of before.mains) stopMains.push(followSidebar(m, was, { duration, easing: resolveEasing(m, EASE_IN) }))
+			playFlip(places, { duration, easing: EASE_IN, axis: 'x', hold })
+			follow(EASE_IN)
 		} else {
 			const ghost = before.ghost
 			// The rect is in viewport pixels; an embedder's transform or containment moves what a fixed
@@ -338,8 +377,8 @@
 				shown.style.opacity = ''
 			}
 			hide.finished.then(done, done)
-			playFlip(before.places, { duration, easing: EASE_OUT, axis: 'x', hold })
-			for (const [m, was] of before.mains) stopMains.push(followSidebar(m, was, { duration, easing: resolveEasing(m, EASE_OUT) }))
+			playFlip(places, { duration, easing: EASE_OUT, axis: 'x', hold })
+			follow(EASE_OUT)
 		}
 	})
 </script>

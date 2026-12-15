@@ -1,14 +1,13 @@
 <!--
-  Edit History: everything done in the app, oldest at the top as in Photoshop's History panel
-  (the kit's HistoryPanel; click a row to go back to just after it), with Undo and Redo. Under it,
+  Edit History: everything done in the app, most recent at the top (the kit's HistoryPanel; click a
+  row to go back to just after it; ⌘Z and ⇧⌘Z undo and redo). Under it,
   the open note's earlier versions: pick one to compare it with the note now, line by line, and
   Restore it (an entry on the history, so Undo takes it back).
 -->
 <script lang="ts">
 	import { Button } from '@parasolui/ui/button'
-	import { hostPlatform } from '@parasolui/ui/actions'
 	import { ParasolIcon } from '@parasolui/ui/icon'
-	import { HistoryPanel, shellTooltip } from '@parasolui/ui/desktop'
+	import { HistoryPanel } from '@parasolui/ui/desktop'
 	import type { PluginApp } from '../../lib/plugins/plugin.svelte'
 	import type { Revision } from '../../lib/history/revisions'
 	import { diffCounts, diffLines, foldSame } from '../../lib/history/diff'
@@ -16,7 +15,6 @@
 
 	let { app }: { app: PluginApp } = $props()
 	const history = $derived(app.history)
-	const mod = hostPlatform() === 'mac' ? '⌘' : 'Ctrl+'
 
 	// The open note's versions, read again after each save.
 	let versions = $state<Revision[]>([])
@@ -60,16 +58,8 @@
 </script>
 
 <div class="pw-history" data-testid="edit-history">
-	<div class="pw-history-bar">
-		<Button size="sm" variant="outline" disabled={!history.canUndo} onclick={() => history.undo()} data-testid="history-undo" {@attach shellTooltip({ text: history.undoLabel, keys: `${mod}Z` })}>
-			<ParasolIcon name="lucide:undo-2" />Undo
-		</Button>
-		<Button size="sm" variant="outline" disabled={!history.canRedo} onclick={() => history.redo()} data-testid="history-redo" {@attach shellTooltip({ text: history.redoLabel, keys: `⇧${mod}Z` })}>
-			<ParasolIcon name="lucide:redo-2" />Redo
-		</Button>
-	</div>
 	<div data-testid="history-list">
-		<HistoryPanel stack={history.stack} label="Edit History" />
+		<HistoryPanel stack={history.stack} label="Edit History" newestFirst />
 	</div>
 
 	{#if app.session}
@@ -124,7 +114,6 @@
 		gap: var(--parasol-space-3);
 		padding: var(--parasol-inset);
 	}
-	.pw-history-bar,
 	.pw-compare-bar {
 		display: flex;
 		align-items: center;

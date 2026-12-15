@@ -14,6 +14,7 @@
 @import '@parasolui/ui/styles/parasol.css';
 @import '@parasolui/views/styles/views.css';
 @import './assets/fonts/fonts.css';
+@import '@parasolui/markup/styles/markup.css';
 
 html,
 body {
