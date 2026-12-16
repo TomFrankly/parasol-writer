@@ -40,7 +40,10 @@
 	import { webHref } from '../value/fit'
 	import { browsePictures, pictureFromLink, pictureSources, usePicture, type PictureBrowseSource, type Source } from '../../picture/sources'
 	import { copyPicture, copyPictureAddress, downloadPicture, openPicture } from '../../picture/actions'
-	import type { BrowseSource } from '../../source-browser/model'
+	import type { BrowseSource, BrowseView } from '../../source-browser/model'
+	import { persisted } from '../../persisted.svelte'
+	import { untrack } from 'svelte'
+	import { PICTURE_VIEWS } from './views'
 	import type { ItemAction } from '../../source-browser/actions'
 
 	let {
@@ -53,6 +56,8 @@
 		onaddsource,
 		label = 'Image',
 		columns = 2,
+		views = PICTURE_VIEWS,
+		remember = 'parasol:picture-picker-view',
 		'data-testid': testid = 'picture-picker',
 	}: {
 		/** Where Pictures searches, in the rail's order. */
@@ -73,11 +78,18 @@
 		label?: string
 		/** How many pictures to a row. Default: 2. */
 		columns?: number
+		/** The layouts in its View Options menu (right of the search), the first the default: card shapes, and Masonry (each picture at its own shape). Default: PICTURE_VIEWS. */
+		views?: readonly BrowseView[]
+		/** Where the layout picked is kept on this device. Default: 'parasol:picture-picker-view'. */
+		remember?: string
 		/** Test id on the picker's root; its parts get it with a suffix (`-key`). Default: 'picture-picker'. */
 		'data-testid'?: string
 	} = $props()
 
 	const browsable = $derived(sources.map(browsePictures))
+	const viewKept = untrack(() => persisted<string>(remember, ''))
+	/** A picture's width over its height, for Masonry: its file's, when its source says. */
+	const shapeOf = (p: Picture) => (p.width && p.height ? p.width / p.height : undefined)
 	const fromOf = (s: BrowseSource<Picture>) => (s as PictureBrowseSource).from
 	const current = $derived(sources.find((s) => s.id === source) ?? sources[0])
 	/** The rail's choice: a source's id, or Upload. */
@@ -165,6 +177,9 @@
 		{columns}
 		caption={current?.credits === 'cards' ? cardCredit : undefined}
 		aspect={4 / 3}
+		{views}
+		bind:view={viewKept.current}
+		itemAspect={shapeOf}
 		gap={4}
 		pad={8}
 		tooltips={false}

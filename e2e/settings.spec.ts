@@ -359,6 +359,7 @@ test('Paper Mode’s desk has a right-click menu: Change Background, Reposition,
 	await p.getByRole('tab', { name: 'Paintings' }).click()
 	await p.locator('[data-testid="desk-picker-grid-tile"]').first().click()
 	await expect(page.getByTestId('desk-dialog')).toHaveCount(0)
+	await expect(page.locator('body')).not.toHaveCSS('pointer-events', 'none')
 
 	const layer = page.locator('[data-testid="page"] .dv-desk .parasol-paper-desk-layer[style*="background-image"]').last()
 	await expect(layer).toHaveCSS('background-position', '50% 50%')
@@ -385,5 +386,39 @@ test('Paper Mode’s desk has a right-click menu: Change Background, Reposition,
 	await page.mouse.click(at.x, at.y, { button: 'right' })
 	await page.getByTestId('desk-menu-off').click()
 	await expect(desk).toHaveCount(0)
+	expect(errors).toEqual([])
+})
+
+test('The background picker’s View Options lay the pictures out as cards of a shape, or Masonry', async ({ page }) => {
+	const { errors } = await start(page)
+	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('writing-paper').click()
+	await page.getByTestId('paper-options').click()
+	await page.getByTestId('writing-paper-desk').click()
+	const p = page.getByTestId('desk-picker')
+	await p.getByRole('tab', { name: 'Paintings' }).click()
+	const tiles = p.locator('[data-testid="desk-picker-grid-tile"]')
+	const shape = async (i: number) => {
+		const b = (await tiles.nth(i).boundingBox({ timeout: 3000 }))!
+		return Math.round((b.width / b.height) * 100) / 100
+	}
+	expect(await shape(0)).toBeCloseTo(4 / 3, 1)
+	await p.getByTestId('desk-picker-views').click()
+	await page.getByTestId('desk-picker-view-square').click()
+	expect(await shape(0)).toBeCloseTo(1, 1)
+	await p.getByTestId('desk-picker-views').click()
+	await page.getByTestId('desk-picker-view-masonry').click()
+	// Each painting at its own shape: they aren't all one.
+	const shapes = await Promise.all([0, 1, 2, 3, 4, 5].map(shape))
+	expect(new Set(shapes).size).toBeGreaterThan(1)
+	await page.screenshot({ path: 'test-results/picker-masonry.png' })
+	// Kept for the next time it opens.
+	await page.keyboard.press('Escape')
+	await expect(page.getByTestId('desk-dialog')).toHaveCount(0)
+	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('paper-options').click()
+	await page.getByTestId('writing-paper-desk').click()
+	await p.getByRole('tab', { name: 'Paintings' }).click()
+	await expect.poll(async () => new Set(await Promise.all([0, 1, 2, 3, 4, 5].map(shape))).size).toBeGreaterThan(1)
 	expect(errors).toEqual([])
 })

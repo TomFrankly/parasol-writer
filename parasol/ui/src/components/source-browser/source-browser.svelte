@@ -48,7 +48,8 @@
 	import { kitHost } from '../../host'
 	import { webHref } from '../value/fit'
 	import { browse } from '../../source-browser/browse.svelte'
-	import type { BrowseSource } from '../../source-browser/model'
+	import type { BrowseSource, BrowseView } from '../../source-browser/model'
+	import * as DropdownMenu from '../dropdown-menu'
 	import { actionRows, attribution, copyText, openLink, type ItemAction, type ItemActionContext, type ItemCredit } from '../../source-browser/actions'
 
 	type Upload = {
@@ -87,6 +88,9 @@
 		size,
 		columns,
 		aspect,
+		views,
+		view = $bindable(),
+		itemAspect,
 		gap,
 		pad,
 		tooltips,
@@ -139,6 +143,12 @@
 		columns?: number
 		/** A tile's width over its height. Default: 1. */
 		aspect?: number
+		/** Ways to lay out the results, in a View Options menu right of the search; the first is the default. */
+		views?: readonly BrowseView[]
+		/** The view in use: one of `views`' ids. Bindable. */
+		view?: string
+		/** A result's width over its height, for a masonry view. */
+		itemAspect?: (item: T) => number | undefined
 		/** Space between tiles (px). Default: 2. */
 		gap?: number
 		/** Space around the grid (px). Default: 8. */
@@ -171,6 +181,7 @@
 		'data-testid'?: string
 	} = $props()
 
+	const viewNow = $derived(views?.find((v) => v.id === view) ?? views?.[0])
 	const tabs = $derived([...sources.map((s) => s.id), ...(upload || link ? ['upload'] : [])])
 	const rail = $derived(tabs.length > 1)
 	// The remembered tab, else the first (once, as it opens).
@@ -478,7 +489,9 @@
 					{caption}
 					{size}
 					{columns}
-					{aspect}
+					aspect={viewNow?.aspect ?? aspect}
+					masonry={!!viewNow?.masonry}
+					{itemAspect}
 					{gap}
 					{pad}
 					{tooltips}
@@ -496,7 +509,7 @@
 					onmore={b.next}
 					emptyText={emptyFor(current)}
 					empty={failure && b.error ? failed : undefined}
-					bar={bar ? barHere : undefined}
+					bar={bar || (views && views.length > 1) ? barHere : undefined}
 						menu={moreButton ? more : undefined}
 						onmenu={openMenu}
 						onlook={canLook ? (it, tile) => look(it, tile) : undefined}
@@ -568,9 +581,47 @@
 {/snippet}
 {#snippet barHere()}
 	{#if bar && current}{@render bar(current)}{/if}
+	{#if views && views.length > 1 && viewNow}
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger>
+				{#snippet child({ props })}
+					<button {...props} type="button" class="parasol-source-side parasol-focus" aria-label="View Options" data-testid="{testid}-views" {@attach shellTooltip('View Options')}>
+						<ParasolIcon name="lucide:sliders-horizontal" class="size-4" />
+					</button>
+				{/snippet}
+			</DropdownMenu.Trigger>
+			<DropdownMenu.Content align="end" class="min-w-44" data-testid="{testid}-views-menu">
+				<DropdownMenu.Label>Layout</DropdownMenu.Label>
+				<DropdownMenu.RadioGroup value={viewNow.id} onValueChange={(v) => (view = v)}>
+					{#each views as v (v.id)}
+						<DropdownMenu.RadioItem value={v.id} data-testid="{testid}-view-{v.id}">{v.label}</DropdownMenu.RadioItem>
+					{/each}
+				</DropdownMenu.RadioGroup>
+			</DropdownMenu.Content>
+		</DropdownMenu.Root>
+	{/if}
 {/snippet}
 
 <style>
+	/* Beside the search, at its height: a search field's border, as the icon picker's Color. */
+	.parasol-source-side {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 2rem;
+		height: 2rem;
+		border: 1px solid var(--border-subtle);
+		border-radius: var(--parasol-radius-6);
+		color: var(--muted-foreground);
+		cursor: pointer;
+		&:hover,
+		&[aria-expanded='true'] {
+			border-color: var(--input-hover);
+			background: var(--parasol-tint-hover);
+			color: var(--foreground);
+		}
+	}
 	.parasol-source-browser {
 		display: flex;
 		flex-direction: column;

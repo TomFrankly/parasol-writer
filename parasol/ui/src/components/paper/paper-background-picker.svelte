@@ -48,7 +48,7 @@
 </script>
 
 {#if Picker}
-	<Picker {sources} bind:source {columns} label="Paper Background" chosen={chosenOf(desk)} {onupload} onpick={(p) => onpick(deskOf(p, desk.color))} data-testid={testid} />
+	<Picker {sources} bind:source {columns} remember="parasol:paper-picker-view" label="Paper Background" chosen={chosenOf(desk)} {onupload} onpick={(p) => onpick(deskOf(p, desk.color))} data-testid={testid} />
 {:else}
 	<p class="parasol-paper-picker-wait" aria-busy="true">Loading…</p>
 {/if}

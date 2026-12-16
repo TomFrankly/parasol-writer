@@ -130,3 +130,10 @@ export function sourceList<S>(fallback: () => S[]) {
 		},
 	}
 }
+
+/**
+ * One way to lay out a browser's results, picked from its View Options menu: tiles of one shape
+ * (`aspect`, width over height), or masonry (each result at its own shape, which the browser's
+ * `itemAspect` gives). An app registers the ones that suit its results.
+ */
+export type BrowseView = { id: string; label: string; aspect?: number; masonry?: boolean }
