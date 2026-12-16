@@ -159,6 +159,11 @@ test('the tags picker says what to do when there are no tags yet', async ({ page
 	await page.keyboard.type('Hello')
 	await page.waitForTimeout(800)
 	await page.getByTestId('side-tabs').getByRole('tab', { name: 'Info' }).click()
+	// The Welcome note's own tag comes off first, so there are none.
+	await page.getByTestId('note-info-tags').getByRole('button').first().click()
+	await page.getByRole('option', { name: 'welcome' }).last().click()
+	await page.keyboard.press('Escape')
+	await expect(page.getByTestId('note-info-tags')).not.toContainText('welcome')
 	await page.getByTestId('note-info-tags').getByRole('button').first().click()
 	await expect(page.getByTestId('tag-picker-hint')).toBeVisible()
 })

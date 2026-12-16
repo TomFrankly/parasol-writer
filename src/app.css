@@ -35,13 +35,3 @@ body {
 	text-underline-offset: 0.2em;
 	text-decoration-thickness: 1px;
 }
-
-/* A #tag in the page, drawn as the tag it is (src/lib/editor/tag-chips.ts): the kit's Tag colors. */
-.pw-tag {
-	padding-inline: 0.3em;
-	border-radius: var(--parasol-radius-full);
-	background: var(--tag-tint);
-	color: var(--tag-text);
-	-webkit-box-decoration-break: clone;
-	box-decoration-break: clone;
-}

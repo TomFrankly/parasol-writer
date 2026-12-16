@@ -617,9 +617,9 @@ Snags:
 - MarkdownSource leaves autocorrect and autocapitalize on for touch with spell check on.
 - The sidebar-tree `hold` and ghost `pointer-events` patches are now the kit's own; Writer's copy already matched.
 
-## Tags: one system, both places (Obsidian style)
+## Tags are a property, not #words
 
-- A `#tag` in the page shows as a tag pill in its color (`src/lib/editor/tag-chips.ts`, a decoration: the text stays `#tag`). Not in code or links.
-- Tags in the front matter show under the title as the note's Tags property (the kit's PageProperties, the same list as Note Info), only when the front matter has tags. Plain Text Mode shows the front matter as text instead.
-- Taking a tag off in Note Info (or the list's picker) also takes its `#tag` out of the text (`withTags`), with the space beside it; `#` in code stays.
-- Adding a tag in Note Info still writes the front matter, as Obsidian does.
+- Tags are the note's Tags property, set in Note Info (the kit's multi-select, as in Notion) and kept in the front matter's `tags:`, which the page doesn't show. A `#word` in the text is just text: no pills, no tag.
+- Obsidian notes' inline `#tags` no longer count as tags; their front-matter tags do.
+- The Welcome note carries its tag in its front matter and says to tag in Note Info.
+- Tried first and taken back the same day: `#tags` drawn as pills in the page, and the front matter's tags shown under the title.

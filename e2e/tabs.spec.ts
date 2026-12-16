@@ -245,9 +245,9 @@ test.describe('one note in two panes, in Plain Text Mode', () => {
 		await page.keyboard.press(`${mod}+z`)
 		await expect(r).not.toContainText('Right. ')
 		await expect(l).not.toContainText('Right. ')
-		await expect(l).toContainText('#welcome Left.')
-		await expect(r).toContainText('#welcome Left.')
-		await expect.poll(() => fileText(page, 'Welcome.md'), { timeout: 5000 }).toContain('#welcome Left.')
+		await expect(l).toContainText('like. Left.')
+		await expect(r).toContainText('like. Left.')
+		await expect.poll(() => fileText(page, 'Welcome.md'), { timeout: 5000 }).toContain('like. Left.')
 		await page.waitForTimeout(1000)
 		expect(await fileText(page, 'Welcome.md')).not.toContain('Right. ')
 		// Redo brings it back in both.

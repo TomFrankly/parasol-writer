@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { headerTags, snippetOf, tagSpans, tagsOf, withTags } from './tags'
+import { snippetOf, tagsOf, withTags } from './tags'
 
 describe('tagsOf', () => {
 	it('reads a YAML list', () => expect(tagsOf('---\ntags:\n  - books\n  - to-read\n---\nHi')).toEqual(['books', 'to-read']))
 	it('reads a flow list', () => expect(tagsOf('---\ntags: [a, "b c"]\n---\n')).toEqual(['a', 'b c']))
-	it('reads inline tags, nested ones too', () => expect(tagsOf('# Title\nSome #travel/2026 and #portugal.')).toEqual(['travel/2026', 'portugal']))
-	it('skips headings, code and links', () => expect(tagsOf('# Heading\n`#not` [x](#anchor)\n```\n#nope\n```\n#yes')).toEqual(['yes']))
-	it('skips numbers like issue refs', () => expect(tagsOf('Fixes #123')).toEqual([]))
-	it('merges case', () => expect(tagsOf('#Books #books')).toEqual(['Books']))
-	it('joins front matter and body', () => expect(tagsOf('---\ntags: a\n---\n#b')).toEqual(['a', 'b']))
+	it('reads nested tags', () => expect(tagsOf('---\ntags: [travel/2026]\n---\n')).toEqual(['travel/2026']))
+	it('merges case', () => expect(tagsOf('---\ntags: [Books, books]\n---\n')).toEqual(['Books']))
+	it('reads only the front matter: a #word in the text is text', () => expect(tagsOf('---\ntags: a\n---\n#b and #c')).toEqual(['a']))
 })
 
 describe('snippetOf', () => {
@@ -25,25 +23,11 @@ describe('withTags', () => {
 	it('drops front matter that only held tags', () => {
 		expect(withTags('---\ntags: [a]\n---\nBody', [])).toBe('Body')
 	})
-	it('leaves body tags in the body', () => {
-		expect(withTags('Some #idea here', ['idea', 'more'])).toBe('---\ntags: [more]\n---\nSome #idea here')
-		expect(tagsOf(withTags('Some #idea here', ['idea', 'more']))).toEqual(['more', 'idea'])
-	})
-	it('takes a body tag that comes off the list out of the body, with its space', () => {
-		expect(withTags('Delete this note. #welcome', [])).toBe('Delete this note.')
-		expect(withTags('#a and #b here', ['b'])).toBe('and #b here')
-		expect(withTags('---\ntags: [x]\n---\nHi #a', ['x'])).toBe('---\ntags: [x]\n---\nHi')
-	})
-	it('leaves a # in code alone when removing', () => {
-		expect(withTags('Use `#a` and #a', [])).toBe('Use `#a` and')
-		expect(withTags('```\n#a\n```\n#a', [])).toBe('```\n#a\n```\n')
+	it('leaves a #word in the text alone', () => {
+		expect(withTags('Some #idea here', ['more'])).toBe('---\ntags: [more]\n---\nSome #idea here')
+		expect(tagsOf(withTags('Some #idea here', ['more']))).toEqual(['more'])
 	})
 	it('keeps CRLF and a BOM', () => {
 		expect(withTags('﻿---\r\na: 1\r\n---\r\nBody', ['x'])).toBe('﻿---\r\na: 1\r\ntags: [x]\r\n---\r\nBody')
 	})
-})
-
-describe('tagSpans and headerTags', () => {
-	it('finds each #tag', () => expect(tagSpans('x #a (#b/c) #1')).toEqual([{ from: 2, to: 4, tag: 'a' }, { from: 6, to: 10, tag: 'b/c' }]))
-	it('reads only the front matter', () => expect(headerTags('---\ntags: [x, y]\n---\nHi #z')).toEqual(['x', 'y']))
 })

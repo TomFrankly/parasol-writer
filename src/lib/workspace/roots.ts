@@ -8,13 +8,16 @@ import { MemoryFS } from '../fs/memory-fs'
 import { storage } from './storage.svelte'
 import type { Root, Workspace } from './workspace.svelte'
 
-const WELCOME = `Your notes are plain Markdown files. Everything you write here is saved as you type.
+const WELCOME = `---
+tags: [welcome]
+---
+Your notes are plain Markdown files. Everything you write here is saved as you type.
 
 - Make a note with **New Note** (⌥⌘N), a folder with **New Folder**.
 - Drag notes onto folders, and folders into each other.
-- Tag a note by writing \`#\` before a word anywhere in it, like \`#ideas\`, or add tags in Note Info.
+- Tag a note in **Note Info**, in the side pane.
 
-Delete this note whenever you like. #welcome
+Delete this note whenever you like.
 `
 
 /** The handles of picked folders, so a locked one can ask for leave again from a click. */

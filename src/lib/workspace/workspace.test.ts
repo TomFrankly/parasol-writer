@@ -18,7 +18,7 @@ describe('Workspace', () => {
 		expect(ws.notes.map((n) => n.title).sort()).toEqual(['a', 'b', 'c'])
 	})
 	it('indexes tags', async () => {
-		const { ws } = await make({ 'a.md': '#Books', 'b.md': '---\ntags: [books, film]\n---\n' })
+		const { ws } = await make({ 'a.md': '---\ntags: Books\n---\n#film', 'b.md': '---\ntags: [books, film]\n---\n' })
 		await new Promise((r) => setTimeout(r, 10))
 		expect(ws.tags.map((t) => [t.label, t.count])).toEqual([['Books', 2], ['film', 1]])
 	})
