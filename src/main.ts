@@ -5,6 +5,9 @@ import './picture-sources'
 import App from './App.svelte'
 import { followThemeColor } from './lib/title-bar'
 import { followWindowControls } from './lib/window-controls'
+import { startTextWidth } from './lib/text-width'
+
+startTextWidth()
 
 mount(App, { target: document.getElementById('app')! })
 followThemeColor()

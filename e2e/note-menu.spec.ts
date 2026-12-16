@@ -138,3 +138,17 @@ test('a folder’s search finds its subfolders’ notes when the list shows them
 	await expect(row(page, 'Deep')).toBeVisible()
 	expect(errors).toEqual([])
 })
+
+test('the text starts at Standard width (700), and a width picked later stays', async ({ page }) => {
+	await start(page)
+	await page.setViewportSize({ width: 1800, height: 900 })
+	const width = () => page.locator('[data-testid="page"] .ProseMirror').evaluate((el) => Math.round(el.getBoundingClientRect().width))
+	await expect.poll(width).toBe(700)
+	await page.evaluate(() => {
+		const s = JSON.parse(localStorage.getItem('parasol:writing')!)
+		s.text.width = 560
+		localStorage.setItem('parasol:writing', JSON.stringify(s))
+	})
+	await page.reload()
+	await expect.poll(width).toBe(560)
+})
