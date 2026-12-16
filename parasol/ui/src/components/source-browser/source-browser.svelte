@@ -83,6 +83,7 @@
 		chosen = null,
 		onpick,
 		tile,
+		caption,
 		size,
 		columns,
 		aspect,
@@ -130,6 +131,8 @@
 		onpick: (item: T, source: BrowseSource<T>) => void
 		/** Draws a result inside its tile. */
 		tile: Snippet<[T]>
+		/** A line under each tile (a credit the source's terms ask to show): SourceGrid's `caption`. */
+		caption?: Snippet<[T]>
 		/** Tiles at least this wide (px): as many columns as fit, widened to fill the row. */
 		size?: number
 		/** Or this many columns, filling the width. */
@@ -449,6 +452,7 @@
 					{chosen}
 					onpick={(it) => current && onpick(it, current)}
 					{tile}
+					{caption}
 					{size}
 					{columns}
 					{aspect}

@@ -10,13 +10,16 @@
   hands it to its source's `use` first (`usePicture`): Gradients paints the full size, Unsplash
   counts the download.
 
-  Built on SourceBrowser (@parasolui/ui/source-browser): the pictures are two columns, pictures only (their
+  Built on SourceBrowser (@parasolui/ui/source-browser): the pictures are in `columns` columns (default 2), pictures only (their
   names are read out and live in each card's menu), drawn only while in view, and the next page
   loads as you near the end. Right-click a card, or its ⋯, or press ⇧F10, for its menu: Look closer
   (Space; it opens the lightbox over the picker, which stays open), Select, Copy image, Copy image
   URL, Copy attribution (its credit and licence, with links), Download, Open image in new tab, and
   Open on its source. Credits and licences aren't on the cards; the picture keeps them, and its
-  Info menu shows them once it's chosen (Cover's ⋯ → Info).
+  Info menu shows them once it's chosen (Cover's ⋯ → Info). A source whose terms ask for a credit
+  wherever its pictures show (`credits: 'cards'`, Unsplash) gets a line under each card instead:
+  the photographer and the source, linked ("Name on Unsplash"); screen readers hear it as the
+  card's description.
 
   Content only: put it in a host with a height (a Popover, as Cover does).
 
@@ -49,6 +52,7 @@
 		onupload,
 		onaddsource,
 		label = 'Image',
+		columns = 2,
 		'data-testid': testid = 'picture-picker',
 	}: {
 		/** Where Pictures searches, in the rail's order. */
@@ -67,6 +71,8 @@
 		onaddsource?: () => void
 		/** What is being picked ("Cover"): the grid's name. */
 		label?: string
+		/** How many pictures to a row. Default: 2. */
+		columns?: number
 		/** Test id on the picker's root; its parts get it with a suffix (`-key`). Default: 'picture-picker'. */
 		'data-testid'?: string
 	} = $props()
@@ -156,7 +162,8 @@
 		name={nameOf}
 		chosen={chosen ?? null}
 		onpick={(p) => void pick(p)}
-		columns={2}
+		{columns}
+		caption={current?.credits === 'cards' ? cardCredit : undefined}
 		aspect={4 / 3}
 		gap={4}
 		pad={8}
@@ -203,6 +210,15 @@
 	</SourceBrowser>
 </div>
 
+<!-- A card's credit, for a source whose terms ask for one on each card (`credits: 'cards'`). -->
+{#snippet cardCredit(p: Picture)}
+	{@const who = p.credit?.text !== current?.name ? p.credit?.text : undefined}
+	{@const whoHref = webHref(p.credit?.url)}
+	{@const home = current?.home && webHref(current.home)}
+	<!-- The name is cut short when it's long; "on Unsplash" always shows (under it in a narrow card). -->
+	{#if who}<span class="parasol-picture-credit-who">{#if whoHref}<a href={whoHref} target="_blank" rel="noopener noreferrer" tabindex="-1">{who}</a>{:else}{who}{/if}{' '}</span>{/if}<span class="parasol-picture-credit-source" class:on={!!who}>{#if who}{'on '}{/if}{#if home}<a href={home} target="_blank" rel="noopener noreferrer" tabindex="-1">{current?.name}</a>{:else}{current?.name}{/if}</span>
+{/snippet}
+
 <style>
 	.parasol-picture-picker {
 		display: flex;
@@ -223,6 +239,20 @@
 		object-fit: cover;
 		border-radius: var(--parasol-radius-6);
 		background: var(--muted);
+	}
+	.parasol-picture-credit-who {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.parasol-picture-credit-source {
+		flex-shrink: 0;
+		&.on {
+			margin-inline-start: 0.25em;
+		}
+	}
+	:global(.parasol-source-caption.two) .parasol-picture-credit-source {
+		margin-inline-start: 0;
 	}
 	.parasol-picture-key {
 		display: flex;

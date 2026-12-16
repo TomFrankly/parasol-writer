@@ -623,3 +623,19 @@ Snags:
 - Obsidian notes' inline `#tags` no longer count as tags; their front-matter tags do.
 - The Welcome note carries its tag in its front matter and says to tag in Note Info.
 - Tried first and taken back the same day: `#tags` drawn as pills in the page, and the front matter's tags shown under the title.
+
+## Paper Background: three to a row, and Unsplash
+
+Files: `src/App.svelte`, `src/picture-sources.ts`, `src/lib/picture-source-list.ts` (+ test), `src/vite-env.d.ts`, `.env.example`, `playwright.config.ts`, `e2e/settings.spec.ts`; kit copy: `parasol/ui/src/components/{picture-picker/picture-picker.svelte,paper/paper-background-picker.svelte,source-browser/source-browser.svelte,source-browser/source-grid.svelte}`, `parasol/sources/src/{core/model.ts,sources/unsplash.ts}`.
+
+- The note's Paper Background dialog shows three pictures to a row. PicturePicker and PaperBackgroundPicker took a `columns` prop (default 2, so other pickers don't change).
+- Unsplash is listed after Commons when the build has `VITE_UNSPLASH_ACCESS_KEY` (one key for the app, kept in a memory key store for the source host; no one is asked for theirs). `VITE_UNSPLASH_APP_NAME` (default `parasol_writer`) is the `utm_source` in its links. Without a key Unsplash isn't listed at all.
+- Unsplash's terms: photos are hotlinked from `images.unsplash.com`, a pick calls the photo's `download_location` once (the source's `use`), and each card has a line under it, "Name on Unsplash", both linked with `utm_source`/`utm_medium=referral`. The line sits outside the card (the grid is a listbox of options), hidden from screen readers, which hear it as the card's description (`aria-describedby`); its links are for the pointer, and the card's menu has Copy attribution and Open on Unsplash for the keyboard. In a narrow card (a phone) "on Unsplash" goes on a second line, so it's never cut off.
+- The Playwright dev server gets a made-up key, and the e2e test answers `api.unsplash.com` and `images.unsplash.com` itself.
+
+Snags:
+
+- **kit bug**: PicturePicker hard-coded `columns={2}`. Fixed in the copy with a `columns` prop, passed through PaperBackgroundPicker.
+- **kit bug**: PicturePicker never showed a credit on its cards, which Unsplash's terms need wherever a photo shows, though the kit ships an Unsplash source. Added in the copy: `credits?: 'cards'` and `home?: string` on the sources model's `Source` (set by `unsplashSource`), a `caption` snippet on SourceGrid and SourceBrowser (a row taller by one line, or two in a tile under 140px), and PicturePicker's credit line for such sources.
+- **docs gap**: the Unsplash source's docs say each photo credits its photographer and Unsplash, but nothing in the kit showed that credit; and the Unsplash "on Unsplash" link (with the app's `utm_source`) had no place on the source, only per item.
+- **docs gap**: Paper Mode has no place that shows the desk picture's credit (a painting's or a web picture's): a desk keeps only the picture's address, so the credit is gone once it's picked. The credit shows in the picker only. A credit line in Paper Mode (or in the note's Info) would need the desk to keep the picture's credit.

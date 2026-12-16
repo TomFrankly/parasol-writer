@@ -156,6 +156,14 @@ export type Source = {
 	local?: boolean
 	properties?: ItemProperty[]
 	shown?: string[]
+	/**
+	 * Where its results' credits must show: 'cards' puts each credit under its card wherever the
+	 * results are shown, as Unsplash's terms ask (the photographer and Unsplash, linked). Default:
+	 * credits are in each result's menu and, once it's chosen, its Info.
+	 */
+	credits?: 'cards'
+	/** The source's own site, linked as "on <name>" in a card's credit (with any referral parameters its terms ask for). */
+	home?: string
 	/** The API key it needs, when it needs one, with a way to try one. */
 	key?: ApiKey & { test(key: string, signal?: AbortSignal): Promise<void> }
 	collections?(signal?: AbortSignal): Promise<Collection[]>

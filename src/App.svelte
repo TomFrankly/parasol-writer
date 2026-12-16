@@ -847,6 +847,7 @@
 					<Dialog.Header class="sr-only"><Dialog.Title>Paper Background</Dialog.Title></Dialog.Header>
 					{#if deskOpen && note}{#await import('@parasolui/ui/paper') then { PaperBackgroundPicker }}<PaperBackgroundPicker
 							desk={pageDesk.desk(note.id)}
+							columns={3}
 							onpick={(d) => {
 								if (note) pageDesk.set(note.id, d)
 								deskOpen = false

@@ -86,6 +86,9 @@ export function unsplashSource(app = 'parasol') {
 		hint: 'Search photos',
 		aspect: 1,
 		browse: true,
+		// Its terms: each photo shown credits its photographer and Unsplash, linked.
+		credits: 'cards',
+		home: withUtm('https://unsplash.com/', app),
 		auth: {
 			send: { header: 'Authorization', prefix: 'Client-ID ' },
 			keys: { url: 'https://unsplash.com/oauth/applications', label: 'Unsplash developer apps' },
