@@ -15,7 +15,8 @@
 	import { Button } from '@parasolui/ui/button'
 	import { pageDesk, pageText, writingSetting } from '@parasolui/ui/writing'
 	import type { NoteSession } from './lib/editor/note-session.svelte'
-	import { noteSchema } from './lib/markdown/schema'
+	import { NOTE_MARKDOWN, noteSchema } from './lib/markdown/schema'
+	import type { noteLinks } from './lib/editor/note-links'
 
 	let {
 		session,
@@ -33,6 +34,7 @@
 		deskRepositioning = $bindable(false),
 		focus = false,
 		tabBar,
+		links,
 		hemingway = false,
 		plain = false,
 		shared = false,
@@ -59,6 +61,8 @@
 		focus?: boolean
 		/** The pane's tab bar above the page, which Focus mode slides away with the page's bar. */
 		tabBar?: (page: HTMLElement) => HTMLElement | null | undefined
+		/** Links between notes (`@`, `[[`) and to attachments, read from the note this page shows. */
+		links?: (from: () => string | null) => ReturnType<typeof noteLinks>
 		hemingway?: boolean
 		plain?: boolean
 		/** The note is open in another pane too: this page (or its plain text) follows the session's, so typing there shows here. */
@@ -105,7 +109,10 @@
 	const pictures = notePictures(() => session)
 	// …and so are pictures that come in as data (pasted HTML, a note that held them).
 	const saving = savePictures(pictures.uploads)
-	const allExtensions = $derived([...extensions, saving])
+	const allExtensions = $derived([...extensions, ...NOTE_MARKDOWN, saving])
+	// Notes `@` and `[[` find, and where a link to a note or a file opens.
+	const linked = untrack(() => links?.(() => session?.id ?? null))
+	const services = { ...pictures, ...(linked && { mentions: linked.mentions }) }
 
 	let MarkdownSource = $state<Component<any> | null>(null)
 	const loadSource = () => {
@@ -199,7 +206,8 @@
 							extensions={allExtensions}
 							{menuItems}
 							tableTools
-							services={pictures}
+							{services}
+							linkOpener={linked?.linkOpener}
 							{onwords}
 							section={section.length ? section : null}
 							onsectiongone={() => onsection([])}

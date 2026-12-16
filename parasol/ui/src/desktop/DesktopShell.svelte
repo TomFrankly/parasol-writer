@@ -567,13 +567,17 @@
 		height: var(--parasol-control-h-sm);
 		padding: 0 0.625rem;
 		border-radius: var(--parasol-radius-8);
-		background: var(--parasol-tint-hover);
+		/* An input's look, so it reads as a field on any strip: the page's fill and the input's edge.
+		   Its key caps take the active tint, a step clear of that fill. */
+		background: var(--background);
+		box-shadow: inset 0 0 0 1px var(--input);
 		color: var(--subtle-foreground);
 		font-size: var(--parasol-type-body);
 		text-align: start;
-		transition: background-color var(--parasol-duration-fast) var(--parasol-ease-standard);
+		--parasol-kbd-bg: var(--parasol-tint-active);
+		transition: box-shadow var(--parasol-duration-fast) var(--parasol-ease-standard);
 		&:hover {
-			background: var(--parasol-tint-active);
+			box-shadow: inset 0 0 0 1px var(--input-hover);
 		}
 		&:focus-visible {
 			outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

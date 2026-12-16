@@ -41,6 +41,7 @@
 	import { reading } from './lib/reading.svelte'
 	import { NoteSession, type WriteReason } from './lib/editor/note-session.svelte'
 	import { noteSchema } from './lib/markdown/schema'
+	import { noteLinks } from './lib/editor/note-links'
 	import { installUndoRouter } from '@parasolui/ui/undo'
 	import type { Extension } from '@parasolui/editor'
 	import { AppHistory, type Entry } from './lib/history/app-history.svelte'
@@ -454,6 +455,10 @@
 	// The writing modes, the kit's: Focus for the window (the sidebar and the panes step away, and
 	// come back as they were), Paper and Hemingway for each note.
 	let paneWas: { notes: boolean; side: boolean } | null = null
+	// Focus Mode on <html>, for the installed app's title strip (window-controls.css drops its line).
+	$effect(() => {
+		document.documentElement.toggleAttribute('data-focus-mode', writingModes.focus)
+	})
 	focusWindow({
 		sidebar: { get: () => sidebarMode, set: (m) => (sidebarMode = m) },
 		onchange: (on) => {
@@ -751,7 +756,14 @@
 	}
 
 	/** What leads the command bar with nothing typed, under Suggested (Raycast's): those that can run now. */
-	const SUGGESTED = ['note.open', 'tab.go', 'note.new', 'paper.background']
+	// The command bar's Suggested rows, for where you are: Go to Tab… only with tabs to go to, and
+	// Change Paper Background… only on a note in Paper Mode.
+	const suggested = $derived([
+		'note.open',
+		...(tabs.count > 1 ? ['tab.go'] : []),
+		'note.new',
+		...(session && paperOn && !plainOn ? ['paper.background'] : []),
+	])
 	// Every command, once.
 	const commands = new ActionRegistry().register(
 		{ id: 'app.palette', label: 'Search commands', group: 'App', keys: ['Mod+K'], hidden: true, inFields: true, run: () => ((paletteAt = null), (paletteOpen = !paletteOpen)) },
@@ -809,7 +821,7 @@
 		{ id: 'mode.paper', label: 'Paper Mode', labelNow: () => (paperOn ? 'Turn Off Paper Mode' : 'Paper Mode'), group: 'Writing', icon: 'lucide:file-text', aliases: ['sheet', 'desk'], keys: [MODE_KEYS.paper], inFields: true, enabled: () => !!session, run: () => setMode('paper', !paperOn) },
 		{
 			id: 'paper.background',
-			label: 'Change Background…',
+			label: 'Change Paper Background…',
 			group: 'Writing',
 			icon: 'lucide:image',
 			aliases: ['desk', 'paper background', 'wallpaper', 'picture'],
@@ -919,6 +931,23 @@
 		for (const f of ws.pathTo(id).slice(0, -1)) ws.setOpen(f.id, true)
 		pickFolder(id)
 	}
+	// Links between notes (`@`, `[[`) and to attachments (a dropped PDF's link): each page reads them
+	// from its own note, and they open in Writer's tabs.
+	const linksFrom = (from: () => string | null) =>
+		noteLinks({
+			notes: () => ws.notes,
+			from,
+			openNote: (id, newTab) => (newTab ? tabs.openNew(tabKey('note', id)) : goToNote(id)),
+			async openFile(id, newTab) {
+				const fs = ws.rootOf(id)?.fs
+				if (!fs || !(await fs.stat(splitId(id).path).catch((): null => null))) {
+					toaster.error('That file isn’t there any more.')
+					return false
+				}
+				files.onopen(id, newTab, false)
+				return true
+			},
+		})
 	function goToNote(id: string) {
 		const n = ws.notes.find((x) => x.id === id)
 		if (!n) return
@@ -994,7 +1023,7 @@
 						{@const s = deskMenuFor}
 						{@const d = pageDesk.desk(s.id)}
 						<ContextMenu.Item disabled={!d.image} onSelect={() => (deskEditFor = s.id)} data-testid="desk-menu-reposition"><ParasolIcon name="lucide:move" />Reposition</ContextMenu.Item>
-						<ContextMenu.Item onSelect={() => ((deskFor = s.id), (deskOpen = true))} data-testid="desk-menu-background"><ParasolIcon name="lucide:image" />Change Background…</ContextMenu.Item>
+						<ContextMenu.Item onSelect={() => ((deskFor = s.id), (deskOpen = true))} data-testid="desk-menu-background"><ParasolIcon name="lucide:image" />Change Paper Background…</ContextMenu.Item>
 						<ContextMenu.Separator />
 						<ContextMenu.Item onSelect={() => setMode('paper', false, s)} data-testid="desk-menu-off"><ParasolIcon name="lucide:file-text" />Turn Off Paper Mode<ContextMenu.Shortcut keys={bindingKeys(MODE_KEYS.paper, mac)} /></ContextMenu.Item>
 					{/if}
@@ -1033,7 +1062,7 @@
 					</Drawer.Content>
 				</Drawer.Root>
 			{/if}
-			<CommandPalette actions={commands} hues={paletteHue} bind:open={paletteOpen} bind:at={paletteAt} placeholder="Search commands and notes" remember="parasol-writer:palette" suggested={SUGGESTED} />
+			<CommandPalette actions={commands} hues={paletteHue} bind:open={paletteOpen} bind:at={paletteAt} placeholder="Search commands and notes" remember="parasol-writer:palette" {suggested} />
 		{/snippet}
 		<div class="flex min-h-0 min-w-0 flex-1">
 			{#if !started}
@@ -1166,6 +1195,7 @@
 		bind:deskRepositioning={() => !!v.shown && deskEditFor === v.shown.id, (on) => (deskEditFor = on && v.shown ? v.shown.id : null)}
 		focus={writingModes.focus}
 		tabBar={(page) => page.closest('.parasol-dgroup')?.querySelector<HTMLElement>(':scope > .parasol-dgroup-bar')}
+		links={linksFrom}
 		hemingway={!!v.shown && writingModes.on(v.shown.id, 'hemingway') && !plain}
 	/>
 	</div>

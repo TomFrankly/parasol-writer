@@ -46,7 +46,20 @@ html[data-installed]:not([data-parasol-layout], [data-wco]) .parasol-desktop-she
 }
 
 /* Flush, the strip meets the panes with nothing between them: a line marks it, as the panes' own
-   dividers do (the card layouts have their gap there). */
-html[data-wco]:not([data-parasol-layout]) .parasol-desktop-shell[data-title-bar] > .parasol-titlebar {
+   dividers do (the card layouts have their gap there). Not in Focus Mode, where nothing else on
+   screen has a line and the page runs up to the strip. */
+html[data-wco]:not([data-parasol-layout], [data-focus-mode]) .parasol-desktop-shell[data-title-bar] > .parasol-titlebar {
 	box-shadow: inset 0 -1px var(--border);
+}
+
+/* The card layouts start their panes a gap down from the window's top. Under the strip that gap
+   would sit on top of the strip's own room below the field, so the field would look pushed up:
+   the panes start right under the strip, and the field has the same room above and below it, as
+   VS Code's does. */
+html[data-wco][data-parasol-layout] .parasol-desktop-shell[data-title-bar] > .parasol-desktop-main {
+	margin-block-start: 0;
+}
+html[data-wco][data-parasol-layout] .parasol-desktop-shell[data-title-bar] > .parasol-sidebar:not([data-mode='hidden']) {
+	margin-block-start: 0;
+	padding-block-start: 0;
 }

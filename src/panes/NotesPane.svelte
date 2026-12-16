@@ -405,7 +405,7 @@
 {/snippet}
 
 <section class="pw-notes flex h-full min-h-0 min-w-0 flex-1 flex-col" data-layout={look.layout} aria-label="Notes">
-	<ListHeader title={headTitle} count={special || tag || folder ? String(notes.length) : undefined} sidebarToggle={phone}>
+	<ListHeader title={headTitle} count={special || tag || folder ? String(notes.length + shownFiles.length) : undefined} sidebarToggle={phone}>
 		{#snippet leading()}
 			{#if headIcon && special}
 				<span class="pw-header-icon" style={tileStyle(headIcon)}><span class="pw-header-fixed"><ParasolIcon name={special.icon} class="size-4" /></span></span>

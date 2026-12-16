@@ -38,7 +38,7 @@ const strip = (page: Page) =>
 			return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height, width: r.width }
 		}
 		const panes = [...document.querySelectorAll<HTMLElement>('.parasol-sidebar, .parasol-desktop-main')].map((el) => el.getBoundingClientRect().top)
-		return { bar: box(bar), field: box(field), region: region(bar), fieldRegion: region(field), panesTop: Math.min(...panes) }
+		return { bar: box(bar), field: box(field), region: region(bar), fieldRegion: region(field), panesTop: Math.max(...panes) }
 	})
 
 test('with the overlay on, a title strip runs across the window with the search field in its middle', async ({ page }) => {
@@ -56,6 +56,9 @@ test('with the overlay on, a title strip runs across the window with the search 
 	expect(s.fieldRegion).toBe('no-drag')
 	// Every pane starts under it.
 	expect(s.panesTop).toBeGreaterThanOrEqual(s.bar.bottom)
+	// The field has the same room above it as below it, to where the panes start (the inset
+	// layout's gap doesn't add to it).
+	expect(Math.abs((s.field.top - s.bar.top) - (s.panesTop - s.field.bottom))).toBeLessThan(1)
 	// The field is centered in the window, clear of the lights.
 	expect(Math.abs((s.field.left + s.field.right) / 2 - 700)).toBeLessThan(2)
 	expect(s.field.left).toBeGreaterThan(MAC.start)
@@ -79,12 +82,14 @@ test('on Windows, the strip keeps clear of the window’s buttons', async ({ pag
 	await page.screenshot({ path: `${SHOTS}/wco-strip-windows.png`, clip: { x: 0, y: 0, width: 800, height: 100 } })
 })
 
-test('in Focus mode the strip stays: it is the window’s title bar', async ({ page }) => {
+test('in Focus mode the strip stays, with no line under it', async ({ page }) => {
 	await overlay(page, MAC)
 	await open(page)
 	await page.keyboard.press('Meta+Shift+M')
 	await expect(page.locator('article.dv-page.focus')).toBeVisible()
 	await expect(page.getByTestId('titlebar-search')).toBeInViewport()
+	// No line under it: the page runs up to the strip.
+	expect(await page.locator('.parasol-titlebar').evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none')
 })
 
 test('with the overlay on, the browser’s button boxes take the color under them', async ({ page }) => {

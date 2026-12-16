@@ -49,6 +49,9 @@ test('a folder lists its attachments under its notes: a picture’s thumbnail, a
 	await expect(page.locator('[data-testid="attachment"][data-kind="pdf"]')).toContainText('PDF document')
 	// The notes come first, and keep their own rows.
 	await expect(page.getByTestId('note')).toHaveCount(2)
+	// The list's count is everything it shows, the files too; the sidebar shows no counts.
+	await expect(page.locator('.parasol-list-header-count')).toHaveText('5')
+	await expect(page.locator('.parasol-sidebar .parasol-sidebar-count')).toHaveCount(0)
 	expect(errors).toEqual([])
 })
 

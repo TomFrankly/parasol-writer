@@ -31,9 +31,10 @@ export const setUploader = (u: Uploader): void => setDefault('uploads', { upload
 
 /** Keeps a file, and resolves to what the document stores. Rejects with a sentence to show. */
 export async function upload(file: File, uploads?: Uploads): Promise<string> {
-	const type = mediaType(file);
+	const keeper = uploads ?? resolveServices().uploads;
+	const type = mediaType(file) ?? (keeper.files ? file.type || 'application/octet-stream' : null);
 	if (!type) throw new Error(`${file.name || 'That file'} isn't an image or a clip this can keep (png, jpg, gif, webp, avif, svg, mp4, webm, mov)`);
-	return (uploads ?? resolveServices().uploads).upload(file, type);
+	return keeper.upload(file, type);
 }
 
 type Pending = { add: { id: object; pos: number; label: string } } | { remove: { id: object } };
@@ -64,8 +65,14 @@ export function pendingPlugin(): Plugin {
 }
 
 const nodeFor = (view: EditorView, file: File, src: string): Node => {
-	const { nodes } = view.state.schema;
-	return mediaType(file)?.startsWith('video/') ? nodes.video.create({ src }) : nodes.image.create({ src, alt: file.name.replace(/\.[^.]+$/, '') });
+	const { nodes, marks } = view.state.schema;
+	const type = mediaType(file);
+	if (!type) {
+		// Another kept file (Uploads.files): a line linking to it, named after it.
+		const name = file.name || 'File';
+		return nodes.paragraph.create(null, marks.link ? view.state.schema.text(name, [marks.link.create({ href: src })]) : view.state.schema.text(name));
+	}
+	return type.startsWith('video/') ? nodes.video.create({ src }) : nodes.image.create({ src, alt: file.name.replace(/\.[^.]+$/, '') });
 };
 
 /**
@@ -75,7 +82,7 @@ const nodeFor = (view: EditorView, file: File, src: string): Node => {
 export function insertFiles(view: EditorView, files: File[], pos: number | null, onerror: (message: string) => void): void {
 	const uploads = servicesOf(view.state).uploads;
 	for (const file of files) {
-		if (!mediaType(file)) {
+		if (!mediaType(file) && !uploads.files) {
 			onerror(`${file.name || 'That file'} isn't an image or a clip this can keep`);
 			continue;
 		}

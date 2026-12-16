@@ -33,7 +33,7 @@ export function notePictures(session: () => NoteSession | null): { uploads: Uplo
 	let last: Promise<unknown> = Promise.resolve()
 	async function save(file: File, type: string): Promise<string> {
 		const s = session()
-		if (!s) throw new Error('Open a note to add a picture')
+		if (!s) throw new Error('Open a note to add a file')
 		const fs = s.files
 		const dir = join(parentOf(s.path), ATTACHMENTS)
 		let name = pictureName(file, type)
@@ -43,6 +43,8 @@ export function notePictures(session: () => NoteSession | null): { uploads: Uplo
 	}
 	return {
 		uploads: {
+			// Any other file (a PDF) is kept beside the pictures and linked by name.
+			files: true,
 			upload(file, type) {
 				const next = last.then(() => save(file, type))
 				last = next.catch(() => {})

@@ -12,6 +12,7 @@
 import type { Node } from 'prosemirror-model';
 import type { NodeView } from 'prosemirror-view';
 import type { Playback } from '../../core/services';
+import { holdObjectUrl, releaseObjectUrl } from './object-urls';
 import type { MediaPaths } from './paths';
 import { FAR, NEAR, playIcon, watchNear, whenIdle } from './playback';
 import { clipRatio } from './schema';
@@ -22,6 +23,8 @@ export class VideoView implements NodeView {
 	video: HTMLVideoElement | null = null;
 	private poster: HTMLButtonElement | null = null;
 	private stops: (() => void)[] = [];
+	/** Files the app keeps (`paths.blob`) this clip holds an object URL for. */
+	private held: string[] = [];
 
 	constructor(
 		private node: Node,
@@ -44,7 +47,7 @@ export class VideoView implements NodeView {
 			img.alt = '';
 			img.setAttribute('loading', 'lazy');
 			img.setAttribute('decoding', 'async');
-			img.src = paths.url(String(poster));
+			this.source(img, 'src', String(poster));
 			button.append(img, playIcon());
 			button.addEventListener('click', (e) => {
 				e.preventDefault();
@@ -79,9 +82,9 @@ export class VideoView implements NodeView {
 	/** Makes the player (once), in the poster's place, and plays it when asked to. */
 	load(play: boolean) {
 		if (!this.video) {
-			const { node, paths } = this;
+			const { node } = this;
 			const video = (this.video = document.createElement('video'));
-			video.src = paths.url(node.attrs.src);
+			this.source(video, 'src', String(node.attrs.src));
 			video.playsInline = true;
 			if (node.attrs.loop) {
 				// A looping clip plays by itself, muted, like a moving picture.
@@ -91,7 +94,7 @@ export class VideoView implements NodeView {
 			} else {
 				video.controls = true;
 				video.preload = node.attrs.poster ? 'none' : 'metadata';
-				if (node.attrs.poster) video.poster = paths.url(String(node.attrs.poster));
+				if (node.attrs.poster) this.source(video, 'poster', String(node.attrs.poster));
 				if (node.attrs.title) video.setAttribute('aria-label', String(node.attrs.title));
 			}
 			if (clipRatio(node.attrs)) {
@@ -107,6 +110,23 @@ export class VideoView implements NodeView {
 		if (play) void this.video.play().catch(() => {});
 	}
 
+	/**
+	 * Points the player (or the poster's picture) at `src`: a file the app keeps (`paths.blob`, a
+	 * note's `attachments/clip.mp4`) as an object URL, as pictures are; any other address as it is.
+	 */
+	private source(el: HTMLVideoElement | HTMLImageElement, attr: 'src' | 'poster', src: string) {
+		const blob = src ? this.paths.blob?.(src) : null;
+		if (!blob) {
+			el.setAttribute(attr, this.paths.url(src));
+			return;
+		}
+		this.held.push(src);
+		holdObjectUrl(src, () => blob).then(
+			(url) => el.setAttribute(attr, url),
+			() => el.setAttribute(attr, this.paths.url(src)),
+		);
+	}
+
 	stopEvent(event: Event) {
 		if (event.type.startsWith('drag') || event.type === 'drop') return false;
 		const t = event.target as Element | null;
@@ -118,6 +138,8 @@ export class VideoView implements NodeView {
 	destroy() {
 		for (const stop of this.stops) stop();
 		this.stops = [];
+		for (const key of this.held) releaseObjectUrl(key);
+		this.held = [];
 		// Lets go of the file and the decoder now, rather than when the element is collected.
 		const v = this.video;
 		if (v) {

@@ -20,6 +20,12 @@ export interface Uploads {
 	/** What the file picker offers. */
 	accept?: string;
 	/**
+	 * Any other file dropped or pasted (a PDF, a spreadsheet) is kept too, with its own type, and
+	 * put in the document as a link to it, named after the file, as Obsidian and Notion keep files.
+	 * Without it, only pictures and clips are taken and anything else is refused.
+	 */
+	files?: boolean;
+	/**
 	 * The app's own media chooser (a media library): asked for a picture or a clip by the `/` menu and
 	 * PageEditor's `pick()` before the file picker. Resolves to what the document stores (a path or
 	 * URL, already kept), or null when the person cancels. Without it, the file picker opens.

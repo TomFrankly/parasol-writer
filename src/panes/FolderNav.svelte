@@ -92,11 +92,6 @@
 		e.preventDefault()
 		requestAnimationFrame(() => box?.ownerDocument.querySelector<HTMLInputElement>('[role="dialog"][data-testid="icon-picker"] input')?.focus())
 	}
-	const counts = $derived.by(() => {
-		const c: Record<string, number> = {}
-		for (const n of ws.notes) c[n.folder] = (c[n.folder] ?? 0) + 1
-		return c
-	})
 	const row = (id: string | null) => (id ? box?.querySelector<HTMLElement>(`[data-tree-node="${CSS.escape(id)}"]`) : null)
 	const isRoot = (id: string) => splitId(id).path === ''
 	const parentOf = (id: string) => ws.folders.find((f) => f.id === id)?.parent ?? null
@@ -164,10 +159,6 @@
 	$effect(() => {
 		for (const f of ws.folders) if (f.parent === null && ws.open[f.id] === undefined) ws.setOpen(f.id, true)
 	})
-	const bookmarkCount = $derived.by(() => {
-		const have = new Set(ws.notes.map((n) => n.id))
-		return bookmarks.ids.filter((id) => have.has(id)).length
-	})
 	// A note dropped on Bookmarks is bookmarked.
 	let bookmarkDrop = $state(false)
 	function bookmarkOver(e: DragEvent) {
@@ -188,8 +179,8 @@
 
 <div class="pw-nav" bind:this={box}>
 	<SidebarSection>
-		<SidebarItem icon={{ type: 'icon', name: 'lucide:files' }} label="All Notes" count={ws.notes.length} active={ws.special === 'all'} class="pw-row" style={tileStyle({ type: 'icon', name: 'lucide:files' })} onclick={() => onspecial('all')} data-tree-node="special:all" onkeydown={(e: KeyboardEvent) => keys(e, null)} data-testid="all-notes" />
-		<SidebarItem icon={{ type: 'icon', name: 'lucide:bookmark' }} label="Bookmarks" count={bookmarkCount || undefined} active={ws.special === 'bookmarks'} class="pw-row{bookmarkDrop ? ' pw-drop' : ''}" style={tileStyle({ type: 'icon', name: 'lucide:bookmark' })} onclick={() => onspecial('bookmarks')} data-tree-node="special:bookmarks" onkeydown={(e: KeyboardEvent) => keys(e, null)} ondragover={bookmarkOver} ondragleave={() => (bookmarkDrop = false)} ondrop={bookmarkDropped} data-testid="bookmarks" />
+		<SidebarItem icon={{ type: 'icon', name: 'lucide:files' }} label="All Notes" active={ws.special === 'all'} class="pw-row" style={tileStyle({ type: 'icon', name: 'lucide:files' })} onclick={() => onspecial('all')} data-tree-node="special:all" onkeydown={(e: KeyboardEvent) => keys(e, null)} data-testid="all-notes" />
+		<SidebarItem icon={{ type: 'icon', name: 'lucide:bookmark' }} label="Bookmarks" active={ws.special === 'bookmarks'} class="pw-row{bookmarkDrop ? ' pw-drop' : ''}" style={tileStyle({ type: 'icon', name: 'lucide:bookmark' })} onclick={() => onspecial('bookmarks')} data-tree-node="special:bookmarks" onkeydown={(e: KeyboardEvent) => keys(e, null)} ondragover={bookmarkOver} ondragleave={() => (bookmarkDrop = false)} ondrop={bookmarkDropped} data-testid="bookmarks" />
 	</SidebarSection>
 	<ContextMenu.Root bind:value={folderMenuFor} bind:open={folderMenuOpen}>
 		{@const target = ws.folders.find((f) => f.id === folderMenuFor)}
@@ -266,7 +257,6 @@
 					...props,
 					icon: iconOf(f),
 					label: f.name,
-					count: locked ? undefined : (counts[f.id] ?? 0),
 					active: ws.folder === f.id && ws.inFolder,
 					style: tileStyle(iconOf(f)),
 					class: `pw-row${dropOn === f.id ? ' pw-drop' : ''}${f.parent === null ? ' pw-root' : ''}`,
@@ -303,7 +293,6 @@
 				icon={icons.tag(t.id)}
 				style={tileStyle(icons.tag(t.id))}
 				label={t.label}
-				count={t.count}
 				active={ws.tag === t.id}
 				class="pw-row"
 				onclick={(e: MouseEvent) => ontag(t.id, e.detail === 0)}
