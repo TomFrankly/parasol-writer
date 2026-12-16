@@ -90,3 +90,18 @@ test('a folder’s chevron sits centered on its icon', async ({ page }) => {
 	expect(Math.abs(icon[0] - chevron[0])).toBeLessThan(1)
 	expect(Math.abs(icon[1] - chevron[1])).toBeLessThan(1)
 })
+
+test('a reload keeps the panes as they were left: the sidebar folded, the notes list and side pane shut', async ({ page }) => {
+	await page.goto('/')
+	await page.getByTestId('welcome-private').click()
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
+	await page.locator('.parasol-sidebar-head .parasol-sidebar-toggle').first().click()
+	await page.getByTestId('side-close').click()
+	await page.keyboard.press('Meta+Alt+\\')
+	await expect(page.locator('#pw-notes-pane')).toBeHidden()
+	await page.reload()
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
+	await expect(page.locator('nav.parasol-sidebar')).toHaveAttribute('data-mode', /rail|hidden/)
+	await expect(page.getByTestId('side-close')).toHaveAccessibleName('Show Side Pane')
+	await expect(page.locator('#pw-notes-pane')).toBeHidden()
+})

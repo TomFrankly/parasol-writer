@@ -18,6 +18,6 @@ export {
 } from './backgrounds.svelte'
 export { PAPER_MOTION_DEFAULTS, paperMotionSettings, coverScale, type PaperMotionSettings } from './paper-motion'
 export { preloadPaper, paperReady, PAPER_READY_TIMEOUT, type PaperReady } from './preload'
-export { paperPaintings, paperColors, deskOf, chosenOf, swatch, type Desk } from './paper-sources'
+export { paperPaintings, paperUploads, hasPaperUploads, paperColors, deskOf, chosenOf, swatch, type Desk } from './paper-sources'
 export { default as PaperBackgroundPicker } from './paper-background-picker.svelte'
 export { default as PaperBackgroundField } from './paper-background-field.svelte'

@@ -181,5 +181,7 @@ export function inlineMarkdown(text: string, schema: Schema): Node[] {
  */
 export function fromMarkdown(text: string, schema: Schema): Node {
 	const blocks = markdownToNodes(text, schema) ?? [schema.nodes.paragraph.create()];
-	return schema.topNodeType.create(null, blocks);
+	// The page as it will be written (footnotes' text last, as Markdown's readers draw it), so a
+	// footnote written mid-page shows at the end, where saving puts it.
+	return rulesOf(schema).prepare.reduce((doc, prepare) => prepare(doc), schema.topNodeType.create(null, blocks));
 }

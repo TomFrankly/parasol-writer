@@ -12,7 +12,7 @@
 	import { persisted } from '@parasolui/ui/persisted'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { viewport } from '@parasolui/ui/viewport'
-	import { Breadcrumbs, CommandPalette, DesktopShell, DockPane, EmptyState, ListPane, MasterDetail, shellTooltip, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarMode } from '@parasolui/ui/desktop'
+	import { Breadcrumbs, CommandPalette, DesktopShell, DockPane, EmptyState, ListPane, MasterDetail, shellTooltip, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarButton, type SidebarMode } from '@parasolui/ui/desktop'
 	import { Toaster } from '@parasolui/ui/toast'
 	import { ActionRegistry, bindingKeys, hostPlatform, type Item } from '@parasolui/ui/actions'
 	import { createTheme, themeAction } from '@parasolui/ui/theme'
@@ -110,7 +110,13 @@
 	// A compact window (an iPad in portrait) starts with the sidebar as a rail and the side pane shut
 	// (the page gets the room; the pane's button opens it), and crossing the
 	// compact breakpoint folds or opens it again; a toggle in between holds until the next crossing.
-	let sidebarMode = $state<SidebarMode>(viewport.compact ? 'rail' : 'open')
+	// Whether the sidebar is folded is kept in this browser (its width by its `id`, the notes and side
+	// panes' by theirs), so a reload comes back as it was left; a compact window still starts folded.
+	const savedSidebar = persisted<SidebarMode>('parasol-writer:sidebar', 'open', { valid: (v) => v === 'open' || v === 'rail' || v === 'hidden' })
+	let sidebarMode = $state<SidebarMode>(viewport.compact ? 'rail' : savedSidebar.current)
+	$effect(() => {
+		if (!viewport.compact) savedSidebar.current = sidebarMode
+	})
 	let wasCompact = viewport.compact
 	$effect(() => {
 		const compact = viewport.compact
@@ -119,8 +125,9 @@
 		sidebarMode = compact ? 'rail' : 'open'
 		sideOpen = !compact
 	})
-	let notesOpen = $state(true)
-	let sideOpen = $state(!viewport.compact)
+	// Undefined until their DockPanes read what was saved (open, at first).
+	let notesOpen = $state<boolean | undefined>()
+	let sideOpen = $state<boolean | undefined>(viewport.compact ? false : undefined)
 	let paletteOpen = $state(false)
 	let paletteAt = $state<string | null>(null)
 	let settingsOpen = $state(false)
@@ -818,7 +825,11 @@
 	const empty = $derived(started && ws.roots.length === 0)
 	/** The notes list's name, for the note's Back on a phone ("Back to Ideas"). */
 	const listName = $derived(ws.special === 'all' ? 'All Notes' : ws.special === 'bookmarks' ? 'Bookmarks' : (ws.tags.find((t) => t.id === ws.tag)?.label ?? folder?.name ?? 'Notes'))
-	const searchTip = { text: 'Search', keys: bindingKeys('Mod+P', mac) }
+	/** The sidebar's header buttons, in the kit's look beside its toggle: Search, then New Note. */
+	const sideButtons = $derived<SidebarButton[]>([
+		{ icon: 'lucide:search', label: 'Search', keys: 'Mod+P', testid: 'search', onclick: () => commands.run('note.open') },
+		{ icon: 'lucide:square-pen', label: 'New Note', keys: 'Mod+Alt+N', testid: 'sidebar-new-note', disabled: !newNoteFolder(), onclick: () => commands.run('note.new') },
+	])
 	const settingsTip = { text: 'Settings', keys: bindingKeys('Mod+,', mac) }
 </script>
 
@@ -828,7 +839,7 @@
 	<DesktopShell fill="window" stack bind:pushed bind:narrow>
 		{#snippet sidebar()}
 			{#if !empty}
-				<Sidebar label="Parasol Writer" header={sideHead} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={360}>
+				<Sidebar id="pw-sidebar" label="Parasol Writer" buttons={sideButtons} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={360}>
 					<FolderNav
 						{ws}
 						rail={sidebarMode !== 'open'}
@@ -945,7 +956,7 @@
 						<WritingStatus words={words?.words ?? 0} selected={words?.selected ?? 0} bind:wpm={reading.current} timer={timerOn && timerSetting.current.statusBar ? timer : undefined} />
 					{/if}
 				</main>
-				<DockPane side="end" bind:open={sideOpen} collapse defaultSize={260} min={200} max={420} room={320} label="Side pane width">
+				<DockPane side="end" id="pw-side-pane" bind:open={sideOpen} collapse defaultSize={260} min={200} max={420} room={320} label="Side pane width">
 					<SidePane host={plugins} app={pluginApp} {files} closeTip={tip('view.side')} onclose={() => (sideOpen = false)} />
 				</DockPane>
 			{/if}
@@ -1123,18 +1134,6 @@
 	{/if}
 {/snippet}
 
-{#snippet sideHead()}
-	<!-- The sidebar's toggle leads the row (beside an installed app's traffic lights); Search and New Note end it. -->
-	<div class="pw-side-head">
-		<Button variant="ghost" size="icon-sm" aria-label="Search" onclick={() => commands.run('note.open')} data-testid="search" {@attach shellTooltip(searchTip)}>
-			<ParasolIcon name="lucide:search" class="size-4" />
-		</Button>
-		<Button variant="ghost" size="icon-sm" aria-label="New Note" disabled={!newNoteFolder()} onclick={() => commands.run('note.new')} data-testid="sidebar-new-note" {@attach shellTooltip(tip('note.new'))}>
-			<ParasolIcon name="lucide:square-pen" class="size-4" />
-		</Button>
-	</div>
-{/snippet}
-
 {#snippet foot()}
 	<SidebarSection>
 		{#if pwa.installable}
@@ -1172,11 +1171,6 @@
 		justify-content: flex-end;
 		padding: var(--parasol-space-2) var(--parasol-space-3);
 		border-top: 1px solid var(--border-subtle);
-	}
-	.pw-side-head {
-		display: flex;
-		justify-content: flex-end;
-		gap: var(--parasol-space-0-5);
 	}
 	.pw-bar-place {
 		display: flex;

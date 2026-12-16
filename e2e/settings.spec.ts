@@ -245,10 +245,17 @@ test('an uploaded Paper Background is kept on the device, and lasts a reload', a
 	await expect.poll(async () => (await saved())[0]?.image ?? '').toMatch(/^upload:/)
 	await page.reload()
 	await expect(page.locator('[data-parasol-paper-desk] [data-active=true]')).toHaveAttribute('style', /blob:/)
-	// It can be picked again from the Paintings tab, under Uploads.
 	await page.getByTestId('note-menu-button').click()
 	await page.getByTestId('paper-options').click()
 	await expect(page.getByTestId('writing-paper-desk')).toContainText('My desk')
+	// It's picked again from Uploads (where the picker opens, the desk being an upload), not Paintings.
+	await page.getByTestId('writing-paper-desk').click()
+	const again = page.getByTestId('desk-picker')
+	await expect(again.getByRole('tab', { name: 'Uploads' })).toHaveAttribute('aria-selected', 'true')
+	await expect(again.getByRole('option', { name: /My desk/ })).toBeVisible()
+	await again.getByRole('tab', { name: 'Paintings' }).click()
+	await expect(again.getByRole('option').first()).toBeVisible()
+	await expect(again.getByRole('option', { name: /My desk/ })).toHaveCount(0)
 	expect(errors).toEqual([])
 })
 

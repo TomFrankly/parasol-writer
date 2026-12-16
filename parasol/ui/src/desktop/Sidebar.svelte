@@ -364,7 +364,7 @@
 		{/if}
 		{#if !rail}
 			{#each buttons as b (b.label)}
-				<button type="button" class="parasol-sidebar-button parasol-sidebar-extra" aria-label={b.label} data-testid={b.testid} {@attach shellTooltip({ text: b.label, keys: b.keys ? bindingKeys(b.keys, isMacOs()) : undefined })} onclick={b.onclick}>
+				<button type="button" class="parasol-sidebar-button parasol-sidebar-extra" aria-label={b.label} data-testid={b.testid} disabled={b.disabled} {@attach shellTooltip({ text: b.label, keys: b.keys ? bindingKeys(b.keys, isMacOs()) : undefined })} onclick={b.onclick}>
 					<ParasolIcon name={b.icon} class="size-4" />
 				</button>
 			{/each}
@@ -570,9 +570,12 @@
 		border-radius: var(--parasol-radius-6);
 		color: var(--muted-foreground);
 		background: transparent;
-		&:hover {
+		&:hover:not(:disabled) {
 			background: var(--parasol-icon-hover-bg);
 			color: var(--foreground);
+		}
+		&:disabled {
+			opacity: 0.5;
 		}
 		&:focus-visible {
 			outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

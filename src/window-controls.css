@@ -67,6 +67,12 @@ html[data-wco]:not([data-parasol-layout]) [data-wco-row~='covered'] {
 	background-position: 0 calc(var(--pw-wco-row-h) - 1px);
 	background-repeat: no-repeat;
 }
+/* The sidebar's header buttons stay with the lights' space taken out of its row: the kit hides them
+   below a 10rem header (to leave its title room), and counts that space against it. Writer's
+   sidebar has no title for them to make room for. */
+html[data-wco] .parasol-sidebar-head .parasol-sidebar-extra {
+	display: inline-flex;
+}
 /* A page's scroll starts under its bars, which are now this tall. */
 html[data-wco] .dv-page:has(> .dv-bars > [data-wco-row]) {
 	--dv-bars-h: var(--pw-wco-row-h);

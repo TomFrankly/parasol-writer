@@ -10,7 +10,8 @@ export type SidebarMode = 'open' | 'rail' | 'hidden'
 export type SidebarCollapse = 'rail' | 'hidden'
 
 /** An icon button in a Sidebar's header (its `buttons`): its name is its tooltip, with `keys` (`Mod+Shift+F`). */
-export type SidebarButton = { icon: IconName; label: string; keys?: string; onclick: () => void; testid?: string }
+/** An icon button in the sidebar's header. `disabled` greys it out while its command can't run (New Note with no folder open). */
+export type SidebarButton = { icon: IconName; label: string; keys?: string; onclick: () => void; testid?: string; disabled?: boolean }
 
 const KEY = Symbol('parasol-desktop-sidebar')
 

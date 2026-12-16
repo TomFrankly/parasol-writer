@@ -34,7 +34,7 @@ async function insertSamples(page: Page, ed: ReturnType<Page['locator']>) {
 	await page.keyboard.press('End')
 	await page.getByTestId('dev-menu').click()
 	await page.getByTestId('dev.samples').click()
-	await expect(ed.getByText('Sample content')).toBeVisible()
+	await expect(ed.getByText('Rich text', { exact: true })).toBeVisible()
 }
 
 test('tags are set from the notes list, as one undo step', async ({ page }) => {

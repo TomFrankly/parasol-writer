@@ -18,6 +18,8 @@ export type PaperBackground = {
 	group: string
 	width?: number
 	height?: number
+	/** A picture the person uploaded (the app's uploader adds it): listed under Uploads, not Paintings. */
+	uploaded?: boolean
 }
 
 /** Keeps an uploaded picture (the app stores it, e.g. in IndexedDB, and adds it as a background). */

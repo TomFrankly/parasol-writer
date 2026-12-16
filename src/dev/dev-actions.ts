@@ -8,15 +8,21 @@ import type { PageEditorHandle } from '@parasolui/editor'
 import { markup, setMarkup } from '@parasolui/markup'
 import { readNote } from '../lib/markdown/note-file'
 import { noteSchema } from '../lib/markdown/schema'
+import { Fragment, Slice, type Node as PMNode } from 'prosemirror-model'
 import { SAMPLE_BLOCKS } from './samples'
 
 export const DEV = import.meta.env.DEV
 
-/** Puts the sample blocks at the caret, as one undo step. */
+/** Puts the sample blocks at the caret and their footnotes at the page's end, as one undo step. */
 export function insertSamples(editor: PageEditorHandle) {
 	const doc = readNote(SAMPLE_BLOCKS, noteSchema).doc
+	const blocks: PMNode[] = []
+	const notes: PMNode[] = []
+	doc.forEach((n) => (n.type.name === 'footnote' ? notes : blocks).push(n))
 	const { view } = editor
-	view.dispatch(view.state.tr.replaceSelection(doc.slice(0, doc.content.size)).scrollIntoView())
+	const tr = view.state.tr.replaceSelection(new Slice(Fragment.from(blocks), 0, 0)).scrollIntoView()
+	tr.insert(tr.doc.content.size, notes)
+	view.dispatch(tr)
 	view.focus()
 }
 

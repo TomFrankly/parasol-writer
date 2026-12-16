@@ -1,7 +1,7 @@
 /**
  * Paper Backgrounds uploaded from the picker, kept in IndexedDB so they last (a picked file is
- * only a blob URL otherwise, gone after a reload). Each shows as a background in an Uploads group,
- * so it can be picked again; a note's desk keeps its id.
+ * only a blob URL otherwise, gone after a reload). Each is listed under the picker's Uploads
+ * (`uploaded`), so it can be picked again; a note's desk keeps its id.
  */
 import { addPaperBackgrounds, setPaperUploader, type PaperBackground } from '@parasolui/ui/paper'
 
@@ -31,7 +31,7 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
 
 function background(u: Upload): PaperBackground {
 	const src = URL.createObjectURL(u.blob)
-	return { id: u.id, label: u.name.replace(/\.[^.]+$/, ''), src, thumb: src, group: GROUP }
+	return { id: u.id, label: u.name.replace(/\.[^.]+$/, ''), src, thumb: src, group: GROUP, uploaded: true }
 }
 
 /** Shows the kept uploads in the pickers and keeps new ones. */

@@ -13,8 +13,8 @@
 	import { onMount, untrack } from 'svelte'
 	import { picturePicker } from '../picture-picker/picker-code.svelte'
 	import { pictureSources } from '../../picture/sources'
-	import { paperUploader } from './backgrounds.svelte'
-	import { chosenOf, deskOf, paperColors, paperPaintings, type Desk } from './paper-sources'
+	import { paperBackground, paperUploader } from './backgrounds.svelte'
+	import { chosenOf, deskOf, hasPaperUploads, paperColors, paperPaintings, paperUploads, type Desk } from './paper-sources'
 
 	let {
 		desk,
@@ -32,13 +32,14 @@
 		'data-testid'?: string
 	} = $props()
 
-	const sources = $derived([paperColors, paperPaintings, ...pictureSources().filter((s) => s.id !== 'gradients')])
-	// Opens on what the desk is now: Colors for a color, Paintings for a picture.
-	let source = $state(untrack(() => (desk.image ? 'paper-paintings' : 'paper-colors')))
+	const sources = $derived([paperColors, paperPaintings, ...(hasPaperUploads() ? [paperUploads] : []), ...pictureSources().filter((s) => s.id !== 'gradients')])
+	// Opens on what the desk is now: Colors for a color, Uploads for an upload, Paintings for a picture.
+	let source = $state(untrack(() => (!desk.image ? 'paper-colors' : paperBackground(desk.image)?.uploaded ? paperUploads.id : 'paper-paintings')))
 	const Picker = $derived(picturePicker.current)
 	/** An upload keeps its file (the app's uploader), then picks the background made for it. */
 	function upload(file: File): void {
 		void paperUploader()?.(file).then((b) => {
+			if (b?.uploaded) source = paperUploads.id
 			if (b) onpick({ color: desk.color, image: b.id })
 		})
 	}

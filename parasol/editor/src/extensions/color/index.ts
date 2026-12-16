@@ -6,13 +6,16 @@
  *
  * ⌘⇧H sets the last colour picked again (Notion's key).
  *
- * Markdown has no colour: text and blocks are written without it (and read back without it).
+ * Text colour and highlight are written in Markdown as other editors read them (`==text==`, and
+ * `<span style="color: red">` / `<mark style="background-color: blue">`; ./markdown.ts). A block's
+ * colour has no Markdown and is written without it.
  */
 import type { Extension } from '../../core/extension';
 import { both } from '../../core/keys';
 import { setColor } from './commands';
 import { applyLastColor, lastColorPlugin } from './last';
 import { blockColorPlugin } from './plugin';
+import { colorMarkdown } from './markdown';
 import { colorMarks } from './schema';
 
 export { COLORS, blockColorParts, colorLabel, isBlockColor, isColor, textColorVar, tintVar, type BlockColor, type ColorName } from './palette';
@@ -21,6 +24,7 @@ export { blockColorOf, colorOn, colorsAt, setBlockColor, setColor, type ColorMar
 export const color: Extension = {
 	name: 'color',
 	marks: colorMarks,
+	markdown: colorMarkdown,
 	blockAttrs: { color: { default: null } },
 	// 25: decorations only, after the placeholder's (30) and before the drop cursor (20); the order doesn't matter to either.
 	// last-color holds state only; its place doesn't matter.

@@ -1,0 +1,59 @@
+/** Text colour and highlight written to Markdown and read back (./markdown.ts). */
+import { describe, expect, it } from 'vitest';
+import type { Node as PMNode } from 'prosemirror-model';
+import { fromMarkdown as read, writeMarkdown } from '../../markdown';
+import { docsSchema as schema } from '../../testing/markdown-nodes';
+
+const fromMarkdown = (md: string) => read(md, schema);
+const colorsOf = (d: PMNode) => {
+	const out: [string, string][] = [];
+	d.descendants((n) => {
+		if (n.isText) for (const m of n.marks) if (m.type.name === 'textColor' || m.type.name === 'highlight') out.push([m.type.name, `${m.attrs.color}:${n.text}`]);
+	});
+	return out;
+};
+function roundTrip(md: string) {
+	const d = fromMarkdown(md);
+	expect(writeMarkdown(d)).toBe(md);
+	return d;
+}
+
+describe('colour in Markdown', () => {
+	it('writes the yellow highlight as ==text==', () => {
+		expect(colorsOf(roundTrip('A ==bright== word.\n'))).toEqual([['highlight', 'yellow:bright']]);
+	});
+	it('writes other highlights and text colours as inline HTML', () => {
+		const d = roundTrip('<mark style="background-color: blue">sky</mark> and <span style="color: red">fire</span>.\n');
+		expect(colorsOf(d)).toEqual([
+			['highlight', 'blue:sky'],
+			['textColor', 'red:fire'],
+		]);
+	});
+	it('keeps bold inside a colour, and a colour round a highlight', () => {
+		const d = roundTrip('<span style="color: green">a **b** ==c==</span>\n');
+		expect(colorsOf(d)).toEqual([
+			['textColor', 'green:a '],
+			['textColor', 'green:b'],
+			['textColor', 'green: '],
+			['textColor', 'green:c'],
+			['highlight', 'yellow:c'],
+		]);
+	});
+	it('reads the page’s own attributes, a bare <mark> and grey', () => {
+		expect(colorsOf(fromMarkdown('<span data-text-color="purple">x</span> <mark>y</mark> <span style="color:grey">z</span>\n'))).toEqual([
+			['textColor', 'purple:x'],
+			['highlight', 'yellow:y'],
+			['textColor', 'gray:z'],
+		]);
+	});
+	it('leaves a colour it doesn’t know as text', () => {
+		const d = fromMarkdown('<span style="color: #123456">x</span>\n');
+		expect(colorsOf(d)).toEqual([]);
+	});
+	it('escapes == in plain text', () => {
+		const d = schema.nodes.doc.create(null, [schema.nodes.paragraph.create(null, [schema.text('a == b == c')])]);
+		const md = writeMarkdown(d);
+		expect(md).toBe('a \\=\\= b \\=\\= c\n');
+		expect(fromMarkdown(md).textContent).toBe('a == b == c');
+	});
+});
