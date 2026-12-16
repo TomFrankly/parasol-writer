@@ -11,6 +11,8 @@
  * - Activate: caches from older builds are deleted.
  * - Spelling dictionaries (public/dictionaries, ~0.9 MB each) aren't cached on install: each is
  *   cached the first time it's used, in a cache of its own that outlives builds.
+ * - Every file the build made is cached, the chunks loaded later with import() (Settings, the
+ *   Teleprompter, Gallery and Table) included, so they open offline too. public/brand isn't (SKIP).
  *
  * Not in dev (`vite`): there's no service worker, so a code change shows at once.
  */
@@ -19,8 +21,11 @@ import { readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import type { Plugin } from 'vite'
 
-/** Files in public/ that aren't the app's to cache (a folder of large or private files). */
-const SKIP = [/^sounds\//, /^dictionaries\//, /\.DS_Store$/]
+/**
+ * Files in public/ that aren't the app's to cache: large ones fetched when used (dictionaries) and
+ * the share images and logos in brand/ (about 1.6 MB), which only link previews read, never the app.
+ */
+const SKIP = [/^sounds\//, /^dictionaries\//, /^brand\//, /\.DS_Store$/]
 
 function publicFiles(dir: string, root = dir): string[] {
 	let out: string[] = []

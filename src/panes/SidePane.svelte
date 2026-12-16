@@ -51,9 +51,13 @@
 	{#if files?.current}
 		<AttachmentInfo {files} ws={app.ws} />
 	{:else if open}
-		{@const Tab = open.component}
 		<TabPanel tabs="pw-side" value={open.id} class="pw-side-panel parasol-scroll-inset" data-testid="side-{open.id}">
-			<Tab {app} />
+			{#if open.component}
+				{@const Tab = open.component}
+				<Tab {app} />
+			{:else if open.load}
+				{#await open.load() then { default: Tab }}<Tab {app} />{/await}
+			{/if}
 		</TabPanel>
 	{:else}
 		<EmptyState icon="lucide:plug" title="No tabs" description="Turn on a plugin in Settings › Plugins to add one." />

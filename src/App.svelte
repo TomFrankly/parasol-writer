@@ -19,14 +19,14 @@
 	import { LOOK_DEFAULT, createLook } from '@parasolui/ui/look'
 	import { ThemeMenu, type ThemePickerPage } from '@parasolui/ui/theme-picker'
 	import { settingsActions } from '@parasolui/ui/desktop'
-	import Settings, { SETTINGS_PAGES } from './Settings.svelte'
+	import { SETTINGS_PAGES } from './settings-pages'
 	import Welcome from './Welcome.svelte'
 	import FolderNav from './panes/FolderNav.svelte'
 	import NotesPane from './panes/NotesPane.svelte'
 	import { toaster } from './toaster'
 	import { LOOK_KEY, THEME } from './theme-options'
 	import { Workspace, type FileStep, type Note, type Trashed } from './lib/workspace/workspace.svelte'
-	import { closeRoot, openFolder, openPrivate, restoreRoots, unlockRoot } from './lib/workspace/roots'
+	import { PRIVATE_WINDOW, closeRoot, openFolder, openPrivate, openSession, restoreRoots, unlockRoot } from './lib/workspace/roots'
 	import { canPickFolders } from './lib/fs/handle-fs'
 	import NotePage from './NotePage.svelte'
 	import SidePane from './panes/SidePane.svelte'
@@ -61,12 +61,11 @@
 	import { movedInOrders } from './lib/workspace/note-sort.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
 	import * as Drawer from '@parasolui/ui/drawer'
-	import { PaperBackgroundPicker } from '@parasolui/ui/paper'
 	import { bookmarks } from './lib/workspace/bookmarks.svelte'
 	import { spelling } from './lib/spelling/spell-extension'
 	import SpellMenu from './lib/spelling/SpellMenu.svelte'
-	import { Teleprompter } from '@parasolui/ui/teleprompter'
-	import { exportAll, exportNote } from './lib/export/export'
+	import { exportAllNow, exportFolderNow, exportNoteNow, importNow, warnTemporary } from './lib/export/transfer'
+	import { canAddToHomeScreen, showInstallHint } from './lib/install-hint'
 	import { tooltips } from '@parasolui/ui/tooltip'
 	import { setMotion } from '@parasolui/ui/motion'
 	import { DocGroups } from '@parasolui/ui/tab-strip'
@@ -89,6 +88,8 @@
 	let started = $state(false)
 	onMount(() => {
 		const restored = restoreRoots(ws).then(() => (started = true))
+		// iPhone and iPad: how to install, once, a moment after the app opens.
+		void restored.then(() => setTimeout(showInstallHint, 1500))
 		// The installed app: its service worker, the install prompt, and notes opened from Finder.
 		pwa.start()
 		pwa.onFiles((files) => void restored.then(() => openFiles(files)))
@@ -123,6 +124,9 @@
 	let paletteAt = $state<string | null>(null)
 	let settingsOpen = $state(false)
 	let settingsPage = $state<string | null>(null)
+	// Settings, the Teleprompter and the background picker load when first opened (their own chunks).
+	let settingsSeen = $state(false)
+	$effect.pre(() => void (settingsOpen && (settingsSeen = true)))
 	let themeOpen = $state(false)
 	let themePage = $state<ThemePickerPage>('themes')
 	let renaming = $state<string | null>(null)
@@ -574,12 +578,7 @@
 		}
 	}
 	async function exportAllNotes() {
-		try {
-			const n = await exportAll(ws)
-			toaster.success(`Exported ${n} ${n === 1 ? 'file' : 'files'}`)
-		} catch (e) {
-			toaster.error((e as Error).message)
-		}
+		await exportAllNow(ws)
 	}
 	const moveNote = (id: string, into: string) => act(async () => {
 		const r = await ws.moveInto(id, into, 'note')
@@ -597,7 +596,7 @@
 	// Roots.
 	async function addFolder() {
 		if (!canPickFolders()) {
-			toaster.error('This browser can’t open folders. Use Chrome or Edge.')
+			toaster.error('This browser can’t open folders. Bring notes in with Import Notes… instead.')
 			return
 		}
 		await openFolder(ws)
@@ -663,7 +662,8 @@
 	const commands = new ActionRegistry().register(
 		{ id: 'app.palette', label: 'Search commands', group: 'App', keys: ['Mod+K'], hidden: true, inFields: true, run: () => ((paletteAt = null), (paletteOpen = !paletteOpen)) },
 		{ id: 'note.new', label: 'New Note', group: 'Notes', icon: 'lucide:file-plus', keys: ['Mod+Alt+N'], inFields: true, enabled: () => !!newNoteFolder(), run: () => void newNote() },
-		{ id: 'note.export', label: 'Export Note', group: 'Notes', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => !!ws.note, run: () => ws.note && void exportNote(ws, ws.note).catch((e: Error) => toaster.error(e.message)) },
+		{ id: 'note.export', label: 'Export Note', group: 'Notes', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => !!ws.note, run: () => void exportNoteNow(ws, ws.note) },
+		{ id: 'note.import', label: 'Import Notes…', group: 'Notes', icon: 'lucide:file-up', aliases: ['Upload', 'Markdown', 'Zip', 'Open file'], enabled: () => ws.roots.some((r) => r.fs), run: () => void importNow(ws) },
 		{ id: 'note.exportAll', label: 'Export All Notes', group: 'Notes', icon: 'lucide:archive', aliases: ['Download', 'Zip', 'Backup'], enabled: () => ws.roots.some((r) => r.fs), run: () => void exportAllNotes() },
 		{
 			id: 'note.open',
@@ -692,7 +692,7 @@
 			pageSearched: false,
 			run: () => ((paletteAt = 'note.move'), (paletteOpen = true)),
 		},
-		{ id: 'app.install', label: 'Install App', group: 'App', icon: 'lucide:download', enabled: () => pwa.installable, run: () => void pwa.install() },
+		{ id: 'app.install', label: 'Install App', group: 'App', icon: 'lucide:download', enabled: () => pwa.installable || canAddToHomeScreen(), run: () => (pwa.installable ? void pwa.install() : showInstallHint({ again: true })) },
 		{ id: 'app.update', label: 'Reload to Update', group: 'App', icon: 'lucide:refresh-cw', enabled: () => pwa.updateReady, run: () => pwa.update() },
 		{ id: 'edit.undo', label: 'Undo', labelNow: () => history.undoLabel, group: 'Edit', icon: 'lucide:undo-2', keys: ['Mod+Z'], enabled: () => history.canUndo, run: () => history.undo() },
 		{ id: 'edit.redo', label: 'Redo', labelNow: () => history.redoLabel, group: 'Edit', icon: 'lucide:redo-2', keys: ['Mod+Shift+Z'], enabled: () => history.canRedo, run: () => history.redo() },
@@ -721,7 +721,7 @@
 		{ id: 'view.bookmarks', label: 'Bookmarks', group: 'View', icon: 'lucide:bookmark', run: () => ws.pickSpecial('bookmarks') },
 		{ id: 'trash.open', label: 'Open Trash', group: 'Notes', icon: 'lucide:trash', aliases: ['deleted', 'restore', 'recycle bin', 'bin'], enabled: () => ws.roots.some((r) => r.fs), run: () => (trashOpen = true) },
 		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: canPickFolders, run: () => void addFolder() },
-		{ id: 'folder.private', label: 'Keep Notes in This Browser', group: 'Folders', icon: 'lucide:database', enabled: () => !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws) },
+		{ id: 'folder.private', label: 'Keep Notes in This Browser', group: 'Folders', icon: 'lucide:database', enabled: () => !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws).catch(() => toaster.error(PRIVATE_WINDOW)) },
 		{ id: 'folder.rename', label: 'Rename Folder', group: 'Folders', icon: 'lucide:pencil', enabled: () => !!folder && folder.parent !== null && writable(folder.id), run: () => folder && ((sidebarMode = 'open'), (renaming = folder.id)) },
 		{ id: 'folder.delete', label: 'Move Folder to Trash', group: 'Folders', icon: 'lucide:trash-2', noRecent: true, enabled: () => !!folder && folder.parent !== null && writable(folder.id), run: () => folder && void trashFolder(folder.id) },
 		{
@@ -834,6 +834,8 @@
 						onclose={(id) => void closeRoot(ws, id)}
 						onunlock={(id) => void unlock(id)}
 						onopenfolder={() => void addFolder()}
+						onimport={(id) => void importNow(ws, id)}
+						onexport={(id) => void exportFolderNow(ws, id)}
 					/>
 				</Sidebar>
 			{/if}
@@ -841,19 +843,19 @@
 		{#snippet overlay()}
 			<Toaster {toaster} undoKey />
 			{#if prompter}
-				<Teleprompter open content={prompter.content} title={prompter.title} bind:settings={writingSetting.teleprompter} onclose={() => (prompter = null)} />
+				{#await import('@parasolui/ui/teleprompter') then { Teleprompter }}<Teleprompter open content={prompter.content} title={prompter.title} bind:settings={writingSetting.teleprompter} onclose={() => (prompter = null)} />{/await}
 			{/if}
 			<TrashConfirm bind:ask={trashAsk} />
 			<Dialog.Root bind:open={deskOpen}>
 				<Dialog.Content look="surface" size="lg" growCard={false} class="flex h-[min(36rem,80vh)] flex-col overflow-hidden p-0" data-testid="desk-dialog">
 					<Dialog.Header class="sr-only"><Dialog.Title>Paper Background</Dialog.Title></Dialog.Header>
-					{#if deskOpen && note}<PaperBackgroundPicker
+					{#if deskOpen && note}{#await import('@parasolui/ui/paper') then { PaperBackgroundPicker }}<PaperBackgroundPicker
 							desk={pageDesk.desk(note.id)}
 							onpick={(d) => {
 								if (note) pageDesk.set(note.id, d)
 								deskOpen = false
 							}}
-							data-testid="desk-picker" />
+							data-testid="desk-picker" />{/await}
 						{#if pageDesk.of(note.id)}
 							<!-- A note with its own background can follow Settings' Default again. -->
 							<div class="pw-desk-default">
@@ -864,7 +866,7 @@
 			</Dialog.Root>
 			<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />
 			<SpellMenu {speller} onsettings={() => openSettings('spelling')} />
-			<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => ws.note && void exportNote(ws, ws.note)} onexportall={() => void exportAllNotes()} />
+			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void exportNoteNow(ws, ws.note)} onexportall={() => void exportAllNotes()} onimport={() => void importNow(ws)} />{/await}{/if}
 			{#if DEV}<MarkupMode app="Parasol Writer" />{/if}
 			{#if timerOn}<FloatingTimer {timer} paper={paperOn} />{/if}
 			{#if narrow}
@@ -882,7 +884,7 @@
 			{#if !started}
 				<!-- Reading the folders: nothing, rather than the welcome screen for a moment. -->
 			{:else if empty}
-				<Welcome onfolder={() => void addFolder()} onprivate={() => void openPrivate(ws)} />
+				<Welcome onfolder={() => void addFolder()} onprivate={() => openPrivate(ws)} onsession={() => void openSession(ws).then(() => warnTemporary(ws))} />
 			{:else if narrow}
 				<!-- A phone: the notes list, and the open note over it (the kit's MasterDetail, stacked). No tabs or splits: one note at a time. -->
 				<MasterDetail bind:open={noteShown}>

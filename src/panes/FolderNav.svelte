@@ -15,6 +15,7 @@
 	import { folderIcon, icons, tileStyle } from '../lib/workspace/icons.svelte'
 	import { splitId, type Folder, type Tag, type Workspace } from '../lib/workspace/workspace.svelte'
 	import { NOTE_DRAG } from './drag'
+	import { canPickFolders } from '../lib/fs/handle-fs'
 	import { bookmarks } from '../lib/workspace/bookmarks.svelte'
 	import { sections, setSection } from '../lib/workspace/sidebar-sections.svelte'
 
@@ -33,6 +34,8 @@
 		onclose,
 		onunlock,
 		onopenfolder,
+		onimport,
+		onexport,
 	}: {
 		ws: Workspace
 		/** The sidebar is a rail of icons: no section buttons. */
@@ -52,10 +55,15 @@
 		onclose: (rootId: string) => void
 		onunlock: (rootId: string) => void
 		onopenfolder: () => void
+		/** Import Notes… from a folder's menu: Markdown files or a zip, into it. */
+		onimport?: (folderId: string) => void
+		/** Export Folder from its menu: the folder as a zip. */
+		onexport?: (folderId: string) => void
 	} = $props()
 
 	let box = $state<HTMLElement | null>(null)
 	let folderMenuFor = $state<unknown>()
+	let folderMenuOpen = $state(false)
 	let tagMenuFor = $state<unknown>()
 	/** The folder a note is being dragged over. */
 	let dropOn = $state<string | null>(null)
@@ -183,13 +191,14 @@
 		<SidebarItem icon={{ type: 'icon', name: 'lucide:files' }} label="All Notes" count={ws.notes.length} active={ws.special === 'all'} class="pw-row" style={tileStyle({ type: 'icon', name: 'lucide:files' })} onclick={() => onspecial('all')} data-tree-node="special:all" onkeydown={(e: KeyboardEvent) => keys(e, null)} data-testid="all-notes" />
 		<SidebarItem icon={{ type: 'icon', name: 'lucide:bookmark' }} label="Bookmarks" count={bookmarkCount || undefined} active={ws.special === 'bookmarks'} class="pw-row{bookmarkDrop ? ' pw-drop' : ''}" style={tileStyle({ type: 'icon', name: 'lucide:bookmark' })} onclick={() => onspecial('bookmarks')} data-tree-node="special:bookmarks" onkeydown={(e: KeyboardEvent) => keys(e, null)} ondragover={bookmarkOver} ondragleave={() => (bookmarkDrop = false)} ondrop={bookmarkDropped} data-testid="bookmarks" />
 	</SidebarSection>
-	<ContextMenu.Root bind:value={folderMenuFor}>
+	<ContextMenu.Root bind:value={folderMenuFor} bind:open={folderMenuOpen}>
 		{@const target = ws.folders.find((f) => f.id === folderMenuFor)}
 		{@const targetRoot = target && target.parent === null ? ws.roots.find((r) => r.id === target.root) : undefined}
-		<div {@attach sidebarTree({ canDrop, drop, open: (id) => ws.setOpen(id, true) })}>
+		<!-- On touch a folder drags once held; the long press opened its menu, which goes when it moves. -->
+		<div {@attach sidebarTree({ canDrop, drop, open: (id) => ws.setOpen(id, true), hold: () => () => (folderMenuOpen = false) })}>
 			<SidebarSection label="Folders" collapsible bind:open={() => sections.current.folders, (v) => setSection('folders', v)}>
 				{#each ws.foldersIn(null) as f (f.id)}{@render tree(f)}{/each}
-				{#if !rail}
+				{#if !rail && canPickFolders()}
 					<SidebarItem icon="lucide:folder-input" label="Open Folder…" class="pw-row pw-add" push={false} onclick={onopenfolder} data-testid="sidebar-open-folder" />
 				{/if}
 			</SidebarSection>
@@ -200,6 +209,14 @@
 				<ContextMenu.Item onSelect={() => changeIcon('folder', target.id)} data-testid="folder-menu-icon"><ParasolIcon name="lucide:smile" />Change Icon</ContextMenu.Item>
 				{#if target.parent !== null}
 					<ContextMenu.Item onSelect={() => (renaming = target.id)}><ParasolIcon name="lucide:pencil" />Rename<ContextMenu.Shortcut keys="F2" /></ContextMenu.Item>
+				{/if}
+				{#if (onimport || onexport) && ws.rootOf(target.id)?.fs}
+					<!-- A phone's way to bring notes in and take them out (it can't open a folder). -->
+					<ContextMenu.Separator />
+					{#if onimport}<ContextMenu.Item onSelect={() => onimport(target.id)} data-testid="folder-menu-import"><ParasolIcon name="lucide:file-up" />Import Notes…</ContextMenu.Item>{/if}
+					{#if onexport}<ContextMenu.Item onSelect={() => onexport(target.id)} data-testid="folder-menu-export"><ParasolIcon name="lucide:archive" />Export Folder</ContextMenu.Item>{/if}
+				{/if}
+				{#if target.parent !== null}
 					<ContextMenu.Separator />
 					<ContextMenu.Item onSelect={() => ondelete(target.id)} data-testid="folder-menu-delete"><ParasolIcon name="lucide:trash-2" />Move to Trash</ContextMenu.Item>
 				{:else if targetRoot}

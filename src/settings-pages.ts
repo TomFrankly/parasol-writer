@@ -1,0 +1,20 @@
+/**
+ * Settings' pages: the dialog's list (Settings.svelte), and the palette's "<Page> settings"
+ * (settingsActions in App.svelte). Apart from Settings itself, which loads the first time it opens.
+ */
+import type { SettingsPage } from '@parasolui/ui/desktop'
+import { WRITING_SECTION_PAGES } from '@parasolui/ui/writing'
+
+const MODES = 'Writing Modes'
+export const SETTINGS_PAGES: SettingsPage[] = [
+	{ id: 'general', label: 'General', icon: 'lucide:settings', keywords: ['Default folder', 'New notes', 'Subfolders', 'Tooltips', 'Reduce motion', 'Animation', 'Import', 'Export', 'Download', 'Backup', 'Zip', 'Storage', 'Kept on this device'] },
+	{ id: 'appearance', label: 'Appearance', icon: 'lucide:palette', keywords: ['Theme', 'Dark mode', 'Light mode', 'Look', 'Layout'] },
+	{ id: 'editor', label: 'Editor', icon: 'lucide:pen-line', keywords: ['Text width', 'Full width', 'Text size', 'Font size', 'Font', 'Typeface', 'Line spacing', 'Line height', 'Weight', 'Toolbar', 'Status bar', 'Indent guides', 'Paper Mode on new notes'] },
+	{ id: 'spelling', label: 'Spelling', icon: 'lucide:spell-check', keywords: ['Spell check', 'Spelling', 'Dictionary', 'Language', 'English', 'Custom words', 'Ignore'] },
+	{ id: 'plugins', label: 'Plugins', icon: 'lucide:plug', keywords: ['Extensions', 'Side pane', 'Tabs', 'Headings', 'Note Info', 'Edit History'] },
+	{ ...WRITING_SECTION_PAGES.focus, group: MODES },
+	{ ...WRITING_SECTION_PAGES.hemingway, group: MODES },
+	{ ...WRITING_SECTION_PAGES.paper, group: MODES },
+	{ ...WRITING_SECTION_PAGES.teleprompter, group: MODES },
+	{ id: 'timer', label: 'Timer', icon: 'lucide:timer', group: MODES, keywords: ['Pomodoro', 'Writing Timer', 'Sounds', 'Status bar', 'Pause', 'Stop', 'Close', 'Reload'] },
+]

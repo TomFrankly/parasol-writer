@@ -309,6 +309,9 @@ function copyOf(el: HTMLElement, strip: string[]) {
 	for (const x of [c, ...c.querySelectorAll<HTMLElement>('*')]) {
 		for (const name of strip) x.removeAttribute(name)
 		if (x.style.left) x.style.left = ''
+		// A copy never takes the pointer, so what's under the ghost is what elementFromPoint finds (a
+		// ContextMenu.Trigger's child carries an inline pointer-events: auto).
+		if (x.style.pointerEvents) x.style.pointerEvents = ''
 		if (x.style.position === 'sticky' || getComputedStyle(el).position === 'sticky') x.style.position = 'relative'
 	}
 	c.classList.remove(LIFTED)

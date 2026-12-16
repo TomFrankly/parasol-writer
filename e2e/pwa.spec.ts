@@ -96,3 +96,27 @@ test('a note opened from Finder shows when it’s in an open folder, and says wh
 	await expect(page.locator('[data-testid="page"] .ProseMirror')).toContainText('Pack the tent.')
 	await expect(page.getByText('“Elsewhere.md” isn’t in a folder you’ve opened')).toBeVisible()
 })
+
+test('installing caches the app and its later chunks, not the share images in brand/', async ({ page }) => {
+	await page.goto('/')
+	const sw = await (await page.request.get('/sw.js')).text()
+	const files: string[] = JSON.parse(/const FILES = (\[.*\])/.exec(sw)![1])
+	expect(files.filter((f) => f.startsWith('/brand/'))).toEqual([])
+	expect(files.some((f) => f.startsWith('/dictionaries/'))).toBe(false)
+	// Settings, the Teleprompter, Gallery and Table load later, but open offline too.
+	for (const chunk of ['Settings', 'teleprompter', 'NotesGallery', 'NotesTable']) expect(files.some((f) => f.startsWith(`/assets/${chunk}-`) && f.endsWith('.js'))).toBe(true)
+	// The share images are still there for link previews, just not cached.
+	expect((await page.request.get('/brand/og.png')).ok()).toBe(true)
+})
+
+test('Settings opens offline, from its cached chunk', async ({ page, context }) => {
+	const errors = await start(page)
+	await controlled(page)
+	await context.setOffline(true)
+	await page.reload()
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
+	await page.keyboard.press('ControlOrMeta+,')
+	await expect(page.locator('.parasol-settings-list')).toBeVisible()
+	await context.setOffline(false)
+	expect(errors).toEqual([])
+})
