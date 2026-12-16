@@ -290,23 +290,3 @@ test('the Teleprompter’s Settings drawer changes it as it plays', async ({ pag
 	expect(saved).toMatchObject({ fontSize: 52, mode: 'manual', mirror: true })
 	expect(errors).toEqual([])
 })
-
-test('picking another source in the Paper Background picker leaves the search', async ({ page }) => {
-	const { errors } = await start(page)
-	await page.getByTestId('note-menu-button').click()
-	await page.getByTestId('writing-paper').click()
-	await page.getByTestId('paper-options').click()
-	await page.getByTestId('writing-paper-desk').click()
-	const picker = page.getByTestId('desk-picker')
-	const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
-	// Open, the search has focus; a click that doesn't move focus (as some browsers' clicks on a button) still takes it off the search.
-	await expect.poll(focused).toBe('desk-picker-grid-search')
-	await picker.getByRole('tab', { name: 'Commons' }).dispatchEvent('click')
-	await expect.poll(focused).toBe('desk-picker-source-commons')
-	await page.waitForTimeout(600)
-	expect(await focused()).toBe('desk-picker-source-commons')
-	await picker.getByRole('tab', { name: 'Paintings' }).click()
-	await page.waitForTimeout(600)
-	expect(await focused()).toBe('desk-picker-source-paper-paintings')
-	expect(errors).toEqual([])
-})

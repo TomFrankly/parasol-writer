@@ -181,18 +181,9 @@
 	})
 	const tab = $derived(tabs.includes(source) ? source : (tabs[0] ?? ''))
 	const current = $derived(sources.find((s) => s.id === tab))
-	/** Once a source has been picked, a grid that arrives doesn't take focus: the search stays where
-	 *  the person left it (⌘[ / ⌘] focus the new search themselves). */
-	let switched = $state(false)
 	function choose(v: string) {
 		if (v === source) return
-		switched = true
 		source = v
-		// Picking a source leaves the search: the picked source keeps focus, not the field it was in.
-		void tick().then(() => {
-			const field = root?.querySelector<HTMLInputElement>('input[type="search"]')
-			if (field && document.activeElement === field) root?.querySelector<HTMLElement>(`[data-testid="${testid}-source-${v}"]`)?.focus({ preventScroll: true })
-		})
 		query = ''
 		if (!remember) return
 		try {
@@ -472,7 +463,7 @@
 					placeholder={placeholderFor(current)}
 					searchLabel={placeholderFor(current) === `Search ${current.name}` ? undefined : `Search ${current.name}`}
 					{label}
-					autofocus={autofocus && !switched}
+					{autofocus}
 					busy={b.busy}
 					more={b.more}
 					loadingMore={b.loadingMore}

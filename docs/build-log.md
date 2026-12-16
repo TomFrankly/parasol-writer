@@ -679,4 +679,3 @@ Snags:
 - **docs gap**: DockPane's `id` only restores whether the pane is open when the bound `open` starts undefined. Writer now starts both panes undefined and saves whether the sidebar is folded, so a reload comes back as it was left.
 
 - **kit bug**: an uploaded Paper Background was listed under Paintings (the kit's Paintings source lists every background an app adds). Uploads now have their own Uploads source in the picker, shown once there are any. The files are kept on the device in IndexedDB (`parasol-writer-uploads`), not in the notes folder.
-- **kit**: picking another source in a picture picker takes focus off the search (it stays on the picked source), and a grid that loads afterward no longer grabs it.
