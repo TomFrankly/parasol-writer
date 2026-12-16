@@ -1,0 +1,7 @@
+# Cloudflare's headers for the deployed app (wrangler.jsonc). Vite names the built files by their
+# content, so they can be kept for good; everything else (index.html, sw.js) is checked each time.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

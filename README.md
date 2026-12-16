@@ -7,6 +7,8 @@ Parasol Writer never uploads them anywhere.
 It's an installable web app. In Chrome and Edge it opens real folders on your computer. In Safari and
 Firefox, which can't open folders, it keeps notes in the browser's private storage, with import and export.
 
+Use it at https://parasol-writer.thomasjfrank.com.
+
 ## Run it
 
 You need Node 24 or later.
@@ -27,6 +29,14 @@ npm run check:design  # parasol-check, the kit's design rules
 npm test              # unit tests (Markdown round trips, undo, revisions)
 npm run test:e2e      # the app in a headless browser
 npm run build
+```
+
+## Deploy
+
+It's a static app, served by a Cloudflare Worker with no code of its own (`wrangler.jsonc`):
+
+```sh
+npm run deploy   # builds, then `wrangler deploy` (needs Wrangler, signed in to the account)
 ```
 
 ## How it's put together

@@ -24,8 +24,9 @@ import type { Plugin } from 'vite'
 /**
  * Files in public/ that aren't the app's to cache: large ones fetched when used (dictionaries) and
  * the share images and logos in brand/ (about 1.6 MB), which only link previews read, never the app.
+ * And `_headers`, Cloudflare's settings, which it reads and never serves.
  */
-const SKIP = [/^sounds\//, /^dictionaries\//, /^brand\//, /\.DS_Store$/]
+const SKIP = [/^sounds\//, /^dictionaries\//, /^brand\//, /\.DS_Store$/, /^_headers$/]
 
 function publicFiles(dir: string, root = dir): string[] {
 	let out: string[] = []
