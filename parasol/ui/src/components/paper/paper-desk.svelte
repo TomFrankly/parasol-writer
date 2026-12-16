@@ -14,6 +14,8 @@
   - **image** changes crossfade over `--parasol-duration-slow` (220ms), instantly under reduced motion.
     A desk made with its picture already decoded (`preloadPaper`, or another desk showed it) shows
     it in its first frame, without a fade.
+  - **focus** is the part of the picture kept in view where it's cropped; by default the picture's own,
+    set with Reposition (`paperFocus`, kept per picture).
   - **motion** (on by default) draws the breathing painting (paper-motion.ts) over the picture where
     WebGL is available; `motionSettings` tunes it. Without WebGL the plain picture shows.
 -->
@@ -23,6 +25,7 @@
 	import type { PaperBackground } from './backgrounds.svelte'
 	import { PAPER_DESK_DEFAULT_COLOR } from './desk-colors.palette'
 	import { decodedPaper, preloadPaper } from './preload'
+	import { paperFocus, type PaperFocus } from './paper-focus.svelte'
 	import { createPaperMotion, paperMotionSupported, type PaperMotion, type PaperMotionSettings } from './paper-motion'
 
 	let {
@@ -30,6 +33,7 @@
 		image = null,
 		motion = true,
 		motionSettings = {},
+		focus,
 	}: {
 		/** The desk's color, a hex. */
 		color?: string
@@ -39,7 +43,10 @@
 		motion?: boolean
 		/** Tunes the breathing painting; left-out fields keep PAPER_MOTION_DEFAULTS. */
 		motionSettings?: Partial<PaperMotionSettings>
+		/** The part of the picture kept in view where it's cropped (0–1 across and down). Default: the picture's own, set with Reposition (paperFocus). */
+		focus?: PaperFocus
 	} = $props()
+	const at = $derived(focus ?? paperFocus.of(image?.id))
 
 	// Two layers: the one showing and the one the next picture loads into. Swapping which is
 	// active crossfades them (both have an opacity transition). A desk made with its picture already
@@ -115,6 +122,9 @@
 	$effect(() => {
 		player?.setImage(loaded)
 	})
+	$effect(() => {
+		player?.setFocus(at)
+	})
 </script>
 
 <div class="parasol-paper-desk" data-parasol-paper-desk data-instant={instant || undefined} aria-hidden="true" style:--parasol-paper-desk-color={color}>
@@ -124,6 +134,7 @@
 			data-layer={i}
 			data-active={active === i}
 			style:background-image={src ? `url("${src.replace(/"/g, '%22')}")` : undefined}
+			style:background-position="{at[0] * 100}% {at[1] * 100}%"
 		></div>
 	{/each}
 	{#if supported && image}
@@ -151,7 +162,6 @@
 	}
 	.parasol-paper-desk-layer {
 		background-size: cover;
-		background-position: center;
 		background-repeat: no-repeat;
 	}
 	.parasol-paper-desk-layer[data-active='true'],

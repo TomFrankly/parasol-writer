@@ -84,7 +84,7 @@
 	// Its own module, not the editor's barrel: a page's shell doesn't load the editor (ItemPage loads it when a page opens).
 	import { TitleFlow, setTitleFlow } from '@parasolui/editor/title-flow'
 	import { PageTableOfContents, tocSetting } from '@parasolui/ui/table-of-contents'
-	import { PaperDesk, paperBackground } from '@parasolui/ui/paper'
+	import { PaperDesk, PaperReposition, paperBackground, type PaperFocus } from '@parasolui/ui/paper'
 	import { writingSetting, columnVars, editorTextVars, styleText, type TextOptions } from '@parasolui/ui/writing'
 	import { quietShellTooltips } from '@parasolui/ui/desktop'
 	import { gutterVariable } from '@parasolui/ui/scroll-area'
@@ -123,6 +123,7 @@
 		toc = true,
 		paper = false,
 		desk: ownDesk,
+		deskRepositioning = $bindable(false),
 		paperMenus = 'paper',
 		focus = false,
 		barHidden = false,
@@ -197,6 +198,8 @@
 		paper?: boolean
 		/** Paper mode's desk for this page (its own Paper Background, pageDesk.desk(id)). Default the app's, writingSetting.paper. */
 		desk?: { color: string; image: string | null }
+		/** Paper mode: the desk picture's Reposition is open over the desk (paperFocus keeps what's saved). */
+		deskRepositioning?: boolean
 		/** In Paper mode, menus opened from the sheet's text: the paper's look (default) or the app's theme. */
 		paperMenus?: 'app' | 'paper'
 		/** Focus mode: the bar and the table of contents step away; the bar returns near the top. */
@@ -239,6 +242,11 @@
 	const paperOn = $derived(paper && !empty)
 	const desk = $derived(ownDesk ? { ...writingSetting.paper, ...ownDesk } : writingSetting.paper)
 	const deskImage = $derived(desk.image ? (paperBackground(desk.image) ?? null) : null)
+	const deskEditing = $derived(deskRepositioning && paperOn && !!deskImage)
+	let deskDraft = $state<PaperFocus>()
+	$effect(() => {
+		if (!deskEditing) deskDraft = undefined
+	})
 	// The text width (and Paper's sheet round it) and the editor's text, from the app's settings.
 	const textNow = $derived(text ?? writingSetting.text)
 	const textStyle = $derived(styleText({ ...columnVars(textNow.width, paperOn), ...editorTextVars(textNow) }) || undefined)
@@ -313,7 +321,10 @@
 
 	{#if paperOn}
 		<!-- Behind the page's scroll: the desk's colour, or its picture (moving gently when Motion is on). -->
-		<div class="dv-desk"><PaperDesk color={desk.color} image={deskImage} motion={desk.motion} motionSettings={desk.effects} /></div>
+		<div class="dv-desk"><PaperDesk color={desk.color} image={deskImage} motion={desk.motion} motionSettings={desk.effects} focus={deskEditing ? deskDraft : undefined} /></div>
+		{#if deskEditing && deskImage}
+			<div class="dv-desk dv-desk-edit"><PaperReposition image={deskImage} bind:focus={deskDraft} ondone={() => (deskRepositioning = false)} data-testid="desk-reposition" /></div>
+		{/if}
 	{/if}
 	<!-- The text's variables go on the scroll, not the page: Focus mode's bar sets the page's own inline style.
 	     data-pm-page: Hemingway mode's room above the text goes above the cover and title, not under the title. -->
@@ -463,6 +474,11 @@
 		position: absolute;
 		inset: var(--dv-bars-h) 0 0 0;
 		overflow: hidden;
+	}
+	/* Reposition: over the page's scroll, so the desk takes the pointer. */
+	.dv-desk-edit {
+		z-index: 6;
+		overflow: visible;
 	}
 	.dv-page:global([data-focus-lifted]) .dv-desk {
 		inset-block-start: 0;

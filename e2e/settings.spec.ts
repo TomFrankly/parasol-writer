@@ -331,3 +331,59 @@ test('Space runs Look closer from a picture’s ⋯ menu, wherever the pointer i
 	await expect(page.locator('.media-lightbox')).toBeVisible()
 	await expect(page.getByTestId('desk-picker-menu')).toHaveCount(0)
 })
+
+test('Paper Mode’s desk has a right-click menu: Change Background, Reposition, Turn Off', async ({ page }) => {
+	const { errors } = await start(page)
+	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('writing-paper').click()
+	await page.keyboard.press('Escape')
+	await expect(page.locator('[role="menu"]')).toHaveCount(0)
+	const desk = page.locator('[data-testid="page"] [data-parasol-paper]')
+	const sheet = page.locator('[data-testid="page"] [data-parasol-paper-sheet]')
+	const box = (await sheet.boundingBox())!
+	const at = { x: box.x - 15, y: box.y + 200 }
+	// The sheet keeps the editor's own menu.
+	await sheet.click({ button: 'right', position: { x: 100, y: 200 } })
+	await expect(page.locator('[role="menu"]')).toBeVisible()
+	await expect(page.getByTestId('desk-menu')).toHaveCount(0)
+	await page.keyboard.press('Escape')
+	await expect(page.locator('[role="menu"]')).toHaveCount(0)
+	await expect(page.locator('body')).not.toHaveCSS('pointer-events', 'none')
+
+	await page.mouse.click(at.x, at.y, { button: 'right' })
+	await expect(page.getByTestId('desk-menu')).toBeVisible()
+	// The default desk is a color: nothing to reposition.
+	await expect(page.getByTestId('desk-menu-reposition')).toHaveAttribute('data-disabled', '')
+	await page.getByTestId('desk-menu-background').click()
+	const p = page.getByTestId('desk-picker')
+	await p.getByRole('tab', { name: 'Paintings' }).click()
+	await p.locator('[data-testid="desk-picker-grid-tile"]').first().click()
+	await expect(page.getByTestId('desk-dialog')).toHaveCount(0)
+
+	const layer = page.locator('[data-testid="page"] .dv-desk .parasol-paper-desk-layer[style*="background-image"]').last()
+	await expect(layer).toHaveCSS('background-position', '50% 50%')
+	await page.mouse.click(at.x, at.y, { button: 'right' })
+	await page.getByTestId('desk-menu-reposition').click()
+	await expect(page.getByTestId('desk-reposition-editor')).toBeFocused()
+	await page.keyboard.press('Shift+ArrowUp')
+	await page.keyboard.press('Shift+ArrowUp')
+	await expect(layer).toHaveCSS('background-position', '50% 30%')
+	// Escape puts it back.
+	await page.keyboard.press('Escape')
+	await expect(page.getByTestId('desk-reposition')).toHaveCount(0)
+	await expect(layer).toHaveCSS('background-position', '50% 50%')
+	// The menu that opened Reposition finishes closing first.
+	await page.waitForTimeout(250)
+	// Saved, it stays, and is kept for the picture after a reload.
+	await page.mouse.click(at.x, at.y, { button: 'right' })
+	await page.getByTestId('desk-menu-reposition').click()
+	await page.keyboard.press('Shift+ArrowDown')
+	await page.getByTestId('desk-reposition-save').click()
+	await expect(layer).toHaveCSS('background-position', '50% 60%')
+	expect(await page.evaluate(() => localStorage.getItem('parasol:paper-focus'))).toContain('0.6')
+
+	await page.mouse.click(at.x, at.y, { button: 'right' })
+	await page.getByTestId('desk-menu-off').click()
+	await expect(desk).toHaveCount(0)
+	expect(errors).toEqual([])
+})

@@ -2,6 +2,8 @@
 // Importing this (or PaperDesk) brings in paper.css, the `[data-parasol-paper]` / `[data-parasol-paper-sheet]` contract.
 import './paper.css'
 export { default as PaperDesk } from './paper-desk.svelte'
+export { default as PaperReposition } from './paper-reposition.svelte'
+export { paperFocus, PAPER_FOCUS_KEY, type PaperFocus } from './paper-focus.svelte'
 export {
 	paperBackgrounds,
 	addPaperBackgrounds,

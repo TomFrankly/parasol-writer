@@ -29,6 +29,8 @@
 		extensions = [],
 		menuItems,
 		paper = false,
+		ondeskmenu,
+		deskRepositioning = $bindable(false),
 		focus = false,
 		hemingway = false,
 		plain = false,
@@ -49,6 +51,10 @@
 		/** The app's own items in the page's right-click menu on selected text (Add to Dictionary). */
 		menuItems?: (text: string) => EditorMenuItem[]
 		paper?: boolean
+		/** Paper Mode's desk was right-clicked outside the page, here. */
+		ondeskmenu?: (at: { x: number; y: number }) => void
+		/** The desk picture's Reposition is open. */
+		deskRepositioning?: boolean
 		focus?: boolean
 		hemingway?: boolean
 		plain?: boolean
@@ -122,6 +128,13 @@
 	}
 	// Shared, the page follows the session's (PageEditor's `doc`); alone, it's read once (`initialDoc`).
 	// The editor is made again when that changes, from the page as it is now, edits included.
+	/** A right-click on Paper Mode's desk, outside the sheet, opens the desk's menu. */
+	function deskMenu(e: MouseEvent) {
+		const t = e.target instanceof Element ? e.target : null
+		if (!paper || !ondeskmenu || !t?.closest('[data-parasol-paper], .dv-desk') || t.closest('[data-parasol-paper-sheet]')) return
+		e.preventDefault()
+		ondeskmenu({ x: e.clientX, y: e.clientY })
+	}
 	/** This pane's editor. */
 	let here: PageEditorHandle | null = null
 	const key = $derived(session ? `${session.uid}:${session.rev}:${shared}` : '')
@@ -133,7 +146,8 @@
 	})
 </script>
 
-<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+<!-- svelte-ignore a11y_no_static_element_interactions (the desk's right-click menu: the page's own menus are its blocks') -->
+<div class="flex min-h-0 min-w-0 flex-1 flex-col" oncontextmenu={deskMenu}>
 	<PageShell
 		focusOnMount={false}
 		title={draft}
@@ -147,6 +161,7 @@
 		{bar}
 		text={session ? pageText.text(session.id) : undefined}
 		{paper}
+		bind:deskRepositioning
 		desk={session ? pageDesk.desk(session.id) : undefined}
 		{focus}
 		data-testid="page"

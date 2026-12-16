@@ -13,7 +13,7 @@
  * stops it until the context comes back. Without WebGL `createPaperMotion` returns null and the
  * desk shows its plain picture.
  *
- * The picture is fitted like CSS `background-size: cover; background-position: center`
+ * The picture is fitted like CSS `background-size: cover` at the desk's `background-position` (setFocus)
  * (`coverScale`), so turning motion on or off never moves it.
  */
 import { motionReduced } from '../../motion/reduced'
@@ -136,6 +136,7 @@ varying vec2 v_uv;
 uniform sampler2D u_texture;
 uniform vec2 u_resolution;
 uniform vec2 u_cover;
+uniform vec2 u_offset;
 uniform float u_time;
 uniform float u_intensity;
 uniform float u_displacement;
@@ -201,7 +202,7 @@ float maskOf(vec3 c) {
 void main() {
 	float t = u_time;
 	vec2 uv = v_uv;
-	vec2 baseUv = (uv - 0.5) * u_cover + 0.5;
+	vec2 baseUv = uv * u_cover + u_offset;
 	vec2 noiseUv = uv * u_noise_scale;
 	float nx = fbm(noiseUv + vec2(t * 0.18, t * 0.09));
 	float ny = fbm(noiseUv + vec2(-t * 0.14, t * 0.11) + vec2(19.3, 7.7));
@@ -223,7 +224,7 @@ type Program = {
 	program: WebGLProgram
 	buffer: WebGLBuffer
 	position: number
-	u: Record<'texture' | 'resolution' | 'cover' | 'time' | 'intensity' | 'displacement' | 'noiseScale' | 'vignette' | 'mask' | 'maskHue' | 'maskWidth', WebGLUniformLocation | null>
+	u: Record<'texture' | 'resolution' | 'cover' | 'offset' | 'time' | 'intensity' | 'displacement' | 'noiseScale' | 'vignette' | 'mask' | 'maskHue' | 'maskWidth', WebGLUniformLocation | null>
 }
 
 const CONTEXT: WebGLContextAttributes = {
@@ -293,6 +294,7 @@ function build(gl: GL): Program | null {
 			texture: at('u_texture'),
 			resolution: at('u_resolution'),
 			cover: at('u_cover'),
+			offset: at('u_offset'),
 			time: at('u_time'),
 			intensity: at('u_intensity'),
 			displacement: at('u_displacement'),
@@ -310,6 +312,8 @@ export type PaperMotion = {
 	/** Draws this picture (already loaded, or loading now); null clears it. */
 	setImage(image: HTMLImageElement | null): void
 	setSettings(settings: Partial<PaperMotionSettings> | null | undefined): void
+	/** Which part of the picture shows where it's cropped: 0–1 across and down, as CSS background-position's percentages. */
+	setFocus(focus: readonly [number, number]): void
 	/** Stops the loop, drops the GL context and every listener. */
 	destroy(): void
 }
@@ -327,6 +331,7 @@ export function createPaperMotion(
 	if (!gl) return null
 	let prog = build(gl)
 	if (!prog) return null
+	let focus: [number, number] = [0.5, 0.5]
 
 	let settings = paperMotionSettings(options.settings)
 	let image: HTMLImageElement | null = null
@@ -416,6 +421,8 @@ export function createPaperMotion(
 		gl.uniform1i(u.texture, 0)
 		gl.uniform2f(u.resolution, width, height)
 		gl.uniform2f(u.cover, sx, sy)
+		// The crop's place, as CSS `background-position: x% y%` puts it (the texture is flipped, so y runs up).
+		gl.uniform2f(u.offset, (1 - sx) * focus[0], (1 - sy) * (1 - focus[1]))
 		gl.uniform1f(u.time, ((now - start) / 1000) * settings.speed)
 		gl.uniform1f(u.intensity, settings.intensity)
 		gl.uniform1f(u.displacement, displacementUv(settings.displacementPx, cw || width, ch || height))
@@ -514,6 +521,11 @@ export function createPaperMotion(
 		},
 		setSettings(next) {
 			settings = paperMotionSettings(next)
+			run()
+		},
+		setFocus(next) {
+			if (next[0] === focus[0] && next[1] === focus[1]) return
+			focus = [next[0], next[1]]
 			run()
 		},
 		destroy() {

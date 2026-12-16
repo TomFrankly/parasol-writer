@@ -61,6 +61,8 @@
 	import TrashDialog from './panes/TrashDialog.svelte'
 	import { movedInOrders } from './lib/workspace/note-sort.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
+	import * as ContextMenu from '@parasolui/ui/context-menu'
+	import type { ContextMenuOpen } from '@parasolui/ui/context-menu'
 	import * as Drawer from '@parasolui/ui/drawer'
 	import { bookmarks } from './lib/workspace/bookmarks.svelte'
 	import { spelling } from './lib/spelling/spell-extension'
@@ -189,6 +191,17 @@
 	const files = new Attachments(ws)
 	/** More Backgrounds… (the ⋯ menu's Paper Background): the picture picker for this note's desk. */
 	let deskOpen = $state(false)
+	/** The note whose Paper Background the picker sets: the one whose desk was right-clicked, else the open note. */
+	let deskFor = $state<string | null>(null)
+	const deskNote = $derived(deskOpen ? (deskFor ?? note?.id ?? null) : null)
+	$effect(() => {
+		if (!deskOpen) deskFor = null
+	})
+	/** The desk's right-click menu: where, and for which pane's note. */
+	let deskMenuAt = $state<ContextMenuOpen | null>(null)
+	let deskMenuFor = $state<NoteSession | null>(null)
+	/** The note whose desk picture is being repositioned. */
+	let deskEditFor = $state<string | null>(null)
 	const folder = $derived(ws.folders.find((f) => f.id === ws.folder) ?? null)
 	const writable = (id: string | null | undefined) => !!id && !!ws.rootOf(id)?.fs
 
@@ -900,21 +913,35 @@
 			{/if}
 			<TrashConfirm bind:ask={trashAsk} />
 			<CloseTemporary bind:ask={closeAsk} />
+			<!-- Paper Mode's desk, right-clicked outside the page. -->
+			<ContextMenu.Root onOpenChange={(open) => !open && (deskMenuAt = null)}>
+				<ContextMenu.Open at={deskMenuAt} />
+				<ContextMenu.Content class="min-w-52" data-testid="desk-menu">
+					{#if deskMenuFor}
+						{@const s = deskMenuFor}
+						{@const d = pageDesk.desk(s.id)}
+						<ContextMenu.Item disabled={!d.image} onSelect={() => (deskEditFor = s.id)} data-testid="desk-menu-reposition"><ParasolIcon name="lucide:move" />Reposition</ContextMenu.Item>
+						<ContextMenu.Item onSelect={() => ((deskFor = s.id), (deskOpen = true))} data-testid="desk-menu-background"><ParasolIcon name="lucide:image" />Change Background…</ContextMenu.Item>
+						<ContextMenu.Separator />
+						<ContextMenu.Item onSelect={() => setMode('paper', false, s)} data-testid="desk-menu-off"><ParasolIcon name="lucide:file-text" />Turn Off Paper Mode<ContextMenu.Shortcut keys={bindingKeys(MODE_KEYS.paper, mac)} /></ContextMenu.Item>
+					{/if}
+				</ContextMenu.Content>
+			</ContextMenu.Root>
 			<Dialog.Root bind:open={deskOpen}>
 				<Dialog.Content look="surface" size="lg" growCard={false} class="flex h-[min(36rem,80vh)] flex-col gap-0 overflow-hidden p-0" data-testid="desk-dialog">
 					<Dialog.Header class="sr-only"><Dialog.Title>Paper Background</Dialog.Title></Dialog.Header>
-					{#if deskOpen && note}{#await import('@parasolui/ui/paper') then { PaperBackgroundPicker }}<PaperBackgroundPicker
-							desk={pageDesk.desk(note.id)}
+					{#if deskNote}{@const id = deskNote}{#await import('@parasolui/ui/paper') then { PaperBackgroundPicker }}<PaperBackgroundPicker
+							desk={pageDesk.desk(id)}
 							columns={3}
 							onpick={(d) => {
-								if (note) pageDesk.set(note.id, d)
+								pageDesk.set(id, d)
 								deskOpen = false
 							}}
 							data-testid="desk-picker" />{/await}
-						{#if pageDesk.of(note.id)}
+						{#if pageDesk.of(id)}
 							<!-- A note with its own background can follow Settings' Default again. -->
 							<div class="pw-desk-default">
-								<Button variant="outline" size="sm" onclick={() => (note && pageDesk.set(note.id, null), (deskOpen = false))} data-testid="desk-default">Use Default</Button>
+								<Button variant="outline" size="sm" onclick={() => (pageDesk.set(id, null), (deskOpen = false))} data-testid="desk-default">Use Default</Button>
 							</div>
 						{/if}{/if}
 				</Dialog.Content>
@@ -1062,6 +1089,8 @@
 		shared={views.shared(v)}
 		{plain}
 		paper={!!v.shown && writingModes.on(v.shown.id, 'paper')}
+		ondeskmenu={(at) => v.shown && ((deskMenuFor = v.shown), (deskMenuAt = { at }))}
+		bind:deskRepositioning={() => !!v.shown && deskEditFor === v.shown.id, (on) => (deskEditFor = on && v.shown ? v.shown.id : null)}
 		focus={writingModes.focus}
 		hemingway={!!v.shown && writingModes.on(v.shown.id, 'hemingway') && !plain}
 	/>
