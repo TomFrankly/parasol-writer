@@ -3,7 +3,8 @@
  * matter (a YAML list, a [flow, list] or a comma string) and `#tag` in the body, outside code.
  * Nested tags keep their slash ("travel/2026"). Tags compare case-insensitively.
  */
-const FRONT = /^﻿?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/
+/** A note's front matter: the YAML between its opening `---` lines. */
+export const FRONT = /^﻿?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/
 const INLINE = /(?:^|[\s(])#([\p{L}\p{N}_\-/]*[\p{L}_\-/][\p{L}\p{N}_\-/]*)/gu
 
 function frontTags(yaml: string): string[] {

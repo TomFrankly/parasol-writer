@@ -7,7 +7,8 @@
 
   It works as the list does: a click picks a note (it opens in the active tab), ← → ↑ ↓ walk the
   cards, ↵ opens, a right-click or the ⋯ opens the note's menu, and a card drags onto a sidebar
-  folder. ⌘-click and a middle-click are NotesPane's (they find the card by `data-note-id`).
+  folder, or among the cards to put it in place (NotesPane runs the drag). ⌘-click and a
+  middle-click are NotesPane's (they find the card by `data-note-id`).
 -->
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte'
@@ -140,7 +141,8 @@
 	{#if !loading && !notes.length && !shownFiles.length}
 		<div role="row"><div class="pw-gallery-empty" role="gridcell">{@render empty()}</div></div>
 	{/if}
-	<div bind:this={grid} class="pw-gallery-grid">
+	<!-- The notes' grid is where a dragged card lands (`dropSpot` reads these marks; NotesPane runs the drag). -->
+	<div bind:this={grid} class="pw-gallery-grid" data-drop-group="">
 		{#each linesOf(notes) as line, i (i)}
 			<div class="pw-gallery-line" role="row">
 				{#each line as n (n.id)}
@@ -154,7 +156,7 @@
 								class="pw-card"
 								title={n.title || 'Untitled'}
 								cover={look.preview || excerpt ? words : undefined}
-							coverHeight="auto"
+								coverHeight="auto"
 								selected={selected === n.id}
 								role="gridcell"
 								draggable="true"
@@ -162,6 +164,8 @@
 								ondragend={ondragend}
 								onclick={() => onselect(n.id)}
 								data-note-id={n.id}
+								data-row-id={n.id}
+								data-group=""
 								data-testid="note-card"
 							>
 								<div class="pw-card-line pw-card-date">{n.modified ? shortDate(n.modified) : ''}</div>
@@ -215,9 +219,11 @@
 
 <style>
 	/* The gallery holds the focus for its keys (data-focus-park: no ring); the picked card shows where they are. */
-	/* The cards fill the pane: as many across as fit at the Card Size, each line sharing the width. */
+	/* The cards fill the pane: as many across as fit at the Card Size, each line sharing the width.
+	   Medium's 10rem puts two across from a pane of about 360px (the default 280 shows one), three
+	   from about 530; Small two from about 290, Large two from about 450. */
 	.pw-gallery {
-		--pw-card-min: calc(var(--parasol-space-16) * 3.75);
+		--pw-card-min: calc(var(--parasol-space-16) * 2.5);
 		flex: 1;
 		min-height: 0;
 		overflow: auto;
@@ -225,10 +231,10 @@
 		padding: var(--parasol-space-2) var(--parasol-space-3) var(--parasol-space-4);
 	}
 	.pw-gallery[data-size='small'] {
-		--pw-card-min: calc(var(--parasol-space-16) * 2.75);
+		--pw-card-min: calc(var(--parasol-space-16) * 2);
 	}
 	.pw-gallery[data-size='large'] {
-		--pw-card-min: calc(var(--parasol-space-16) * 5);
+		--pw-card-min: calc(var(--parasol-space-16) * 3.25);
 	}
 	.pw-gallery-grid {
 		display: grid;

@@ -136,6 +136,16 @@ export function dragItems(e: PointerEvent, opts: { vm: ViewModel; id: string; ro
 }
 
 /**
+ * Where a drop at (x, y) lands among the marked items under `root` (the same marks `dragItems`
+ * reads), for a host that runs its own drag, such as the browser's drag and drop: the group, the
+ * item it goes before (null: the end) and the line to draw there. `held`: the ids being dragged.
+ */
+export function dropSpot(root: HTMLElement, x: number, y: number, flow: Flow, held: string[]): { group: string; before: string | null; stay: boolean; line: { x: number; y: number; w: number; h: number } } | null {
+	const s = spotAt(root, x, y, flow, held)
+	return s && { group: s.group, before: s.before, stay: !!s.stay, line: s.line }
+}
+
+/**
  * Where a drop at (x, y) lands: the group under the pointer (or nearest), and the item it goes
  * before. `shift` is how far an item has slid aside for a gap, so the spots are where the items
  * sit, not where they've slid to.

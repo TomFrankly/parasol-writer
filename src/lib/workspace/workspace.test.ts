@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryFS } from '../fs/memory-fs'
 import { Workspace, idOf, splitId, trashStamp } from './workspace.svelte'
+import { CREATED_FILE, frontCreated, parseDate } from './created'
 
 async function make(files: Record<string, string>) {
 	const fs = new MemoryFS(files)
@@ -47,7 +48,8 @@ describe('Workspace', () => {
 	it('renames a note from its title, keeping its extension', async () => {
 		const { fs, ws } = await make({ 'old.markdown': 'x', 'New: plan.markdown': '' })
 		await ws.renameNote('r:old.markdown', 'New: plan')
-		expect([...fs.files.keys()].sort()).toEqual(['New plan.markdown', 'New: plan.markdown'])
+		// (Beside them, the app's own Created index.)
+		expect([...fs.files.keys()].filter((p) => !p.startsWith('.parasol/')).sort()).toEqual(['New plan.markdown', 'New: plan.markdown'])
 	})
 	it('trashes and restores', async () => {
 		const { fs, ws } = await make({ 'n.md': 'keep' })
@@ -112,5 +114,67 @@ describe('Workspace', () => {
 		await ws.purge(left[0])
 		expect(await ws.trashed()).toEqual([])
 		expect([...fs.files.keys()].some((p) => p.startsWith('.parasol/trash'))).toBe(false)
+	})
+})
+
+describe('Created', () => {
+	const settle = () => new Promise((r) => setTimeout(r, 20))
+	const index = (fs: MemoryFS) => JSON.parse(fs.files.get(CREATED_FILE)?.text ?? '{}') as Record<string, number>
+	const created = (ws: Workspace, id: string) => ws.notes.find((n) => n.id === id)?.created
+
+	it('reads a front matter date: a day is local midnight, a time is local too', () => {
+		expect(parseDate('2024-03-05')).toBe(new Date(2024, 2, 5).getTime())
+		expect(parseDate('"2023-11-20 09:15"')).toBe(new Date(2023, 10, 20, 9, 15).getTime())
+		expect(parseDate('soon')).toBeNull()
+		expect(frontCreated('---\ntitle: x\ndate: 2024-01-02\ncreated: 2024-01-01\n---\nhi')).toBe(new Date(2024, 0, 1).getTime())
+		expect(frontCreated('created: 2024-01-01')).toBeNull()
+	})
+	it('puts a note down at its modified time when first seen, and keeps it', async () => {
+		const { fs, ws } = await make({ 'a.md': 'x', 'b.md': '---\ncreated: 2020-06-01\n---\n' })
+		await settle()
+		const at = fs.files.get('a.md')!.modified
+		expect(created(ws, 'r:a.md')).toBe(at)
+		expect(created(ws, 'r:b.md')).toBe(new Date(2020, 5, 1).getTime())
+		expect(index(fs)['a.md']).toBe(at)
+		// Written since: Created stays.
+		await fs.write('a.md', 'more')
+		await ws.refresh()
+		await settle()
+		expect(created(ws, 'r:a.md')).toBe(at)
+	})
+	it('gives a new note the time it was made', async () => {
+		const { fs, ws } = await make({})
+		const before = Date.now()
+		const { id } = await ws.newNote(idOf('r', ''))
+		await settle()
+		expect(created(ws, id)).toBeGreaterThanOrEqual(before)
+		expect(index(fs)['Untitled.md']).toBe(created(ws, id))
+	})
+	it('follows renames and folder moves, and undo', async () => {
+		const { fs, ws } = await make({ 'A/n.md': 'x', 'B/x.md': '' })
+		await settle()
+		const at = index(fs)['A/n.md']
+		const r = await ws.renameNote('r:A/n.md', 'm')
+		await settle()
+		expect(index(fs)['A/m.md']).toBe(at)
+		expect(index(fs)['A/n.md']).toBeUndefined()
+		await ws.moveInto('r:A', 'r:B', 'folder')
+		await settle()
+		expect(index(fs)['B/A/m.md']).toBe(at)
+		expect(created(ws, 'r:B/A/m.md')).toBe(at)
+		expect(r).not.toBeNull()
+	})
+	it('keeps the trash out of the index, and puts a restored note back', async () => {
+		const { fs, ws } = await make({ 'n.md': 'keep', 'o.md': '' })
+		await settle()
+		const at = index(fs)['n.md']
+		await ws.trash('r:n.md', 'note')
+		await settle()
+		expect(Object.keys(index(fs))).toEqual(['o.md'])
+		const [t] = await ws.trashed()
+		await ws.restore(t)
+		await settle()
+		expect(index(fs)['n.md']).toBe(at)
+		expect(created(ws, 'r:n.md')).toBe(at)
 	})
 })

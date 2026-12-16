@@ -33,6 +33,7 @@
 	/** The Table's columns a person can hide; Folder shows only where notes come from many folders. */
 	const COLUMNS: { id: TableColumnId; label: string; description?: string }[] = [
 		{ id: 'modified', label: 'Modified' },
+		{ id: 'created', label: 'Created' },
 		{ id: 'tags', label: 'Tags' },
 		{ id: 'folder', label: 'Folder', description: 'In All Notes, Bookmarks and tags' },
 	]

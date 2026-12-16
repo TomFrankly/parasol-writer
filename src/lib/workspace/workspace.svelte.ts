@@ -11,6 +11,7 @@ import { moveRevisions } from '../history/revisions'
 import { freeName, safeName } from '../fs/names'
 import { baseName, isNote, join, parentOf, stem, type RootFS } from '../fs/types'
 import { plainLines, snippetOf, tagsOf } from './tags'
+import { CreatedIndex, frontCreated } from './created'
 
 export type Root = {
 	id: string
@@ -29,6 +30,8 @@ export type Note = {
 	folder: string
 	title: string
 	modified: number
+	/** When it was made (0 while unknown): its front matter's `created:` or `date:`, else when Writer first saw it (created.ts). */
+	created: number
 	snippet: string
 	tags: string[]
 }
@@ -83,7 +86,16 @@ export class Workspace {
 	ready = $state(false)
 
 	/** Text read from disk, by note id, with the time it was read at: the index's cache. */
-	private cache = new Map<string, { modified: number; snippet: string; tags: string[] }>()
+	private cache = new Map<string, { modified: number; snippet: string; tags: string[]; front: number | null }>()
+	/** Each root's Created index (created.ts), by root id. */
+	private born = new Map<string, CreatedIndex>()
+	/** A root's Created index, read from its app folder once. */
+	private async bornOf(root: string): Promise<CreatedIndex> {
+		let b = this.born.get(root)
+		if (!b) this.born.set(root, (b = new CreatedIndex(() => this.roots.find((r) => r.id === root)?.fs ?? null)))
+		await b.load()
+		return b
+	}
 	/** Each note's plain text, a line per paragraph, for search and the palette's preview. Not reactive: search reads it as it's asked. */
 	private lines = new Map<string, string[]>()
 
@@ -219,49 +231,65 @@ export class Workspace {
 			else if (isNote(e.name)) {
 				const nid = idOf(root.id, p)
 				const old = this.notes.find((n) => n.id === nid)
-				notes.push({ id: nid, root: root.id, path: p, folder: id, title: stem(e.name), modified: old?.modified ?? 0, snippet: old?.snippet ?? '', tags: old?.tags ?? [] })
+				notes.push({ id: nid, root: root.id, path: p, folder: id, title: stem(e.name), modified: old?.modified ?? 0, created: old?.created ?? 0, snippet: old?.snippet ?? '', tags: old?.tags ?? [] })
 			}
 		}
 	}
 
 	private indexing = false
-	/** Reads each note whose file changed since it was last read: its time, snippet and tags. */
-	private async index() {
-		if (this.indexing) return
+	/** Asked for again while a pass ran: the pass runs once more, over the notes as they are now. */
+	private again = false
+	/** Reads each note whose file changed since it was last read: its time, snippet, tags and Created. */
+	private async index(): Promise<void> {
+		if (this.indexing) return void (this.again = true)
 		this.indexing = true
 		try {
 			let changed = false
+			const touched = new Set<CreatedIndex>()
 			for (const n of this.notes) {
 				const fs = this.rootOf(n.id)?.fs
 				if (!fs) continue
 				const info = await fs.stat(n.path).catch((): null => null)
 				if (!info) continue
-				const hit = this.cache.get(n.id)
-				if (hit && hit.modified === info.modified) {
-					if (n.modified !== info.modified || n.snippet !== hit.snippet) Object.assign(n, { modified: info.modified, snippet: hit.snippet, tags: hit.tags })
-					continue
+				let hit = this.cache.get(n.id)
+				if (!hit || hit.modified !== info.modified) {
+					const { text } = await fs.read(n.path).catch(() => ({ text: '' }))
+					hit = { modified: info.modified, snippet: snippetOf(text), tags: tagsOf(text), front: frontCreated(text) }
+					this.cache.set(n.id, hit)
+					this.lines.set(n.id, plainLines(text))
 				}
-				const { text } = await fs.read(n.path).catch(() => ({ text: '' }))
-				const entry = { modified: info.modified, snippet: snippetOf(text), tags: tagsOf(text) }
-				this.cache.set(n.id, entry)
-				this.lines.set(n.id, plainLines(text))
-				Object.assign(n, entry)
-				changed = true
+				// Created: the front matter's, else the index's; a note seen for the first time is put down at its modified time.
+				const born = await this.bornOf(n.root)
+				if (born.get(n.path) === undefined) {
+					born.set(n.path, info.modified)
+					touched.add(born)
+				}
+				const created = hit.front ?? born.get(n.path) ?? 0
+				if (n.modified !== hit.modified || n.snippet !== hit.snippet || n.tags !== hit.tags || n.created !== created) {
+					Object.assign(n, { modified: hit.modified, snippet: hit.snippet, tags: hit.tags, created })
+					changed = true
+				}
 			}
+			for (const b of touched) void b.save()
 			if (changed) this.notes = [...this.notes]
 		} finally {
 			this.indexing = false
+		}
+		if (this.again) {
+			this.again = false
+			await this.index()
 		}
 	}
 
 	/** After the app writes a note: its row's time, snippet and tags, without re-reading the disk. */
 	noteWritten(id: string, text: string, modified: number) {
-		const entry = { modified, snippet: snippetOf(text), tags: tagsOf(text) }
+		const entry = { modified, snippet: snippetOf(text), tags: tagsOf(text), front: frontCreated(text) }
 		this.cache.set(id, entry)
 		this.lines.set(id, plainLines(text))
 		const n = this.notes.find((x) => x.id === id)
 		if (n) {
-			Object.assign(n, entry)
+			const born = this.born.get(n.root)?.get(n.path)
+			Object.assign(n, { modified, snippet: entry.snippet, tags: entry.tags, created: entry.front ?? born ?? n.created })
 			this.notes = [...this.notes]
 		}
 	}
@@ -278,7 +306,11 @@ export class Workspace {
 		const { root, path: folder } = splitId(folderId)
 		const name = freeName(safeName(title), '.md', await this.taken(root, folder))
 		const path = join(folder, name)
+		// Writer saw it made: its Created is now.
+		const born = await this.bornOf(root)
+		born.set(path, Date.now())
 		await this.fsOf(folderId).write(path, text)
+		void born.save()
 		await this.refresh(root)
 		return { id: idOf(root, path), step: { kind: 'create', root, path, text } }
 	}
@@ -332,9 +364,37 @@ export class Workspace {
 		if (!path || !to) throw new Error('An opened folder can’t be moved; close it instead')
 		await this.fsOf(id).rename(path, to)
 		await moveRevisions(this.fsOf(id), path, to).catch(() => {})
+		await this.bornMoved(root, path, to)
 		this.rekey(root, path, to)
 		await this.refresh(root)
 		return { id: idOf(root, to), step: { kind: 'move', root, from: path, to, what } as FileStep }
+	}
+
+	/** A note or folder moved: its Created entries (and those of the notes in it) follow. */
+	private async bornMoved(root: string, from: string, to: string) {
+		const born = await this.bornOf(root)
+		// Into the app's own folder (a restore undone puts a note back in the trash): the trash isn't indexed.
+		if (to === APP_DIR || to.startsWith(`${APP_DIR}/`)) born.take(from)
+		else born.move(from, to)
+		void born.save()
+	}
+	/** A note or folder went to the trash (or back): its Created entries are taken out, to travel with the trashing. */
+	private async bornTaken(root: string, path: string) {
+		const born = await this.bornOf(root)
+		const taken = born.take(path)
+		void born.save()
+		return taken
+	}
+	/** Something came back from the trash to `to`: the Created entries its trashing kept go back in. */
+	private async bornBack(root: string, fs: RootFS, stamp: string, to: string) {
+		try {
+			const m = JSON.parse((await fs.read(join(TRASH_DIR, `${stamp}.json`))).text) as { created?: unknown }
+			const born = await this.bornOf(root)
+			born.put(to, m.created)
+			void born.save()
+		} catch {
+			// A trashing from before the index: the note is seen anew.
+		}
 	}
 
 	/** Bumped by each read of the disk and each rename or move, so a read that's overtaken is dropped. */
@@ -402,8 +462,10 @@ export class Workspace {
 		const stamp = trashStamp(at)
 		const trashed = join(TRASH_DIR, stamp, path)
 		await fs.rename(path, trashed)
+		// The trash isn't indexed: its Created entries go with it, in the record beside it.
+		const created = await this.bornTaken(root, path)
 		// Beside it, what it was: the Trash lists it by this (a folder holding one note looks like the note).
-		await fs.write(join(TRASH_DIR, `${stamp}.json`), JSON.stringify({ path, what })).catch(() => {})
+		await fs.write(join(TRASH_DIR, `${stamp}.json`), JSON.stringify({ path, what, created })).catch(() => {})
 		this.cache.delete(id)
 		this.lines.delete(id)
 		await this.refresh(root)
@@ -473,6 +535,7 @@ export class Workspace {
 		const names = new Set((await fs.list(parentOf(t.path)).catch((): never[] => [])).map((e) => e.name.toLowerCase()))
 		const to = join(parentOf(t.path), freeName(base.slice(0, base.length - ext.length), ext, (n) => names.has(n)))
 		await fs.rename(t.trashed, to)
+		await this.bornBack(t.root, fs, t.stamp, to)
 		await this.tidyTrash(fs, t.stamp)
 		await this.refresh(t.root)
 		return { id: idOf(t.root, to), step: { kind: 'move', root: t.root, from: t.trashed, to, what: t.what } }
@@ -509,6 +572,7 @@ export class Workspace {
 			// A note typed in since is kept in the trash rather than lost.
 			if (now.text !== s.text) await fs.rename(s.path, join(TRASH_DIR, trashStamp(), s.path))
 			else await fs.remove(s.path)
+			await this.bornTaken(s.root, s.path)
 		} else if (s.kind === 'mkdir') {
 			// Only an empty folder is undone; the remove itself refuses one with anything in it.
 			const info = await fs.stat(s.path)
@@ -520,12 +584,14 @@ export class Workspace {
 			if (await fs.stat(s.from)) throw new Error(`Something else is at “${s.from}” now`)
 			await fs.rename(s.to, s.from)
 			await moveRevisions(fs, s.to, s.from).catch(() => {})
+			await this.bornMoved(s.root, s.to, s.from)
 			this.rekey(s.root, s.to, s.from)
 		} else {
 			if (!(await fs.stat(s.trashed))) throw new Error('It’s no longer in the trash')
 			if (await fs.stat(s.path)) throw new Error(`Something else is at “${s.path}” now`)
 			await fs.rename(s.trashed, s.path)
 			const stamp = s.trashed.slice(TRASH_DIR.length + 1).split('/')[0]
+			if (stamp) await this.bornBack(s.root, fs, stamp, s.path)
 			if (stamp) await this.tidyTrash(fs, stamp)
 		}
 		await this.refresh(s.root)
@@ -543,10 +609,12 @@ export class Workspace {
 			if (await fs.stat(s.to)) throw new Error(`Something else is at “${s.to}” now`)
 			await fs.rename(s.from, s.to)
 			await moveRevisions(fs, s.from, s.to).catch(() => {})
+			await this.bornMoved(s.root, s.from, s.to)
 			this.rekey(s.root, s.from, s.to)
 		} else {
 			if (!(await fs.stat(s.path))) throw new Error('It’s gone since')
 			await fs.rename(s.path, s.trashed)
+			await this.bornTaken(s.root, s.path)
 		}
 		await this.refresh(s.root)
 	}

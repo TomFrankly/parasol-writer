@@ -809,7 +809,7 @@
 			{:else if empty}
 				<Welcome onfolder={() => void addFolder()} onprivate={() => void openPrivate(ws)} />
 			{:else}
-				<DockPane side="start" bind:open={notesOpen} defaultSize={280} min={220} max={420} room={320} label="Notes width">
+				<DockPane side="start" id="pw-notes-pane" bind:open={notesOpen} defaultSize={280} min={220} max={900} room={320} label="Notes width">
 					<NotesPane {ws} {files} {tags} bind:list={noteList} newTip={tip('note.new')} cannew={!!newNoteFolder()} onnew={() => void newNote()} onopen={openNote} onopennew={openInNewTab} autoselect={!closedAll && !tabs.has} ondelete={trashNote} onmove={moveNote} />
 				</DockPane>
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">

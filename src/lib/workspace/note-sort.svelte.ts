@@ -1,6 +1,6 @@
 /**
  * Each folder's sort, set with the kit's Sort panel (the data views' own): a view model over the
- * notes' Title and Modified, whose sorts are the folder's. A folder's sorts are remembered by its id
+ * notes' Title, Modified and Created, whose sorts are the folder's. A folder's sorts are remembered by its id
  * in this browser; a folder with none of its own lists its notes newest first (Bookmarks: in the
  * order they were dragged). No sorts at all is Manual, as in Notion: the notes stay where they were
  * dragged (`place`), each folder's order kept by note id; a note not placed yet comes first.
@@ -16,6 +16,7 @@ export const NEWEST_FIRST: SortRule[] = [{ field: 'modified', dir: 'desc' }]
 const FIELDS: Field[] = [
 	{ id: 'title', name: 'Title', type: 'text' },
 	{ id: 'modified', name: 'Modified', type: 'date' },
+	{ id: 'created', name: 'Created', type: 'date' },
 ]
 
 function load<T>(key: string): Record<string, T> {
@@ -128,7 +129,7 @@ export class NoteSort {
 		const byTitle = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 		return [...notes].sort((a, b) => {
 			for (const r of rules) {
-				const d = r.field === 'title' ? byTitle.compare(a.title, b.title) : r.field === 'modified' ? a.modified - b.modified : 0
+				const d = r.field === 'title' ? byTitle.compare(a.title, b.title) : r.field === 'modified' ? a.modified - b.modified : r.field === 'created' ? a.created - b.created : 0
 				if (d) return r.dir === 'asc' ? d : -d
 			}
 			return 0
