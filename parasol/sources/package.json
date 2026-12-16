@@ -8,8 +8,7 @@
 		".": "./src/index.ts",
 		"./commons": "./src/sources/commons.ts",
 		"./cleveland": "./src/sources/cleveland.ts",
-		"./chicago": "./src/sources/chicago.ts",
-		"./unsplash": "./src/sources/unsplash.ts"
+		"./chicago": "./src/sources/chicago.ts"
 	},
 	"license": "MIT",
 	"repository": {

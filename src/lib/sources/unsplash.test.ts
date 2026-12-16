@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { KeyError, memoryKeyStore, setSourceHost, textQuery } from '../core'
+import { KeyError, memoryKeyStore, setSourceHost, textQuery } from '@parasolui/sources'
 import { unsplash, unsplashItem, unsplashSource } from './unsplash'
 
 const RAW = 'https://images.unsplash.com/photo-1?ixid=abc'

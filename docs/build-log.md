@@ -667,7 +667,7 @@ Files: `src/App.svelte`, `src/picture-sources.ts`, `src/lib/picture-source-list.
 Snags:
 
 - **kit bug**: PicturePicker hard-coded `columns={2}`. Fixed in the copy with a `columns` prop, passed through PaperBackgroundPicker.
-- **kit bug**: PicturePicker never showed a credit on its cards, which Unsplash's terms ask for in the picker. Added in the copy: `credits?: 'cards'` and `home?: string` on the sources model's `Source` (Writer sets them on its own Unsplash source, src/lib/picture-source-list.ts; the kit's `unsplashSource` is unchanged), a `caption` snippet on SourceGrid and SourceBrowser (a row taller by one line, or two in a tile under 140px), and PicturePicker's credit line for such sources.
+- **kit bug**: PicturePicker never showed a credit on its cards, which Unsplash's terms ask for in the picker. Added in the copy: `credits?: 'cards'` and `home?: string` on the sources model's `Source` (set by Writer's own Unsplash source, src/lib/sources/unsplash.ts; the kit ships no Unsplash source), a `caption` snippet on SourceGrid and SourceBrowser (a row taller by one line, or two in a tile under 140px), and PicturePicker's credit line for such sources.
 - Unsplash is Writer's own source, not the kit's. Its credit shows in the picker only; a photo set as a background carries none, as Notion's covers don't.
 
 ## Title-bar colors, colors in Markdown, footnotes, remembered panes

@@ -1,5 +1,5 @@
 /**
- * Unsplash: free photos, https://unsplash.com/documentation. It needs an Access Key (a free
+ * Unsplash: free photos, https://unsplash.com/documentation. Writer's own source (the kit ships none). It needs an Access Key (a free
  * Unsplash developer app); the key is sent as `Authorization: Client-ID …`. Unsplash means that
  * key to be used from browsers, and it only reads public photos, so the person's own key can be
  * kept on their device. With no search it shows Unsplash's editorial feed.
@@ -7,11 +7,13 @@
  * Unsplash's terms, which this follows:
  * - pictures are shown from Unsplash's own addresses (hotlinked), never copied elsewhere;
  * - using a photo is reported to its `download_location` (`use`);
- * - each photo credits its photographer and Unsplash, linked with the app's name as `utm_source`.
+ * - each photo credits its photographer and Unsplash, linked with the app's name as `utm_source`:
+ *   in the picker, under each card (`credits: 'cards'`). A photo set as a background carries no
+ *   credit, as Notion's covers don't.
  *
  * A new developer app may make 50 requests an hour; Unsplash answers 403 once those are used.
  */
-import { defineSource, PAGE, type SourceItem } from '../core'
+import { defineSource, PAGE, type SourceItem } from '@parasolui/sources'
 
 const API = 'https://api.unsplash.com'
 
@@ -86,6 +88,8 @@ export function unsplashSource(app = 'parasol') {
 		hint: 'Search photos',
 		aspect: 1,
 		browse: true,
+		credits: 'cards',
+		home: withUtm('https://unsplash.com/', app),
 		auth: {
 			send: { header: 'Authorization', prefix: 'Client-ID ' },
 			keys: { url: 'https://unsplash.com/oauth/applications', label: 'Unsplash developer apps' },
