@@ -50,10 +50,16 @@ describe('colour in Markdown', () => {
 		const d = fromMarkdown('<span style="color: #123456">x</span>\n');
 		expect(colorsOf(d)).toEqual([]);
 	});
-	it('escapes == in plain text', () => {
-		const d = schema.nodes.doc.create(null, [schema.nodes.paragraph.create(null, [schema.text('a == b == c')])]);
-		const md = writeMarkdown(d);
-		expect(md).toBe('a \\=\\= b \\=\\= c\n');
-		expect(fromMarkdown(md).textContent).toBe('a == b == c');
+	it('leaves == in plain text as typed, escaping only one that would open a highlight', () => {
+		for (const [text, md] of [
+			['a == b == c', 'a == b == c\n'],
+			['x === y', 'x === y\n'],
+			['==not a highlight==', '\\==not a highlight==\n'],
+		]) {
+			const d = schema.nodes.doc.create(null, [schema.nodes.paragraph.create(null, [schema.text(text)])]);
+			expect(writeMarkdown(d)).toBe(md);
+			expect(fromMarkdown(md).textContent).toBe(text);
+			expect(colorsOf(fromMarkdown(md))).toEqual([]);
+		}
 	});
 });

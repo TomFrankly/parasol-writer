@@ -157,7 +157,8 @@ export function escapeText(s: string): string {
 		if (c === '\\' || c === '`' || c === '*' || c === '[' || c === ']') out += '\\' + c;
 		else if (c === '_' && !(isWord(prev) && isWord(next))) out += '\\_';
 		else if (c === '~' && (prev === '~' || next === '~' || prev === undefined || next === undefined)) out += '\\~';
-		else if (c === '=' && (prev === '=' || next === '=')) out += '\\=';
+		// Only a `==` that could open a highlight (`==x`): `a == b` and `===` are left as typed.
+		else if (c === '=' && next === '=' && prev !== '=' && s[k + 2] !== '=' && !isSpace(s[k + 2])) out += '\\=';
 		else if (c === '<' && next !== undefined && /[a-z/]/i.test(next)) out += '\\<';
 		else out += c;
 	}
