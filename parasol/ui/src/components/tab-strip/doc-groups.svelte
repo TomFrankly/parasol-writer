@@ -8,7 +8,8 @@
     an inspector beside DocGroups follows it. The others' open tabs go quiet.
   - Split: a tab’s menu (Split Right, Split Down, Move to Left Group and the like), ⌘\ (Ctrl+\), or drag a
     tab off its row: onto another group's row to move it there, onto a group's body to move it in,
-    or onto an edge of one to split there (a drop zone shows the half it will take). ⌥ while
+    or onto an edge of one to split there (a drop zone shows the half it will take). No zone shows
+    where the drop would dock a tab beside itself, and the top edge waits for a stacked split. ⌥ while
     dropping copies instead of moving. Escape cancels a drag.
   - ⌥⌘← → ↑ ↓ (Alt+Ctrl) move the open tab to the group on that side (splitting when there's none);
     ⌘1 to ⌘9 go to a group. Both while focus is in DocGroups.
@@ -129,6 +130,11 @@
 		while (n.kind === 'split') n = n.dir === 'row' ? n.children[n.children.length - 1] : n.children[0]
 		return n.id
 	})
+	/** Whether any groups are stacked (a top-and-bottom split). */
+	const stacked = $derived.by(() => {
+		const walk = (n: DocNode<Doc>): boolean => n.kind === 'split' && (n.dir === 'column' || n.children.some(walk))
+		return walk(layout.root)
+	})
 	/** The group whose bar is at the top left: where `start` goes. */
 	const first = $derived.by(() => {
 		let n: DocNode<Doc> = layout.root
@@ -246,8 +252,13 @@
 			}
 			const fx = (x - box.left) / box.width
 			const fy = (y - bar.bottom) / (box.bottom - bar.bottom)
-			const near = Math.min(fx, 1 - fx, fy, 1 - fy)
+			// The top edge is offered only once there's a stacked split: before that, a tab pulled down
+			// from the bar would cross it first, and stacking starts at the bottom (as in most editors).
+			const near = Math.min(fx, 1 - fx, stacked ? fy : Infinity, 1 - fy)
 			const zone: Zone = !split || near > 0.25 ? 'center' : near === fx ? 'left' : near === 1 - fx ? 'right' : near === fy ? 'up' : 'down'
+			// Over the tab's own group, the middle drops nowhere, and an edge only splits it from the
+			// group's other tabs: with none left, it would dock beside itself. No preview for either.
+			if (carry && group === carry.from && (zone === 'center' || (layout.groupOf(group)?.tabs.tabs.length ?? 0) < 2)) return
 			target = { group, zone, index: -1, line: 0 }
 			return
 		}

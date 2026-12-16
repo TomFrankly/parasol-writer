@@ -256,3 +256,43 @@ test.describe('one note in two panes, in Plain Text Mode', () => {
 		expect(errors).toEqual([])
 	})
 })
+
+test('dragging a tab shows a split preview only where it would dock beside another tab', async ({ page }) => {
+	await start(page)
+	await row(page, 'Second').click({ modifiers: [mod] })
+	await expect(tabs(page)).toHaveCount(2)
+	const zone = page.locator('.parasol-dgroup-zone')
+	const body = (await page.locator('[data-dgroup] .parasol-dgroup-stage').first().boundingBox())!
+	const tab = (await tabs(page).nth(1).boundingBox())!
+	await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2)
+	await page.mouse.down()
+	await page.mouse.move(tab.x + tab.width / 2 + 6, tab.y + tab.height / 2)
+	// Over the middle of its own group: dropping there does nothing, so no preview.
+	await page.mouse.move(body.x + body.width / 2, body.y + body.height / 2, { steps: 8 })
+	await expect(zone).toHaveCount(0)
+	// At the group's right edge it splits off from the other tab: a preview.
+	await page.mouse.move(body.x + body.width - 10, body.y + body.height / 2, { steps: 8 })
+	await expect(zone).toHaveCount(1)
+	// The top edge isn't offered until there's a top-and-bottom split.
+	await page.mouse.move(body.x + body.width / 2, body.y + 12, { steps: 8 })
+	await expect(page.locator('.parasol-dgroup-stage[data-zone="up"]')).toHaveCount(0)
+	await page.mouse.move(body.x + body.width / 2, body.y + body.height - 12, { steps: 8 })
+	await expect(page.locator('.parasol-dgroup-stage[data-zone="down"]')).toHaveCount(1)
+	await page.mouse.move(body.x + body.width - 10, body.y + body.height / 2, { steps: 8 })
+	await expect(zone).toHaveCount(1)
+	await page.mouse.up()
+	await expect(page.locator('[data-dgroup]')).toHaveCount(2)
+	// Now each group holds one tab: dragging it around its own group docks it beside nothing.
+	const lone = page.locator('[data-dgroup]').nth(1)
+	const box = (await lone.locator('.parasol-dgroup-stage').boundingBox())!
+	const t = (await lone.locator('.parasol-dtab').boundingBox())!
+	await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2)
+	await page.mouse.down()
+	await page.mouse.move(t.x + t.width / 2 + 6, t.y + t.height / 2)
+	await page.mouse.move(box.x + box.width - 10, box.y + box.height / 2, { steps: 8 })
+	await page.mouse.move(box.x + 10, box.y + box.height / 2, { steps: 8 })
+	await expect(zone).toHaveCount(0)
+	await page.keyboard.press('Escape')
+	await page.mouse.up()
+	await expect(page.locator('[data-dgroup]')).toHaveCount(2)
+})
