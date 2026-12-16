@@ -282,7 +282,7 @@ export class FocusBars {
 		lead.style.zIndex = '7'
 		// It slides over the text: a see-through bar takes the page's fill.
 		const fill = getComputedStyle(lead).backgroundColor
-		if (fill === 'transparent' || fill === 'rgba(0, 0, 0, 0)') lead.style.background = 'var(--parasol-pane-fill, var(--background))'
+		if (fill === 'transparent' || /,\s*0\)$/.test(fill)) lead.style.background = 'var(--parasol-pane-fill, var(--background))'
 		const parent = lead.parentElement
 		if (parent) {
 			this.leadClip = parent.style.overflow
