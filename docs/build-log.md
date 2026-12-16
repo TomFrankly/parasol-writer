@@ -565,3 +565,9 @@ Kit commit bb6c6bde fixed four things the mobile audit found, and Writer's copy 
 - DesktopShell `fill="window"` pads for the safe areas
 
 Writer's own safe-area padding in `App.svelte` is gone now that the shell does it.
+
+## iPad portrait
+
+- In a compact window (the kit's `viewport.compact`, e.g. an iPad in portrait), the sidebar starts as a rail and the side pane starts shut, so the page gets the room. The side pane's button opens it as usual.
+- Crossing the compact breakpoint (rotating) folds or opens both again. A toggle made in between holds until the next crossing.
+- The side pane also has `collapse`, so it shuts rather than squeeze the page below its `room`.

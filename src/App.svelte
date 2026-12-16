@@ -11,6 +11,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { persisted } from '@parasolui/ui/persisted'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
+	import { viewport } from '@parasolui/ui/viewport'
 	import { Breadcrumbs, CommandPalette, DesktopShell, DockPane, EmptyState, ListPane, MasterDetail, shellTooltip, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarMode } from '@parasolui/ui/desktop'
 	import { Toaster } from '@parasolui/ui/toast'
 	import { ActionRegistry, bindingKeys, hostPlatform, type Item } from '@parasolui/ui/actions'
@@ -104,9 +105,20 @@
 	})
 
 	// The shell.
-	let sidebarMode = $state<SidebarMode>('open')
+	// A compact window (an iPad in portrait) starts with the sidebar as a rail and the side pane shut
+	// (the page gets the room; the pane's button opens it), and crossing the
+	// compact breakpoint folds or opens it again; a toggle in between holds until the next crossing.
+	let sidebarMode = $state<SidebarMode>(viewport.compact ? 'rail' : 'open')
+	let wasCompact = viewport.compact
+	$effect(() => {
+		const compact = viewport.compact
+		if (compact === wasCompact) return
+		wasCompact = compact
+		sidebarMode = compact ? 'rail' : 'open'
+		sideOpen = !compact
+	})
 	let notesOpen = $state(true)
-	let sideOpen = $state(true)
+	let sideOpen = $state(!viewport.compact)
 	let paletteOpen = $state(false)
 	let paletteAt = $state<string | null>(null)
 	let settingsOpen = $state(false)
@@ -929,7 +941,7 @@
 						<WritingStatus words={words?.words ?? 0} selected={words?.selected ?? 0} bind:wpm={reading.current} timer={timerOn && timerSetting.current.statusBar ? timer : undefined} />
 					{/if}
 				</main>
-				<DockPane side="end" bind:open={sideOpen} defaultSize={260} min={200} max={420} room={320} label="Side pane width">
+				<DockPane side="end" bind:open={sideOpen} collapse defaultSize={260} min={200} max={420} room={320} label="Side pane width">
 					<SidePane host={plugins} app={pluginApp} {files} closeTip={tip('view.side')} onclose={() => (sideOpen = false)} />
 				</DockPane>
 			{/if}
