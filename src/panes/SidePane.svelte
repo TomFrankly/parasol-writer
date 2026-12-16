@@ -72,7 +72,9 @@
 		align-items: center;
 		gap: var(--parasol-space-2);
 		min-height: calc(var(--parasol-control-h-md) + var(--parasol-inset));
-		padding-inline: var(--parasol-inset);
+		padding-inline: var(--parasol-space-2);
+		/* The rule under it, as the notes list's header and the page's bar draw theirs. */
+		box-shadow: inset 0 -1px 0 var(--border-subtle);
 	}
 	.pw-pane-title {
 		font-size: var(--parasol-type-label);

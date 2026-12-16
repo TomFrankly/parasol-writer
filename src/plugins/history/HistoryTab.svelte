@@ -112,12 +112,17 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--parasol-space-3);
-		padding: var(--parasol-inset);
+		padding: var(--parasol-space-3) var(--parasol-space-2);
 	}
 	.pw-compare-bar {
 		display: flex;
 		align-items: center;
 		gap: var(--parasol-space-2);
+	}
+	/* Its heading and note start where the versions' times do (a ghost button's text). */
+	.pw-versions h3,
+	.pw-versions-none {
+		padding-inline: var(--parasol-space-2);
 	}
 	.pw-versions h3 {
 		margin: 0 0 var(--parasol-space-1);

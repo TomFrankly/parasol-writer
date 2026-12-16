@@ -296,3 +296,87 @@ test('dragging a tab shows a split preview only where it would dock beside anoth
 	await page.mouse.up()
 	await expect(page.locator('[data-dgroup]')).toHaveCount(2)
 })
+
+// With the tab bar shown, the notes list's toggle leads it and the side pane's ends it (VS Code's,
+// Obsidian's): the page's own bar keeps only its note's buttons. One tab: they're back in the page's bar.
+test('with tabs, the pane toggles move into the tab bar', async ({ page }) => {
+	// The installed app's overlay (window-controls.spec.ts): the browser's ⋯ takes the last 44px.
+	await page.addInitScript(() => {
+		const o = new EventTarget() as EventTarget & { visible: boolean; getTitlebarAreaRect(): DOMRect }
+		o.visible = true
+		o.getTitlebarAreaRect = () => new DOMRect(78, 0, innerWidth - 78 - 44, 32)
+		Object.defineProperty(navigator, 'windowControlsOverlay', { value: o, configurable: true })
+	})
+	await start(page)
+	const bar = page.getByTestId('note-tabs-tabs')
+	const pageBar = page.locator('[data-dgroup] .dv-bar')
+	await expect(pageBar.getByTestId('notes-toggle')).toBeVisible()
+	await row(page, 'Second').click({ modifiers: [mod] })
+	await expect(tabs(page)).toHaveCount(2)
+	await expect(page.getByTestId('notes-toggle')).toHaveCount(1)
+	await expect(page.getByTestId('note-tabs-start').getByTestId('notes-toggle')).toBeVisible()
+	// Left of the first tab.
+	const toggle = (await page.getByTestId('note-tabs-start').getByTestId('notes-toggle').boundingBox())!
+	expect(toggle.x + toggle.width).toBeLessThanOrEqual((await tabs(page).first().boundingBox())!.x)
+	expect(toggle.y).toBeLessThan((await bar.boundingBox())!.y + (await bar.boundingBox())!.height)
+	// The side pane shut: its toggle ends the tab bar, not the page's bar.
+	await page.getByTestId('side-close').click()
+	await expect(page.getByTestId('side-toggle')).toHaveCount(1)
+	const side = page.getByTestId('note-tabs-end').getByTestId('side-toggle')
+	await expect(side).toBeVisible()
+	await expect(pageBar.first().getByTestId('side-toggle')).toHaveCount(0)
+	// Its tooltip opens below it, clear of the browser's ⋯ at the top right.
+	await side.hover()
+	const tip = page.locator('.parasol-shell-tooltip, [data-parasol-tooltip], [role="tooltip"]').filter({ hasText: 'Show Side Pane' }).first()
+	await expect(tip).toBeVisible()
+	const tipBox = (await tip.boundingBox())!
+	const sideBox = (await side.boundingBox())!
+	expect(tipBox.y).toBeGreaterThanOrEqual(sideBox.y + sideBox.height)
+	expect(tipBox.y).toBeGreaterThanOrEqual(32)
+	await page.screenshot({ path: '/private/tmp/claude-501/s/499695982959/scratchpad/r9/tab-toggles.png', clip: { x: 0, y: 0, width: 1400, height: 140 } })
+	// Back to one tab: the toggles go back to the page's bar.
+	await tabs(page).filter({ hasText: 'Second' }).locator('.parasol-dtab-close').click()
+	await expect(tabs(page)).toHaveCount(0)
+	await expect(pageBar.getByTestId('notes-toggle')).toBeVisible()
+	await expect(pageBar.getByTestId('side-toggle')).toBeVisible()
+})
+
+// Picking a tab shows its note in the notes list: the list goes to the note's folder when it
+// doesn't show it, and scrolls to it (the least scroll that brings it into view, as lists do).
+test('picking a tab shows its note in the notes list', async ({ page }) => {
+	await start(page)
+	// Forty newer notes, so Welcome is far down the list; and a folder with a note of its own.
+	await page.evaluate(async () => {
+		const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Notes')
+		for (let i = 0; i < 40; i++) {
+			const w = await (await dir.getFileHandle(`Filler ${i}.md`, { create: true })).createWritable()
+			await w.write(`Filler ${i}.\n`)
+			await w.close()
+		}
+		const sub = await dir.getDirectoryHandle('Archive', { create: true })
+		const w = await (await sub.getFileHandle('Deep.md', { create: true })).createWritable()
+		await w.write('Deep in the archive.\n')
+		await w.close()
+		window.dispatchEvent(new Event('focus'))
+	})
+	await expect(row(page, 'Filler 39')).toBeVisible()
+	await page.getByTestId('folder').filter({ hasText: 'Archive' }).click()
+	await row(page, 'Deep').click({ modifiers: [mod] })
+	await expect(tabs(page)).toHaveText(['Welcome', 'Deep'])
+	await expect(page.locator('.pw-notes .parasol-list-header')).toContainText('Archive')
+	// Welcome's tab: back to its folder, scrolled to it, picked.
+	await tabs(page).filter({ hasText: 'Welcome' }).click()
+	await expect(page.locator('.pw-notes .parasol-list-header')).toContainText('On This Device')
+	await expect(selectedTitle(page)).toHaveText('Welcome')
+	await expect(row(page, 'Welcome')).toBeInViewport({ ratio: 1 })
+	// Deep's tab: to Archive.
+	await tabs(page).filter({ hasText: 'Deep' }).click()
+	await expect(page.locator('.pw-notes .parasol-list-header')).toContainText('Archive')
+	await expect(selectedTitle(page)).toHaveText('Deep')
+	// A list that shows the note stays as it is (All Notes shows every note).
+	await page.getByTestId('all-notes').click()
+	await expect(page.locator('.pw-notes .parasol-list-header')).toContainText('All Notes')
+	await tabs(page).filter({ hasText: 'Welcome' }).click()
+	await expect(page.locator('.pw-notes .parasol-list-header')).toContainText('All Notes')
+	await expect(row(page, 'Welcome')).toBeInViewport({ ratio: 1 })
+})

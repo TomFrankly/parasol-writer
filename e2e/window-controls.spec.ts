@@ -62,7 +62,8 @@ test('with the overlay on, the sidebar header shares the traffic lights’ row',
 	expect(head.kind).toBe('start')
 	const box = (await toggle.boundingBox())!
 	expect(box.x).toBeGreaterThanOrEqual(MAC.start)
-	expect(box.x).toBeLessThan(MAC.start + 16)
+	// Right against the lights' space: no gap of its own past theirs.
+	expect(box.x).toBeLessThan(MAC.start + 4)
 	expect(head.first!.left).toBe(box.x)
 	const order = await page.locator('.parasol-sidebar-head button').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-testid') ?? b.className))
 	expect(order).toEqual([expect.stringContaining('parasol-sidebar-toggle'), 'search', 'sidebar-new-note'])
@@ -129,6 +130,31 @@ test('on Windows, the top-right row keeps clear of the window’s buttons', asyn
 	// Nothing at the left to make room for.
 	expect(rows.some((r) => r.kind?.includes('start'))).toBe(false)
 	await page.screenshot({ path: `${SHOTS}/wco-windows.png`, clip: { x: 0, y: 0, width: 1400, height: 120 } })
+})
+
+// The browser paints one color (theme-color) behind its buttons at both ends: the traffic lights'
+// box and the ⋯'s. It is the panes' surface at the top right, so the ⋯ sits on the side pane it
+// covers, and the lights on the notes list's surface, not the sidebar's.
+test('with the overlay on, the browser’s button boxes take the top-right pane’s color', async ({ page }) => {
+	const MAC_MENU = { start: MAC.start, end: 44 }
+	await page.addInitScript(() => localStorage.setItem('parasol-writer:theme', JSON.stringify({ choice: 'warmStudioLight' })))
+	await overlay(page, MAC_MENU)
+	await open(page)
+	const meta = () => page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content)
+	/** The painted background of `sel`, or the first ancestor's that has one. */
+	const surface = (sel: string) =>
+		page.evaluate((s) => {
+			for (let el: Element | null = document.querySelector(s); el && el !== document.documentElement; el = el.parentElement) {
+				const bg = getComputedStyle(el).backgroundColor
+				if (bg && !/^(transparent|rgba\(.*,\s*0\))$/.test(bg)) return bg
+			}
+			return getComputedStyle(document.body).backgroundColor
+		}, sel)
+	await expect.poll(meta).toBe(await surface('.pw-pane-bar'))
+	expect(await meta()).not.toBe(await surface('.parasol-sidebar-head'))
+	// The side pane shut: the page's surface is at the top right now.
+	await page.getByTestId('side-close').click()
+	await expect.poll(meta).toBe(await surface('.dv-bar'))
 })
 
 test('without the overlay nothing changes', async ({ page }) => {

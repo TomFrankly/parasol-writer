@@ -40,8 +40,10 @@ html[data-wco] [data-wco-row] :is(button, a, input, select, textarea, [role='but
 	-webkit-app-region: no-drag;
 	app-region: no-drag;
 }
+/* A row's first button sits right against the space the traffic lights keep, as a native Mac app's
+   sidebar toggle does (the lights' own margin is the gap). */
 html[data-wco] [data-wco-row~='start'] {
-	padding-inline-start: calc(var(--pw-wco-row-start, 0px) + var(--parasol-space-1)) !important;
+	padding-inline-start: var(--pw-wco-row-start, 0px) !important;
 }
 html[data-wco] [data-wco-row~='end'] {
 	padding-inline-end: calc(var(--pw-wco-row-end, 0px) + var(--parasol-space-1)) !important;

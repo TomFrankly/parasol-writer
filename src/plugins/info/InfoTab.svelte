@@ -48,7 +48,7 @@
 		gap: var(--parasol-space-1);
 		min-height: 0;
 		overflow-y: auto;
-		padding: var(--parasol-inset);
+		padding: var(--parasol-space-3);
 	}
 	/* workaround: DetailFields always starts a new section (a section gap above it); here it carries
 	   on the tags' list, so it sits a row's gap below them. */

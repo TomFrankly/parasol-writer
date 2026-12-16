@@ -236,6 +236,15 @@
 			const active = tabOf(tabs.layout.doc)
 			if (picked !== pickedWas && picked && noteOfTab(tabs.layout.doc) !== picked) tabs.show(tabKey('note', picked))
 			const shown = noteOfTab(tabs.layout.doc)
+			// A tab picked (the note didn't come from the list): the list goes to its note's folder when it
+			// doesn't show it, its parents open in the sidebar, and the list scrolls to it (ListPane's own).
+			if (shown && picked === pickedWas && shown !== pickedWas && !ws.lists(shown)) {
+				const n = ws.notes.find((x) => x.id === shown)
+				if (n) {
+					for (const f of ws.pathTo(n.folder).slice(0, -1)) ws.setOpen(f.id, true)
+					ws.pickFolder(n.folder)
+				}
+			}
 			if (ws.note !== shown) ws.note = shown
 			files.current = active?.kind === 'file' ? files.get(active.id) : null
 			pickedWas = ws.note
@@ -266,6 +275,8 @@
 		return { label: (n ? n.title : tabs.titles[key]) || 'Untitled', icon: 'lucide:file-text' as const }
 	}
 	const corners = $derived(cornerGroups(tabs))
+	/** Whether the tab bar shows: a second tab or a split (DocGroups' `hideSingle`). The pane toggles move into it then. */
+	const tabBar = $derived(tabs.layout.groups.length > 1 || tabs.layout.group.tabs.tabs.length > 1)
 	function written(s: NoteSession, before: string, after: string, why: WriteReason) {
 		ws.noteWritten(s.id, after, s.modified)
 		history.written(s, before, after, why)
@@ -922,6 +933,9 @@
 							{@const v = views.get(tabs.layout.group.id)}
 							{#if v}{@render pane(v)}{/if}
 						{/snippet}
+						<!-- With the tab bar shown, the notes list's button leads it and the side pane's (while it's shut) ends it. -->
+						{#snippet start()}{@render notesToggle()}{/snippet}
+						{#snippet end()}{#if !sideOpen}{@render sideToggle()}{/if}{/snippet}
 					</DocGroups>
 					{#if statusShown}
 						<WritingStatus words={words?.words ?? 0} selected={words?.selected ?? 0} bind:wpm={reading.current} timer={timerOn && timerSetting.current.statusBar ? timer : undefined} />
@@ -961,6 +975,18 @@
 	</Button>
 {/snippet}
 
+{#snippet notesToggle()}
+	<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
+		<ParasolIcon name="lucide:panel-left" class="size-4" />
+	</Button>
+{/snippet}
+
+{#snippet sideToggle()}
+	<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.side')} onclick={() => commands.run('view.side')} data-testid="side-toggle" {@attach shellTooltip(tip('view.side'))}>
+		<ParasolIcon name="lucide:panel-right" class="size-4" />
+	</Button>
+{/snippet}
+
 {#snippet sideButton()}
 	<!-- A phone: the side pane opens as a sheet. -->
 	<Button variant="ghost" size="icon-sm" aria-label="Show Side Pane" onclick={() => (sideSheet = true)} data-testid="side-sheet-open" {@attach shellTooltip(tip('view.side'))}>
@@ -992,26 +1018,20 @@
 {/snippet}
 
 {#snippet fileBar(group: string, a: Attachment | null)}
-	{#if narrow}{@render back()}{:else if group === corners.first}<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
-		<ParasolIcon name="lucide:panel-left" class="size-4" />
-	</Button>{/if}
+	{#if narrow}{@render back()}{:else if !tabBar && group === corners.first}{@render notesToggle()}{/if}
 	<div class="pw-bar-place">
 		<Breadcrumbs items={narrow ? fileCrumbs(a).slice(-1) : fileCrumbs(a)} label="Where this file is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
 	</div>
 	{#if narrow}
 		{@render sideButton()}
-	{:else if !sideOpen && group === corners.last}
-		<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.side')} onclick={() => commands.run('view.side')} data-testid="side-toggle" {@attach shellTooltip(tip('view.side'))}>
-			<ParasolIcon name="lucide:panel-right" class="size-4" />
-		</Button>
+	{:else if !tabBar && !sideOpen && group === corners.last}
+		{@render sideToggle()}
 	{/if}
 {/snippet}
 
 {#snippet pageBar(v: NoteView, vn: Note | null)}
-	<!-- The notes list's button leads the top-left pane's bar, the side pane's ends the top-right one's. -->
-	{#if narrow}{@render back()}{:else if v.group === corners.first}<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
-		<ParasolIcon name="lucide:panel-left" class="size-4" />
-	</Button>{/if}
+	<!-- With no tab bar, the notes list's button leads the page's bar and the side pane's ends it (with tabs, they're in the tab bar). -->
+	{#if narrow}{@render back()}{:else if !tabBar && v.group === corners.first}{@render notesToggle()}{/if}
 	<div class="pw-bar-place">
 		<!-- A phone: only the note's title (the bar has no room for the path; Back names the list). -->
 		<Breadcrumbs items={narrow ? crumbsOf(vn).slice(-1) : crumbsOf(vn)} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
@@ -1091,10 +1111,8 @@
 	{/if}
 	{#if narrow}
 		{@render sideButton()}
-	{:else if !sideOpen && v.group === corners.last}
-		<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.side')} onclick={() => commands.run('view.side')} data-testid="side-toggle" {@attach shellTooltip(tip('view.side'))}>
-			<ParasolIcon name="lucide:panel-right" class="size-4" />
-		</Button>
+	{:else if !tabBar && !sideOpen && v.group === corners.last}
+		{@render sideToggle()}
 	{/if}
 {/snippet}
 

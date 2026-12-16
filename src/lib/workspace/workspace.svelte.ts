@@ -155,6 +155,17 @@ export class Workspace {
 		const list = this.special === 'all' ? [...this.notes] : this.tag ? this.notes.filter((n) => n.tags.some((t) => t.toLowerCase() === this.tag)) : this.folder ? this.notesUnder(this.folder, this.subfolders) : []
 		return list.sort((a, b) => b.modified - a.modified)
 	}
+	/** Whether the list shows the note `id` now (`shown()`'s test, for one note). */
+	lists(id: string): boolean {
+		const n = this.notes.find((x) => x.id === id)
+		if (!n) return false
+		if (this.special === 'bookmarks') return this.bookmarks().includes(id)
+		if (this.special === 'all') return true
+		if (this.tag) return n.tags.some((t) => t.toLowerCase() === this.tag)
+		if (!this.folder) return false
+		const inside = this.folder.endsWith(':') ? this.folder : `${this.folder}/`
+		return n.folder === this.folder || (this.subfolders && n.folder.startsWith(inside))
+	}
 	/** The list shows a folder's notes (not a tag's, All Notes or Bookmarks). */
 	get inFolder(): boolean {
 		return !this.tag && !this.special

@@ -623,3 +623,11 @@ Snags:
 - Obsidian notes' inline `#tags` no longer count as tags; their front-matter tags do.
 - The Welcome note carries its tag in its front matter and says to tag in Note Info.
 - Tried first and taken back the same day: `#tags` drawn as pills in the page, and the front matter's tags shown under the title.
+
+## Pane rules, toggles in the tab bar, title-bar color, tabs reveal their note
+
+- The notes list and the side pane draw their header rule again, level with the page bar's. The list sits closer to the pane's sides (`--parasol-list-edge: var(--parasol-space-2)`), and the side pane's bar and tabs (Info, History, Headings) take the same smaller inset.
+- With the title-bar overlay on, a row's first button sits right against the space the traffic lights keep, as Notion's sidebar button does.
+- The browser paints one color behind both of its boxes (the traffic lights' and the ⋯'s). Writer now sets `theme-color` to the surface just left of the ⋯ (the side pane's, or the page bar's when it's closed), so the right-hand box matches; the lights' box takes that color too, over the sidebar.
+- With a second tab or a split, Hide Notes List moves into the tab bar's start and the side pane toggle to its end (DocGroups' `start`/`end` snippets); with one tab they go back to the page bar. Their tooltips open below the button, clear of the ⋯.
+- Picking a tab shows its note in the notes list: the list goes to the note's folder when it doesn't show it, opens its parents in the sidebar, and scrolls it into view the least amount (ListPane's own reveal). A list that already shows the note stays.

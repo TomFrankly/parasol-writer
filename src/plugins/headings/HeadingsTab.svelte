@@ -42,6 +42,6 @@
 		min-height: 0;
 		overflow-y: auto;
 		scrollbar-gutter: stable;
-		padding: var(--parasol-space-4) var(--parasol-space-3) var(--parasol-space-4) var(--parasol-space-4);
+		padding: var(--parasol-space-3) var(--parasol-space-2);
 	}
 </style>

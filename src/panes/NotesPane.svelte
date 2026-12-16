@@ -572,10 +572,11 @@
 </Dialog.Root>
 
 <style>
-	/* workaround: ListHeader always draws a rule under itself; the list and the side pane go without
-	   one (only the page keeps its bar's rule, which sets the top matter off from the page). */
-	.pw-notes > :global(.parasol-list-header) {
-		box-shadow: none;
+	/* The list sits closer to the pane's sides than the kit's default inset: the rule under the
+	   header (and the side pane's under its tabs) marks the top, so the sides need less room to set
+	   the rows off, and the header's start comes nearer the gap above it. */
+	.pw-notes {
+		--parasol-list-edge: var(--parasol-space-2);
 	}
 	/* A row's ⋯: over its time at the top right, while the pointer is on the row or its menu is open. */
 	.pw-notes :global(.parasol-list-row) {
