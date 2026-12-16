@@ -571,3 +571,16 @@ Writer's own safe-area padding in `App.svelte` is gone now that the shell does i
 - In a compact window (the kit's `viewport.compact`, e.g. an iPad in portrait), the sidebar starts as a rail and the side pane starts shut, so the page gets the room. The side pane's button opens it as usual.
 - Crossing the compact breakpoint (rotating) folds or opens both again. A toggle made in between holds until the next crossing.
 - The side pane also has `collapse`, so it shuts rather than squeeze the page below its `room`.
+
+## Kit fixes taken from the kit (1db1d177)
+
+Kit commit 1db1d177 changes three things. Writer's copy took its `packages/` diff; COMPONENTS.md had drifted from the kit, so Writer took the kit's file whole.
+- MasterDetail now adds its own history entry when stacked.
+- PageEditor no longer writes state from a blur during removal.
+- Touch menus hide shortcut keys, and the card looks drop their frame on stacked screens.
+
+Writer dropped its own `pwNote` history entry and its blur-before-swap; it keeps flushing pending typing before the swap.
+
+Snag:
+
+- **kit bug**: when a note opens from home, the shell's push and MasterDetail's `open` are set in the same tick, and the screen stayed on home. MasterDetail's entry has to come after the shell's. Writer sets `pushed`, waits a `tick()`, then opens the note. MasterDetail could wait for the shell's push itself.

@@ -42,8 +42,9 @@
     </ContextMenu.Trigger>
 
   In a DesktopShell's narrow stack (its `stack`), pressing a row that goes somewhere (`onclick` or
-  `href`) pushes the page over home. `push={false}` for a row that does something in place (Search,
-  which opens the command bar).
+  `href`) pushes the page over home. `push={false}` for a row that does something in place: Search,
+  which opens the command bar, or a row that opens a menu or a dialog (Theme, Open Folder…), which
+  would otherwise slide the page in under it.
 
     <SidebarItem icon={page.icon} label={page.title} onclick={…} children={kids.length ? nested : undefined}
       bind:expanded empty="No pages inside" add={{ label: 'Add a page inside', onclick: () => newPageIn(page.id) }} />

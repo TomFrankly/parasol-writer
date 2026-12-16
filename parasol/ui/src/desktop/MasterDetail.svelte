@@ -7,8 +7,11 @@
   motion turns the slide off. `stacked` reports which layout is showing, so the page can show Back
   and decide what a click on a row does.
 
-  The page owns `open`. Opening should push a history entry, so the browser's Back closes the
-  detail: `history.pushState` when a row opens, `open = false` on `popstate`.
+  The page owns `open`. Stacked, opening the detail adds a history entry (`history`), so the
+  browser's Back and a phone's back gesture close it, and closing it (Back) takes the entry off
+  again. It's on by default inside a DesktopShell whose pushes are history entries (a full-window
+  app with `stack`), so a list → detail in the shell's pushed page goes back detail → list → home;
+  pass `history` to turn it on elsewhere, or `history={false}` to keep the page's history yourself.
 
     <MasterDetail bind:open bind:stacked bind:size label="List width">
       {#snippet list()}<ListPane … />{/snippet}
@@ -17,6 +20,7 @@
 -->
 <script lang="ts">
 	import SplitPane from './SplitPane.svelte'
+	import { shellStack } from './sidebar-link.svelte'
 	import type { Snippet } from 'svelte'
 
 	let {
@@ -32,6 +36,7 @@
 		list,
 		detail,
 		onresize,
+		history,
 	}: {
 		/** Narrow only: the detail is showing. */
 		open?: boolean
@@ -57,7 +62,37 @@
 		detail: Snippet
 		/** Called with the list's new width (px) after a drag or a key: save it here. */
 		onresize?: (size: number) => void
+		/** Stacked, opening the detail adds a history entry, so the browser's Back closes it. Default: on inside a DesktopShell whose pushes are history entries. */
+		history?: boolean
 	} = $props()
+
+	// History: stacked, the open detail is an entry of its own, after the shell's (a full-window
+	// app's pushed page), so Back goes detail → list → home.
+	const shell = shellStack()
+	const usesHistory = $derived(history ?? shell.history)
+	const id = `parasol-detail-${Math.random().toString(36).slice(2)}`
+	let entry = false
+	$effect(() => {
+		if (!usesHistory || !stacked) return
+		const now = open
+		if (now && !entry) {
+			entry = true
+			window.history.pushState({ ...(window.history.state ?? {}), parasolDetail: id }, '')
+		} else if (!now && entry) {
+			entry = false
+			if (window.history.state?.parasolDetail === id) window.history.back()
+		}
+	})
+	$effect(() => {
+		if (!usesHistory) return
+		const popped = () => {
+			if (!entry || window.history.state?.parasolDetail === id) return
+			entry = false
+			open = false
+		}
+		window.addEventListener('popstate', popped)
+		return () => window.removeEventListener('popstate', popped)
+	})
 
 	let width = $state(innerWidth)
 	$effect.pre(() => {

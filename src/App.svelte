@@ -139,20 +139,19 @@
 	let noteShown = $state(false)
 	/** The side pane, on a phone: a sheet over the note. */
 	let sideSheet = $state(false)
-	/** Shows the open note's screen (a phone), with a history entry over the shell's own. */
+	/** Shows the open note's screen (a phone). MasterDetail adds its history entry over the shell's own. */
 	async function showNote() {
 		if (!narrow) return
-		pushed = true
-		if (noteShown) return
+		if (!pushed) {
+			// The shell's entry for the list goes first, then MasterDetail's for the note over it.
+			pushed = true
+			await tick()
+		}
 		noteShown = true
-		// After the shell has added its entry for the list (a push from home).
-		await tick()
-		if (noteShown && !window.history.state?.pwNote) window.history.pushState({ ...(window.history.state ?? {}), pwNote: true }, '')
 	}
-	/** Back from the note to its list: the history entry goes, and its popstate closes the note. */
+	/** Back from the note to its list (MasterDetail takes its history entry back). */
 	function hideNote() {
-		if (window.history.state?.pwNote) window.history.back()
-		else noteShown = false
+		noteShown = false
 	}
 	/** Shows the notes list (a phone): from home, or from a note. */
 	function showList() {
@@ -160,13 +159,6 @@
 		pushed = true
 		if (noteShown) hideNote()
 	}
-	onMount(() => {
-		const popped = () => {
-			if (noteShown && !window.history.state?.pwNote) noteShown = false
-		}
-		window.addEventListener('popstate', popped)
-		return () => window.removeEventListener('popstate', popped)
-	})
 	// Home shows no note; a wide window has no sheet.
 	$effect.pre(() => {
 		if (!pushed) noteShown = false
@@ -180,10 +172,6 @@
 	$effect.pre(() => {
 		if (narrow === wasNarrow) return
 		wasNarrow = narrow
-		// The page lets go of the keyboard first: a page removed while it has focus updates its state
-		// from the removal (its blur), which Svelte forbids mid-render.
-		const active = document.activeElement
-		if (active instanceof HTMLElement && root?.contains(active)) active.blur()
 		untrack(() => views.flush())
 	})
 

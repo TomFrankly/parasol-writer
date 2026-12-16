@@ -32,6 +32,8 @@ export class SidebarLink {
 	stack = $state(false)
 	/** The page covers home (only means something while `stack`). */
 	pushed = $state(false)
+	/** Each push is a history entry (a full-window app), so a part that stacks inside the page adds its own. */
+	history = $state(false)
 	/** The Sidebar's title, for Back's tooltip ("Back to Acme"). */
 	home = $state('')
 	/** Shows the page over home. */
@@ -48,6 +50,8 @@ export type ShellStack = {
 	readonly narrow: boolean
 	/** The page covers home. */
 	readonly pushed: boolean
+	/** Each push is a history entry, so the browser's Back goes back a screen: a part that stacks inside the page (MasterDetail) adds its own too. */
+	readonly history: boolean
 	/** Shows the page over home (an app's New, or a search result that opens a page). */
 	push(): void
 	/** Back to home. */
@@ -63,6 +67,9 @@ export function shellStack(): ShellStack {
 		},
 		get pushed() {
 			return !!link?.stack && link.pushed
+		},
+		get history() {
+			return !!link?.history
 		},
 		push: () => link?.push(),
 		back: () => link?.back(),

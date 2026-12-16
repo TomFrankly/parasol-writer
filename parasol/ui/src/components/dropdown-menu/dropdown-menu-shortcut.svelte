@@ -5,7 +5,8 @@
 	import type { HTMLAttributes } from "svelte/elements";
 
 	// A row's shortcut at its end, one chip per key (design rule 16): pass `keys` ("⌘R",
-	// "Alt+R", or the keys split). Children are for anything that isn't a shortcut.
+	// "Alt+R", or the keys split). Children are for anything that isn't a shortcut. Keys hide
+	// under a finger, where there's usually no keyboard to press them.
 	let {
 		ref = $bindable(null),
 		class: className,
@@ -21,7 +22,7 @@
 <span
 	bind:this={ref}
 	data-slot="dropdown-menu-shortcut"
-	class={cn(menuShortcutClass, className)}
+	class={cn(menuShortcutClass, keys && 'pointer-coarse:hidden', className)}
 	{...restProps}
 >
 	{#if keys}<ShortcutKeys {keys} />{:else}{@render children?.()}{/if}

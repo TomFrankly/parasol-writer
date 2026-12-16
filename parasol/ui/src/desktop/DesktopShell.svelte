@@ -47,7 +47,11 @@
   page covers it); `onsearch` puts a search field at the top of home that runs it (open the
   CommandPalette with `screen`). In a full-window app (`fill="window"`, not `embedded`) each push
   adds a history entry, so the browser's Back and a phone's back gesture go home too; inside a
-  larger page (`embedded`) Back is the shell's own and never touches the page's history.
+  larger page (`embedded`) Back is the shell's own and never touches the page's history. A
+  MasterDetail in the pushed page adds an entry of its own while its detail is open, so a third
+  level goes back detail → list → home. A SidebarItem that opens a menu or a dialog rather than a
+  page takes `push={false}`. The sidebar, main area and stack's screens pad for the safe areas
+  (a notch, the home bar) when the app sets `viewport-fit=cover`.
   `narrow` is bindable, for an app that lays out its own parts by it. Wide, nothing changes.
 
     <DesktopShell stack bind:pushed embedded onsearch={() => (search = true)}>
@@ -222,6 +226,9 @@
 	// History: a full-window app's push is an entry, so the browser's Back (and a phone's back
 	// gesture) goes home. An embedded one never touches the page's history.
 	const usesHistory = $derived(history ?? (fill === 'window' && !embedded))
+	$effect.pre(() => {
+		link.history = usesHistory
+	})
 	let entry = false
 	$effect(() => {
 		if (!usesHistory || !stacking) return

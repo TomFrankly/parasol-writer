@@ -289,7 +289,7 @@
 		}
 		/* The card starts the gap down, so the sidebar does too: its header and the card's share one
 		   center line, as Islands' cards do (Arc's, Linear's). */
-		:scope:is([data-parasol-layout='float'], [data-parasol-layout='inset']) .parasol-desktop-shell > .parasol-sidebar:not([data-mode='hidden']) {
+		:scope:is([data-parasol-layout='float'], [data-parasol-layout='inset']) .parasol-desktop-shell:not([data-stack]) > .parasol-sidebar:not([data-mode='hidden']) {
 			padding-block-start: var(--parasol-pane-gap);
 		}
 
@@ -384,6 +384,17 @@
 				linear-gradient(#000 0 0) content-box exclude,
 				linear-gradient(#000 0 0);
 			opacity: 0.7;
+		}
+
+		/* ---- A stacked shell (a phone): each screen fills the window, so no card ---------------- */
+		/* One screen at a time has nothing beside it to sit apart from: the card's gap, corners and
+		   edge go, as do the sidebar's, and the window's fill shows nowhere. */
+		:scope:is([data-parasol-layout='float'], [data-parasol-layout='inset'], [data-parasol-layout='islands']) .parasol-desktop-shell[data-stack] > :is(.parasol-desktop-main, .parasol-sidebar:not([data-mode='hidden'])) {
+			margin: 0;
+			border-radius: 0;
+		}
+		:scope:is([data-parasol-layout='float'], [data-parasol-layout='inset'], [data-parasol-layout='islands']) .parasol-desktop-shell[data-stack] > .parasol-desktop-main::after {
+			content: none;
 		}
 
 		/* The command bar and dialogs float like the card, so they take its edge: Lit's top edge, or
