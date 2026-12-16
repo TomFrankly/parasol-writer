@@ -230,7 +230,9 @@
 		link.history = usesHistory
 	})
 	let entry = false
-	$effect(() => {
+	// Before the page's own effects (pre), so a MasterDetail opened in the same tick as the push
+	// (a note opened straight from home) adds its entry after this one.
+	$effect.pre(() => {
 		if (!usesHistory || !stacking) return
 		const now = pushed
 		if (now && !entry) {

@@ -144,13 +144,9 @@
 	/** The side pane, on a phone: a sheet over the note. */
 	let sideSheet = $state(false)
 	/** Shows the open note's screen (a phone). MasterDetail adds its history entry over the shell's own. */
-	async function showNote() {
+	function showNote() {
 		if (!narrow) return
-		if (!pushed) {
-			// The shell's entry for the list goes first, then MasterDetail's for the note over it.
-			pushed = true
-			await tick()
-		}
+		pushed = true
 		noteShown = true
 	}
 	/** Back from the note to its list (MasterDetail takes its history entry back). */

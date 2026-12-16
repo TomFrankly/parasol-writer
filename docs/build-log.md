@@ -610,3 +610,9 @@ Snags:
 - **setup problem**: Playwright can't open a private window's storage refusal or a real share sheet. The tests stub `navigator.storage.getDirectory` to throw `UnknownError`, `navigator.storage.persist`/`persisted`, and `navigator.canShare`/`share`, with `(pointer: coarse)` answered from a stubbed `matchMedia`. Long presses and touch drags go through CDP `Input.dispatchTouchEvent`, since `page.touchscreen` only taps.
 - **setup problem**: the first e2e run after adding dynamic `import()`s failed three unrelated tests: Vite's dev server found new dependencies, re-optimized and reloaded the page mid-test. A second run passed; it only happens once per new dependency.
 - **setup problem**: in 1db1d177 the kit's Inset/Floating sidebar rule gained `:not([data-stack])`. Its higher specificity beat Writer's title-bar overlay rule that drops the card gap, so the sidebar started 8px down. Writer's rule now carries the same `:not([data-stack])`. That's the usual cost of overriding kit look rules by selector, not a kit bug.
+
+## Kit fixes taken from the kit (dd80229e)
+
+- DesktopShell adds its history entry in `$effect.pre`, so it lands before MasterDetail's. Writer no longer waits a `tick()` between them when opening a note from home.
+- MarkdownSource leaves autocorrect and autocapitalize on for touch with spell check on.
+- The sidebar-tree `hold` and ghost `pointer-events` patches are now the kit's own; Writer's copy already matched.

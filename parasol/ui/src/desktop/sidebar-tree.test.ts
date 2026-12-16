@@ -1,6 +1,6 @@
 // sidebarTree: where a key moves focus, and where a drag over the rows lands.
-import { describe, expect, it } from 'vitest'
-import { treeDropSpot, treeKeyTarget } from './sidebar-tree'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { sidebarTree, treeDropSpot, treeKeyTarget } from './sidebar-tree'
 
 describe('treeKeyTarget', () => {
 	const rows = ['a', 'b', 'c'].map((id) => Object.assign(document.createElement('button'), { id }))
@@ -33,5 +33,39 @@ describe('treeDropSpot', () => {
 		expect(treeDropSpot(rows, -50)).toEqual({ to: 'a', zone: 'before' })
 		expect(treeDropSpot(rows, 500)).toEqual({ to: 'b1', zone: 'after' })
 		expect(treeDropSpot([], 5)).toBeNull()
+	})
+})
+
+describe('sidebarTree on a touch screen', () => {
+	afterEach(() => {
+		vi.useRealTimers()
+		document.body.replaceChildren()
+	})
+	const touch = (type: string, y = 0) => Object.assign(new Event(type, { bubbles: true }), { clientX: 0, clientY: y, button: 0, pointerType: 'touch', pointerId: 1, isPrimary: true }) as PointerEvent
+	const tree = (hold?: () => void) => {
+		const box = document.body.appendChild(document.createElement('ul'))
+		box.innerHTML = '<li><button data-tree-node="a">A</button></li><li><button data-tree-node="b">B</button></li>'
+		const drop = vi.fn()
+		sidebarTree({ drop, hold })(box)
+		return { row: box.querySelector('button')!, drop }
+	}
+	it('a swipe over a row scrolls: it never lifts the row', () => {
+		vi.useFakeTimers()
+		const { row } = tree()
+		row.dispatchEvent(touch('pointerdown'))
+		window.dispatchEvent(touch('pointermove', 40))
+		expect(document.querySelector('[data-testid="drag-ghost"]')).toBeNull()
+		window.dispatchEvent(touch('pointerup', 40))
+	})
+	it('a row held still lifts, and runs the app’s hold', () => {
+		vi.useFakeTimers()
+		const hold = vi.fn()
+		const { row } = tree(hold)
+		row.dispatchEvent(touch('pointerdown'))
+		vi.advanceTimersByTime(1000)
+		expect(hold).toHaveBeenCalled()
+		window.dispatchEvent(touch('pointermove', 40))
+		expect(document.querySelector('[data-testid="drag-ghost"]')).not.toBeNull()
+		window.dispatchEvent(touch('pointerup', 40))
 	})
 })

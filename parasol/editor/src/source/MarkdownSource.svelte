@@ -52,7 +52,7 @@
 		onready?: (handle: MarkdownSourceHandle) => void
 		/** Wraps long lines. Default: true. */
 		wrap?: boolean
-		/** Turns on the browser's spell check. Default: true. */
+		/** Turns on the browser's spell check, and on a touch screen the keyboard's autocorrect and capitals too. Default: true. */
 		spellcheck?: boolean
 		/** The text can be read, selected and copied, not changed. */
 		readOnly?: boolean

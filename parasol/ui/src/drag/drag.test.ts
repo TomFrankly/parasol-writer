@@ -292,6 +292,17 @@ describe('liftGhost and dropLine', () => {
 		expect(document.documentElement.classList.contains('parasol-dragging')).toBe(false)
 	})
 
+	it('never takes the pointer, even where the copy had pointer-events: auto inline', () => {
+		const row = document.body.appendChild(document.createElement('div'))
+		const child = row.appendChild(document.createElement('span'))
+		child.style.pointerEvents = 'auto'
+		row.style.pointerEvents = 'auto'
+		const ghost = liftGhost([row], pointer('pointerdown'))
+		const el = document.querySelector<HTMLElement>('[data-testid="drag-ghost"]')!
+		expect([...el.querySelectorAll<HTMLElement>('*')].filter((x) => x.style.pointerEvents)).toEqual([])
+		ghost.drop()
+	})
+
 	it("takes the held thing's corners and no fill of its own", () => {
 		const card = document.body.appendChild(document.createElement('div'))
 		card.style.borderRadius = '10px'

@@ -66,6 +66,16 @@ export const sourceTheme = EditorView.theme({
 	'.cm-panel.cm-search button[name=close]': { position: 'static', marginLeft: 'auto', padding: '0 6px', fontSize: '16px', lineHeight: '1', color: 'var(--muted-foreground)', background: 'none', border: 'none', cursor: 'pointer' },
 })
 
+/**
+ * Spell check, autocorrect and capitals. With a mouse and keyboard autocorrect is off, so Markdown's
+ * marks stay as typed. On a touch screen with spell check on, the phone's keyboard keeps both:
+ * there's no right-click for suggestions, and autocorrect is how a phone fixes a word.
+ */
+function spelling(on: boolean): Record<string, string> {
+	const touch = on && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+	return { spellcheck: on ? 'true' : 'false', autocorrect: touch ? 'on' : 'off', autocapitalize: touch ? 'sentences' : 'off' }
+}
+
 /** The extensions of the source editor (without the document): exported for an app's own CodeMirror. */
 export function sourceExtensions(o: Pick<MarkdownSourceOptions, 'label' | 'wrap' | 'spellcheck' | 'readOnly' | 'placeholder' | 'onchange'>): Extension[] {
 	return [
@@ -81,7 +91,7 @@ export function sourceExtensions(o: Pick<MarkdownSourceOptions, 'label' | 'wrap'
 		o.placeholder ? placeholderText(o.placeholder) : [],
 		EditorState.readOnly.of(!!o.readOnly),
 		EditorView.editable.of(!o.readOnly),
-		EditorView.contentAttributes.of({ 'aria-label': o.label, 'aria-multiline': 'true', spellcheck: o.spellcheck === false ? 'false' : 'true', autocorrect: 'off', autocapitalize: 'off' }),
+		EditorView.contentAttributes.of({ 'aria-label': o.label, 'aria-multiline': 'true', ...spelling(o.spellcheck !== false) }),
 		// Tab indents (a list item, a code block). A keyboard user leaves with Escape, then Tab:
 		// CodeMirror's own way out (its "tab focus mode" for one key), so the editor is no trap.
 		keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),

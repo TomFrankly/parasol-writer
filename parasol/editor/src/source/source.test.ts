@@ -4,6 +4,7 @@ import { render, cleanup, waitFor } from '@testing-library/svelte'
 import { flushSync } from 'svelte'
 import { readFileSync } from 'node:fs'
 import { EditorState } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
 import { ensureSyntaxTree } from '@codemirror/language'
 import MarkdownSource from './MarkdownSource.svelte'
 import { sourceExtensions } from './source-view'
@@ -123,5 +124,25 @@ describe('the Markdown language', () => {
 		parse('| a | b |\n| - | - |\n| 1 | 2 |\n\n~~gone~~\n').iterate({ enter: (n) => void names.push(n.name) })
 		expect(names).toContain('Table')
 		expect(names).toContain('Strikethrough')
+	})
+})
+
+describe('sourceExtensions: spelling on a touch screen', () => {
+	afterEach(() => vi.unstubAllGlobals())
+	const attrs = (spellcheck: boolean) => {
+		const view = new EditorView({ state: EditorState.create({ doc: 'hi', extensions: sourceExtensions({ label: 'Source', spellcheck }) }) })
+		const a = { autocorrect: view.contentDOM.getAttribute('autocorrect'), autocapitalize: view.contentDOM.getAttribute('autocapitalize') }
+		view.destroy()
+		return a
+	}
+	const pointer = (coarse: boolean) => vi.stubGlobal('matchMedia', (q: string) => ({ matches: coarse && q.includes('coarse'), media: q, addEventListener() {}, removeEventListener() {} }))
+	it('with a mouse, autocorrect and capitals are off, so Markdown stays as typed', () => {
+		pointer(false)
+		expect(attrs(true)).toEqual({ autocorrect: 'off', autocapitalize: 'off' })
+	})
+	it('on a touch screen, the keyboard keeps them while spell check is on', () => {
+		pointer(true)
+		expect(attrs(true)).toEqual({ autocorrect: 'on', autocapitalize: 'sentences' })
+		expect(attrs(false)).toEqual({ autocorrect: 'off', autocapitalize: 'off' })
 	})
 })
