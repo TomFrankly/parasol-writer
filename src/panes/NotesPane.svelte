@@ -49,6 +49,8 @@
 		autoselect = true,
 		ondelete,
 		onmove,
+		phone = false,
+		onpick,
 		list = $bindable(null),
 	}: {
 		ws: Workspace
@@ -68,6 +70,10 @@
 		autoselect?: boolean
 		ondelete: (id: string) => void
 		onmove: (id: string, folderId: string) => void
+		/** A phone (the shell’s stack): the header leads with Back to home. */
+		phone?: boolean
+		/** A row was picked (a tap, a click, the keys): on a phone that opens its screen. */
+		onpick?: (id: string) => void
 		list?: ListPane<ListItem> | null
 	} = $props()
 
@@ -96,6 +102,7 @@
 	function select(id: string | null) {
 		if (id && files.has(id)) files.pick(id)
 		else ws.note = id
+		if (id) onpick?.(id)
 	}
 	async function toggleSearch() {
 		searching = !searching
@@ -307,7 +314,7 @@
 {/snippet}
 
 <section class="pw-notes flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label="Notes">
-	<ListHeader title={headTitle} count={special || tag || folder ? String(notes.length) : undefined}>
+	<ListHeader title={headTitle} count={special || tag || folder ? String(notes.length) : undefined} sidebarToggle={phone}>
 		{#snippet leading()}
 			{#if headIcon && special}
 				<span class="pw-header-icon" style={tileStyle(headIcon)}><span class="pw-header-fixed"><ParasolIcon name={special.icon} class="size-4" /></span></span>
@@ -352,7 +359,7 @@
 				<NotesTable bind:this={other} {notes} {shownFiles} {tags} {sorter} look={look.table} selected={selectedKey} {placeOf} showPlace={!!(tag || special)} autoselect={autoselect && selectedKey === null} loading={!ws.ready} onselect={select} onopen={(id) => onopen(id, entering)} onmenu={(at) => (menuAt = at)} ondragstart={dragStart} ondragend={endDrag} empty={noNotes} />
 			{:else}
 			<!-- It opens the first note only when none is open: another folder leaves the open note open. -->
-			<ListPane bind:this={list} {items} key={(i) => i.key} listId="pw-notes" {query} bind:selected={() => selectedKey, select} label="Notes" heading={(i) => (i.key === HEADING_KEY ? 'Attachments' : null)} headingHeight="calc(var(--parasol-space-5) + var(--parasol-leading-caption) + var(--parasol-space-2))" rowHeight={rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={autoselect && selectedKey === null} onopen={(i) => i.note && onopen(i.note.id, entering)}>
+			<ListPane bind:this={list} {items} key={(i) => i.key} listId="pw-notes" {query} bind:selected={() => selectedKey, select} label="Notes" heading={(i) => (i.key === HEADING_KEY ? 'Attachments' : null)} headingHeight="calc(var(--parasol-space-5) + var(--parasol-leading-caption) + var(--parasol-space-2))" rowHeight={rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={autoselect && selectedKey === null} onopen={(i) => (i.note ? onopen(i.note.id, entering) : i.file && onpick?.(i.file.id))}>
 				{#snippet row(item)}
 					{#if item.file}
 						{@const f = item.file}

@@ -13,7 +13,20 @@
 	import type { Attachments } from '../lib/workspace/attachments.svelte'
 	import AttachmentInfo from './AttachmentInfo.svelte'
 
-	let { host, app, files, closeTip, onclose }: { host: PluginHost; app: PluginApp; files?: Attachments; closeTip: ShellTip; onclose: () => void } = $props()
+	let {
+		host,
+		app,
+		files,
+		closeTip,
+		onclose,
+	}: {
+		host: PluginHost
+		app: PluginApp
+		files?: Attachments
+		/** The close button (beside the note); a phone's sheet has its own, so none. */
+		closeTip?: ShellTip
+		onclose?: () => void
+	} = $props()
 
 	const picked = persisted<string>('parasol-writer:side-tab', 'headings', { valid: (v) => typeof v === 'string' })
 	const tabs = $derived(host.tabs)
@@ -29,9 +42,11 @@
 			<PaneTabs id="pw-side" {items} bind:value={() => open.id, (id) => (picked.current = id)} label="Side pane" icons="only" testid="side-tabs" />
 		{/if}
 		<span class="flex-1"></span>
-		<Button variant="ghost" size="icon-sm" aria-label={closeTip.text} onclick={onclose} data-testid="side-close" {@attach shellTooltip(closeTip)}>
-			<ParasolIcon name="lucide:panel-right" class="size-4" />
-		</Button>
+		{#if onclose && closeTip}
+			<Button variant="ghost" size="icon-sm" aria-label={closeTip.text} onclick={onclose} data-testid="side-close" {@attach shellTooltip(closeTip)}>
+				<ParasolIcon name="lucide:panel-right" class="size-4" />
+			</Button>
+		{/if}
 	</div>
 	{#if files?.current}
 		<AttachmentInfo {files} ws={app.ws} />

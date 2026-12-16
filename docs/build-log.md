@@ -528,3 +528,30 @@ Snags:
 
 - **kit bug**: `aim()` in `parasol/ui/src/components/tab-strip/doc-groups.svelte` offered every zone over the dragged tab's own group, including ones that dock it beside itself, and the top edge before any stacked split. Fixed in the copy: skip the center and (for a lone tab) the edges of the source group; leave `fy` out of the nearest-edge test until the layout has a `column` split.
 - **setup problem**: DocTabs listens for `pointermove` on the tab itself until the drag passes 4px and takes pointer capture, so a test's first mouse move has to stay on the tab; one long jump never starts the drag.
+
+## Phone layout
+
+Docs used: DesktopShell's header comment (`stack`, `pushed`, `narrow`, history), MasterDetail's and ListPane's (`autoSelect` while stacked), SidebarToggle's, the Drawer's, and the kit site's Notes, Tasks and Chat demos.
+
+Files: `src/App.svelte`, `src/panes/NotesPane.svelte`, `src/panes/SidePane.svelte`, `src/panes/FolderNav.svelte`, `index.html`, `e2e/phone.spec.ts`.
+
+- The shell is `<DesktopShell fill="window" stack bind:pushed bind:narrow>`. Under 560px of shell width it shows one screen at a time: home is the sidebar (All Notes, Bookmarks, Folders, Tags, Trash, Settings, Theme); a folder, tag or All Notes pushes the notes list over it; a note pushes its page over the list.
+- The list and the note are the kit's MasterDetail, stacked, in the shell's main area (`bind:open={noteShown}`). Wide, the main area is what it was: the notes DockPane, DocGroups and the side DockPane, untouched.
+- The list's header leads with the shell's Back (ListHeader's `sidebarToggle`). The note's bar leads with Back to the list ("Back to On This Device"), then only the note's title (no path), Bookmark, Focus, the ⋯ menu and Show Side Pane. No tab bar or splits: the screen shows the active tab's note (or attachment), so a wide window shows the same note with its tabs and splits.
+- History: the shell adds an entry when it pushes the list; opening a note adds one more (`pwNote`) on top of it, so the browser's Back and the back gesture go note → list → home. The note's own Back goes back through that entry.
+- New Note (the sidebar's header, the list's header, ⌥⌘N, the command bar) opens the new note's screen; so do Open Note… and a note restored from the Trash. Go to Folder… and Go to Tag… show the list.
+- The side pane (Outline, Info, History) is a Drawer over the note on a phone, opened from the bar's side pane button or Show Side Pane; it has the Drawer's own close and drags down to close.
+- The status bar (word count, timer) fits under the note at 393px; Focus Mode hides it, as wide.
+- Theme and Open Folder… are `push={false}` rows: they act in place, so they don't push the list.
+- Safe areas: `viewport-fit=cover` in `index.html`, and the stacked shell's two screens pad `env(safe-area-inset-top)` and `env(safe-area-inset-bottom)` (the kit's TabBar and Drawer pad the bottom, but the stack's screens didn't).
+- Focus Mode, Plain Text Mode and the Teleprompter work on the note screen. Enter Full Screen shows only where the browser has the Fullscreen API (`fullScreen.can`), so iPhone Safari doesn't offer it.
+- Crossing the breakpoint draws the note's page again, in the stack or in its tab. Before that, App hands the page's waiting typing to its session (`views.flush()`) and takes the keyboard off the page.
+
+Snags:
+
+- **docs gap**: DesktopShell's `stack` says a SidebarItem pushes the page, but not what an app with a list and a detail does inside the pushed page. The kit's Notes demo keeps its own `screen` variable with its own Back buttons and no history for them. MasterDetail inside the stacked main area works as it is, and MasterDetail's comment says the app pushes the history entry, but nothing says how that entry sits with the shell's own (here: spread `history.state` so the shell's `parasolStack` stays in it, and push after a `tick()` so the shell's entry is there first).
+- **docs gap**: a SidebarItem used as a menu's trigger (the Theme menu) pushes the page on a phone unless it gets `push={false}`, since the trigger's props carry an `onclick`. The comment names Search as the case; a menu trigger is the more common one.
+- **kit bug** (worked around, not changed): PageEditor doesn't hand over its waiting typing when it's removed, so swapping layouts lost the last second of typing. App flushes the editors before the swap.
+- **kit bug** (worked around, not changed): with the touch keyboard toolbar showing, removing a focused PageEditor throws `state_unsafe_mutation` (the editor updates its state from the blur that the removal fires mid-render). App blurs the page before the swap.
+- **kit bug** (suggestion, not changed): the stacked shell doesn't pad the safe areas; an app that sets `viewport-fit=cover` has to pad `.parasol-sidebar` and `.parasol-desktop-main` itself.
+- **setup problem**: `devices['iPhone 15']` defaults to WebKit, and a file's `test.use` can't change the browser, so `e2e/phone.spec.ts` uses its screen, touch and user agent in Chromium.

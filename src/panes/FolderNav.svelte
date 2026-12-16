@@ -190,7 +190,7 @@
 			<SidebarSection label="Folders" collapsible bind:open={() => sections.current.folders, (v) => setSection('folders', v)}>
 				{#each ws.foldersIn(null) as f (f.id)}{@render tree(f)}{/each}
 				{#if !rail}
-					<SidebarItem icon="lucide:folder-input" label="Open Folder…" class="pw-row pw-add" onclick={onopenfolder} data-testid="sidebar-open-folder" />
+					<SidebarItem icon="lucide:folder-input" label="Open Folder…" class="pw-row pw-add" push={false} onclick={onopenfolder} data-testid="sidebar-open-folder" />
 				{/if}
 			</SidebarSection>
 		</div>

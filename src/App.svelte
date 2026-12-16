@@ -11,7 +11,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { persisted } from '@parasolui/ui/persisted'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
-	import { Breadcrumbs, CommandPalette, DesktopShell, DockPane, ListPane, shellTooltip, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarMode } from '@parasolui/ui/desktop'
+	import { Breadcrumbs, CommandPalette, DesktopShell, DockPane, EmptyState, ListPane, MasterDetail, shellTooltip, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarMode } from '@parasolui/ui/desktop'
 	import { Toaster } from '@parasolui/ui/toast'
 	import { ActionRegistry, bindingKeys, hostPlatform, type Item } from '@parasolui/ui/actions'
 	import { createTheme, themeAction } from '@parasolui/ui/theme'
@@ -59,6 +59,7 @@
 	import TrashDialog from './panes/TrashDialog.svelte'
 	import { movedInOrders } from './lib/workspace/note-sort.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
+	import * as Drawer from '@parasolui/ui/drawer'
 	import { PaperBackgroundPicker } from '@parasolui/ui/paper'
 	import { bookmarks } from './lib/workspace/bookmarks.svelte'
 	import { spelling } from './lib/spelling/spell-extension'
@@ -115,6 +116,64 @@
 	let renaming = $state<string | null>(null)
 	let noteList = $state<ListPane<ListItem> | null>(null)
 	let root = $state<HTMLElement | null>(null)
+
+	// A phone (the shell's `stack`, under 560px): one screen at a time. Home is the sidebar; a
+	// folder, tag or All Notes pushes its notes over it (`pushed`); a note pushes its page over the
+	// list (the kit's MasterDetail, stacked: `noteShown`). Each push is a history entry, so the
+	// browser's Back and the phone's back gesture go up a level. The open note is the active tab, so
+	// a wide window shows the same note, with its tabs and splits.
+	let narrow = $state(false)
+	let pushed = $state(false)
+	let noteShown = $state(false)
+	/** The side pane, on a phone: a sheet over the note. */
+	let sideSheet = $state(false)
+	/** Shows the open note's screen (a phone), with a history entry over the shell's own. */
+	async function showNote() {
+		if (!narrow) return
+		pushed = true
+		if (noteShown) return
+		noteShown = true
+		// After the shell has added its entry for the list (a push from home).
+		await tick()
+		if (noteShown && !window.history.state?.pwNote) window.history.pushState({ ...(window.history.state ?? {}), pwNote: true }, '')
+	}
+	/** Back from the note to its list: the history entry goes, and its popstate closes the note. */
+	function hideNote() {
+		if (window.history.state?.pwNote) window.history.back()
+		else noteShown = false
+	}
+	/** Shows the notes list (a phone): from home, or from a note. */
+	function showList() {
+		if (!narrow) return
+		pushed = true
+		if (noteShown) hideNote()
+	}
+	onMount(() => {
+		const popped = () => {
+			if (noteShown && !window.history.state?.pwNote) noteShown = false
+		}
+		window.addEventListener('popstate', popped)
+		return () => window.removeEventListener('popstate', popped)
+	})
+	// Home shows no note; a wide window has no sheet.
+	$effect.pre(() => {
+		if (!pushed) noteShown = false
+	})
+	$effect.pre(() => {
+		if (!narrow) sideSheet = false
+	})
+	// Across the breakpoint the note's page is drawn again (in the stack, or in its tab): what's still
+	// typed in it goes to its session first, so the new page starts from it.
+	let wasNarrow = untrack(() => narrow)
+	$effect.pre(() => {
+		if (narrow === wasNarrow) return
+		wasNarrow = narrow
+		// The page lets go of the keyboard first: a page removed while it has focus updates its state
+		// from the removal (its blur), which Svelte forbids mid-render.
+		const active = document.activeElement
+		if (active instanceof HTMLElement && root?.contains(active)) active.blur()
+		untrack(() => views.flush())
+	})
 
 	const note = $derived(ws.notes.find((n) => n.id === ws.note) ?? null)
 	/** The folder's attachments (files that aren't notes), and the one open in the note's place. */
@@ -440,17 +499,19 @@
 		toaster.success(message, { action: { label: 'Undo', undo: true, onClick: () => history.undoEntry(entry) } })
 		if (t.what === 'note') {
 			const n = ws.notes.find((x) => x.id === id)
-			if (n) (ws.pickFolder(n.folder), (ws.note = id))
-		} else ws.pickFolder(id)
+			if (n) (ws.pickFolder(n.folder), (ws.note = id), void showNote())
+		} else pickFolder(id)
 	}
 
 	// Folders.
 	function pickFolder(id: string, fromKeys = false) {
 		ws.pickFolder(id)
+		showList()
 		if (fromKeys) void tick().then(() => noteList?.focus())
 	}
 	function pickTag(id: string, fromKeys = false) {
 		ws.pickTag(id)
+		showList()
 		if (fromKeys) void tick().then(() => noteList?.focus())
 	}
 	async function newFolder(parent = ws.folder) {
@@ -507,6 +568,7 @@
 			if (ws.tag) ws.pickFolder(at)
 			else if (ws.special === 'bookmarks') bookmarks.toggle(id)
 			ws.note = id
+			void showNote()
 		} catch (e) {
 			toaster.error((e as Error).message)
 		}
@@ -528,6 +590,7 @@
 		return { step: await ws.trash(id, 'note'), message: `Moved ${title || 'Untitled'} to the Trash` }
 	})
 	function openNote(_id: string, fromKeys: boolean) {
+		void showNote()
 		if (fromKeys) void tick().then(() => activePage()?.querySelector<HTMLElement>('[contenteditable]')?.focus())
 	}
 
@@ -689,7 +752,7 @@
 			run: () => (sidebarMode = sidebarMode === 'open' ? 'rail' : 'open'),
 		},
 		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => (notesOpen ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, run: () => (notesOpen = !notesOpen) },
-		{ id: 'view.side', label: 'Show or Hide Side Pane', labelNow: () => (sideOpen ? 'Hide Side Pane' : 'Show Side Pane'), group: 'View', icon: 'lucide:panel-right', keys: ['Mod+Shift+\\'], inFields: true, run: () => (sideOpen = !sideOpen) },
+		{ id: 'view.side', label: 'Show or Hide Side Pane', labelNow: () => ((narrow ? sideSheet : sideOpen) ? 'Hide Side Pane' : 'Show Side Pane'), group: 'View', icon: 'lucide:panel-right', keys: ['Mod+Shift+\\'], inFields: true, run: () => (narrow ? (sideSheet = !sideSheet) : (sideOpen = !sideOpen)) },
 		{ id: 'tab.close', label: 'Close Tab', group: 'Tabs', icon: 'lucide:x', keys: ['Mod+W'], inFields: true, enabled: () => tabs.has, run: () => void tabs.close() },
 		{ id: 'tab.closeOthers', label: 'Close Other Tabs', group: 'Tabs', icon: 'lucide:x', enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => void tabs.closeOthers() },
 		{ id: 'tab.reopen', label: 'Reopen Closed Tab', group: 'Tabs', icon: 'lucide:rotate-ccw', enabled: () => tabs.closed.length > 0, run: () => void tabs.reopen() },
@@ -739,9 +802,12 @@
 		const shown = ws.special === 'all' || (ws.special === 'bookmarks' && bookmarks.has(n.id)) || (ws.tag && n.tags.some((t) => t.toLowerCase() === ws.tag))
 		if (!shown) ws.pickFolder(n.folder)
 		ws.note = n.id
+		void showNote()
 	}
 
 	const empty = $derived(started && ws.roots.length === 0)
+	/** The notes list's name, for the note's Back on a phone ("Back to Ideas"). */
+	const listName = $derived(ws.special === 'all' ? 'All Notes' : ws.special === 'bookmarks' ? 'Bookmarks' : (ws.tags.find((t) => t.id === ws.tag)?.label ?? folder?.name ?? 'Notes'))
 	const searchTip = { text: 'Search', keys: bindingKeys('Mod+P', mac) }
 	const settingsTip = { text: 'Settings', keys: bindingKeys('Mod+,', mac) }
 </script>
@@ -749,7 +815,7 @@
 <svelte:window onkeydown={(e) => commands.handleKey(e)} />
 
 <div class="contents" bind:this={root}>
-	<DesktopShell fill="window">
+	<DesktopShell fill="window" stack bind:pushed bind:narrow>
 		{#snippet sidebar()}
 			{#if !empty}
 				<Sidebar label="Parasol Writer" header={sideHead} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={360}>
@@ -801,6 +867,15 @@
 			<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => ws.note && void exportNote(ws, ws.note)} onexportall={() => void exportAllNotes()} />
 			{#if DEV}<MarkupMode app="Parasol Writer" />{/if}
 			{#if timerOn}<FloatingTimer {timer} paper={paperOn} />{/if}
+			{#if narrow}
+				<!-- A phone: the side pane (Outline, Info, History) is a sheet over the note, not a pane beside it. -->
+				<Drawer.Root bind:open={sideSheet}>
+					<Drawer.Content growCard={false} class="pw-side-sheet" data-testid="side-sheet">
+						<Drawer.Title class="sr-only">Side Pane</Drawer.Title>
+						<SidePane host={plugins} app={pluginApp} {files} />
+					</Drawer.Content>
+				</Drawer.Root>
+			{/if}
 			<CommandPalette actions={commands} hues={paletteHue} bind:open={paletteOpen} bind:at={paletteAt} placeholder="Search commands and notes" remember="parasol-writer:palette" />
 		{/snippet}
 		<div class="flex min-h-0 min-w-0 flex-1">
@@ -808,9 +883,30 @@
 				<!-- Reading the folders: nothing, rather than the welcome screen for a moment. -->
 			{:else if empty}
 				<Welcome onfolder={() => void addFolder()} onprivate={() => void openPrivate(ws)} />
+			{:else if narrow}
+				<!-- A phone: the notes list, and the open note over it (the kit's MasterDetail, stacked). No tabs or splits: one note at a time. -->
+				<MasterDetail bind:open={noteShown}>
+					{#snippet list()}{@render notesList()}{/snippet}
+					{#snippet detail()}
+						<main class="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="phone-note">
+							{#if files.current}
+								{@const a = files.current}
+								{#snippet bar()}{@render fileBar(tabs.layout.activeId, a)}{/snippet}
+								<AttachmentView {files} file={a} {bar} />
+							{:else if view}
+								{@render pane(view)}
+							{:else}
+								<EmptyState icon="lucide:file-text" title="No note open" description="Pick a note in the list." />
+							{/if}
+							{#if statusShown}
+								<WritingStatus words={words?.words ?? 0} selected={words?.selected ?? 0} bind:wpm={reading.current} timer={timerOn && timerSetting.current.statusBar ? timer : undefined} />
+							{/if}
+						</main>
+					{/snippet}
+				</MasterDetail>
 			{:else}
 				<DockPane side="start" id="pw-notes-pane" bind:open={notesOpen} defaultSize={280} min={220} max={900} room={320} label="Notes width">
-					<NotesPane {ws} {files} {tags} bind:list={noteList} newTip={tip('note.new')} cannew={!!newNoteFolder()} onnew={() => void newNote()} onopen={openNote} onopennew={openInNewTab} autoselect={!closedAll && !tabs.has} ondelete={trashNote} onmove={moveNote} />
+					{@render notesList()}
 				</DockPane>
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
 					<!-- One note shows no tab bar; a second tab (⌘-click, Open in New Tab) or a split brings it. -->
@@ -841,6 +937,39 @@
 	</DesktopShell>
 </div>
 
+{#snippet notesList()}
+	<NotesPane
+		{ws}
+		{files}
+		{tags}
+		bind:list={noteList}
+		newTip={tip('note.new')}
+		cannew={!!newNoteFolder()}
+		onnew={() => void newNote()}
+		onopen={openNote}
+		onopennew={narrow ? undefined : openInNewTab}
+		autoselect={!narrow && !closedAll && !tabs.has}
+		ondelete={trashNote}
+		onmove={moveNote}
+		phone={narrow}
+		onpick={() => void showNote()}
+	/>
+{/snippet}
+
+{#snippet back()}
+	<!-- A phone: the note's (or file's) Back, to its list, where the notes list's button goes. -->
+	<Button variant="ghost" size="icon-sm" aria-label="Back to {listName}" onclick={hideNote} data-testid="note-back" {@attach shellTooltip(`Back to ${listName}`)}>
+		<ParasolIcon name="lucide:chevron-left" class="size-5" />
+	</Button>
+{/snippet}
+
+{#snippet sideButton()}
+	<!-- A phone: the side pane opens as a sheet. -->
+	<Button variant="ghost" size="icon-sm" aria-label="Show Side Pane" onclick={() => (sideSheet = true)} data-testid="side-sheet-open" {@attach shellTooltip(tip('view.side'))}>
+		<ParasolIcon name="lucide:panel-right" class="size-4" />
+	</Button>
+{/snippet}
+
 {#snippet pane(v: NoteView)}
 	{@const vn = noteOf(v.session)}
 	{@const plain = !!v.session && plainText.current}
@@ -865,13 +994,15 @@
 {/snippet}
 
 {#snippet fileBar(group: string, a: Attachment | null)}
-	{#if group === corners.first}<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
+	{#if narrow}{@render back()}{:else if group === corners.first}<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
 		<ParasolIcon name="lucide:panel-left" class="size-4" />
 	</Button>{/if}
 	<div class="pw-bar-place">
-		<Breadcrumbs items={fileCrumbs(a)} label="Where this file is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
+		<Breadcrumbs items={narrow ? fileCrumbs(a).slice(-1) : fileCrumbs(a)} label="Where this file is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
 	</div>
-	{#if !sideOpen && group === corners.last}
+	{#if narrow}
+		{@render sideButton()}
+	{:else if !sideOpen && group === corners.last}
 		<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.side')} onclick={() => commands.run('view.side')} data-testid="side-toggle" {@attach shellTooltip(tip('view.side'))}>
 			<ParasolIcon name="lucide:panel-right" class="size-4" />
 		</Button>
@@ -880,11 +1011,12 @@
 
 {#snippet pageBar(v: NoteView, vn: Note | null)}
 	<!-- The notes list's button leads the top-left pane's bar, the side pane's ends the top-right one's. -->
-	{#if v.group === corners.first}<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
+	{#if narrow}{@render back()}{:else if v.group === corners.first}<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
 		<ParasolIcon name="lucide:panel-left" class="size-4" />
 	</Button>{/if}
 	<div class="pw-bar-place">
-		<Breadcrumbs items={crumbsOf(vn)} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
+		<!-- A phone: only the note's title (the bar has no room for the path; Back names the list). -->
+		<Breadcrumbs items={narrow ? crumbsOf(vn).slice(-1) : crumbsOf(vn)} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
 	</div>
 	{#if v.session}
 		{@const session = v.session}
@@ -959,7 +1091,9 @@
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 	{/if}
-	{#if !sideOpen && v.group === corners.last}
+	{#if narrow}
+		{@render sideButton()}
+	{:else if !sideOpen && v.group === corners.last}
 		<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.side')} onclick={() => commands.run('view.side')} data-testid="side-toggle" {@attach shellTooltip(tip('view.side'))}>
 			<ParasolIcon name="lucide:panel-right" class="size-4" />
 		</Button>
@@ -986,7 +1120,7 @@
 		<SidebarItem icon="lucide:trash" label="Trash" push={false} onclick={() => (trashOpen = true)} data-testid="trash" />
 		<SidebarItem icon="lucide:settings" label="Settings" title={settingsTip} push={false} onclick={() => openSettings()} data-testid="settings" />
 		<ThemeMenu {theme} {look} bind:open={themeOpen} bind:page={themePage} side="right" align="end">
-			{#snippet trigger(props)}<SidebarItem {...props} icon="lucide:palette" label="Theme" />{/snippet}
+			{#snippet trigger(props)}<SidebarItem {...props} icon="lucide:palette" label="Theme" push={false} />{/snippet}
 		</ThemeMenu>
 		{#if DEV}
 			<!-- Dev builds only: the Dev group's commands, as a flyout. -->
@@ -1005,6 +1139,18 @@
 {/snippet}
 
 <style>
+	/* A phone: each screen keeps clear of the notch and the home indicator (index.html's
+	   viewport-fit=cover puts the page under them, in Safari and installed). */
+	:global(.parasol-desktop-shell[data-stack] > .parasol-sidebar),
+	:global(.parasol-desktop-shell[data-stack] > .parasol-desktop-main) {
+		padding-top: env(safe-area-inset-top);
+		padding-bottom: env(safe-area-inset-bottom);
+	}
+	/* The side pane's sheet: the pane fills the card. */
+	:global(.pw-side-sheet) {
+		display: flex;
+		flex-direction: column;
+	}
 	.pw-desk-default {
 		display: flex;
 		justify-content: flex-end;
