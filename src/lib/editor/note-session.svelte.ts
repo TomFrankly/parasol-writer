@@ -121,8 +121,51 @@ export class NoteSession {
 		this.timer = setTimeout(() => void this.save(), SAVE_AFTER)
 	}
 
+	/** Typing not on disk yet: waiting, saving, or held by a conflict or a failed save. */
 	get dirty() {
-		return !!this.pending || this.state === 'unsaved' || this.state === 'saving'
+		return !!this.pending || this.pendingText !== null || this.state === 'unsaved' || this.state === 'saving' || this.state === 'conflict'
+	}
+
+	/** The newest text not on disk: what was typed last, else what a conflict or failed save held. */
+	unsaved(): string | null {
+		const p = this.pending
+		if (p) return 'text' in p ? p.text : this.file ? writeNote(this.file, p.doc) : null
+		return this.pendingText
+	}
+
+	/**
+	 * An editor made for an older version of the page (before a reload from disk) handed over its
+	 * typing as it closed: it isn't laid over the newer text, it's held as a conflict to pick from.
+	 */
+	late(doc: Node) {
+		if (!this.file) return
+		const mine = writeNote(this.file, doc)
+		if (mine === this.text) return
+		this.theirs = this.text
+		this.pendingText = mine
+		this.state = 'conflict'
+	}
+
+	/**
+	 * Unsaved typing that can't go into the note (it moved, or the session closes in a conflict or
+	 * after a failed save) is written to a copy beside it, "<name> (unsaved changes).md", so it's
+	 * never lost. Resolves to the copy's path, or null when there was nothing to keep.
+	 */
+	async rescue(): Promise<string | null> {
+		const text = this.unsaved()
+		if (text === null || text === this.text) return null
+		const dot = this.path.lastIndexOf('.')
+		const stem = dot > this.path.lastIndexOf('/') ? this.path.slice(0, dot) : this.path
+		const ext = dot > this.path.lastIndexOf('/') ? this.path.slice(dot) : '.md'
+		for (let n = 1; n < 1000; n++) {
+			const to = `${stem} (unsaved changes${n > 1 ? ` ${n}` : ''})${ext}`
+			if (await this.fs.stat(to).catch((): null => null)) continue
+			await this.fs.write(to, text)
+			this.pending = null
+			this.pendingText = null
+			return to
+		}
+		return null
 	}
 
 	/**
@@ -207,8 +250,9 @@ export class NoteSession {
 
 	/** Tries a failed save again. */
 	retry() {
-		if (this.pendingText === null) return
-		this.pending = { text: this.pendingText }
+		const text = this.unsaved()
+		if (text === null) return
+		this.pending = { text }
 		this.pendingText = null
 		this.state = 'unsaved'
 		void this.save()
@@ -217,6 +261,8 @@ export class NoteSession {
 	/** Looks at the disk: a change made elsewhere comes in, or is held for the person to pick. */
 	async check(): Promise<'same' | 'reloaded' | 'conflict' | 'gone'> {
 		if (this.saving || this.state === 'saving') return 'same'
+		// A conflict waits for the person's pick: nothing on disk is taken in meanwhile.
+		if (this.state === 'conflict') return 'conflict'
 		const disk = await this.fs.stat(this.path).catch((): null => null)
 		if (!disk) return 'gone'
 		if (disk.modified === this.modified) return 'same'
@@ -238,14 +284,16 @@ export class NoteSession {
 
 	/** In a conflict: their version wins, this note's unsaved edits go. */
 	async useTheirs() {
+		if (this.timer) clearTimeout(this.timer)
+		this.timer = null
 		this.pending = null
 		this.pendingText = null
 		await this.load()
 	}
 	/** In a conflict: this note's version is written over theirs. */
 	async keepMine() {
-		const p = this.pending
-		const mine = this.pendingText ?? (p ? ('text' in p ? p.text : this.file ? writeNote(this.file, p.doc) : this.text) : this.text)
+		// Typing since the conflict is newer than what it held.
+		const mine = this.unsaved() ?? this.text
 		const st = await this.fs.stat(this.path)
 		this.modified = st?.modified ?? 0
 		this.text = this.theirs ?? this.text
@@ -261,6 +309,23 @@ export class NoteSession {
 		this.pending = null
 		if (this.timer) clearTimeout(this.timer)
 		while (this.saving) await this.saving
+		// The same checks as a save: never bring back a note that went, or write over another app's change.
+		const disk = await this.fs.stat(this.path).catch((): null => null)
+		if (!disk && this.modified > 0) {
+			this.pendingText = text
+			this.error = 'This note was moved or moved to the Trash, so this change wasn’t saved'
+			this.state = 'error'
+			return
+		}
+		if (disk && disk.modified !== this.modified) {
+			const theirs = (await this.fs.read(this.path)).text
+			if (theirs !== this.text) {
+				this.theirs = theirs
+				this.pendingText = text
+				this.state = 'conflict'
+				return
+			}
+		}
 		const before = this.text
 		const { modified } = await this.fs.write(this.path, text)
 		const page = this.page

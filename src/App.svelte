@@ -57,6 +57,7 @@
 	import { appSettings } from './lib/app-settings.svelte'
 	import { speller } from './lib/spelling/speller.svelte'
 	import TrashConfirm, { type TrashAsk } from './panes/TrashConfirm.svelte'
+	import CloseTemporary, { type CloseAsk } from './panes/CloseTemporary.svelte'
 	import TrashDialog from './panes/TrashDialog.svelte'
 	import { movedInOrders } from './lib/workspace/note-sort.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
@@ -201,6 +202,10 @@
 		opened: () => history.close(),
 		ready: (s) => deskReady(s.id),
 		error: (m) => toaster.error(m),
+		rescued: (_s, path) => {
+			void ws.refresh()
+			toaster.warning('Unsaved changes kept in a copy', { description: `They couldn’t go into the note, so they’re in “${path.split('/').pop()}” beside it.`, duration: Infinity })
+		},
 	})
 	/** The active pane, and what it shows: the note being worked on. */
 	const view = $derived(views.get(tabs.layout.activeId) ?? null)
@@ -346,6 +351,7 @@
 	const tags = new NoteTags({
 		ws,
 		change: (id, edit) => history.change(id, edit),
+		error: (m) => toaster.error(m),
 		hueOf: (t) => {
 			const i = icons.tag(t)
 			return i.type === 'icon' ? i.color : undefined
@@ -402,15 +408,23 @@
 		// Another app's change to an open note: looked for every few seconds while the window shows.
 		const look = setInterval(() => {
 			if (document.visibilityState !== 'visible') return
+			// What's typed goes to its note first: a change from outside then meets it as a conflict, never over it.
+			views.flush()
 			for (const s of views.sessions)
 				void s.check().then((r) => {
 					if (r === 'gone') void ws.refresh()
 				})
 		}, 2000)
+		// A phone puts the app away (and may close it) without blur or beforeunload: save as it goes.
+		const hidden = () => document.visibilityState === 'hidden' && saveNow()
 		window.addEventListener('blur', away)
 		window.addEventListener('beforeunload', leave)
+		window.addEventListener('pagehide', away)
+		document.addEventListener('visibilitychange', hidden)
 		return () => {
 			clearInterval(look)
+			window.removeEventListener('pagehide', away)
+			document.removeEventListener('visibilitychange', hidden)
 			window.removeEventListener('blur', away)
 			window.removeEventListener('beforeunload', leave)
 		}
@@ -559,6 +573,14 @@
 	})
 	/** A folder with many notes in it, or files the app doesn't show, is asked about first. */
 	let trashAsk = $state<TrashAsk | null>(null)
+	let closeAsk = $state<CloseAsk | null>(null)
+	/** Close Folder. Temporary Notes lives only in this window: closing it deletes its notes, so it asks first (unless it's empty). */
+	function closeFolder(id: string): void {
+		const root = ws.roots.find((r) => r.id === id)
+		const notes = ws.notes.filter((n) => ws.rootOf(n.id)?.id === id).length
+		if (root?.kind !== 'session' || notes === 0) return void closeRoot(ws, id)
+		closeAsk = { notes, exportFirst: () => void exportFolder(`${id}:`), go: () => void closeRoot(ws, id) }
+	}
 	async function trashFolder(id: string): Promise<void> {
 		const name = ws.folders.find((f) => f.id === id)?.name ?? 'Folder'
 		let inside: Awaited<ReturnType<typeof ws.contents>>
@@ -593,7 +615,17 @@
 			toaster.error((e as Error).message)
 		}
 	}
+	// Exports read the files: what's typed goes to them first.
+	async function exportFolder(id: string) {
+		await saveNow()
+		await exportFolderNow(ws, id)
+	}
+	async function exportNote() {
+		await saveNow()
+		await exportNoteNow(ws, ws.note)
+	}
 	async function exportAllNotes() {
+		await saveNow()
 		await exportAllNow(ws)
 	}
 	const moveNote = (id: string, into: string) => act(async () => {
@@ -679,7 +711,7 @@
 	const commands = new ActionRegistry().register(
 		{ id: 'app.palette', label: 'Search commands', group: 'App', keys: ['Mod+K'], hidden: true, inFields: true, run: () => ((paletteAt = null), (paletteOpen = !paletteOpen)) },
 		{ id: 'note.new', label: 'New Note', group: 'Notes', icon: 'lucide:file-plus', keys: ['Mod+Alt+N'], inFields: true, enabled: () => !!newNoteFolder(), run: () => void newNote() },
-		{ id: 'note.export', label: 'Export Note', group: 'Notes', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => !!ws.note, run: () => void exportNoteNow(ws, ws.note) },
+		{ id: 'note.export', label: 'Export Note', group: 'Notes', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => !!ws.note, run: () => void exportNote() },
 		{ id: 'note.import', label: 'Import Notes…', group: 'Notes', icon: 'lucide:file-up', aliases: ['Upload', 'Markdown', 'Zip', 'Open file'], enabled: () => ws.roots.some((r) => r.fs), run: () => void importNow(ws) },
 		{ id: 'note.exportAll', label: 'Export All Notes', group: 'Notes', icon: 'lucide:archive', aliases: ['Download', 'Zip', 'Backup'], enabled: () => ws.roots.some((r) => r.fs), run: () => void exportAllNotes() },
 		{
@@ -852,11 +884,11 @@
 						ondelete={trashFolder}
 						onmove={moveFolder}
 						ondropnote={moveNote}
-						onclose={(id) => void closeRoot(ws, id)}
+						onclose={closeFolder}
 						onunlock={(id) => void unlock(id)}
 						onopenfolder={() => void addFolder()}
 						onimport={(id) => void importNow(ws, id)}
-						onexport={(id) => void exportFolderNow(ws, id)}
+						onexport={(id) => void exportFolder(id)}
 					/>
 				</Sidebar>
 			{/if}
@@ -867,6 +899,7 @@
 				{#await import('@parasolui/ui/teleprompter') then { Teleprompter }}<Teleprompter open content={prompter.content} title={prompter.title} bind:settings={writingSetting.teleprompter} onclose={() => (prompter = null)} />{/await}
 			{/if}
 			<TrashConfirm bind:ask={trashAsk} />
+			<CloseTemporary bind:ask={closeAsk} />
 			<Dialog.Root bind:open={deskOpen}>
 				<Dialog.Content look="surface" size="lg" growCard={false} class="flex h-[min(36rem,80vh)] flex-col gap-0 overflow-hidden p-0" data-testid="desk-dialog">
 					<Dialog.Header class="sr-only"><Dialog.Title>Paper Background</Dialog.Title></Dialog.Header>
@@ -888,7 +921,7 @@
 			</Dialog.Root>
 			<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />
 			<SpellMenu {speller} onsettings={() => openSettings('spelling')} />
-			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void exportNoteNow(ws, ws.note)} onexportall={() => void exportAllNotes()} onimport={() => void importNow(ws)} />{/await}{/if}
+			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void exportNote()} onexportall={() => void exportAllNotes()} onimport={() => void importNow(ws)} />{/await}{/if}
 			{#if DEV}<MarkupMode app="Parasol Writer" />{/if}
 			{#if timerOn}<FloatingTimer {timer} paper={paperOn} />{/if}
 			{#if narrow}

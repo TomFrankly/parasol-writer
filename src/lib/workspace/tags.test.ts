@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { snippetOf, tagsOf, withTags } from './tags'
+import { snippetOf, tagsOf, withTags, TagsNotEditable } from './tags'
 
 describe('tagsOf', () => {
 	it('reads a YAML list', () => expect(tagsOf('---\ntags:\n  - books\n  - to-read\n---\nHi')).toEqual(['books', 'to-read']))
@@ -29,5 +29,40 @@ describe('withTags', () => {
 	})
 	it('keeps CRLF and a BOM', () => {
 		expect(withTags('﻿---\r\na: 1\r\n---\r\nBody', ['x'])).toBe('﻿---\r\na: 1\r\ntags: [x]\r\n---\r\nBody')
+	})
+})
+
+describe('front matter Parasol Writer didn’t write', () => {
+	it('keeps keywords: as it is and adds tags: beside it, never a second tags:', () => {
+		const out = withTags('---\nkeywords: [seo, web]\ntags: [a]\n---\nText\n', ['a', 'b'])
+		expect(out).toBe('---\nkeywords: [seo, web]\ntags: [a, b]\n---\nText\n')
+		expect(withTags('---\nkeywords: seo\n---\nText\n', ['x'])).toBe('---\nkeywords: seo\ntags: [x]\n---\nText\n')
+	})
+	it('keeps a tag: key as tag:', () => {
+		expect(withTags('---\ntag: a\n---\n', ['a', 'b'])).toBe('---\ntag: [a, b]\n---\n')
+	})
+	it('reads and rewrites a flow list over several lines whole', () => {
+		const text = '---\ntags: [a,\n  b]\ntitle: T\n---\n'
+		expect(tagsOf(text)).toEqual(['a', 'b'])
+		expect(withTags(text, ['a'])).toBe('---\ntags: [a]\ntitle: T\n---\n')
+	})
+	it('reads past comments in a block list, and keeps a comment before the next key', () => {
+		const text = '---\ntags:\n  - a\n  # old ones\n  - b\n# about the title\ntitle: T\n---\n'
+		expect(tagsOf(text)).toEqual(['a', 'b'])
+		expect(withTags(text, ['c'])).toBe('---\ntags: [c]\n# about the title\ntitle: T\n---\n')
+	})
+	it('writes tags into Hugo’s TOML front matter', () => {
+		const text = '+++\ntitle = "T"\ntags = ["a"]\n+++\nText\n'
+		expect(tagsOf(text)).toEqual(['a'])
+		expect(withTags(text, ['a', 'b'])).toBe('+++\ntitle = "T"\ntags = ["a", "b"]\n+++\nText\n')
+		expect(withTags('+++\ntitle = "T"\n+++\nText\n', ['x'])).toBe('+++\ntitle = "T"\ntags = ["x"]\n+++\nText\n')
+	})
+	it('quotes tags YAML would read otherwise', () => {
+		expect(withTags('', ['Q3: plans', 'a, b', 'ok'])).toBe('---\ntags: ["Q3: plans", "a, b", ok]\n---\n')
+		expect(tagsOf(withTags('', ['Q3: plans', 'ok']))).toEqual(['Q3: plans', 'ok'])
+	})
+	it('refuses tags it can’t rewrite safely, changing nothing', () => {
+		expect(() => withTags('---\ntags: [a, b\n---\n', ['c'])).toThrow(TagsNotEditable)
+		expect(() => withTags('---\ntags: >\n  a b\n---\n', ['c'])).toThrow(TagsNotEditable)
 	})
 })

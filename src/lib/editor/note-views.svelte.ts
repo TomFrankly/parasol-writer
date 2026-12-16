@@ -55,6 +55,8 @@ export type NoteViewsHost = {
 	/** Resolves when a loaded note can be drawn (its desk picture decoded, or given up on). */
 	ready?(s: NoteSession): Promise<void>
 	error(message: string): void
+	/** Typing that couldn't go into its note (a conflict, a failed save, the note moved away) was kept in a copy at `path`. */
+	rescued?(s: NoteSession, path: string): void
 }
 
 export class NoteViews {
@@ -64,6 +66,8 @@ export class NoteViews {
 	private open = new Map<string, NoteSession>()
 	/** Each session's load. */
 	private loads = new WeakMap<NoteSession, Promise<void>>()
+	/** Sessions no pane shows, by note id, until their last save is done: opened again meanwhile, they're taken back, never read afresh from a disk that hasn't the typing yet. */
+	private closing = new Map<string, NoteSession>()
 
 	constructor(private host: NoteViewsHost) {}
 
@@ -73,7 +77,7 @@ export class NoteViews {
 
 	/** Every open session, once each. */
 	get sessions(): NoteSession[] {
-		return [...this.open.values()]
+		return [...this.open.values(), ...this.closing.values()]
 	}
 
 	/** The open session of a note, if a pane shows it, and an editor showing it (the active pane's first). */
@@ -121,6 +125,12 @@ export class NoteViews {
 			return
 		}
 		let s = this.open.get(id)
+		const back = s ? undefined : this.closing.get(id)
+		if (back) {
+			this.closing.delete(id)
+			this.open.set(id, back)
+			s = back
+		}
 		if (!s) {
 			const made = this.host.make(id)
 			if (!made) {
@@ -167,7 +177,28 @@ export class NoteViews {
 	private release(s: NoteSession) {
 		for (const x of this.views.values()) if (x.session === s) return
 		if (this.open.get(s.id) === s) this.open.delete(s.id)
-		void s.save()
+		this.closing.set(s.id, s)
+		void this.close(s)
+	}
+
+	/** Saves a released session; typing a save couldn't place goes to a copy beside the note. */
+	private async close(s: NoteSession) {
+		try {
+			await s.save()
+			// Opened again while saving: it's in use, nothing to rescue.
+			if (this.open.get(s.id) === s || !s.dirty) return
+			const to = await s.rescue()
+			if (to) this.host.rescued?.(s, to)
+		} catch (e) {
+			this.host.error(`Couldn’t keep the unsaved changes to ${s.path}: ${(e as Error).message}`)
+		} finally {
+			if (this.closing.get(s.id) === s) this.closing.delete(s.id)
+		}
+	}
+
+	/** Settles once every closing note's last save (or its rescue) is done. */
+	async closed(): Promise<void> {
+		while (this.closing.size) await new Promise((r) => setTimeout(r, 20))
 	}
 
 	/** Settles once every pane draws the note it has open (its page in the DOM after the next update). */
@@ -189,5 +220,12 @@ export class NoteViews {
 			next.set(s.id, s)
 		}
 		this.open = next
+		const closing = new Map<string, NoteSession>()
+		for (const [id, s] of this.closing) {
+			const to = move(id)
+			if (to && to !== id) s.moved(to)
+			closing.set(s.id, s)
+		}
+		this.closing = closing
 	}
 }

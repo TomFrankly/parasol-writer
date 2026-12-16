@@ -147,6 +147,11 @@ export function delimClose(s: string, i: number, delim: string): number {
 
 // ── Writing ─────────────────────────────────────────────────────────────────────────────────
 
+/** `[[…]]` with no brackets inside, not followed by `(` or `[` (which would make it a link). */
+const WIKI = /^\[\[[^[\]\n]+\]\](?![([])/;
+/** The inline HTML the reader turns into marks or nodes, autolinks and comments. */
+const MARKUP = /^<(?:\/?(?:u|span|mark|br|details|summary)(?=[\s/>])|(?:https?|mailto):|!--)/i;
+
 /** Text with the characters that would read as Markdown escaped. */
 export function escapeText(s: string): string {
 	let out = '';
@@ -154,12 +159,19 @@ export function escapeText(s: string): string {
 		const c = s[k];
 		const prev = s[k - 1];
 		const next = s[k + 1];
-		if (c === '\\' || c === '`' || c === '*' || c === '[' || c === ']') out += '\\' + c;
+		// A wiki link (`[[Other Note]]`, as Obsidian writes them) reads as text: kept as typed, so it keeps working there.
+		const wiki = c === '[' && next === '[' ? WIKI.exec(s.slice(k)) : null;
+		// …when nothing inside it would read as Markdown either.
+		if (wiki && escapeText(wiki[0].slice(2, -2)) === wiki[0].slice(2, -2)) {
+			out += wiki[0];
+			k += wiki[0].length - 1;
+		} else if (c === '\\' || c === '`' || c === '*' || c === '[' || c === ']') out += '\\' + c;
 		else if (c === '_' && !(isWord(prev) && isWord(next))) out += '\\_';
 		else if (c === '~' && (prev === '~' || next === '~' || prev === undefined || next === undefined)) out += '\\~';
 		// Only a `==` that could open a highlight (`==x`): `a == b` and `===` are left as typed.
 		else if (c === '=' && next === '=' && prev !== '=' && s[k + 2] !== '=' && !isSpace(s[k + 2])) out += '\\=';
-		else if (c === '<' && next !== undefined && /[a-z/]/i.test(next)) out += '\\<';
+		// Only a `<` that would read as markup (a tag the reader knows, an autolink, a comment): `<kbd>`, `a<b` and `<me@example.com>` stay as typed.
+		else if (c === '<' && MARKUP.test(s.slice(k, k + 12))) out += '\\<';
 		else out += c;
 	}
 	return out;

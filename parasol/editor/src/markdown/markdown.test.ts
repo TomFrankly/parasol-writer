@@ -260,3 +260,20 @@ describe('footnotes written mid-page', () => {
 		expect(toMarkdown(d)).toBe('a[^1]\n\nb\n\n[^1]: x\n')
 	})
 })
+
+describe('text the editor has no markup for', () => {
+	it('is written as typed, and reads back the same', () => {
+		for (const text of ['See [[Other Note]] and [[Another one]].', 'Press <kbd>Cmd</kbd>', 'mc<sup>2</sup>', 'Mail <me@example.com>', 'a<b and a < b']) {
+			const md = toMarkdown(doc(p(text)))
+			expect(md).toBe(text + '\n')
+			expect(fromMarkdown(md).textContent).toBe(text)
+		}
+	})
+	it('is escaped where it would read as markup', () => {
+		for (const text of ['[[a]](b)', '<u>not underlined</u>', '<https://example.com>', 'line<br>break', '[x](y)', '[[*x*]]', '<span style="color: #ff0000">x</span>']) {
+			const md = toMarkdown(doc(p(text)))
+			expect(md).not.toBe(text + '\n')
+			expect(fromMarkdown(md).textContent).toBe(text)
+		}
+	})
+})

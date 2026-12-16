@@ -114,11 +114,16 @@
 	})
 
 	/** The editor's hand-over: the page, or null when it's empty. */
-	function changed(s: NoteSession, doc: unknown) {
+	function changed(s: NoteSession, doc: unknown, rev: number): void {
+		// An editor made for an older page (the note was read again from disk) closing with typing in it:
+		// held as a conflict, never laid over the newer text.
+		if (s.rev !== rev) return void s.late((doc as Node | null) ?? noteSchema.node('doc', null, [noteSchema.node('paragraph')]))
 		s.edited((doc as Node | null) ?? noteSchema.node('doc', null, [noteSchema.node('paragraph')]))
 	}
 	// Shared, the page follows the session's (PageEditor's `doc`); alone, it's read once (`initialDoc`).
 	// The editor is made again when that changes, from the page as it is now, edits included.
+	/** This pane's editor. */
+	let here: PageEditorHandle | null = null
 	const key = $derived(session ? `${session.uid}:${session.rev}:${shared}` : '')
 	// Plain Text Mode always follows the session's text (the other panes' typing merges in), so a
 	// second pane opening the note doesn't make it again: only another version (an undo, a reload).
@@ -160,7 +165,9 @@
 				</div>
 			{:else}
 				{#key key}
-					<div data-toc-content>
+					{@const rev = untrack(() => s.rev)}
+					<!-- Shared with another pane: leaving this editor hands its typing over at once, so the other pane starts from it. -->
+					<div data-toc-content onfocusout={(e) => shared && !e.currentTarget.contains(e.relatedTarget as globalThis.Node | null) && here?.flush()}>
 						<PageEditor
 							id={String(s.uid)}
 							doc={shared ? s.page : undefined}
@@ -179,8 +186,8 @@
 							onsectiongone={() => onsection([])}
 							{onsection}
 							hemingway={hemingway ? writingSetting.hemingway : null}
-							onchange={(doc) => changed(s, doc)}
-							onready={onready}
+							onchange={(doc) => changed(s, doc, rev)}
+							onready={(h) => ((here = h), onready(h))}
 						/>
 					</div>
 				{/key}

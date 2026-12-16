@@ -11,7 +11,7 @@
 import { MemorySource, ViewModel } from '@parasolui/views'
 import { makeView, type Field } from '@parasolui/views/core'
 import type { Hue } from '@parasolui/tokens/hues'
-import { withTags } from './tags'
+import { withTags, TagsNotEditable } from './tags'
 import type { Workspace } from './workspace.svelte'
 
 export const TAGS_FIELD = 'tags'
@@ -22,6 +22,8 @@ export type NoteTagsHost = {
 	change(id: string, edit: (text: string) => string): Promise<void>
 	/** A tag's color, from its icon. */
 	hueOf?(tag: string): Hue | undefined
+	/** A note's tags couldn't be written (its front matter is in a form that can't be edited safely). */
+	error?(message: string): void
 }
 
 export class NoteTags {
@@ -68,7 +70,11 @@ export class NoteTags {
 		for (const id of rows) {
 			const value = this.source.cell(id, TAGS_FIELD).value
 			const tags = (Array.isArray(value) ? (value as string[]) : []).map((v) => labels.get(v) ?? v)
-			void this.host.change(id, (text) => withTags(text, tags))
+			this.host.change(id, (text) => withTags(text, tags)).catch((e: unknown) => {
+				const note = this.host.ws.notes.find((n) => n.id === id)?.title ?? 'this note'
+				this.host.error?.(e instanceof TagsNotEditable ? `Couldn’t change the tags of “${note}”: its front matter writes them in a way Parasol Writer can’t edit safely, so it was left as it is` : `Couldn’t change the tags of “${note}”: ${(e as Error).message}`)
+				this.source.load(this.#rows(), [this.#field()])
+			})
 		}
 	}
 

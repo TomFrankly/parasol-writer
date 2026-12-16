@@ -681,3 +681,20 @@ Snags:
 - **kit**: a source clicked in a picture picker's rail has its search focused, ready to type in (not on a touch screen; the arrow keys stay on the rail).
 - **kit bug** (`parasol/ui/src/components/source-browser/source-browser.svelte`): a result's menu shows Space for Look closer, but Space only ran the highlighted row, so after a click on ⋯ it did nothing until the pointer was over the menu. The menu's `onkeydowncapture` now runs Look closer on Space from anywhere in it (`spaceLooks`). e2e in `settings.spec.ts`.
 - Paper Background dialog: the dialog's 12px gap left the picker's rail line short of Use Default's top line; the dialog is `gap-0`.
+
+## Data safety, second audit
+
+An audit of everything since the first one (every path that deletes, moves or overwrites, and every way typing could miss the disk) found these, now fixed, each with a test in `e2e/data-safety.spec.ts` or a unit test:
+
+- A change from another app under typing was settled silently: the conflict banner went at the next look at the disk, and one side was lost. A conflict now holds until it's picked (`check()` leaves it), typing held by it counts as unsaved (so leaving the page asks), Keep Mine keeps the typing made since, the poll hands every editor's typing over before it looks, and an editor made for an older page that closes with typing in it raises a conflict instead of writing over the newer text.
+- A note left with typing held by a conflict, a failed save, or moved away by another app (Finder, a sync client): the typing goes to "<name> (unsaved changes).md" beside it, with a toast, instead of nowhere.
+- A note opened again while its last save was still going takes back the closing session, never a fresh read of a disk without the typing.
+- The same note in two panes: leaving one editor hands its typing over at once, so typing in the other doesn't drop it.
+- `replace()` (tags, undo, a revision) checks the disk as a save does: it never brings back a note that moved, or writes over another app's change.
+- A phone putting the app away saves (`visibilitychange` to hidden, `pagehide`): iOS sends no blur or beforeunload.
+- Close Folder on Temporary Notes asks first (its notes live only in the window), with Export Folder.
+- Exports save the open notes first.
+- **kit bug** (`parasol/editor/src/markdown/syntax.ts` `escapeText`): editing a paragraph backslashed `[[wiki links]]` (breaking them in Obsidian) and every `<` before a letter (`<kbd>`, `<sup>`, `<me@example.com>`). Now a `[[…]]` that reads as text is kept as typed, and `<` is escaped only before what the reader turns into markup (`u`, `span`, `mark`, `br`, `details`, `summary`, an autolink, a comment).
+- Tags in front matter (`src/lib/workspace/tags.ts`): only `tags:` (else `tag:`) is read and rewritten, keeping its name (`keywords:` was taken as the tags, and could end up beside a second `tags:`); a flow list over several lines and comments in a block list are read whole; Hugo's TOML front matter gets `tags = […]`; tags with `:` or `,` are quoted; and tags written in a way it can't rewrite safely are left alone, with a message.
+
+Left as they are (low): no warning when the browser won't promise to keep the notes' storage beyond Settings › Storage, Import reads UTF-8 only, and an attachment's Delete… is permanent (it asks, and says so).
