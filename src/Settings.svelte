@@ -2,31 +2,13 @@
   The app's Settings (⌘,, or Settings at the foot of the sidebar): the kit's SettingsDialog, a list
   of pages beside the open one. Appearance is the kit's AppearanceSettings: the theme (System,
   Light, Dark and the rest) as a dropdown, and the look on top of it. Editor and the writing modes'
-  pages are the kit's WritingSettings, a section each. Add a page to SETTINGS_PAGES and draw it in
-  `content`, as a column of SettingRows (@parasolui/ui/desktop).
+  pages are the kit's WritingSettings, a section each. Add a page to SETTINGS_PAGES
+  (settings-pages.ts) and draw it in `content`, as a column of SettingRows (@parasolui/ui/desktop).
+  App.svelte loads it the first time Settings opens, so the first screen doesn't wait for it.
 -->
-<script lang="ts" module>
-	import type { SettingsPage } from '@parasolui/ui/desktop'
-	import { WRITING_SECTION_PAGES } from '@parasolui/ui/writing'
-
-	const MODES = 'Writing Modes'
-	/** Settings' pages: the dialog's list, and the palette's "<Page> settings" (settingsActions in App.svelte). */
-	export const SETTINGS_PAGES: SettingsPage[] = [
-		{ id: 'general', label: 'General', icon: 'lucide:settings', keywords: ['Default folder', 'New notes', 'Subfolders', 'Tooltips', 'Reduce motion', 'Animation', 'Export', 'Download', 'Backup', 'Zip'] },
-		{ id: 'appearance', label: 'Appearance', icon: 'lucide:palette', keywords: ['Theme', 'Dark mode', 'Light mode', 'Look', 'Layout'] },
-		{ id: 'editor', label: 'Editor', icon: 'lucide:pen-line', keywords: ['Text width', 'Full width', 'Text size', 'Font size', 'Font', 'Typeface', 'Line spacing', 'Line height', 'Weight', 'Toolbar', 'Status bar', 'Indent guides', 'Paper Mode on new notes'] },
-		{ id: 'spelling', label: 'Spelling', icon: 'lucide:spell-check', keywords: ['Spell check', 'Spelling', 'Dictionary', 'Language', 'English', 'Custom words', 'Ignore'] },
-		{ id: 'plugins', label: 'Plugins', icon: 'lucide:plug', keywords: ['Extensions', 'Side pane', 'Tabs', 'Headings', 'Note Info', 'Edit History'] },
-		{ ...WRITING_SECTION_PAGES.focus, group: MODES },
-		{ ...WRITING_SECTION_PAGES.hemingway, group: MODES },
-		{ ...WRITING_SECTION_PAGES.paper, group: MODES },
-		{ ...WRITING_SECTION_PAGES.teleprompter, group: MODES },
-		{ id: 'timer', label: 'Timer', icon: 'lucide:timer', group: MODES, keywords: ['Pomodoro', 'Writing Timer', 'Sounds', 'Status bar', 'Pause', 'Stop', 'Close', 'Reload'] },
-	]
-</script>
-
 <script lang="ts">
 	import { SettingRow, SettingsDialog } from '@parasolui/ui/desktop'
+	import { SETTINGS_PAGES } from './settings-pages'
 	import { Switch } from '@parasolui/ui/switch'
 	import { Button } from '@parasolui/ui/button'
 	import * as Select from '@parasolui/ui/select'
@@ -38,6 +20,7 @@
 	import type { Workspace } from './lib/workspace/workspace.svelte'
 	import { appSettings } from './lib/app-settings.svelte'
 	import SpellingSettings from './lib/spelling/SpellingSettings.svelte'
+	import { storage } from './lib/workspace/storage.svelte'
 
 	let {
 		open = $bindable(false),
@@ -50,6 +33,7 @@
 		ws,
 		onexport,
 		onexportall,
+		onimport,
 	}: {
 		open?: boolean
 		/** The page shown, by id; null opens on the first. */
@@ -65,6 +49,8 @@
 		onexport: () => void
 		/** Saves every note as one zip. */
 		onexportall: () => void
+		/** Brings Markdown files or a zip into the folder shown. */
+		onimport?: () => void
 	} = $props()
 
 	const s = appSettings.current
@@ -74,6 +60,19 @@
 	const firstFolder = 'first'
 	const folderName = $derived(folders.find((f) => f.id === s.defaultFolder)?.name ?? 'First folder')
 	const timer = $derived(host.plugins.find((p) => p.id === 'timer'))
+	/** Notes kept in the browser (or this window only): Storage says whether the browser keeps them. */
+	const inBrowser = $derived(ws.roots.some((r) => r.kind === 'private'))
+	const inWindow = $derived(ws.roots.some((r) => r.kind === 'session'))
+	$effect(() => {
+		if (open && inBrowser) void storage.check()
+	})
+	const keptText = $derived(
+		storage.kept === true
+			? 'Kept on this device. The browser won’t clear them to make room.'
+			: storage.kept === false
+				? 'The browser may clear these if space runs low. Export them now and then to keep a copy.'
+				: 'This browser doesn’t say whether it keeps them. Export them now and then to keep a copy.',
+	)
 </script>
 
 <SettingsDialog bind:open bind:page pages={SETTINGS_PAGES}>
@@ -103,8 +102,31 @@
 					<Switch bind:checked={s.reduceMotion} aria-label="Reduce motion" data-testid="settings-reduce-motion" />
 				</SettingRow>
 			</section>
+			{#if inBrowser || inWindow}
+				<section class="pw-settings-section" aria-labelledby="pw-settings-storage">
+					<h2 class="pw-settings-heading" id="pw-settings-storage">Storage</h2>
+					{#if inBrowser}
+						<SettingRow label="Notes in this browser" description={keptText}>
+							<span class="pw-settings-state" data-testid="settings-storage" data-kept={storage.kept}>{storage.kept === true ? 'Kept' : storage.kept === false ? 'Not kept' : ''}</span>
+							{#if storage.kept === false}
+								<Button variant="outline" size="sm" onclick={() => void storage.request()} data-testid="settings-storage-keep">Keep</Button>
+							{/if}
+						</SettingRow>
+					{/if}
+					{#if inWindow}
+						<SettingRow label="Temporary Notes" description="Kept in this window only. They’re gone when you close it, so export the ones you want to keep.">
+							<span class="pw-settings-state" data-testid="settings-storage-temporary">Not saved</span>
+						</SettingRow>
+					{/if}
+				</section>
+			{/if}
 			<section class="pw-settings-section" aria-labelledby="pw-settings-export">
-				<h2 class="pw-settings-heading" id="pw-settings-export">Export</h2>
+				<h2 class="pw-settings-heading" id="pw-settings-export">Import and Export</h2>
+				{#if onimport}
+					<SettingRow label="Import notes" description="Markdown files, or a zip of them, into the folder shown.">
+						<Button variant="outline" size="sm" disabled={!ws.roots.some((r) => r.fs)} onclick={onimport} data-testid="settings-import">Import…</Button>
+					</SettingRow>
+				{/if}
 				<SettingRow label="Export note" description="The open note, as a Markdown file.">
 					<Button variant="outline" size="sm" disabled={!ws.note} onclick={onexport} data-testid="settings-export">Export</Button>
 				</SettingRow>
@@ -152,6 +174,10 @@
 	}
 	.pw-settings-section + .pw-settings-section {
 		margin-top: var(--parasol-space-6);
+	}
+	.pw-settings-state {
+		font-size: var(--parasol-type-label);
+		color: var(--muted-foreground);
 	}
 	/* As the kit's writing settings name their sections. */
 	.pw-settings-heading {

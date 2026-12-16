@@ -56,7 +56,9 @@ export type PluginTab = {
 	id: string
 	label: string
 	icon: IconName
-	component: Component<{ app: PluginApp }>
+	/** The tab's panel; or `load` it the first time the tab opens (its own chunk). */
+	component?: Component<{ app: PluginApp }>
+	load?: () => Promise<{ default: Component<{ app: PluginApp }> }>
 }
 
 export type Plugin = {

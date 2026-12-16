@@ -3,6 +3,12 @@
  * (not in code, web addresses or the word being typed), and a right-click on one opens the
  * speller's menu (suggestions, Add to Dictionary, Ignore). The browser's own spell check is off
  * in the page, so there is only one.
+ *
+ * On a touch screen (`pointer: coarse`: a phone, a tablet) Writer's checker steps aside and the
+ * page keeps the system's spell check and the keyboard's autocorrect. A phone keyboard corrects as
+ * you type and underlines words itself, and a long press on a word opens the system's own menu
+ * (the iPhone's callout), so Writer's menu couldn't be reached there anyway. Its dictionary isn't
+ * loaded either, which saves a phone about 1 MB.
  */
 import type { Extension } from '@parasolui/editor'
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'
@@ -33,7 +39,12 @@ function underlines(state: EditorState, speller: Speller, composing: boolean): D
 	return DecorationSet.create(state.doc, out)
 }
 
-export function spelling(speller: Speller): Extension {
+/** A touch screen, where the keyboard checks spelling (see above). */
+export const keyboardSpells = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+
+export function spelling(speller: Speller, touch = keyboardSpells()): Extension {
+	// The system's spell check and the keyboard's autocorrect stay on (the page's defaults).
+	if (touch) return { name: 'app-spelling', plugins: () => [] }
 	let composing = false
 	return {
 		name: 'app-spelling',

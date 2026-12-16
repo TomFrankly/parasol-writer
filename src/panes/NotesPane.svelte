@@ -27,15 +27,18 @@
 	import { shortDate } from '../lib/dates'
 	import { NOTE_DRAG } from './drag'
 	import { bookmarks } from '../lib/workspace/bookmarks.svelte'
-	import { dropLine, type DropLine } from '@parasolui/ui/drag'
+	import { dragFrom, dropLine, holdsTouch, liftGhost, LIFTED, type DropLine, type Ghost } from '@parasolui/ui/drag'
 	import { PanelButton } from '@parasolui/ui/panel-button'
 	import ViewOptions from './ViewOptions.svelte'
 	import { cardLines, listLook, rowHeightOf, showsEmpty } from '../lib/workspace/list-look.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
 	import { HEADING_KEY, type Attachment, type Attachments, type ListItem } from '../lib/workspace/attachments.svelte'
 	import AttachmentRow from './AttachmentRow.svelte'
-	import NotesGallery from './NotesGallery.svelte'
-	import NotesTable from './NotesTable.svelte'
+	import type NotesGallery from './NotesGallery.svelte'
+	import type NotesTable from './NotesTable.svelte'
+	// Gallery and Table load when a folder first shows that way (their own chunks).
+	const loadGallery = () => import('./NotesGallery.svelte')
+	const loadTable = () => import('./NotesTable.svelte')
 
 	let {
 		ws,
@@ -146,7 +149,12 @@
 	const movesFor = (n: Note) => ws.folders.filter((f) => f.root === n.root && f.id !== n.folder)
 	const placeOf = (id: string) => ws.pathTo(id).map((f) => f.name).join(' › ')
 
-	function dragStart(e: DragEvent, n: Note) {
+	function dragStart(e: DragEvent, n: Note): void {
+		// A touch drags with a long press (touchPress), not the browser's drag and drop.
+		if (pressType === 'touch') {
+			e.preventDefault()
+			return
+		}
 		if (!e.dataTransfer) return
 		e.dataTransfer.setData(NOTE_DRAG, n.id)
 		e.dataTransfer.setData('text/plain', n.title)
@@ -160,36 +168,39 @@
 	/** Where the dragged note would land: before this note, or at the end (null). */
 	let landing: { before: string | null } | null = null
 	const rowsShown = (box: HTMLElement) => [...box.querySelectorAll<HTMLElement>('[data-note-id]')]
-	function overList(e: DragEvent) {
-		if (look.layout === 'table' || !dragging || found || !e.dataTransfer?.types.includes(NOTE_DRAG)) return
-		const box = e.currentTarget as HTMLElement
-		if (look.layout === 'gallery') return overGallery(e, box, dragging)
-		const rows = rowsShown(box).filter((r) => r.dataset.noteId !== dragging)
-		if (!rows.length) return
-		e.preventDefault()
-		e.dataTransfer.dropEffect = 'move'
+	/** Where note `id`, held at (x, y) over the list, would land: sets `landing` and shows the line. False where it can't land. */
+	function landAt(box: HTMLElement, x: number, y: number, id: string): boolean {
+		if (look.layout === 'table' || found) return false
+		// In the gallery, the views' grid drop: the card it goes before (by x and y), and a line between cards.
+		if (look.layout === 'gallery') {
+			const spot = dropSpot(box, x, y, 'grid', [id])
+			if (!spot) return false
+			landing = { before: spot.before }
+			line ??= dropLine(box, box)
+			line.show(spot.line)
+			return true
+		}
+		const rows = rowsShown(box).filter((r) => r.dataset.noteId !== id)
+		if (!rows.length) return false
 		const at = rows.findIndex((r) => {
 			const b = r.getBoundingClientRect()
-			return e.clientY < b.top + b.height / 2
+			return y < b.top + b.height / 2
 		})
 		const last = at === -1
 		const row = rows[last ? rows.length - 1 : at]
 		const b = row.getBoundingClientRect()
 		// Past the last row shown: after it (the end, unless more rows are scrolled out of view below).
 		const after = last ? notes[notes.findIndex((n) => n.id === row.dataset.noteId) + 1]?.id : undefined
-		landing = { before: last ? (after && after !== dragging ? after : null) : row.dataset.noteId! }
+		landing = { before: last ? (after && after !== id ? after : null) : row.dataset.noteId! }
 		line ??= dropLine(box, box)
 		line.show({ x: b.left, y: (last ? b.bottom : b.top) - 1, w: b.width, h: 2 })
+		return true
 	}
-	/** In the gallery, the views' grid drop: the card it goes before (by x and y), and a line between cards. */
-	function overGallery(e: DragEvent, box: HTMLElement, id: string) {
-		const spot = dropSpot(box, e.clientX, e.clientY, 'grid', [id])
-		if (!spot) return
+	function overList(e: DragEvent) {
+		if (!dragging || !e.dataTransfer?.types.includes(NOTE_DRAG)) return
+		if (!landAt(e.currentTarget as HTMLElement, e.clientX, e.clientY, dragging)) return
 		e.preventDefault()
-		e.dataTransfer!.dropEffect = 'move'
-		landing = { before: spot.before }
-		line ??= dropLine(box, box)
-		line.show(spot.line)
+		e.dataTransfer.dropEffect = 'move'
 	}
 	function leaveList(e: DragEvent) {
 		const box = e.currentTarget as HTMLElement
@@ -209,6 +220,10 @@
 		endDrag()
 		if (!id || !to) return
 		e.preventDefault()
+		land(id, to)
+	}
+	/** Puts note `id` where it landed in the list. */
+	function land(id: string, to: { before: string | null }) {
 		const ids = notes.map((n) => n.id).filter((x) => x !== id)
 		const at = to.before ? ids.indexOf(to.before) : ids.length
 		ids.splice(at < 0 ? ids.length : at, 0, id)
@@ -227,6 +242,82 @@
 		landing = null
 		line?.remove()
 		line = null
+	}
+
+	// ---- On a touch screen: hold a note still a moment, then move it (the kit's `dragFrom` with
+	// `hold`). Held and let go, it's the note's menu (a long press); moved, the menu goes and the note
+	// drags: up and down the list to put it in place, or onto a folder in the sidebar to move it there.
+	// A swipe still scrolls. The mouse keeps the browser's drag and drop above.
+	let pressType = ''
+	let menuOpen = $state(false)
+	function scrollerOf(el: HTMLElement): HTMLElement | null {
+		for (let p = el.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p
+		return null
+	}
+	/** The sidebar row under a held note that can take it: a folder of its own opened folder, or Bookmarks. */
+	function folderAt(over: Element | null, id: string): HTMLElement | null {
+		const row = over?.closest<HTMLElement>('[data-tree-node]')
+		const node = row?.dataset.treeNode
+		if (!row || !node) return null
+		if (node === 'special:bookmarks') return row
+		const n = ws.notes.find((x) => x.id === id)
+		return n && movesFor(n).some((f) => f.id === node) ? row : null
+	}
+	function touchPress(e: PointerEvent) {
+		if (e.pointerType !== 'touch' || e.button !== 0) return
+		const t = e.target as Element
+		if (t.closest('button, input, .parasol-list-row-action')) return
+		const el = t.closest<HTMLElement>('[data-note-id]')
+		const id = el?.dataset.noteId
+		const box = e.currentTarget as HTMLElement
+		if (!el || !id) return
+		let ghost: Ghost | null = null
+		let folder: HTMLElement | null = null
+		const mark = (f: HTMLElement | null) => {
+			if (folder === f) return
+			folder?.removeAttribute('data-drop-inside')
+			folder = f
+			folder?.setAttribute('data-drop-inside', '')
+		}
+		const unland = () => {
+			landing = null
+			line?.hide()
+		}
+		dragFrom(e, {
+			// The long press opened the note's menu (its ContextMenu.Trigger); moving on closes it.
+			hold: () => () => (menuOpen = false),
+			scroller: scrollerOf(el),
+			start: () => {
+				dragging = id
+				ghost = liftGhost([el], e, { strip: ['data-note-id'] })
+				el.classList.add(LIFTED)
+			},
+			move: (ev) => {
+				ghost?.move(ev)
+				const over = document.elementFromPoint(ev.clientX, ev.clientY)
+				if (over && box.contains(over)) {
+					mark(null)
+					if (!landAt(box, ev.clientX, ev.clientY, id)) unland()
+					return
+				}
+				unland()
+				mark(folderAt(over, id))
+			},
+			end: (dragged, _ev, cancelled) => {
+				const to = landing
+				const into = folder?.dataset.treeNode
+				mark(null)
+				el.classList.remove(LIFTED)
+				endDrag()
+				const moves = dragged && !cancelled && (!!into || !!to)
+				ghost?.drop(moves && !into ? () => box.querySelector<HTMLElement>(`[data-note-id="${CSS.escape(id)}"]`) : 'start')
+				if (!moves) return
+				if (into === 'special:bookmarks') {
+					if (!bookmarks.has(id)) bookmarks.toggle(id)
+				} else if (into) onmove(id, into)
+				else if (to) land(id, to)
+			},
+		})
 	}
 	// A row's Tags placeholder opens the views' chip picker under it.
 	let tagsFor = $state<string | null>(null)
@@ -343,13 +434,13 @@
 	{#if searching}
 		<ListSearch bind:value={query} bind:input={searchInput} list={(look.layout === 'list' ? list : other) ?? undefined} listId="pw-notes" activeIndex={items.findIndex((i) => i.key === selectedKey)} label="Search notes" placeholder={`Search ${scope}`} shortcut={null} />
 	{/if}
-	<ContextMenu.Root bind:value={menuFor}>
+	<ContextMenu.Root bind:value={menuFor} bind:open={menuOpen}>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="flex min-h-0 flex-1 flex-col" ondragover={overList} ondragleave={leaveList} ondrop={dropOnList} onkeydowncapture={enterKey} onkeydown={keys} onclickcapture={newTabClick} onauxclick={middleClick} onmousedown={(e) => e.button === 1 && rowOf(e) && e.preventDefault()} onpointerdowncapture={(e) => (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action'))}>
+		<div class="flex min-h-0 flex-1 flex-col" {@attach holdsTouch} onpointerdown={touchPress} ondragover={overList} ondragleave={leaveList} ondrop={dropOnList} onkeydowncapture={enterKey} onkeydown={keys} onclickcapture={newTabClick} onauxclick={middleClick} onmousedown={(e) => e.button === 1 && rowOf(e) && e.preventDefault()} onpointerdowncapture={(e) => ((pressType = e.pointerType), (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action')))}>
 			{#if look.layout === 'gallery'}
-				<NotesGallery bind:this={other} {notes} {files} {shownFiles} {tags} look={look.gallery} selected={selectedKey} {excerpts} {placeOf} showPlace={!!(tag || special)} autoselect={autoselect && selectedKey === null} loading={!ws.ready} onselect={select} onopen={(id) => onopen(id, entering)} onmenu={(at) => (menuAt = at)} ondragstart={dragStart} ondragend={endDrag} empty={noNotes} />
+				{#await loadGallery() then { default: NotesGallery }}<NotesGallery bind:this={other} {notes} {files} {shownFiles} {tags} look={look.gallery} selected={selectedKey} {excerpts} {placeOf} showPlace={!!(tag || special)} autoselect={autoselect && selectedKey === null} loading={!ws.ready} onselect={select} onopen={(id) => onopen(id, entering)} onmenu={(at) => (menuAt = at)} ondragstart={dragStart} ondragend={endDrag} empty={noNotes} />{/await}
 			{:else if look.layout === 'table'}
-				<NotesTable bind:this={other} {notes} {shownFiles} {tags} {sorter} look={look.table} selected={selectedKey} {placeOf} showPlace={!!(tag || special)} autoselect={autoselect && selectedKey === null} loading={!ws.ready} onselect={select} onopen={(id) => onopen(id, entering)} onmenu={(at) => (menuAt = at)} ondragstart={dragStart} ondragend={endDrag} empty={noNotes} />
+				{#await loadTable() then { default: NotesTable }}<NotesTable bind:this={other} {notes} {shownFiles} {tags} {sorter} look={look.table} selected={selectedKey} {placeOf} showPlace={!!(tag || special)} autoselect={autoselect && selectedKey === null} loading={!ws.ready} onselect={select} onopen={(id) => onopen(id, entering)} onmenu={(at) => (menuAt = at)} ondragstart={dragStart} ondragend={endDrag} empty={noNotes} />{/await}
 			{:else}
 			<!-- It opens the first note only when none is open: another folder leaves the open note open. -->
 			<ListPane bind:this={list} {items} key={(i) => i.key} listId="pw-notes" {query} bind:selected={() => selectedKey, select} label="Notes" heading={(i) => (i.key === HEADING_KEY ? 'Attachments' : null)} headingHeight="calc(var(--parasol-space-5) + var(--parasol-leading-caption) + var(--parasol-space-2))" rowHeight={rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={autoselect && selectedKey === null} onopen={(i) => i.note && onopen(i.note.id, entering)}>

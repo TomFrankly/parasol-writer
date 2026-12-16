@@ -1,18 +1,22 @@
-/** A RootFS in memory, for tests. */
+/** A RootFS in memory: for tests, and a private window's notes (gone when the window closes). */
 import { baseName, parentOf, type Entry, type FileInfo, type RootFS } from './types'
 
 export class MemoryFS implements RootFS {
 	files = new Map<string, { text: string; modified: number }>()
 	dirs = new Set<string>([''])
 	private clock = 1
+	private now: (() => number) | undefined
 
-	constructor(files: Record<string, string> = {}) {
+	/** `now`: the clock files are stamped with (a counter by default, for tests; Date.now for real notes). */
+	constructor(files: Record<string, string> = {}, { now }: { now?: () => number } = {}) {
+		this.now = now
 		for (const [p, t] of Object.entries(files)) this.put(p, t)
 	}
 
 	private put(path: string, text: string) {
 		for (let p = parentOf(path); p; p = parentOf(p)) this.dirs.add(p)
-		this.files.set(path, { text, modified: this.clock++ })
+		this.clock = this.now ? Math.max(this.clock + 1, this.now()) : this.clock + 1
+		this.files.set(path, { text, modified: this.clock })
 	}
 
 	async list(path: string): Promise<Entry[]> {
@@ -29,6 +33,7 @@ export class MemoryFS implements RootFS {
 		return { ...f }
 	}
 	async write(path: string, text: string) {
+		this.bytes.delete(path)
 		this.put(path, text)
 		return { modified: this.files.get(path)!.modified }
 	}
@@ -41,8 +46,10 @@ export class MemoryFS implements RootFS {
 	}
 	async readBytes(path: string): Promise<Blob> {
 		const b = this.bytes.get(path)
-		if (!b) throw new Error(`no file ${path}`)
-		return b
+		if (b) return b
+		const f = this.files.get(path)
+		if (!f) throw new Error(`no file ${path}`)
+		return new File([f.text], baseName(path), { lastModified: f.modified })
 	}
 	async mkdir(path: string) {
 		for (let p = path; p; p = parentOf(p)) this.dirs.add(p)

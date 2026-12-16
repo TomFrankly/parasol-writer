@@ -16,8 +16,11 @@
 	import * as Dialog from '@parasolui/ui/dialog'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import WordListEditor from './WordListEditor.svelte'
+	import { keyboardSpells } from './spell-extension'
 
 	const s = appSettings.current
+	/** A touch screen: the keyboard checks spelling and autocorrects, so Writer's checker steps aside (spell-extension.ts). */
+	const touch = keyboardSpells()
 	const WORD = 'word'
 	const fields: Field[] = [{ id: WORD, name: 'Word', type: 'text', primary: true }]
 	const rowsOf = (words: string[]) => words.map((w, i) => ({ id: `w${i}`, values: { [WORD]: w } }))
@@ -68,7 +71,7 @@
 	})
 </script>
 
-<SettingRow label="Check spelling" description="A red underline under words the dictionary doesn’t know. Right-click one for suggestions.">
+<SettingRow label="Check spelling" description="A red underline under words the dictionary doesn’t know. Right-click one for suggestions." disabled={touch} reason="On a touch screen, your keyboard checks spelling and corrects words as you type.">
 	<Switch bind:checked={s.spellcheck} onCheckedChange={() => speller.changed()} aria-label="Check spelling" data-testid="settings-spellcheck" />
 </SettingRow>
 <SettingRow label="Dictionary" description="The language words are checked in.">

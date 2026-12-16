@@ -4,6 +4,8 @@
  */
 import { HandleFS, canPickFolders, permitted, privateRoot } from '../fs/handle-fs'
 import { forgetRoot, saveRoot, savedRoots, type SavedRoot } from '../fs/handles-db'
+import { MemoryFS } from '../fs/memory-fs'
+import { storage } from './storage.svelte'
 import type { Root, Workspace } from './workspace.svelte'
 
 const WELCOME = `Your notes are plain Markdown files. Everything you write here is saved as you type.
@@ -36,6 +38,7 @@ export async function restoreRoots(ws: Workspace) {
 		/* no IndexedDB (a private window in some browsers): start empty */
 	}
 	for (const s of saved) ws.addRoot(await rootFrom(s).catch((): Root => ({ id: s.id, name: s.name, kind: s.kind, fs: null })))
+	if (saved.some((s) => s.kind === 'private')) void storage.check()
 	await ws.refresh()
 	for (const r of ws.roots) void ws.sweepTrash(r)
 }
@@ -70,10 +73,24 @@ export async function openFolder(ws: Workspace): Promise<Root | null> {
 	return root
 }
 
-/** Opens the browser's private storage, with a first note in it the first time. */
+/** What a private window says when it won't keep notes. */
+export const PRIVATE_WINDOW = 'This browser can’t keep notes in a private window. Open Parasol Writer in a regular window.'
+
+/**
+ * Opens the browser's private storage, with a first note in it the first time, and asks the browser
+ * to keep it (from the click that chose it). Throws PRIVATE_WINDOW when the browser refuses its
+ * storage (Safari's Private Browsing).
+ */
 export async function openPrivate(ws: Workspace): Promise<Root> {
 	const had = ws.roots.find((r) => r.kind === 'private')
 	if (had) return had
+	// Before anything waits, so it's still part of the click.
+	void storage.request()
+	try {
+		await privateRoot()
+	} catch {
+		throw new Error(PRIVATE_WINDOW)
+	}
 	const saved: SavedRoot = { id: 'private', name: 'On This Device', kind: 'private' }
 	await saveRoot(saved).catch(() => {})
 	const root = await rootFrom(saved)
@@ -81,6 +98,24 @@ export async function openPrivate(ws: Workspace): Promise<Root> {
 	ws.addRoot(root)
 	await ws.refresh(root.id)
 	ws.pickFolder(`${root.id}:`)
+	return root
+}
+
+/**
+ * Notes for this window only, in memory: what a private window can use. Nothing is saved, so
+ * closing the window loses them unless they're exported.
+ */
+export async function openSession(ws: Workspace): Promise<Root> {
+	const had = ws.roots.find((r) => r.kind === 'session')
+	if (had) return had
+	const root: Root = { id: 'session', name: 'Temporary Notes', kind: 'session', fs: new MemoryFS({ 'Welcome.md': WELCOME }, { now: Date.now }) }
+	ws.addRoot(root)
+	await ws.refresh(root.id)
+	ws.pickFolder(`${root.id}:`)
+	// Closing the window loses them: the browser asks first.
+	addEventListener('beforeunload', (e) => {
+		if (ws.roots.some((r) => r.id === root.id)) e.preventDefault()
+	})
 	return root
 }
 

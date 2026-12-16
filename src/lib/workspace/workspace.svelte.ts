@@ -16,7 +16,8 @@ import { CreatedIndex, frontCreated } from './created'
 export type Root = {
 	id: string
 	name: string
-	kind: 'folder' | 'private'
+	/** A picked folder, the browser's storage, or this window's memory (a private window: nothing is saved). */
+	kind: 'folder' | 'private' | 'session'
 	/** null while a picked folder waits for leave to write (the browser asks after a click). */
 	fs: RootFS | null
 }

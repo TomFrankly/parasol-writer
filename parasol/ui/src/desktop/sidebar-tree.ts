@@ -18,7 +18,7 @@
  *     <SidebarItem data-tree-node="a" … />
  */
 import type { Attachment } from 'svelte/attachments'
-import { dragFrom } from '../drag/drag'
+import { dragFrom, holdsTouch, type DragOptions } from '../drag/drag'
 import { dropLine, liftGhost, LIFTED } from '../drag/ghost'
 
 export type TreeDropZone = 'before' | 'inside' | 'after'
@@ -32,6 +32,12 @@ export type SidebarTreeOptions = {
 	open?: (id: string) => void
 	/** Off: keys only, no dragging (a reader who can't move things). */
 	draggable?: boolean
+	/**
+	 * On a touch screen a row drags only once held still a moment, so a swipe scrolls the sidebar
+	 * (DragOptions.hold). Default true; pass what a long press does (close the row's menu that the
+	 * long press opened) to undo it when the held finger moves on to drag.
+	 */
+	hold?: DragOptions['hold']
 }
 
 const ROW = '[data-tree-node]'
@@ -119,6 +125,7 @@ export function sidebarTree(opts: SidebarTreeOptions): Attachment<HTMLElement> {
 			}
 			dragFrom(e, {
 				scroller: scrollerOf(box),
+				hold: opts.hold ?? true,
 				start: () => {
 					ghost = liftGhost([el], e, { axis: 'y', strip: ['data-tree-node'] })
 					line = dropLine(el)
@@ -155,9 +162,12 @@ export function sidebarTree(opts: SidebarTreeOptions): Attachment<HTMLElement> {
 
 		box.addEventListener('keydown', onkey)
 		box.addEventListener('pointerdown', onpress)
+		// A held touch keeps the sidebar from scrolling while it drags.
+		const unhold = opts.draggable === false ? null : holdsTouch(box)
 		return () => {
 			box.removeEventListener('keydown', onkey)
 			box.removeEventListener('pointerdown', onpress)
+			unhold?.()
 		}
 	}
 }
