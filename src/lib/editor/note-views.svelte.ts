@@ -5,13 +5,21 @@
  * A note open in two panes has one NoteSession (one copy of its text, one save), and the two
  * editors follow each other through it (`shared`: the page follows the session's page). A session
  * closes, saving, when no pane shows its note any more.
+ *
+ * Opening another note in a pane keeps the one before drawn (`shown`) until the new one has loaded,
+ * and its desk picture is decoded (the host's `ready`): the pane then changes over in one frame, so
+ * a switch never draws an empty page, or a desk without its picture, in between.
  */
 import { SvelteMap } from 'svelte/reactivity'
 import type { Extension, PageEditorHandle, SectionStep, WordCount } from '@parasolui/editor'
 import type { NoteSession } from './note-session.svelte'
 
 export class NoteView {
+	/** The note this pane has open. */
 	session = $state<NoteSession | null>(null)
+	/** The note drawn in the pane: `session` once it's ready to draw, the one before until then. */
+	shown = $state<NoteSession | null>(null)
+	/** The editor of the note drawn. */
 	editor = $state<PageEditorHandle | null>(null)
 	/** The heading section shown (the page's heading path bar). */
 	section = $state<SectionStep[]>([])
@@ -19,11 +27,21 @@ export class NoteView {
 	/** The editor's extensions: each editor its own, so one page's state (spell check's typing) isn't another's. */
 	readonly extensions: readonly Extension[]
 
+	/** Counts the notes opened here: only the latest one's load changes `shown`. */
+	turn = 0
+	/** Settles once the note opened last is drawn (or given up on). */
+	drawn: Promise<void> = Promise.resolve()
+
 	constructor(
 		readonly group: string,
 		extensions: readonly Extension[],
 	) {
 		this.extensions = extensions
+	}
+
+	/** The editor of the open note, or null while the note before is still drawn. */
+	get current(): PageEditorHandle | null {
+		return this.shown === this.session ? this.editor : null
 	}
 }
 
@@ -34,6 +52,8 @@ export type NoteViewsHost = {
 	extensions(): Extension[]
 	/** A session was opened (the edit history ends its stretch of typing). */
 	opened(s: NoteSession): void
+	/** Resolves when a loaded note can be drawn (its desk picture decoded, or given up on). */
+	ready?(s: NoteSession): Promise<void>
 	error(message: string): void
 }
 
@@ -42,6 +62,8 @@ export class NoteViews {
 	readonly views = new SvelteMap<string, NoteView>()
 	/** The open sessions, by note id. */
 	private open = new Map<string, NoteSession>()
+	/** Each session's load. */
+	private loads = new WeakMap<NoteSession, Promise<void>>()
 
 	constructor(private host: NoteViewsHost) {}
 
@@ -60,14 +82,14 @@ export class NoteViews {
 		if (!session) return null
 		const views = [...this.views.values()].filter((v) => v.session === session)
 		const v = views.find((x) => x.group === active) ?? views[0]
-		return { session, editor: v?.editor ?? null }
+		return { session, editor: v?.current ?? null }
 	}
 
-	/** More than one pane shows this view's note: their editors follow each other. */
+	/** More than one pane draws this view's note: their editors follow each other. */
 	shared(v: NoteView): boolean {
-		if (!v.session) return false
+		if (!v.shown) return false
 		let n = 0
-		for (const x of this.views.values()) if (x.session === v.session) n++
+		for (const x of this.views.values()) if (x.shown === v.shown) n++
 		return n > 1
 	}
 
@@ -89,27 +111,56 @@ export class NoteViews {
 	private show(v: NoteView, id: string | null) {
 		if ((v.session?.id ?? null) === id) return
 		const old = v.session
+		const turn = ++v.turn
 		// The page hands over what's still typed in it, then the note it belonged to saves (if no other pane shows it).
 		v.editor?.flush()
-		v.section = []
-		v.words = null
 		v.session = null
 		if (old) this.release(old)
-		if (!id) return
+		if (!id) {
+			this.draw(v, null)
+			return
+		}
 		let s = this.open.get(id)
 		if (!s) {
 			const made = this.host.make(id)
-			if (!made) return
+			if (!made) {
+				this.draw(v, null)
+				return
+			}
 			s = made
 			this.open.set(id, s)
 			this.host.opened(s)
-			void s.load().catch((e: Error) => {
+			const load = made.load()
+			this.loads.set(made, load)
+			void load.catch((e: Error) => {
 				this.host.error(`Couldn’t open the note: ${e.message}`)
 				if (this.open.get(id) === made) this.open.delete(id)
-				for (const x of this.views.values()) if (x.session === made) x.session = null
+				for (const x of this.views.values())
+					if (x.session === made) {
+						x.session = null
+						this.draw(x, null)
+					}
 			})
 		}
 		v.session = s
+		const session = s
+		// The note before stays drawn until this one has loaded and its desk is ready: then they swap in one frame.
+		v.drawn = (this.loads.get(session) ?? Promise.resolve())
+			.then(() => this.host.ready?.(session))
+			.then(
+				() => {
+					if (v.turn === turn && v.session === session) this.draw(v, session)
+				},
+				() => {},
+			)
+	}
+
+	/** The pane draws `s` now: the page's section and word count start again with it. */
+	private draw(v: NoteView, s: NoteSession | null) {
+		if (v.shown === s) return
+		v.section = []
+		v.words = null
+		v.shown = s
 	}
 
 	/** A session no pane shows any more saves and closes. */
@@ -117,6 +168,11 @@ export class NoteViews {
 		for (const x of this.views.values()) if (x.session === s) return
 		if (this.open.get(s.id) === s) this.open.delete(s.id)
 		void s.save()
+	}
+
+	/** Settles once every pane draws the note it has open (its page in the DOM after the next update). */
+	async settled(): Promise<void> {
+		await Promise.all([...this.views.values()].map((v) => v.drawn))
 	}
 
 	/** Hands every editor's waiting typing to its session. */

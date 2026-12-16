@@ -70,6 +70,7 @@
 	import { setMotion } from '@parasolui/ui/motion'
 	import { DocGroups } from '@parasolui/ui/tab-strip'
 	import { NoteViews, type NoteView } from './lib/editor/note-views.svelte'
+	import { deskReady } from './lib/editor/desk-ready'
 	import { cornerGroups, noteOfTab, noteTabs, pruneTabs, rekeyTabs, tabKey, tabOf } from './lib/workspace/tabs.svelte'
 
 	const theme = createTheme(THEME)
@@ -191,12 +192,13 @@
 		make: (id) => (writable(id) ? new NoteSession(id, ws.fsOf(id), noteSchema, written) : null),
 		extensions: () => [undoKeys, spelling(speller)],
 		opened: () => history.close(),
+		ready: (s) => deskReady(s.id),
 		error: (m) => toaster.error(m),
 	})
 	/** The active pane, and what it shows: the note being worked on. */
 	const view = $derived(views.get(tabs.layout.activeId) ?? null)
 	const session = $derived(view?.session ?? null)
-	const editor = $derived(view?.editor ?? null)
+	const editor = $derived(view?.current ?? null)
 	const section = $derived(view?.section ?? [])
 	// Each group's editor shows its open note (before the DOM updates, so a new pane draws at once).
 	$effect.pre(() => {
@@ -597,7 +599,8 @@
 	})
 	function openNote(_id: string, fromKeys: boolean) {
 		void showNote()
-		if (fromKeys) void tick().then(() => activePage()?.querySelector<HTMLElement>('[contenteditable]')?.focus())
+		// The new note's page is drawn once it has loaded (NoteViews keeps the one before till then).
+		if (fromKeys) void tick().then(() => views.settled()).then(tick).then(() => activePage()?.querySelector<HTMLElement>('[contenteditable]')?.focus())
 	}
 
 	// Roots.
@@ -995,25 +998,25 @@
 {/snippet}
 
 {#snippet pane(v: NoteView)}
-	{@const vn = noteOf(v.session)}
-	{@const plain = !!v.session && plainText.current}
+	{@const vn = noteOf(v.shown)}
+	{@const plain = !!v.shown && plainText.current}
 	{#snippet bar()}{@render pageBar(v, vn)}{/snippet}
 	<NotePage
-		session={v.session}
+		session={v.shown}
 		title={vn?.title ?? ''}
 		{bar}
 		section={v.section}
 		onsection={(p) => (v.section = p)}
 		onready={(e) => (v.editor = e)}
 		menuItems={textItems}
-		onrename={(t) => void renameNote(v.session, t)}
+		onrename={(t) => void renameNote(v.shown, t)}
 		onwords={(c) => (v.words = c)}
 		extensions={v.extensions}
 		shared={views.shared(v)}
 		{plain}
-		paper={!!v.session && writingModes.on(v.session.id, 'paper')}
+		paper={!!v.shown && writingModes.on(v.shown.id, 'paper')}
 		focus={writingModes.focus}
-		hemingway={!!v.session && writingModes.on(v.session.id, 'hemingway') && !plain}
+		hemingway={!!v.shown && writingModes.on(v.shown.id, 'hemingway') && !plain}
 	/>
 {/snippet}
 
@@ -1036,8 +1039,8 @@
 		<!-- A phone: only the note's title (the bar has no room for the path; Back names the list). -->
 		<Breadcrumbs items={narrow ? crumbsOf(vn).slice(-1) : crumbsOf(vn)} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
 	</div>
-	{#if v.session}
-		{@const session = v.session}
+	{#if v.shown}
+		{@const session = v.shown}
 		{@const paperHere = writingModes.on(session.id, 'paper')}
 		{@const hemingwayHere = writingModes.on(session.id, 'hemingway')}
 		{@const plainHere = plainText.current}

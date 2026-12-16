@@ -126,3 +126,70 @@ test('the note bar: breadcrumbs open their folder, Bookmark and Focus Mode are b
 	await page.getByTestId('focus-button').click()
 	await expect(page.getByTestId('focus-button')).toHaveCount(0)
 })
+
+test('switching notes in Paper Mode draws the new page and keeps the desk in every frame', async ({ page }) => {
+	// Paper Mode for every note, on a painting; Third has a painting of its own.
+	await page.addInitScript(() => {
+		localStorage.setItem('parasol:writing', JSON.stringify({ paper: { image: 'painting-a-marine', newDocs: true } }))
+		localStorage.setItem('parasol:writing-page-desk', JSON.stringify({ 'private:Third.md': { color: '#334455', image: 'painting-starry-night' } }))
+	})
+	const { errors } = await start(page)
+	await page.evaluate(async () => {
+		const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Notes')
+		for (const name of ['Second', 'Third']) {
+			const w = await (await dir.getFileHandle(`${name}.md`, { create: true })).createWritable()
+			await w.write(`The ${name.toLowerCase()} note.\n`)
+			await w.close()
+		}
+		window.dispatchEvent(new Event('focus'))
+	})
+	const row = (title: string) => page.getByTestId('note').filter({ has: page.locator('.parasol-list-item-title', { hasText: title }) })
+	await expect(row('Third')).toBeVisible()
+	await expect(page.locator('article.dv-page.paper')).toBeVisible()
+	// Every frame from just before each switch until a while after: what's on screen.
+	type Frame = { paper: boolean; desk: number; picture: string; text: string | null }
+	const record = () =>
+		page.evaluate(() => {
+			const w = window as unknown as { frames: Frame[] }
+			const ids = new WeakMap<Element, number>()
+			let n = 0
+			const id = (e: Element | null) => (e ? (ids.get(e) ?? (ids.set(e, ++n), n)) : 0)
+			w.frames = []
+			const sample = () => {
+				const layer = document.querySelector<HTMLElement>('.parasol-paper-desk-layer[data-active="true"]')
+				w.frames.push({
+					paper: !!document.querySelector('[data-testid="page"].paper [data-parasol-paper-sheet]'),
+					desk: id(document.querySelector('[data-parasol-paper-desk]')),
+					picture: layer ? `${(layer.style.backgroundImage.match(/paper\/([a-z-]+)/) ?? [])[1]}:${getComputedStyle(layer).opacity}` : '',
+					text: document.querySelector('[data-testid="page"] .ProseMirror')?.textContent?.slice(0, 16) ?? null,
+				})
+				if (w.frames.length < 40) requestAnimationFrame(sample)
+			}
+			requestAnimationFrame(sample)
+		})
+	const frames = () => page.evaluate(() => (window as unknown as { frames: Frame[] }).frames)
+	for (const [to, text, picture] of [
+		['Second', 'The second note.', 'a-marine-date-george-inness-american'],
+		['Welcome', 'Your notes are p', 'a-marine-date-george-inness-american'],
+		['Third', 'The third note.', 'starry-night-millet'],
+		['Second', 'The second note.', 'a-marine-date-george-inness-american'],
+	]) {
+		await record()
+		await row(to).click()
+		await expect(page.locator('[data-testid="page"] .ProseMirror')).toContainText(text)
+		await expect.poll(async () => (await frames()).length).toBe(40)
+		const seen = await frames()
+		// Never a frame without the page on its sheet, or without its text: the note before stays until the new one draws.
+		expect(seen.filter((f) => !f.paper || !f.text)).toEqual([])
+		// One desk all along: it isn't made again, so its picture never loads again.
+		expect(new Set(seen.map((f) => f.desk)).size).toBe(1)
+		// The new page comes with its desk's picture: decoded before the swap, so never a frame of the desk's color alone.
+		const at = seen.findIndex((f) => f.text?.startsWith(text))
+		expect(at).toBeGreaterThan(0)
+		expect(seen[at].picture.split(':')[0]).toBe(picture)
+		expect(seen.filter((f) => !f.picture)).toEqual([])
+		// The same picture never fades.
+		if (seen[at - 1].picture.split(':')[0] === picture) expect(seen.filter((f) => !f.picture.endsWith(':1'))).toEqual([])
+	}
+	expect(errors).toEqual([])
+})
