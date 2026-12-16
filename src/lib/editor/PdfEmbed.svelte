@@ -26,6 +26,8 @@
 	/* The block (pdf-embeds.svelte.ts makes it): a framed viewer as wide as the text. */
 	:global(.pw-pdf) {
 		position: relative;
+		/* The editor keeps spaces as typed (pre-wrap): the space between the bar and the frame was a blank line between them. */
+		white-space: normal;
 		margin-block: var(--parasol-space-2);
 		overflow: hidden;
 		border-radius: var(--parasol-radius-8);
