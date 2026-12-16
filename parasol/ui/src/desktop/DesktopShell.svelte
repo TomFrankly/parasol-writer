@@ -402,6 +402,35 @@
 		min-width: 0;
 		min-height: 0;
 	}
+	/* The whole window on a phone or tablet that draws under its notch, status bar and home indicator
+	   (the app's viewport-fit=cover): each region keeps its content inside the safe area, and its own
+	   background runs under the edges. Elsewhere the insets are 0. */
+	.parasol-desktop-shell[data-fill='window'] > :global(.parasol-sidebar) {
+		padding-top: env(safe-area-inset-top, 0px);
+		padding-bottom: env(safe-area-inset-bottom, 0px);
+		padding-inline-start: env(safe-area-inset-left, 0px);
+	}
+	.parasol-desktop-shell[data-fill='window'] > .parasol-desktop-main {
+		padding-top: env(safe-area-inset-top, 0px);
+		padding-bottom: env(safe-area-inset-bottom, 0px);
+		padding-inline-end: env(safe-area-inset-right, 0px);
+	}
+	/* Stacked, each screen is the full width: both sides. A tab bar under home keeps the bottom itself. */
+	.parasol-desktop-shell[data-fill='window'][data-stack] > :global(.parasol-sidebar) {
+		padding-left: env(safe-area-inset-left, 0px);
+		padding-right: env(safe-area-inset-right, 0px);
+	}
+	.parasol-desktop-shell[data-fill='window'][data-stack]:has(> .parasol-stack-tabs) > :global(.parasol-sidebar) {
+		padding-bottom: 0;
+	}
+	.parasol-desktop-shell[data-fill='window'][data-stack] > .parasol-desktop-main {
+		padding-left: env(safe-area-inset-left, 0px);
+		padding-right: env(safe-area-inset-right, 0px);
+	}
+	.parasol-stack-tabs {
+		padding-left: env(safe-area-inset-left, 0px);
+		padding-right: env(safe-area-inset-right, 0px);
+	}
 	/* The narrow stack: home (the sidebar, and a tab bar under it) and the page (the main area) share
 	   one cell; the page sits off the end edge until pushed, then home shifts 30% the other way
 	   (iOS's push). They move only while `data-moving`, on the page clock. */

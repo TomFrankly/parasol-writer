@@ -544,7 +544,7 @@
 		</div>
 
 		<div class="toolbar" role="toolbar" aria-label="Teleprompter controls">
-			{#if title}<span class="title">{title}</span>{/if}
+			{#if title}<span class="title wide">{title}</span>{/if}
 			<Button
 				variant="ghost"
 				size="icon-sm"
@@ -582,11 +582,11 @@
 					<ParasolIcon name="lucide:chevron-down" />
 				</Button>
 			{/if}
-			<span class="sep" aria-hidden="true"></span>
+			<span class="sep speed" aria-hidden="true"></span>
 			<Button
 				variant="ghost"
 				size="icon-sm"
-				class="tp-btn"
+				class="tp-btn speed"
 				aria-label="Slower"
 				disabled={settings.speed <= SPEED_RANGE.min}
 				onclick={() => (settings = stepSpeed(settings, -1))}
@@ -594,13 +594,13 @@
 			>
 				<ParasolIcon name="lucide:minus" />
 			</Button>
-			<span class="readout" aria-live="polite" aria-label="Speed {settings.speed} pixels per second" data-teleprompter-speed>
+			<span class="readout speed" aria-live="polite" aria-label="Speed {settings.speed} pixels per second" data-teleprompter-speed>
 				{settings.speed}<small>px/s</small>
 			</span>
 			<Button
 				variant="ghost"
 				size="icon-sm"
-				class="tp-btn"
+				class="tp-btn speed"
 				aria-label="Faster"
 				disabled={settings.speed >= SPEED_RANGE.max}
 				onclick={() => (settings = stepSpeed(settings, 1))}
@@ -612,7 +612,7 @@
 			<Button
 				variant="ghost"
 				size="icon-sm"
-				class="tp-btn"
+				class="tp-btn wide"
 				aria-label="Smaller text"
 				disabled={settings.fontSize <= SIZE_RANGE.min}
 				onclick={() => (settings = stepSize(settings, -1))}
@@ -623,7 +623,7 @@
 			<Button
 				variant="ghost"
 				size="icon-sm"
-				class="tp-btn"
+				class="tp-btn wide"
 				aria-label="Larger text"
 				disabled={settings.fontSize >= SIZE_RANGE.max}
 				onclick={() => (settings = stepSize(settings, 1))}
@@ -634,7 +634,7 @@
 			<Button
 				variant="ghost"
 				size="icon-sm"
-				class="tp-btn"
+				class="tp-btn wide"
 				aria-label="Manual"
 				aria-pressed={manual}
 				onclick={() => (settings = { ...settings, mode: manual ? "auto" : "manual" })}
@@ -645,7 +645,7 @@
 			<Button
 				variant="ghost"
 				size="icon-sm"
-				class="tp-btn"
+				class="tp-btn wide"
 				aria-label="Mirror"
 				aria-pressed={settings.mirror}
 				onclick={() => (settings = { ...settings, mirror: !settings.mirror })}
@@ -708,6 +708,7 @@
 		outline: none;
 		overscroll-behavior: none;
 		touch-action: none;
+		container: teleprompter / inline-size;
 	}
 	.parasol-teleprompter.idle {
 		cursor: none;
@@ -801,9 +802,11 @@
 
 	.toolbar {
 		position: absolute;
-		top: var(--parasol-space-3);
+		/* Below a notch or status bar when the app draws under it (viewport-fit=cover). */
+		top: calc(var(--parasol-space-3) + env(safe-area-inset-top, 0px));
 		left: 50%;
 		translate: -50% 0;
+		max-width: calc(100% - 2 * var(--parasol-space-3));
 		display: flex;
 		align-items: center;
 		gap: var(--parasol-space-1);
@@ -850,6 +853,16 @@
 	}
 	.toolbar :global(.tp-btn) {
 		color: var(--tp-fg);
+	}
+	/* A phone: the bar keeps Play, the speed (or the steps, in Manual), Settings and Close on screen.
+	   Text size, Manual and Mirror are in Settings too. */
+	@container teleprompter (width < 40rem) {
+		.toolbar :global(.wide) {
+			display: none;
+		}
+		.manual .toolbar :global(.speed) {
+			display: none;
+		}
 	}
 	.toolbar :global(.tp-btn:hover),
 	.toolbar :global(.tp-btn[aria-pressed="true"]) {

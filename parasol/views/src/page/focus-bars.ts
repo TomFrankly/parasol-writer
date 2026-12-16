@@ -15,6 +15,10 @@
  * one of its menus or popovers is open (its trigger says so with aria-expanded or data-state,
  * wherever the menu itself is drawn; a pane's toggle with aria-expanded isn't a menu). It never comes back while a block is being dragged.
  *
+ * Touch has no pointer to bring near the top, so there it works as a phone browser's own bars do:
+ * scrolling up brings the bar back and scrolling down sends it away again, and a tap within 44 px
+ * of the top brings it back on a page too short to scroll. The last pointer used decides which.
+ *
  * Other parts may come and go with it (`with`: the table of contents rail outside Focus mode); they
  * hold it shown the same way.
  *
@@ -31,6 +35,9 @@ import { endGutter } from '@parasolui/ui/scroll-area'
 /** The reveal bands, px from the page's top. */
 export const REVEAL_PX = 24
 export const PERSIST_PX = 112
+/** On touch: a tap this near the page's top brings the bar back, and a scroll this far turns it. */
+export const TOUCH_REVEAL_PX = 44
+export const TOUCH_SCROLL_PX = 8
 
 /** How long the bar takes to slide, for a bar `height` px tall: 250 ms at 46 px, +1.5 ms a px, 400 ms at most. */
 export function slideDuration(height: number, reduced = false): number {
@@ -106,6 +113,11 @@ export class ReadingPosition {
 		return moved
 	}
 
+	/** Whether it is still putting the line back (the scroll it makes then isn't the reader's). */
+	get following() {
+		return this.frame !== 0
+	}
+
 	/** Restores every frame until the line stays put for three, `frames` at most, or the reader scrolls. */
 	follow(frames = 20) {
 		this.cancel()
@@ -162,6 +174,11 @@ export class FocusBars {
 	private leaving = 0
 	private frame = 0
 	private lastY: number | null = null
+	/** The last pointer was a finger: the scroll, not the pointer's place, shows the bar. */
+	private touch = false
+	/** On touch, whether the reader has called the bar back (scrolled up, or tapped the top). */
+	private pulled = false
+	private lastTop = 0
 	private menus: MutationObserver | null = null
 	private drags: MutationObserver | null = null
 	private sizes: ResizeObserver | null = null
@@ -206,6 +223,8 @@ export class FocusBars {
 			this.listen(true)
 		}
 		this.position.follow()
+		this.pulled = false
+		this.lastTop = scroll.scrollTop
 		// Next frame (the bar painted where it stood), it slides away, unless the pointer or the focus keeps it.
 		this.shown = true
 		this.paint()
@@ -285,6 +304,7 @@ export class FocusBars {
 		let next: boolean
 		if (doc.body.classList.contains(DRAGGING)) next = false
 		else if (this.held()) next = true
+		else if (this.touch) next = this.pulled
 		else if (this.lastY === null) next = false
 		else {
 			const box = page.getBoundingClientRect()
@@ -298,7 +318,29 @@ export class FocusBars {
 	}
 
 	private onPointer = (e: PointerEvent) => {
+		// A finger's place says nothing (it's on the text); a mouse or pen moving takes over again.
+		if (e.pointerType === 'touch') return
+		this.touch = false
 		this.lastY = e.clientY
+		this.sync()
+	}
+	private onDown = (e: PointerEvent) => {
+		if (e.pointerType !== 'touch') return
+		this.touch = true
+		const { page } = this.parts
+		const box = page.getBoundingClientRect()
+		const scale = page.offsetHeight ? box.height / page.offsetHeight : 1
+		const y = e.clientY - box.top
+		if (y >= 0 && y <= TOUCH_REVEAL_PX * scale) this.pulled = true
+		this.sync()
+	}
+	private onScroll = () => {
+		const top = this.parts.scroll.scrollTop
+		const moved = top - this.lastTop
+		if (Math.abs(moved) < TOUCH_SCROLL_PX) return
+		this.lastTop = top
+		if (!this.touch || this.position.following) return
+		this.pulled = moved < 0
 		this.sync()
 	}
 	private onLeave = () => {
@@ -314,6 +356,8 @@ export class FocusBars {
 		// The whole document: a menu drawn outside the page still moves the pointer.
 		doc[method]('pointermove', this.onPointer as EventListener, { passive: true } as AddEventListenerOptions)
 		doc.documentElement[method]('pointerleave', this.onLeave)
+		doc[method]('pointerdown', this.onDown as EventListener, { passive: true, capture: true } as AddEventListenerOptions)
+		this.parts.scroll[method]('scroll', this.onScroll, { passive: true } as AddEventListenerOptions)
 		page[method]('focusin', this.onFocus)
 		page[method]('focusout', this.onFocus)
 		this.menus?.disconnect()

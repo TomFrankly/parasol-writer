@@ -555,3 +555,13 @@ Snags:
 - **kit bug** (worked around, not changed): with the touch keyboard toolbar showing, removing a focused PageEditor throws `state_unsafe_mutation` (the editor updates its state from the blur that the removal fires mid-render). App blurs the page before the swap.
 - **kit bug** (suggestion, not changed): the stacked shell doesn't pad the safe areas; an app that sets `viewport-fit=cover` has to pad `.parasol-sidebar` and `.parasol-desktop-main` itself.
 - **setup problem**: `devices['iPhone 15']` defaults to WebKit, and a file's `test.use` can't change the browser, so `e2e/phone.spec.ts` uses its screen, touch and user agent in Chromium.
+
+## Kit fixes taken from the kit (bb6c6bde)
+
+Kit commit bb6c6bde fixed four things the mobile audit found, and Writer's copy took that commit's `packages/` diff as it was:
+- the Teleprompter's bar fits on a phone, with Close on screen
+- Focus Mode and Hide Toolbar come back on touch when you scroll up or tap the top edge
+- PageShell's 44px touch rule now reaches menu triggers (⋯)
+- DesktopShell `fill="window"` pads for the safe areas
+
+Writer's own safe-area padding in `App.svelte` is gone now that the shell does it.

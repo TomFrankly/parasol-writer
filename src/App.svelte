@@ -1139,13 +1139,6 @@
 {/snippet}
 
 <style>
-	/* A phone: each screen keeps clear of the notch and the home indicator (index.html's
-	   viewport-fit=cover puts the page under them, in Safari and installed). */
-	:global(.parasol-desktop-shell[data-stack] > .parasol-sidebar),
-	:global(.parasol-desktop-shell[data-stack] > .parasol-desktop-main) {
-		padding-top: env(safe-area-inset-top);
-		padding-bottom: env(safe-area-inset-bottom);
-	}
 	/* The side pane's sheet: the pane fills the card. */
 	:global(.pw-side-sheet) {
 		display: flex;

@@ -48,7 +48,8 @@
   `paperMenus: 'app'` keeps them in the app's theme. `focus` (Focus mode) hides the
   table of contents, and the bar slides up out of sight without moving the text (focus-bars.ts); a
   fade at the top of the text takes its place. The bar comes back while the pointer is near the top, and stays while it's
-  pointed at, holds focus or has a menu open. `barHidden` hides the bar the same way outside Focus
+  pointed at, holds focus or has a menu open. On touch it comes back on scrolling up or a tap at
+  the top, and goes on scrolling down, as a phone browser's bars do. `barHidden` hides the bar the same way outside Focus
   mode (the app's Hide Toolbar, writingSetting.view.toolbar), and the table of contents rail with
   it: both come back together at the top edge, and pointing at either keeps both; after Focus it
   stays as it was.
@@ -517,7 +518,8 @@
 			height: max(calc(var(--parasol-control-h-md) + var(--parasol-inset)), var(--parasol-touch-target));
 			gap: 0;
 		}
-		.dv-bar :global([data-slot='button']) {
+		/* A Button that opens a menu or popover takes the trigger's data-slot in place of its own. */
+		.dv-bar :global(:is([data-slot='button'], [data-slot='dropdown-menu-trigger'], [data-slot='popover-trigger'])) {
 			min-width: var(--parasol-touch-target);
 			min-height: var(--parasol-touch-target);
 		}
