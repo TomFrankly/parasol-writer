@@ -6,6 +6,8 @@
   upload's pick is the background the app added for it. Content only: put it in a host with a height (a Popover).
 
     <PaperBackgroundPicker desk={{ color, image }} onpick={(d) => ((color = d.color), (image = d.image))} />
+
+  `columns` is how many pictures to a row (default 2; a wide dialog can take 3).
 -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte'
@@ -17,12 +19,15 @@
 	let {
 		desk,
 		onpick,
+		columns = 2,
 		'data-testid': testid = 'paper-background-picker',
 	}: {
 		/** The desk now: marked as chosen. */
 		desk: Desk
 		/** Called with the picked desk. */
 		onpick: (desk: Desk) => void
+		/** How many pictures to a row. Default: 2. */
+		columns?: number
 		/** The picture picker's test id. */
 		'data-testid'?: string
 	} = $props()
@@ -42,7 +47,7 @@
 </script>
 
 {#if Picker}
-	<Picker {sources} bind:source label="Paper Background" chosen={chosenOf(desk)} {onupload} onpick={(p) => onpick(deskOf(p, desk.color))} data-testid={testid} />
+	<Picker {sources} bind:source {columns} label="Paper Background" chosen={chosenOf(desk)} {onupload} onpick={(p) => onpick(deskOf(p, desk.color))} data-testid={testid} />
 {:else}
 	<p class="parasol-paper-picker-wait" aria-busy="true">Loading…</p>
 {/if}

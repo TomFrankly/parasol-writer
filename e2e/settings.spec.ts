@@ -165,6 +165,70 @@ test('a note picks its own Paper Background from the ⋯ menu', async ({ page })
 	expect(errors).toEqual([])
 })
 
+/** Answers Unsplash for the test (the playwright config gives the dev build a made-up key): six photos, and their downloads counted. */
+async function fakeUnsplash(page: Page) {
+	const downloads: string[] = []
+	const photos = Array.from({ length: 6 }, (_, i) => ({
+		id: `p${i}`,
+		width: 4000,
+		height: 3000,
+		alt_description: `a quiet desk ${i}`,
+		urls: { raw: `https://images.unsplash.com/photo-${i}?ixid=t` },
+		links: { html: `https://unsplash.com/photos/p${i}`, download_location: `https://api.unsplash.com/photos/p${i}/download?ixid=t` },
+		user: { name: `Ada Lens ${i}`, username: `ada${i}`, links: { html: `https://unsplash.com/@ada${i}` } },
+	}))
+	const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDK+mmyAAAAABJRU5ErkJggg==', 'base64')
+	await page.route('https://images.unsplash.com/**', (r) => r.fulfill({ contentType: 'image/png', body: png, headers: { 'access-control-allow-origin': '*' } }))
+	await page.route('https://api.unsplash.com/**', (r) => {
+		const url = new URL(r.request().url())
+		const json = (body: unknown) => r.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } })
+		if (url.pathname.endsWith('/download')) {
+			downloads.push(url.href)
+			return json({ url: 'https://images.unsplash.com/photo-0?ixid=t' })
+		}
+		return json(url.pathname === '/photos' ? photos : { total: 0, total_pages: 0, results: [] })
+	})
+	return downloads
+}
+
+test('Unsplash photos are three to a row, credited on each card, and a pick is reported to Unsplash', async ({ page }) => {
+	const { errors } = await start(page)
+	const downloads = await fakeUnsplash(page)
+	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('writing-paper').click()
+	await page.getByTestId('paper-options').click()
+	await page.getByTestId('writing-paper-desk').click()
+	const picker = page.getByTestId('desk-picker')
+	// Colors: three to a row, no credit lines (the app's own swatches).
+	const across = async () => {
+		const tops = await picker.getByRole('option').evaluateAll((els) => els.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().top)))
+		return [tops[0] === tops[1] && tops[1] === tops[2], tops[3] > tops[0]]
+	}
+	await expect.poll(across).toEqual([true, true])
+	await expect(picker.getByTestId('desk-picker-grid-caption')).toHaveCount(0)
+	await picker.getByRole('tab', { name: 'Unsplash' }).click()
+	await expect(picker.getByRole('option')).toHaveCount(6)
+	await expect.poll(across).toEqual([true, true])
+	// Each card: "Name on Unsplash", both linked with the app's referral parameters; read out as the card's description.
+	const caption = picker.getByTestId('desk-picker-grid-caption').first()
+	await expect(caption).toHaveText('Ada Lens 0 on Unsplash')
+	await expect(caption.getByRole('link', { name: 'Ada Lens 0', includeHidden: true })).toHaveAttribute('href', 'https://unsplash.com/@ada0?utm_source=parasol_writer&utm_medium=referral')
+	await expect(caption.getByRole('link', { name: 'Unsplash', includeHidden: true })).toHaveAttribute('href', 'https://unsplash.com/?utm_source=parasol_writer&utm_medium=referral')
+	await expect(picker.getByRole('option').first()).toHaveAccessibleDescription('Ada Lens 0 on Unsplash')
+	expect(downloads).toEqual([])
+	// A pick: Unsplash hears it once, and the desk shows the photo from Unsplash's own address.
+	await picker.getByRole('option').first().click()
+	await expect(page.getByTestId('desk-dialog')).toHaveCount(0)
+	await expect.poll(() => downloads.length).toBe(1)
+	expect(downloads[0]).toBe('https://api.unsplash.com/photos/p0/download?ixid=t')
+	const desk = Object.values(await page.evaluate(() => JSON.parse(localStorage.getItem('parasol:writing-page-desk') ?? '{}'))) as { image: string | null }[]
+	expect(desk[0].image).toMatch(/^https:\/\/images\.unsplash\.com\/photo-0\?/)
+	await expect(page.locator('[data-parasol-paper-desk] [data-active=true]')).toHaveAttribute('style', /images\.unsplash\.com\/photo-0/)
+	await page.waitForTimeout(300)
+	expect(downloads).toHaveLength(1)
+	expect(errors).toEqual([])
+})
+
 test('an uploaded Paper Background is kept on the device, and lasts a reload', async ({ page }) => {
 	const { errors } = await start(page)
 	await page.getByTestId('note-menu-button').click()

@@ -21,6 +21,11 @@
 
   `version` changes for a new list (a new search, another source), not for a page added to it: the
   grid then starts over at the top, on the chosen tile when it's in the list.
+
+  `caption` draws a line under each tile (a credit a source's terms ask to show with each result,
+  Unsplash's), or two in a narrow tile, where the caption's parts (its children) stack. It sits outside the tile, since the listbox holds only options: it's hidden from
+  screen readers, which hear it as the tile's description instead, and its links are for the
+  pointer (the tile's menu has the same credit, for the keyboard).
 -->
 <script lang="ts" generics="T">
 	import { tick, untrack, type Snippet } from 'svelte'
@@ -43,6 +48,7 @@
 		chosen = null,
 		onpick,
 		tile,
+		caption,
 		size,
 		columns: fixedColumns,
 		aspect = 1,
@@ -88,6 +94,8 @@
 		onpick: (item: T) => void
 		/** Draws a result inside its tile. */
 		tile: Snippet<[T]>
+		/** A line under each tile (a credit), read out as the tile's description. Its children sit in a row, stacked in a narrow tile. */
+		caption?: Snippet<[T]>
 		/** Tiles at least this wide (px): as many columns as fit, widened to fill the row. */
 		size?: number
 		/** Or this many columns, filling the width. */
@@ -168,7 +176,10 @@
 	// and what's left over is shared out across the columns.
 	const tileW = $derived(width ? Math.max(1, (width - 2 * pad - (columns - 1) * gap) / columns) : (size ?? 32))
 	const tileH = $derived(tileW / aspect)
-	const ROW = $derived(tileH + gap)
+	/** A caption under each tile: one line, or two in a narrow tile (its parts stacked, `.two`). */
+	const twoLines = $derived(tileW < 140)
+	const cellH = $derived(tileH + (caption ? (twoLines ? 34 : 20) : 0))
+	const ROW = $derived(cellH + gap)
 
 	type Row = { head: string; top: number } | { start: number; end: number; top: number }
 	const layout = $derived.by(() => {
@@ -378,6 +389,7 @@
 			style:height="{items.length ? layout.height : 0}px"
 			style:--tile-w="{tileW}px"
 			style:--tile-h="{tileH}px"
+			style:--cell-h="{cellH}px"
 			style:--gap="{gap}px"
 			style:--pad="{pad}px"
 			{@attach pointerIntent({
@@ -403,6 +415,7 @@
 									tabindex="-1"
 									aria-label={name(it)}
 									aria-current={i === chosenIndex || undefined}
+									aria-describedby={caption ? `${optionId(listId, i)}-caption` : undefined}
 									class="parasol-source-tile"
 									class:lit={i === active}
 									class:ring={i === active && keyboard && inSearch}
@@ -423,6 +436,8 @@
 								</div>
 								<!-- For the pointer: the listbox holds only options, and the keyboard opens the same menu with onmenu. -->
 								{#if menu}<div class="parasol-source-menu" class:lit={i === active} aria-hidden="true">{@render menu(it)}</div>{/if}
+								<!-- Read out as the tile's description (aria-describedby); its links are for the pointer, the menu has the credit for keys. -->
+								{#if caption}<div class="parasol-source-caption" class:two={twoLines} id="{optionId(listId, i)}-caption" aria-hidden="true" data-testid="{testid}-caption" onpointerdown={(e) => e.preventDefault()}>{@render caption(it)}</div>{/if}
 							</div>
 						{/each}
 					</div>
@@ -556,11 +571,37 @@
 		display: grid;
 		grid-template-columns: repeat(var(--columns), var(--tile-w));
 		gap: var(--gap);
-		height: var(--tile-h);
+		height: var(--cell-h, var(--tile-h));
 	}
 	.parasol-source-cell {
 		position: relative;
 		min-width: 0;
+	}
+	/* A credit under a tile: one muted line; a part that may be cut short takes min-width: 0 and an ellipsis. */
+	.parasol-source-caption {
+		display: flex;
+		height: 20px;
+		padding-inline: var(--parasol-space-1);
+		overflow: hidden;
+		color: var(--muted-foreground);
+		font-size: var(--parasol-type-label);
+		line-height: 20px;
+		white-space: nowrap;
+		&.two {
+			flex-direction: column;
+			height: 34px;
+			padding-top: 2px;
+			line-height: 16px;
+		}
+		:global(a) {
+			color: inherit;
+			text-decoration: underline;
+			text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+			text-underline-offset: 2px;
+			&:hover {
+				color: var(--foreground);
+			}
+		}
 	}
 	/* Tiles take the icon radius (6px) inside the popover's 8px (Parasol UI's radius rule). */
 	.parasol-source-tile {
