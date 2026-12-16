@@ -327,6 +327,13 @@
 	:global(.parasol-sidebar[data-mode='rail']) .pw-nav :global(.pw-row.parasol-sidebar-item) {
 		padding-inline-start: revert-layer;
 	}
+	/* A folder's chevron (shown on hover in place of its icon) sits in a box the size of the icon's
+	   tile and right over it, so it's centered where the icon was. */
+	.pw-nav :global(.parasol-sidebar-li:has(> .pw-row) > .parasol-sidebar-disclose) {
+		inset-inline-start: calc(var(--parasol-space-3) - var(--parasol-space-1));
+		width: calc(1rem + 2 * var(--parasol-space-1));
+		height: calc(var(--parasol-row-h) + var(--parasol-space-1));
+	}
 	/* Open Folder… reads as an action under the folders, not one of them. */
 	.pw-nav :global(.pw-row.pw-add) {
 		color: var(--muted-foreground);

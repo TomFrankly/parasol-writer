@@ -133,26 +133,46 @@ test('on Windows, the top-right row keeps clear of the window’s buttons', asyn
 })
 
 // The browser paints one color (theme-color) behind its buttons at both ends: the traffic lights'
-// box and the ⋯'s. It is the panes' surface at the top right, so the ⋯ sits on the side pane it
-// covers, and the lights on the notes list's surface, not the sidebar's.
-test('with the overlay on, the browser’s button boxes take the top-right pane’s color', async ({ page }) => {
+// box and the ⋯'s. With the sidebar open it's the sidebar's (the lights sit on it); with it folded
+// to its rail, the pane's at the top right. A dialog's scrim dims it as it dims the panes.
+test('with the overlay on, the browser’s button boxes take the color under them', async ({ page }) => {
 	const MAC_MENU = { start: MAC.start, end: 44 }
 	await page.addInitScript(() => localStorage.setItem('parasol-writer:theme', JSON.stringify({ choice: 'warmStudioLight' })))
 	await overlay(page, MAC_MENU)
 	await open(page)
 	const meta = () => page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content)
-	/** The painted background of `sel`, or the first ancestor's that has one. */
+	/** The painted background of `sel` (or its first ancestor with one), as rgb(). */
 	const surface = (sel: string) =>
 		page.evaluate((s) => {
+			let bg = getComputedStyle(document.body).backgroundColor
 			for (let el: Element | null = document.querySelector(s); el && el !== document.documentElement; el = el.parentElement) {
-				const bg = getComputedStyle(el).backgroundColor
-				if (bg && !/^(transparent|rgba\(.*,\s*0\))$/.test(bg)) return bg
+				const c = getComputedStyle(el).backgroundColor
+				if (c && !/^(transparent|rgba\(.*,\s*0\))$/.test(c)) {
+					bg = c
+					break
+				}
 			}
-			return getComputedStyle(document.body).backgroundColor
+			const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')!
+			ctx.fillStyle = bg
+			ctx.fillRect(0, 0, 1, 1)
+			const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+			return `rgb(${r}, ${g}, ${b})`
 		}, sel)
+	const sidebar = await surface('.parasol-sidebar-head')
+	await expect.poll(meta).toBe(sidebar)
+	// The sidebar folded: the side pane's surface, at the top right.
+	await page.locator('.parasol-sidebar-head .parasol-sidebar-toggle').click()
 	await expect.poll(meta).toBe(await surface('.pw-pane-bar'))
-	expect(await meta()).not.toBe(await surface('.parasol-sidebar-head'))
-	// The side pane shut: the page's surface is at the top right now.
+	const pane = await meta()
+	// The command palette's scrim: darker than the pane, but not black.
+	await page.keyboard.press('Meta+k')
+	await expect(page.getByRole('dialog')).toBeVisible()
+	const lum = (c: string) => c.match(/\d+/g)!.slice(0, 3).reduce((s, n) => s + Number(n), 0)
+	await expect.poll(async () => lum(await meta())).toBeLessThan(lum(pane) - 15)
+	expect(lum(await meta())).toBeGreaterThan(150)
+	await page.keyboard.press('Escape')
+	await expect.poll(meta).toBe(pane)
+	// The side pane shut too: the page's surface is at the top right now.
 	await page.getByTestId('side-close').click()
 	await expect.poll(meta).toBe(await surface('.dv-bar'))
 })
@@ -239,4 +259,24 @@ test('no line with the overlay on', async ({ page }) => {
 	await open(page)
 	await expect(page.locator('html')).toHaveAttribute('data-wco', '')
 	expect(await line(page)).toBeNull()
+})
+
+// Flush, with the sidebar folded to its rail: the rule under the top row runs on over the rail
+// to the window's left edge, at the same height and color as the page's.
+test('flush, the top row’s rule runs over the folded sidebar', async ({ page }) => {
+	await flush(page)
+	await overlay(page, MAC)
+	await open(page)
+	await page.locator('.parasol-sidebar-head .parasol-sidebar-toggle').click()
+	await expect(page.locator('.parasol-sidebar-head[data-wco-row="covered"]')).toHaveCount(1)
+	const [rail, page_] = await page.evaluate(() => {
+		const head = getComputedStyle(document.querySelector('.parasol-sidebar-head[data-wco-row="covered"]')!)
+		const bar = document.querySelector<HTMLElement>('.dv-bar')!
+		return [
+			{ image: head.backgroundImage, y: head.backgroundPositionY },
+			{ bottom: bar.getBoundingClientRect().bottom },
+		]
+	})
+	expect(rail.image).toContain('linear-gradient')
+	expect(parseFloat(rail.y) + 1).toBeCloseTo(page_.bottom, 0)
 })

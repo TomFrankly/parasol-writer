@@ -55,6 +55,18 @@ html[data-wco] [data-wco-row~='covered'] {
 	padding-block-start: var(--pw-wco-row-h) !important;
 	padding-inline: 0 !important;
 }
+/* Flush, the rail's top (under the lights) carries on the line under the row beside it, so the
+   rule runs to the window's left edge. The card layouts' rail sits on the window's background. */
+html[data-wco]:not([data-parasol-layout]) {
+	/* The panes' rule color, read here: the sidebar sets its own, near its surface. */
+	--pw-wco-rule: var(--border);
+}
+html[data-wco]:not([data-parasol-layout]) [data-wco-row~='covered'] {
+	background-image: linear-gradient(var(--pw-wco-rule), var(--pw-wco-rule));
+	background-size: 100% 1px;
+	background-position: 0 calc(var(--pw-wco-row-h) - 1px);
+	background-repeat: no-repeat;
+}
 /* A page's scroll starts under its bars, which are now this tall. */
 html[data-wco] .dv-page:has(> .dv-bars > [data-wco-row]) {
 	--dv-bars-h: var(--pw-wco-row-h);

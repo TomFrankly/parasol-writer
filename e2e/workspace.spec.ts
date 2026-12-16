@@ -69,3 +69,24 @@ test('folders nest at any depth and drag into each other', async ({ page }) => {
 	// B is inside A now: picking A and making a folder puts C under A, beside B.
 	await expect(page.locator('[data-tree-node$=":A/B"]')).toBeVisible()
 })
+
+// A folder's chevron shows in place of its icon on hover, centered where the icon's tile is.
+test('a folder’s chevron sits centered on its icon', async ({ page }) => {
+	await start(page)
+	await page.evaluate(async () => {
+		const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Notes')
+		await dir.getDirectoryHandle('Sub', { create: true })
+		window.dispatchEvent(new Event('focus'))
+	})
+	await expect(page.locator('.parasol-sidebar-disclose').first()).toBeAttached()
+	const [icon, chevron] = await page.evaluate(() => {
+		const li = [...document.querySelectorAll('.parasol-sidebar-li')].find((l) => l.querySelector(':scope > .parasol-sidebar-disclose'))!
+		const mid = (e: Element) => {
+			const b = e.getBoundingClientRect()
+			return [b.x + b.width / 2, b.y + b.height / 2]
+		}
+		return [mid(li.querySelector(':scope > .pw-row > .parasol-sidebar-icon')!), mid(li.querySelector(':scope > .parasol-sidebar-disclose svg')!)]
+	})
+	expect(Math.abs(icon[0] - chevron[0])).toBeLessThan(1)
+	expect(Math.abs(icon[1] - chevron[1])).toBeLessThan(1)
+})

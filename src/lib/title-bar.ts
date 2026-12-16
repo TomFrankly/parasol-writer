@@ -7,30 +7,65 @@
  * With the Window Controls Overlay on (src/lib/window-controls.ts) there is no title bar, but the
  * browser still paints this color behind its own buttons: a box round macOS's traffic lights, and
  * one round the browser's ⋯ menu at the top right (Windows' minimize, maximize and close). One color
- * fills both, so it is the panes' surface at the top right, just left of the ⋯ (the side pane's, or
- * the page's with the side pane shut): the ⋯ then sits on the pane it covers, and the lights on the
- * same surface as the notes list beside them, not the sidebar's.
+ * fills both, and the page can't make them see-through. With the sidebar open it is the sidebar's,
+ * so the lights sit on it; otherwise it is the panes' surface just left of the ⋯ (the side pane's,
+ * or the page's with the side pane shut).
  */
 type Overlay = { visible: boolean; getTitlebarAreaRect(): DOMRect }
 
-/** Where to read the color: the top-left, or with the overlay on, just left of the browser's ⋯. */
-function samplePoint(): [number, number] {
+/** The overlay's rectangle (null when it's off). */
+function overlayRect(): DOMRect | null {
 	const overlay = (navigator as Navigator & { windowControlsOverlay?: Overlay }).windowControlsOverlay
-	if (overlay?.visible) {
-		const r = overlay.getTitlebarAreaRect()
-		return [Math.max(0, Math.min(innerWidth - 1, r.x + r.width - 2)), Math.max(1, r.y + 1)]
-	}
-	return [Math.min(8, innerWidth - 1), 1]
+	return overlay?.visible ? overlay.getTitlebarAreaRect() : null
 }
 
-/** The first painted background under that point, walking out to <body>. */
+/**
+ * Where to read the color. With the overlay on: at the traffic lights when an open sidebar is under
+ * them (they sit on the sidebar, as in Notion), otherwise just left of the browser's ⋯. Without it,
+ * the top-left.
+ */
+function samplePoint(): [number, number] {
+	const r = overlayRect()
+	if (!r) return [Math.min(8, innerWidth - 1), 1]
+	const y = Math.max(1, r.y + 1)
+	const side = document.elementFromPoint(Math.max(0, r.x - 2), y)?.closest('.parasol-sidebar')
+	// A sidebar folded to its rail is narrower than the lights' box plus a little.
+	if (side && side.getBoundingClientRect().right > r.x + 48) return [Math.max(0, r.x - 2), y]
+	return [Math.max(0, Math.min(innerWidth - 1, r.x + r.width - 2)), y]
+}
+
+let canvas: CanvasRenderingContext2D | null = null
+/** A CSS color as straight RGBA bytes (any syntax the browser knows: oklch, color-mix…). */
+function rgba(color: string, under?: string): Uint8ClampedArray {
+	canvas ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
+	if (!canvas) return new Uint8ClampedArray([0, 0, 0, 0])
+	canvas.clearRect(0, 0, 1, 1)
+	for (const c of under ? [under, color] : [color]) {
+		canvas.fillStyle = c
+		canvas.fillRect(0, 0, 1, 1)
+	}
+	return canvas.getImageData(0, 0, 1, 1).data
+}
+
+/**
+ * The color the eye sees at that point: every layer's background down to the first solid one,
+ * blended. A dialog's scrim over the panes then dims the color as it dims the panes, rather than
+ * turning the browser's boxes black (the scrim's own color, which the browser would paint solid).
+ */
 function topColor(): string {
 	const [x, y] = samplePoint()
-	for (let el = document.elementFromPoint(x, y); el && el !== document.documentElement; el = el.parentElement) {
+	const layers: string[] = []
+	for (const el of document.elementsFromPoint(x, y)) {
+		if (el === document.documentElement) break
 		const bg = getComputedStyle(el).backgroundColor
-		if (bg && !/^(transparent|rgba\(.*,\s*0\))$/.test(bg)) return bg
+		if (!bg || rgba(bg)[3] === 0) continue
+		layers.push(bg)
+		if (rgba(bg)[3] === 255) break
 	}
-	return getComputedStyle(document.body).backgroundColor
+	const solid = layers.length && rgba(layers[layers.length - 1])[3] === 255 ? layers.pop()! : getComputedStyle(document.body).backgroundColor
+	let [r, g, b] = rgba(solid)
+	for (const c of layers.reverse()) [r, g, b] = rgba(c, `rgb(${r}, ${g}, ${b})`)
+	return `rgb(${r}, ${g}, ${b})`
 }
 
 export function followThemeColor(root: HTMLElement = document.documentElement) {
@@ -54,6 +89,8 @@ export function followThemeColor(root: HTMLElement = document.documentElement) {
 	// The look (inset, flush), a sidebar or side pane shown or hidden, and the overlay's rows
 	// (window-controls.ts marks them) change what's at the top edge.
 	new MutationObserver(soon).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-layout', 'data-look', 'class', 'data-open', 'data-wco-row'] })
+	// A dialog (the command palette, Settings) opens in a layer of its own under <body>, with a scrim.
+	new MutationObserver(soon).observe(document.body, { childList: true })
 	addEventListener('resize', soon)
 	soon()
 }
