@@ -16,5 +16,5 @@ export const SETTINGS_PAGES: SettingsPage[] = [
 	{ ...WRITING_SECTION_PAGES.hemingway, group: MODES },
 	{ ...WRITING_SECTION_PAGES.paper, group: MODES },
 	{ ...WRITING_SECTION_PAGES.teleprompter, group: MODES },
-	{ id: 'timer', label: 'Timer', icon: 'lucide:timer', group: MODES, keywords: ['Pomodoro', 'Writing Timer', 'Sounds', 'Status bar', 'Pause', 'Stop', 'Close', 'Reload'] },
+	{ id: 'timer', label: 'Writing Timer', icon: 'lucide:timer', group: MODES, keywords: ['Timer', 'Sounds', 'Status bar', 'Pause', 'Stop', 'Close', 'Reload'] },
 ]

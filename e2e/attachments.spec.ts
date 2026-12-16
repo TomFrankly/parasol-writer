@@ -58,7 +58,17 @@ test('opening a picture shows it, and the side pane its size and dimensions', as
 	await page.locator('[data-testid="attachment"][data-kind="image"]').click()
 	const img = page.getByTestId('attachment-image')
 	await expect(img).toBeVisible()
-	await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(40)
+	// In the lightbox's viewer, with its bar (zoom, fit, copy, download) and no close button.
+	await expect.poll(() => img.locator('img.media-lightbox-image').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(40)
+	await expect(img.locator('.media-lightbox-toolbar')).toBeVisible()
+	await expect(img.locator('.media-lightbox-close-btn')).toHaveCount(0)
+	await img.getByRole('button', { name: 'Zoom in' }).click()
+	await expect(img.locator('.media-lightbox-zoom-readout')).not.toHaveText('100%')
+	// Escape leaves it where it is (there's nothing to close).
+	await page.keyboard.press('Escape')
+	await expect(img.locator('.media-lightbox-image')).toBeVisible()
+	// The side pane's one tab, File Info, drawn as the notes' tabs are.
+	await expect(page.getByTestId('side-tabs').getByRole('tab')).toHaveCount(1)
 	// It opens in the active tab, in the note's place.
 	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeHidden()
 	const info = page.getByTestId('attachment-info')

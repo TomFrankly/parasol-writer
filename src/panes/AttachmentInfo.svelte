@@ -1,11 +1,11 @@
 <!--
   The open attachment's facts in the side pane, as Finder's Get Info: name, kind, size, a picture's
-  dimensions or a recording's duration, when it last changed, its folder, and the notes that link to it.
+  dimensions or a recording's duration, when it last changed, its folder, and the notes that link to it
+  (Backlinks, drawn as a relation's chips).
 -->
 <script lang="ts">
 	import { DetailFields, type DetailField } from '@parasolui/ui/desktop'
-	import { Button } from '@parasolui/ui/button'
-	import { ParasolIcon } from '@parasolui/ui/icon'
+	import { RefChip } from '@parasolui/ui/value'
 	import { duration, fileSize, kindLabel, type Attachments } from '../lib/workspace/attachments.svelte'
 	import type { Note, Workspace } from '../lib/workspace/workspace.svelte'
 
@@ -14,20 +14,6 @@
 	const file = $derived(files.current)
 	const facts = $derived(file ? (files.facts[file.id] ?? null) : null)
 	const when = (at: number) => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
-	const fields = $derived<DetailField[]>(
-		file
-			? [
-					{ key: 'name', label: 'Name', icon: 'lucide:file', value: file.name },
-					{ key: 'kind', label: 'Kind', icon: 'lucide:shapes', value: kindLabel(file), copy: '' },
-					{ key: 'size', label: 'Size', icon: 'lucide:hard-drive', value: file.size < 1000 ? fileSize(file.size) : `${fileSize(file.size)} (${file.size.toLocaleString('en-US')} bytes)`, copy: '' },
-					...(facts?.width && facts.height ? [{ key: 'dimensions', label: 'Dimensions', icon: 'lucide:ruler', value: `${facts.width} × ${facts.height}`, copy: '' } as DetailField] : []),
-					...(facts?.duration && Number.isFinite(facts.duration) ? [{ key: 'duration', label: 'Duration', icon: 'lucide:timer', value: duration(facts.duration), copy: '' } as DetailField] : []),
-					...(file.modified ? [{ key: 'modified', label: 'Modified', icon: 'lucide:clock', value: when(file.modified), copy: '' } as DetailField] : []),
-					{ key: 'folder', label: 'Folder', icon: 'lucide:folder', value: files.placeOf(file) },
-				]
-			: [],
-	)
-
 	// The notes that link to it, read when it opens.
 	let links = $state<Note[] | null>(null)
 	$effect(() => {
@@ -38,6 +24,22 @@
 		void files.linkedFrom(f).then((n) => live && (links = n))
 		return () => (live = false)
 	})
+	const fields = $derived<DetailField[]>(
+		file
+			? [
+					{ key: 'name', label: 'Name', icon: 'lucide:file', value: file.name },
+					{ key: 'kind', label: 'Kind', icon: 'lucide:shapes', value: kindLabel(file), copy: '' },
+					{ key: 'size', label: 'Size', icon: 'lucide:hard-drive', value: file.size < 1000 ? fileSize(file.size) : `${fileSize(file.size)} (${file.size.toLocaleString('en-US')} bytes)`, copy: '' },
+					...(facts?.width && facts.height ? [{ key: 'dimensions', label: 'Dimensions', icon: 'lucide:ruler', value: `${facts.width} × ${facts.height}`, copy: '' } as DetailField] : []),
+					...(facts?.duration && Number.isFinite(facts.duration) ? [{ key: 'duration', label: 'Duration', icon: 'lucide:timer', value: duration(facts.duration), copy: '' } as DetailField] : []),
+					...(file.modified ? [{ key: 'modified', label: 'Modified', icon: 'lucide:clock', value: when(file.modified), copy: '' } as DetailField] : []),
+					{ key: 'folder', label: 'Folder', icon: 'lucide:folder', value: files.placeOf(file) },
+					// The notes that link here, as a relation's chips (a click opens one).
+					{ key: 'backlinks', label: 'Backlinks', icon: 'lucide:arrow-up-right', live: !!links?.length, copy: '', value: links === null ? 'Looking…' : links.length ? '' : 'None', empty: links?.length === 0 },
+				]
+			: [],
+	)
+
 	function openNote(n: Note) {
 		ws.pickFolder(n.folder)
 		ws.note = n.id
@@ -46,21 +48,17 @@
 
 {#if file}
 	<div class="pw-att-info" data-testid="attachment-info">
-		<DetailFields {fields} />
-		<section class="pw-att-links" aria-label="Backlinks">
-			<h3 class="pw-att-links-head">Backlinks</h3>
-			{#if links === null}
-				<span class="pw-att-links-none">Looking…</span>
-			{:else if links.length === 0}
-				<span class="pw-att-links-none">No notes link to this file.</span>
-			{:else}
-				{#each links as n (n.id)}
-					<Button variant="ghost" size="sm" class="pw-att-link" onclick={() => openNote(n)} data-testid="attachment-backlink">
-						<ParasolIcon name="lucide:file-text" class="size-4" />{n.title || 'Untitled'}
-					</Button>
-				{/each}
-			{/if}
-		</section>
+		<DetailFields {fields}>
+			{#snippet value(f)}
+				{#if f.key === 'backlinks' && links?.length}
+					<span class="pw-att-links" data-testid="attachment-backlinks">
+						{#each links as n (n.id)}
+							<RefChip label={n.title || 'Untitled'} icon="lucide:file-text" onopen={() => openNote(n)} data-testid="attachment-backlink" />
+						{/each}
+					</span>
+				{:else}{f.value}{/if}
+			{/snippet}
+		</DetailFields>
 	</div>
 {/if}
 
@@ -70,27 +68,13 @@
 		flex-direction: column;
 		gap: var(--parasol-space-3);
 		min-height: 0;
-		overflow-y: auto;
-		padding: var(--parasol-inset);
+		/* As the note's Info tab pads its list. */
+		padding: var(--parasol-space-3);
 	}
 	.pw-att-links {
 		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
+		flex-wrap: wrap;
 		gap: var(--parasol-space-1);
-	}
-	.pw-att-links-head {
-		font-size: var(--parasol-type-caption);
-		line-height: var(--parasol-leading-caption);
-		font-weight: var(--parasol-font-weight-semibold);
-		color: var(--muted-foreground);
-	}
-	.pw-att-links-none {
-		font-size: var(--parasol-type-caption);
-		color: var(--muted-foreground);
-	}
-	.pw-att-links :global(.pw-att-link) {
-		justify-content: flex-start;
-		max-width: 100%;
+		min-width: 0;
 	}
 </style>

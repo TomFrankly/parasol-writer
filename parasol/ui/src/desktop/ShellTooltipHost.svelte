@@ -138,6 +138,14 @@
 	})
 
 	const caps = $derived(shortcutKeys(shown?.tip.keys))
+	/**
+	 * A tip for a control under the shell's title bar stays out of the bar (it drags the window, and
+	 * a web app's window buttons sit on it, drawn over anything there): it opens below instead.
+	 */
+	function titleBarRoom(anchor: Element): number {
+		const bar = anchor.closest('[data-parasol-desktop-shell]')?.querySelector(':scope > .parasol-titlebar')
+		return bar && !bar.contains(anchor) ? Math.max(0, bar.getBoundingClientRect().bottom) : 0
+	}
 </script>
 
 <Tooltip.Provider>
@@ -154,6 +162,7 @@
 				data-parasol-shell-tooltip=""
 				customAnchor={shown.anchor}
 				collisionBoundary={shown.anchor.closest('[data-parasol-desktop-shell]') ?? undefined}
+				collisionPadding={{ top: titleBarRoom(shown.anchor) }}
 				side="top"
 				escapeKeydownBehavior="defer-otherwise-close"
 				interactOutsideBehavior="defer-otherwise-ignore"

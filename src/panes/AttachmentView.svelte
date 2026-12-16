@@ -1,6 +1,6 @@
 <!--
-  An open attachment, in the note's place under the same bar: a picture fit to the pane (a click
-  shows it at full size), a PDF in the browser's own viewer, audio and video with their controls,
+  An open attachment, in the note's place under the same bar: a picture in the lightbox's viewer
+  (wheel or pinch to zoom, drag to pan, its bar to zoom, fit, copy and download), a PDF in the browser's own viewer, audio and video with their controls,
   and anything else as its icon and name with Download and Open in New Tab.
 -->
 <script lang="ts">
@@ -8,7 +8,8 @@
 	import { PageShell } from '@parasolui/views'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
-	import { EmptyState, shellTooltip } from '@parasolui/ui/desktop'
+	import { EmptyState } from '@parasolui/ui/desktop'
+	import { createMediaLightbox } from '@parasolui/ui/lightbox'
 	import { KIND_ICON, fileSize, kindLabel, type Attachment, type Attachments } from '../lib/workspace/attachments.svelte'
 
 	/** `file`: the attachment this tab shows (null while a kept tab's file is read). */
@@ -16,12 +17,10 @@
 
 	let src = $state<string | null>(null)
 	let failed = $state<string | null>(null)
-	let zoomed = $state(false)
 	$effect(() => {
 		const f = file
 		src = null
 		failed = null
-		zoomed = false
 		if (!f) return
 		let live = true
 		files.url(f).then(
@@ -39,6 +38,17 @@
 		a.download = file.name
 		a.click()
 	}
+	/** A picture in the lightbox's viewer, filling the page: zoom, pan and its bar (Copy, Download). */
+	function viewer(url: string, alt: string) {
+		return (box: HTMLElement) => {
+			const lb = createMediaLightbox(document, box, { inline: true })
+			lb.open({ src: url, alt })
+			const img = new Image()
+			img.onload = () => facts({ width: img.naturalWidth, height: img.naturalHeight })
+			img.src = url
+			return () => lb.destroy()
+		}
+	}
 	const facts = (extra: { width?: number; height?: number; duration?: number }) => file && (files.facts[file.id] = { ...files.facts[file.id], ...extra })
 </script>
 
@@ -54,11 +64,7 @@
 			{:else if !src}
 				<!-- Reading the file. -->
 			{:else if file.kind === 'image'}
-				<!-- button-ok: the picture itself is the zoom control (as Preview's), so it can't take a kit Button's height and padding. -->
-				<button type="button" class="pw-att-image" class:zoomed aria-label={zoomed ? 'Fit to Window' : 'Actual Size'} aria-pressed={zoomed} onclick={() => (zoomed = !zoomed)} {@attach shellTooltip(zoomed ? 'Fit to Window' : 'Actual Size')}>
-					<!-- img-ok: the file itself, at its own size or fit to the pane (Preview's view), not a framed picture. -->
-					<img {src} alt={file.name} onload={(e) => { const img = e.currentTarget as HTMLImageElement; facts({ width: img.naturalWidth, height: img.naturalHeight }) }} data-testid="attachment-image" />
-				</button>
+				<div class="pw-att-image" {@attach viewer(src, file.name)} data-testid="attachment-image"></div>
 			{:else if file.kind === 'pdf'}
 				<iframe class="pw-att-frame" {src} title={file.name} data-testid="attachment-pdf"></iframe>
 			{:else if file.kind === 'video'}
@@ -98,36 +104,14 @@
 	.pw-att[data-kind='pdf'] {
 		padding: 0;
 	}
+	/* The lightbox's viewer fills the page edge to edge (it keeps its own margin round the picture). */
+	.pw-att[data-kind='image'] {
+		padding: 0;
+	}
 	.pw-att-image {
-		display: flex;
-		align-items: center;
-		justify-content: center;
+		position: relative;
 		width: 100%;
 		height: 100%;
-		padding: 0;
-		border: 0;
-		background: none;
-		cursor: zoom-in;
-	}
-	.pw-att-image img {
-		max-width: 100%;
-		max-height: 100%;
-		object-fit: contain;
-	}
-	/* Actual Size: the picture at its own pixels, the pane scrolling round it. */
-	.pw-att-image.zoomed {
-		display: block;
-		width: auto;
-		height: auto;
-		cursor: zoom-out;
-	}
-	.pw-att-image.zoomed img {
-		max-width: none;
-		max-height: none;
-	}
-	.pw-att:has(.zoomed) {
-		display: block;
-		height: auto;
 	}
 	.pw-att-frame {
 		width: 100%;

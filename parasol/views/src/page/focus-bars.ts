@@ -22,6 +22,10 @@
  * Other parts may come and go with it (`with`: the table of contents rail outside Focus mode); they
  * hold it shown the same way.
  *
+ * A bar above the page, outside it (`lead`: its pane's tab bar), goes with it as one block: it leaves
+ * the flow too (the page moves up under it, and the text's room is both bars'), and both slide up by
+ * the same distance, so they stay joined. Its parent clips it while it's away.
+ *
  * The bar may grow or shrink while it's out of the flow (a second bar under it comes or goes, as
  * a shown section's path does): its room, slide time and the text's place follow it.
  *
@@ -163,6 +167,8 @@ export type FocusBarsParts = {
 	 * Read each time, so a part that comes and goes is followed.
 	 */
 	with?: () => (HTMLElement | null | undefined)[]
+	/** A bar just above the page, outside it (its pane's tab bar), that slides with the bar, joined to it. Read as Focus turns on. */
+	lead?: () => HTMLElement | null | undefined
 }
 
 export class FocusBars {
@@ -183,6 +189,10 @@ export class FocusBars {
 	private drags: MutationObserver | null = null
 	private sizes: ResizeObserver | null = null
 	private position: ReadingPosition
+	/** The lead bar while it's out of the flow, and its parent's overflow before it was clipped. */
+	private leadEl: HTMLElement | null = null
+	private leadClip = ''
+	private roomPx = 0
 
 	constructor(private parts: FocusBarsParts) {
 		this.position = new ReadingPosition(parts.scroll)
@@ -214,7 +224,8 @@ export class FocusBars {
 		this.leaving = 0
 		this.position.mark()
 		if (!this.lifted) {
-			this.room(bar.offsetHeight)
+			this.liftLead()
+			this.room(this.height())
 			page.style.setProperty('--dv-focus-scrollbar', `${endGutter(scroll)}px`)
 			page.setAttribute('data-focus-lifted', '')
 			this.lifted = true
@@ -254,21 +265,64 @@ export class FocusBars {
 		else done()
 	}
 
+	/** The bars' height together: the page's, and the lead's while it's lifted. */
+	private height() {
+		return this.parts.bar.offsetHeight + (this.leadEl?.offsetHeight ?? 0)
+	}
+
+	/** The lead bar out of the flow: the page moves up under it, and it sits over the page's top. */
+	private liftLead() {
+		const lead = this.parts.lead?.()
+		if (!lead || !lead.offsetHeight) return
+		const { page } = this.parts
+		this.leadEl = lead
+		const h = lead.offsetHeight
+		page.style.setProperty('--dv-focus-lead', `${h}px`)
+		lead.style.marginBottom = `${-h}px`
+		lead.style.zIndex = '7'
+		// It slides over the text: a see-through bar takes the page's fill.
+		const fill = getComputedStyle(lead).backgroundColor
+		if (fill === 'transparent' || fill === 'rgba(0, 0, 0, 0)') lead.style.background = 'var(--parasol-pane-fill, var(--background))'
+		const parent = lead.parentElement
+		if (parent) {
+			this.leadClip = parent.style.overflow
+			parent.style.overflow = 'clip'
+		}
+	}
+
+	private dropLead() {
+		const lead = this.leadEl
+		if (!lead) return
+		this.leadEl = null
+		for (const v of ['margin-bottom', 'z-index', 'transition', 'transform', 'background']) lead.style.removeProperty(v)
+		if (lead.parentElement) lead.parentElement.style.overflow = this.leadClip
+		this.parts.page.style.removeProperty('--dv-focus-lead')
+	}
+
 	/** The bar's room over the text, and its slide time for that height. */
 	private room(height: number) {
 		const { page } = this.parts
 		this.duration = slideDuration(height, motionReduced(page.ownerDocument))
 		page.style.setProperty('--dv-focus-room', `${height}px`)
 		page.style.setProperty('--dv-focus-slide', `${this.duration}ms`)
+		// The lead is outside the page, so it doesn't see the page's variables: it gets the values.
+		this.roomPx = height
+		if (this.leadEl) this.leadEl.style.transition = `transform ${this.duration}ms ease`
 	}
 
 	/** The bar grew or shrank while out of the flow: its room follows, the text kept where it is. */
 	private resized = () => {
 		if (!this.lifted) return
-		const height = this.parts.bar.offsetHeight
+		const height = this.height()
 		if (`${height}px` === this.parts.page.style.getPropertyValue('--dv-focus-room')) return
 		this.position.mark()
+		if (this.leadEl) {
+			const h = this.leadEl.offsetHeight
+			this.parts.page.style.setProperty('--dv-focus-lead', `${h}px`)
+			this.leadEl.style.marginBottom = `${-h}px`
+		}
 		this.room(height)
+		this.paint()
 		this.position.restore()
 	}
 
@@ -277,6 +331,7 @@ export class FocusBars {
 		const { page } = this.parts
 		if (keep) this.position.mark()
 		this.listen(false)
+		this.dropLead()
 		page.removeAttribute('data-focus-lifted')
 		page.removeAttribute('data-focus-hidden')
 		for (const v of ['--dv-focus-room', '--dv-focus-slide', '--dv-focus-scrollbar']) page.style.removeProperty(v)
@@ -286,14 +341,17 @@ export class FocusBars {
 	}
 
 	private paint() {
-		this.parts.page.toggleAttribute('data-focus-hidden', this.lifted && !this.shown)
+		const hidden = this.lifted && !this.shown
+		this.parts.page.toggleAttribute('data-focus-hidden', hidden)
+		// The lead goes up as far as the page's bar does, so the two move as one.
+		if (this.leadEl) this.leadEl.style.transform = hidden ? `translateY(${-this.roomPx}px)` : ''
 	}
 
 	/** Whether something keeps the bar shown: the pointer on it (or on what comes with it), the focus in it, or one of its menus open. */
 	private held(): boolean {
 		const { bar } = this.parts
 		const doc = bar.ownerDocument
-		const parts = [bar, ...(this.parts.with?.() ?? []).filter((x): x is HTMLElement => !!x)]
+		const parts = [bar, this.leadEl, ...(this.parts.with?.() ?? [])].filter((x): x is HTMLElement => !!x)
 		return parts.some((el) => el.matches(':hover') || el.contains(doc.activeElement) || !!el.querySelector(OPEN_MENU))
 	}
 
@@ -367,11 +425,13 @@ export class FocusBars {
 		if (on && typeof ResizeObserver === 'function') {
 			this.sizes = new ResizeObserver(this.resized)
 			this.sizes.observe(bar)
+			if (this.leadEl) this.sizes.observe(this.leadEl)
 		}
 		if (on && typeof MutationObserver === 'function') {
 			// A menu opened or closed from the bar: its trigger's aria-expanded / data-state changed.
 			this.menus = new MutationObserver(() => this.sync())
 			this.menus.observe(bar, { subtree: true, attributes: true, attributeFilter: ['aria-expanded', 'data-state'] })
+			if (this.leadEl) this.menus.observe(this.leadEl, { subtree: true, attributes: true, attributeFilter: ['aria-expanded', 'data-state'] })
 			this.drags = new MutationObserver(() => this.sync())
 			this.drags.observe(doc.body, { attributes: true, attributeFilter: ['class'] })
 		} else {

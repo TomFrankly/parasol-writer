@@ -27,114 +27,66 @@ async function open(page: Page) {
 	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
 }
 
-/** Each top row's box, its first and last buttons', and its drag regions. */
-const topRows = (page: Page) =>
-	page.evaluate(() =>
-		[...document.querySelectorAll<HTMLElement>('[data-wco-row]')].map((row) => {
-			const buttons = [...row.querySelectorAll<HTMLElement>('button')].filter((b) => b.getBoundingClientRect().width > 0)
-			const region = (el: Element) => getComputedStyle(el).getPropertyValue('-webkit-app-region') || getComputedStyle(el).getPropertyValue('app-region')
-			const r = row.getBoundingClientRect()
-			return {
-				cls: row.className,
-				kind: row.getAttribute('data-wco-row'),
-				left: r.left,
-				right: r.right,
-				top: r.top,
-				height: r.height,
-				region: region(row),
-				buttonRegions: buttons.map(region),
-				first: buttons[0] && { left: buttons[0].getBoundingClientRect().left, top: buttons[0].getBoundingClientRect().top, bottom: buttons[0].getBoundingClientRect().bottom },
-				last: buttons.at(-1) && { right: buttons.at(-1)!.getBoundingClientRect().right },
-			}
-		}),
-	)
+/** The title strip's box, its search field's, and their drag regions. */
+const strip = (page: Page) =>
+	page.evaluate(() => {
+		const bar = document.querySelector<HTMLElement>('.parasol-titlebar')!
+		const field = bar.querySelector<HTMLElement>('[data-testid="titlebar-search"]')!
+		const region = (el: Element) => getComputedStyle(el).getPropertyValue('-webkit-app-region') || getComputedStyle(el).getPropertyValue('app-region')
+		const box = (el: Element) => {
+			const r = el.getBoundingClientRect()
+			return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height, width: r.width }
+		}
+		const panes = [...document.querySelectorAll<HTMLElement>('.parasol-sidebar, .parasol-desktop-main')].map((el) => el.getBoundingClientRect().top)
+		return { bar: box(bar), field: box(field), region: region(bar), fieldRegion: region(field), panesTop: Math.min(...panes) }
+	})
 
-test('with the overlay on, the sidebar header shares the traffic lights’ row', async ({ page }) => {
+test('with the overlay on, a title strip runs across the window with the search field in its middle', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 800 })
 	await overlay(page, MAC)
 	await open(page)
 	await expect(page.locator('html')).toHaveAttribute('data-wco', '')
-	await expect.poll(async () => (await topRows(page)).length).toBeGreaterThanOrEqual(3)
-	// The sidebar's toggle comes first, just past the lights; Search and New Note end the row.
-	const toggle = page.locator('.parasol-sidebar-head .parasol-sidebar-toggle')
-	await expect.poll(async () => (await toggle.boundingBox())!.x).toBeGreaterThanOrEqual(MAC.start)
-	const rows = await topRows(page)
-	const head = rows.find((r) => r.cls.includes('parasol-sidebar-head'))!
-	expect(head.kind).toBe('start')
-	const box = (await toggle.boundingBox())!
-	expect(box.x).toBeGreaterThanOrEqual(MAC.start)
-	// Right against the lights' space: no gap of its own past theirs.
-	expect(box.x).toBeLessThan(MAC.start + 4)
-	expect(head.first!.left).toBe(box.x)
-	const order = await page.locator('.parasol-sidebar-head button').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-testid') ?? b.className))
-	expect(order).toEqual([expect.stringContaining('parasol-sidebar-toggle'), 'search', 'sidebar-new-note'])
-	await expect(page.getByTestId('sidebar-new-note')).toHaveAccessibleName('New Note')
-	for (const r of rows) {
-		// Every top row starts at the window's top edge, as tall as the strip, its buttons centered on it.
-		expect(r.top).toBe(0)
-		expect(r.height).toBeGreaterThanOrEqual(STRIP_H)
-		const mid = (r.first!.top + r.first!.bottom) / 2
-		expect(Math.abs(mid - STRIP_H / 2)).toBeLessThanOrEqual(2)
-		// The row drags the window; its buttons still click.
-		expect(r.region).toBe('drag')
-		expect(new Set(r.buttonRegions)).toEqual(new Set(['no-drag']))
-	}
-	// The main area's top bar is in the same row, beside the sidebar's.
-	expect(rows.some((r) => r.cls.includes('dv-bar') && r.left > head.right - 1)).toBe(true)
-	await page.screenshot({ path: `${SHOTS}/wco-sidebar-shown.png` })
-	await page.screenshot({ path: `${SHOTS}/wco-sidebar-shown-top.png`, clip: { x: 0, y: 0, width: 1400, height: 120 } })
+	const s = await strip(page)
+	// Across the whole window, from the top, at least as tall as the overlay's strip.
+	expect(s.bar.top).toBe(0)
+	expect(s.bar.left).toBe(0)
+	expect(s.bar.right).toBe(1400)
+	expect(s.bar.height).toBeGreaterThanOrEqual(STRIP_H)
+	expect(s.region).toBe('drag')
+	expect(s.fieldRegion).toBe('no-drag')
+	// Every pane starts under it.
+	expect(s.panesTop).toBeGreaterThanOrEqual(s.bar.bottom)
+	// The field is centered in the window, clear of the lights.
+	expect(Math.abs((s.field.left + s.field.right) / 2 - 700)).toBeLessThan(2)
+	expect(s.field.left).toBeGreaterThan(MAC.start)
+	await expect(page.getByTestId('titlebar-search')).toContainText('Search')
+	// The sidebar's own Search button goes: the strip's field searches.
+	await expect(page.locator('.parasol-sidebar-head').getByTestId('search')).toHaveCount(0)
+	// It opens the command bar.
+	await page.getByTestId('titlebar-search').click()
+	await expect(page.locator('.parasol-palette')).toBeVisible()
+	await page.screenshot({ path: `${SHOTS}/wco-strip-mac.png`, clip: { x: 0, y: 0, width: 1400, height: 120 } })
 })
 
-test('with the sidebar folded, the next pane’s top bar starts past the lights', async ({ page }) => {
-	await overlay(page, MAC)
-	await open(page)
-	await page.getByRole('button', { name: 'Collapse sidebar' }).click()
-	await expect(page.getByRole('navigation', { name: 'Parasol Writer' })).toHaveAttribute('data-mode', 'rail')
-	// The rail is narrower than the lights: its button goes under them.
-	const nav = page.getByRole('navigation', { name: 'Parasol Writer' })
-	await expect(nav.locator('.parasol-sidebar-head')).toHaveAttribute('data-wco-row', 'covered')
-	await expect.poll(async () => (await nav.locator('.parasol-sidebar-toggle').boundingBox())!.y).toBeGreaterThanOrEqual(STRIP_H)
-	// The notes list's header is the first top bar now.
-	const notes = page.locator('.parasol-list-header').first()
-	await expect(notes).toHaveAttribute('data-wco-row', 'start')
-	await expect.poll(async () => (await notes.locator('button').first().boundingBox())!.x).toBeGreaterThanOrEqual(MAC.start)
-	await page.screenshot({ path: `${SHOTS}/wco-sidebar-rail.png`, clip: { x: 0, y: 0, width: 1400, height: 160 } })
-
-	// The notes list hidden too: the page's bar leads, its notes toggle just past the lights.
-	await page.getByTestId('notes-toggle').click()
-	const bar = page.getByTestId('page-bar')
-	await expect(bar).toHaveAttribute('data-wco-row', 'start')
-	await expect.poll(async () => (await page.getByTestId('notes-toggle').boundingBox())!.x).toBeGreaterThanOrEqual(MAC.start)
-	await page.screenshot({ path: `${SHOTS}/wco-sidebar-rail-notes-hidden.png`, clip: { x: 0, y: 0, width: 1400, height: 160 } })
-})
-
-test('in Focus mode, the hidden sidebar leaves the page bar by the lights', async ({ page }) => {
-	await overlay(page, MAC)
-	await open(page)
-	await page.getByTestId('focus-button').click()
-	await expect(page.locator('nav.parasol-sidebar:not([aria-hidden])')).toHaveAttribute('data-mode', 'hidden')
-	const bar = page.getByTestId('page-bar')
-	await expect(bar).toHaveAttribute('data-wco-row', 'start')
-	await expect.poll(async () => (await bar.locator('button').first().boundingBox())!.x).toBeGreaterThanOrEqual(MAC.start)
-	await page.screenshot({ path: `${SHOTS}/wco-focus.png`, clip: { x: 0, y: 0, width: 1400, height: 160 } })
-})
-
-test('on Windows, the top-right row keeps clear of the window’s buttons', async ({ page }) => {
+test('on Windows, the strip keeps clear of the window’s buttons', async ({ page }) => {
+	await page.setViewportSize({ width: 800, height: 700 })
 	await overlay(page, WINDOWS)
 	await open(page)
-	const width = page.viewportSize()!.width
-	await expect.poll(async () => (await topRows(page)).filter((r) => r.kind?.includes('end')).length).toBe(1)
-	const rows = await topRows(page)
-	const end = rows.find((r) => r.kind?.includes('end'))!
-	expect(end.right).toBe(width)
-	expect(end.last!.right).toBeLessThanOrEqual(width - WINDOWS.end)
-	// Nothing at the left to make room for.
-	expect(rows.some((r) => r.kind?.includes('start'))).toBe(false)
-	await page.screenshot({ path: `${SHOTS}/wco-windows.png`, clip: { x: 0, y: 0, width: 1400, height: 120 } })
+	const s = await strip(page)
+	// The field never runs under the buttons at the top right, even in a narrow window.
+	expect(s.field.right).toBeLessThanOrEqual(800 - WINDOWS.end)
+	expect(s.field.width).toBeGreaterThan(100)
+	await page.screenshot({ path: `${SHOTS}/wco-strip-windows.png`, clip: { x: 0, y: 0, width: 800, height: 100 } })
 })
 
-// The browser paints one color (theme-color) behind its buttons at both ends: the traffic lights'
-// box and the ⋯'s. With the sidebar open it's the sidebar's (the lights sit on it); with it folded
-// to its rail, the pane's at the top right. A dialog's scrim dims it as it dims the panes.
+test('in Focus mode the strip stays: it is the window’s title bar', async ({ page }) => {
+	await overlay(page, MAC)
+	await open(page)
+	await page.keyboard.press('Meta+Shift+M')
+	await expect(page.locator('article.dv-page.focus')).toBeVisible()
+	await expect(page.getByTestId('titlebar-search')).toBeInViewport()
+})
+
 test('with the overlay on, the browser’s button boxes take the color under them', async ({ page }) => {
 	const MAC_MENU = { start: MAC.start, end: 44 }
 	await page.addInitScript(() => localStorage.setItem('parasol-writer:theme', JSON.stringify({ choice: 'warmStudioLight' })))
@@ -158,29 +110,29 @@ test('with the overlay on, the browser’s button boxes take the color under the
 			const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
 			return `rgb(${r}, ${g}, ${b})`
 		}, sel)
-	const sidebar = await surface('.parasol-sidebar-head')
-	await expect.poll(meta).toBe(sidebar)
-	// The sidebar folded: the side pane's surface, at the top right.
+	// Both boxes sit on the title strip: its color, whatever is open below it.
+	const stripColor = () => surface('.parasol-titlebar')
+	await expect.poll(meta).toBe(await stripColor())
+	const before = await meta()
 	await page.locator('.parasol-sidebar-head .parasol-sidebar-toggle').click()
-	await expect.poll(meta).toBe(await surface('.pw-pane-bar'))
-	const pane = await meta()
-	// The command palette's scrim: darker than the pane, but not black.
+	await page.getByTestId('side-close').click()
+	await page.waitForTimeout(600)
+	expect(await meta()).toBe(before)
+	// The command palette's scrim: darker than the strip, but not black.
 	await page.keyboard.press('Meta+k')
 	await expect(page.getByRole('dialog')).toBeVisible()
 	const lum = (c: string) => c.match(/\d+/g)!.slice(0, 3).reduce((s, n) => s + Number(n), 0)
-	await expect.poll(async () => lum(await meta())).toBeLessThan(lum(pane) - 15)
+	await expect.poll(async () => lum(await meta())).toBeLessThan(lum(before) - 15)
 	expect(lum(await meta())).toBeGreaterThan(150)
 	await page.keyboard.press('Escape')
-	await expect.poll(meta).toBe(pane)
-	// The side pane shut too: the page's surface is at the top right now.
-	await page.getByTestId('side-close').click()
-	await expect.poll(meta).toBe(await surface('.dv-bar'))
+	await expect.poll(meta).toBe(before)
 })
 
 test('without the overlay nothing changes', async ({ page }) => {
 	await open(page)
 	await expect(page.locator('html')).not.toHaveAttribute('data-wco')
-	expect(await page.locator('[data-wco-row]').count()).toBe(0)
+	await expect(page.locator('.parasol-titlebar')).toHaveCount(0)
+	await expect(page.locator('.parasol-sidebar-head').getByTestId('search')).toBeVisible()
 	const head = page.getByRole('navigation', { name: 'Parasol Writer' }).locator('.parasol-sidebar-head')
 	expect((await head.boundingBox())!.height).toBe(48)
 	expect(await head.evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region') || 'none')).not.toBe('drag')
@@ -200,7 +152,7 @@ test('turning the overlay off puts the title bar back', async ({ page }) => {
 		o.dispatchEvent(new Event('geometrychange'))
 	})
 	await expect(page.locator('html')).not.toHaveAttribute('data-wco')
-	await expect(page.locator('[data-wco-row]')).toHaveCount(0)
+	await expect(page.locator('.parasol-titlebar')).toHaveCount(0)
 })
 
 // Installed with the browser's title bar showing: `(display-mode: standalone)`. Chromium can't
@@ -261,22 +213,11 @@ test('no line with the overlay on', async ({ page }) => {
 	expect(await line(page)).toBeNull()
 })
 
-// Flush, with the sidebar folded to its rail: the rule under the top row runs on over the rail
-// to the window's left edge, at the same height and color as the page's.
-test('flush, the top row’s rule runs over the folded sidebar', async ({ page }) => {
+// Flush: a line under the strip, where it meets the panes.
+test('flush, a line runs under the title strip', async ({ page }) => {
 	await flush(page)
 	await overlay(page, MAC)
 	await open(page)
-	await page.locator('.parasol-sidebar-head .parasol-sidebar-toggle').click()
-	await expect(page.locator('.parasol-sidebar-head[data-wco-row="covered"]')).toHaveCount(1)
-	const [rail, page_] = await page.evaluate(() => {
-		const head = getComputedStyle(document.querySelector('.parasol-sidebar-head[data-wco-row="covered"]')!)
-		const bar = document.querySelector<HTMLElement>('.dv-bar')!
-		return [
-			{ image: head.backgroundImage, y: head.backgroundPositionY },
-			{ bottom: bar.getBoundingClientRect().bottom },
-		]
-	})
-	expect(rail.image).toContain('linear-gradient')
-	expect(parseFloat(rail.y) + 1).toBeCloseTo(page_.bottom, 0)
+	const shadow = await page.locator('.parasol-titlebar').evaluate((el) => getComputedStyle(el).boxShadow)
+	expect(shadow).toContain('inset')
 })

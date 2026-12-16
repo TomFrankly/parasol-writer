@@ -636,6 +636,10 @@
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
+		/* Room for the scroll bar is kept even when the list fits: otherwise a list that only just
+		   overflows narrows the tiles when its bar shows, then (in Masonry, shorter now) fits again,
+		   and the two flip back and forth several times a second. */
+		scrollbar-gutter: stable;
 		overscroll-behavior: none;
 		overflow-anchor: none;
 	}

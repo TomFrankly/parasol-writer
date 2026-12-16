@@ -32,6 +32,7 @@
 		ondeskmenu,
 		deskRepositioning = $bindable(false),
 		focus = false,
+		tabBar,
 		hemingway = false,
 		plain = false,
 		shared = false,
@@ -56,6 +57,8 @@
 		/** The desk picture's Reposition is open. */
 		deskRepositioning?: boolean
 		focus?: boolean
+		/** The pane's tab bar above the page, which Focus mode slides away with the page's bar. */
+		tabBar?: (page: HTMLElement) => HTMLElement | null | undefined
 		hemingway?: boolean
 		plain?: boolean
 		/** The note is open in another pane too: this page (or its plain text) follows the session's, so typing there shows here. */
@@ -164,6 +167,7 @@
 		bind:deskRepositioning
 		desk={session ? pageDesk.desk(session.id) : undefined}
 		{focus}
+		focusLead={tabBar}
 		data-testid="page"
 	>
 		{#if session?.file}

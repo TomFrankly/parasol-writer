@@ -2,12 +2,10 @@
   The installed app's title bar (src/lib/window-controls.ts says when each part is on).
 
   Window Controls Overlay (`<html data-wco>`): the window's own buttons float over the app's top
-  edge, and the panes' top rows (`[data-wco-row]`) are the title bar. Every one is as tall as the
-  strip the buttons sit in, so its buttons line up with them; its empty part drags the window and
-  what's in it still clicks; one the window's buttons reach makes room for them (`start`: macOS's
-  traffic lights, `end`: Windows' buttons); one they cover all of (`covered`: the sidebar's rail)
-  puts its contents under them. Their height and padding are `!important`: each pane sets its own
-  in its component's scoped styles, at whatever weight, and these have to win over all of them.
+  edge, and DesktopShell's title strip (`titleBar`, over every pane) runs across it, as tall as the
+  overlay's strip and never shorter than a button. Its start keeps the room left of the strip the
+  overlay leaves free (macOS's traffic lights), its end the room right of it (Windows' buttons, the
+  browser's ⋯), and the search field sits in its middle. It drags the window; the field still clicks.
 */
 html[data-wco] {
 	/* env() is the real overlay's; the `--pw-wco-rect-*` the script reads from it stand in for it
@@ -16,69 +14,19 @@ html[data-wco] {
 	--pw-wco-y: env(titlebar-area-y, var(--pw-wco-rect-y, 0px));
 	--pw-wco-width: env(titlebar-area-width, var(--pw-wco-rect-width, 100vw));
 	--pw-wco-height: env(titlebar-area-height, var(--pw-wco-rect-height, 0px));
-	/* Centered on the strip, and never shorter than a button. */
-	--pw-wco-row-h: max(calc(2 * var(--pw-wco-y) + var(--pw-wco-height)), calc(var(--parasol-control-h-md) + var(--parasol-space-1)));
 }
-
-/* The rows start at the window's top edge: a card layout (Inset, Floating, Islands) drops its gap
-   above the panes, so the window's buttons sit in the panes' top row, not over the gap. */
-html[data-wco][data-parasol-layout] .parasol-desktop-shell > .parasol-desktop-main {
-	margin-block-start: 0;
+html[data-wco] .parasol-desktop-shell[data-title-bar] {
+	--parasol-title-bar-h: max(calc(2 * var(--pw-wco-y) + var(--pw-wco-height)), calc(var(--parasol-control-h-md) + var(--parasol-space-1)));
+	/* The same room at both ends, the larger of the two, so the field is centered on the window. */
+	--parasol-title-bar-end: max(var(--parasol-inset), var(--pw-wco-x), calc(100vw - var(--pw-wco-x) - var(--pw-wco-width)));
 }
-html[data-wco][data-parasol-layout] .parasol-desktop-shell:not([data-stack]) > .parasol-sidebar:not([data-mode='hidden'], [data-peek]) {
-	margin-block-start: 0;
-	padding-block-start: 0;
-}
-
-html[data-wco] [data-wco-row] {
-	height: var(--pw-wco-row-h) !important;
-	min-height: var(--pw-wco-row-h) !important;
-	-webkit-app-region: drag;
+html[data-wco] .parasol-desktop-shell[data-title-bar] > .parasol-titlebar {
+	/* The real overlay's ancestor of app-region (the kit sets only the -webkit- one). */
 	app-region: drag;
+	padding-inline-start: var(--parasol-title-bar-end);
 }
-html[data-wco] [data-wco-row] :is(button, a, input, select, textarea, [role='button'], [role='tab'], [role='separator'], [tabindex], [contenteditable]) {
-	-webkit-app-region: no-drag;
+html[data-wco] .parasol-titlebar :is(button, a, input, [tabindex]) {
 	app-region: no-drag;
-}
-/* A row's first button sits right against the space the traffic lights keep, as a native Mac app's
-   sidebar toggle does (the lights' own margin is the gap). */
-html[data-wco] [data-wco-row~='start'] {
-	padding-inline-start: var(--pw-wco-row-start, 0px) !important;
-}
-html[data-wco] [data-wco-row~='end'] {
-	padding-inline-end: calc(var(--pw-wco-row-end, 0px) + var(--parasol-space-1)) !important;
-}
-/* All under the window's buttons (the sidebar's rail): its button goes below them. */
-html[data-wco] [data-wco-row~='covered'] {
-	height: auto !important;
-	min-height: calc(var(--pw-wco-row-h) + var(--parasol-control-h-md) + var(--parasol-inset)) !important;
-	padding-block-start: var(--pw-wco-row-h) !important;
-	padding-inline: 0 !important;
-}
-/* Flush, the rail's top (under the lights) carries on the line under the row beside it, so the
-   rule runs to the window's left edge. The card layouts' rail sits on the window's background. */
-html[data-wco]:not([data-parasol-layout]) {
-	/* The panes' rule color, read here: the sidebar sets its own, near its surface. */
-	--pw-wco-rule: var(--border);
-}
-html[data-wco]:not([data-parasol-layout]) [data-wco-row~='covered'] {
-	background-image: linear-gradient(var(--pw-wco-rule), var(--pw-wco-rule));
-	background-size: 100% 1px;
-	background-position: 0 calc(var(--pw-wco-row-h) - 1px);
-	background-repeat: no-repeat;
-}
-/* The sidebar's header buttons stay with the lights' space taken out of its row: the kit hides them
-   below a 10rem header (to leave its title room), and counts that space against it. Writer's
-   sidebar has no title for them to make room for. */
-html[data-wco] .parasol-sidebar-head .parasol-sidebar-extra {
-	display: inline-flex;
-}
-/* A page's scroll starts under its bars, which are now this tall. */
-html[data-wco] .dv-page:has(> .dv-bars > [data-wco-row]) {
-	--dv-bars-h: var(--pw-wco-row-h);
-}
-html[data-wco] .dv-page:has(> .dv-bars > :nth-child(2)):has(> .dv-bars > [data-wco-row]) {
-	--dv-bars-h: calc(var(--pw-wco-row-h) + var(--parasol-control-h-md) + var(--parasol-inset));
 }
 
 /*
@@ -95,4 +43,10 @@ html[data-installed]:not([data-parasol-layout], [data-wco]) .parasol-desktop-she
 	background: var(--border-subtle);
 	z-index: 40;
 	pointer-events: none;
+}
+
+/* Flush, the strip meets the panes with nothing between them: a line marks it, as the panes' own
+   dividers do (the card layouts have their gap there). */
+html[data-wco]:not([data-parasol-layout]) .parasol-desktop-shell[data-title-bar] > .parasol-titlebar {
+	box-shadow: inset 0 -1px var(--border);
 }

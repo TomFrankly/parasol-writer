@@ -68,6 +68,20 @@
 	max-height: 100dvh;
 }
 
+/* In a page's box (`inline`): it fills the box, over the page's own background. */
+.media-lightbox.is-inline {
+	position: absolute;
+	z-index: auto;
+	background: transparent;
+	transition: none;
+}
+.media-lightbox.is-inline .media-lightbox-content {
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	max-height: none;
+}
+
 .media-lightbox-viewport {
 	position: relative;
 	width: 100%;

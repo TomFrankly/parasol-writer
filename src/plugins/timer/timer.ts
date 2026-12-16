@@ -1,5 +1,5 @@
 /**
- * The writing timer (a Pomodoro timer): the kit's, noting the open note as a session starts, so
+ * The writing timer: the kit's, noting the open note as a session starts, so
  * each note keeps its own log of sessions (in this browser).
  */
 import { createPageTimer, localSessionLog, type WritingTimer } from '@parasolui/ui/writing'
@@ -16,7 +16,7 @@ export function makeTimer(openPage: () => string | null, done: () => void): Writ
 		done,
 		// Sounds only play where the files are (public/sounds); a missing one plays nothing.
 		sounds: { start: '/sounds/timer-start.mp3', end: '/sounds/timer-end.mp3' },
-		// Read once, as the timer comes back after a reload (Settings › Timer › When the app closes).
+		// Read once, as the timer comes back after a reload (Settings › Writing Timer › When the app closes).
 		onReload: timerSetting.current.onReload,
 	})
 }
@@ -27,7 +27,7 @@ export type TimerSettings = {
 	onReload: 'pause' | 'stop'
 }
 
-/** The timer's own settings (Settings › Timer), kept in this browser. */
+/** The timer's own settings (Settings › Writing Timer), kept in this browser. */
 export const timerSetting = persisted<TimerSettings>('parasol-writer:timer-settings', { statusBar: true, onReload: 'pause' }, {
 	valid: (v) => !!v && typeof v === 'object' && typeof (v as { statusBar?: unknown }).statusBar === 'boolean',
 })

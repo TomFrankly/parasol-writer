@@ -345,6 +345,9 @@ class DomMediaLightbox implements MediaLightbox {
 	private isClosing = false;
 	private lastSourceRect: { left: number; top: number; width: number; height: number } | null = null;
 	private readonly mountParent: ParentNode;
+	/** In a page's box (an attachment's page), not over the window: see {@link LightboxHooks.inline}. */
+	private readonly inline: boolean;
+	private resizeObserver: ResizeObserver | null = null;
 	private readonly onOpened?: () => void;
 	private readonly onClosed?: () => void;
 	private readonly onImageLoad = (): void => {
@@ -382,6 +385,8 @@ class DomMediaLightbox implements MediaLightbox {
 	};
 	private readonly onKeyDown = (event: KeyboardEvent): void => {
 		if (!this.isOpen) return;
+		// In a page, Escape and Tab are the page's: there is nothing to close, and focus moves on.
+		if (this.inline && (event.key === 'Escape' || event.key === 'Tab')) return;
 		if (event.key === 'Escape') {
 			event.preventDefault();
 			event.stopPropagation();
@@ -521,19 +526,21 @@ class DomMediaLightbox implements MediaLightbox {
 	constructor(
 		ownerDocument: Document,
 		mountParent: ParentNode = ownerDocument.documentElement,
-		hooks?: { onOpened?: () => void; onClosed?: () => void },
+		hooks?: LightboxHooks,
 	) {
 		this.ownerDocument = ownerDocument;
 		this.mountParent = mountParent;
+		this.inline = !!hooks?.inline;
 		this.onOpened = hooks?.onOpened;
 		this.onClosed = hooks?.onClosed;
 		this.root = this.ownerDocument.createElement('div');
 		this.root.className = 'media-lightbox';
 		// A press in it is its own: a popover it opened over (a picker's Look closer) stays open (click-away.ts).
 		this.root.setAttribute('data-parasol-click-through', '');
-		this.root.setAttribute('role', 'dialog');
-		this.root.setAttribute('aria-modal', 'true');
-		this.root.setAttribute('aria-label', 'Image preview');
+		this.root.setAttribute('role', this.inline ? 'group' : 'dialog');
+		if (!this.inline) this.root.setAttribute('aria-modal', 'true');
+		this.root.setAttribute('aria-label', this.inline ? 'Image' : 'Image preview');
+		if (this.inline) this.root.classList.add('is-inline');
 		this.root.tabIndex = -1;
 		this.root.hidden = true;
 
@@ -563,7 +570,7 @@ class DomMediaLightbox implements MediaLightbox {
 		closeButton.setAttribute('aria-label', 'Close image preview');
 		closeButton.innerHTML = CLOSE_ICON_SVG;
 		closeButton.addEventListener('click', () => this.close());
-		this.contentEl.appendChild(closeButton);
+		if (!this.inline) this.contentEl.appendChild(closeButton);
 
 		this.toolbarEl = this.ownerDocument.createElement('div');
 		this.toolbarEl.className = 'media-lightbox-toolbar';
@@ -716,24 +723,33 @@ class DomMediaLightbox implements MediaLightbox {
 			this.root.classList.add('is-opening');
 			void this.root.offsetWidth;
 		}
-		this.lockPageScroll();
-		this.root.addEventListener('click', this.onRootClick);
-		this.ownerDocument.addEventListener('keydown', this.onKeyDown, true);
-		window.addEventListener('message', this.onWindowMessage);
-		window.addEventListener('resize', this.onWindowResize);
+		if (this.inline) {
+			// In a page: its keys while it has focus, and its box's size (the pane, not the window).
+			this.root.addEventListener('keydown', this.onKeyDown);
+			this.resizeObserver = new ResizeObserver(this.onWindowResize);
+			this.resizeObserver.observe(this.viewportEl);
+		} else {
+			this.lockPageScroll();
+			this.root.addEventListener('click', this.onRootClick);
+			this.ownerDocument.addEventListener('keydown', this.onKeyDown, true);
+			window.addEventListener('message', this.onWindowMessage);
+			window.addEventListener('resize', this.onWindowResize);
+		}
 		this.isOpen = true;
 		this.onOpened?.();
-		try {
-			this.root.focus({ preventScroll: true });
-		} catch {
-			// Focus can fail when the frame is mid-resize. Escape still closes it.
+		if (!this.inline) {
+			try {
+				this.root.focus({ preventScroll: true });
+			} catch {
+				// Focus can fail when the frame is mid-resize. Escape still closes it.
+			}
 		}
 		this.isClosing = false;
 		this.lastSourceRect = placedRect;
 		this.recomputeFitScale();
 		const targetScale = this.minZoomScale();
 		const targetOffsets = this.computeCenteredOffsets(targetScale);
-		const canAnimateFromSource = !reduced && this.canAnimateFromSourceRect(placedRect);
+		const canAnimateFromSource = !reduced && !this.inline && this.canAnimateFromSourceRect(placedRect);
 		if (canAnimateFromSource && placedRect) {
 			const startScale = this.computeStartScaleFromSourceRect(placedRect);
 			this.scale = startScale;
@@ -764,6 +780,7 @@ class DomMediaLightbox implements MediaLightbox {
 	close(forceImmediate = false): void {
 		if (!this.isOpen) return;
 		if (this.isClosing) return;
+		if (this.inline) forceImmediate = true;
 		if (!forceImmediate && this.shouldAnimateClose()) {
 			this.runCloseAnimation();
 			return;
@@ -1068,6 +1085,9 @@ class DomMediaLightbox implements MediaLightbox {
 		this.root.classList.remove('is-closing');
 		this.unlockPageScroll();
 		this.root.removeEventListener('click', this.onRootClick);
+		this.root.removeEventListener('keydown', this.onKeyDown);
+		this.resizeObserver?.disconnect();
+		this.resizeObserver = null;
 		this.ownerDocument.removeEventListener('keydown', this.onKeyDown, true);
 		window.removeEventListener('message', this.onWindowMessage);
 		window.removeEventListener('resize', this.onWindowResize);
@@ -1083,7 +1103,7 @@ class DomMediaLightbox implements MediaLightbox {
 		this.updateControlsState();
 		// Focus goes back without scrolling: the page is where the picture was opened from, and a plain
 		// focus() on an editor scrolls it to its caret, which can be a screen or more away.
-		this.restoreFocusedEl?.focus({ preventScroll: true });
+		if (!this.inline) this.restoreFocusedEl?.focus({ preventScroll: true });
 		this.restoreFocusedEl = null;
 	}
 
@@ -1311,10 +1331,22 @@ class DomMediaLightbox implements MediaLightbox {
 
 let sharedMediaLightbox: MediaLightbox | null = null;
 
+export interface LightboxHooks {
+	onOpened?: () => void
+	onClosed?: () => void
+	/**
+	 * The lightbox fills `mountParent` (a positioned box, such as an attachment's page) in place of
+	 * the window: no backdrop, close button, page scroll lock or zoom from the picture; Escape and Tab
+	 * are left to the page, and it fits to the box as the box resizes. Zoom, pan and the bar work as
+	 * they do over the window. `close()` empties it.
+	 */
+	inline?: boolean
+}
+
 export function createMediaLightbox(
 	ownerDocument: Document = document,
 	mountParent?: ParentNode,
-	hooks?: { onOpened?: () => void; onClosed?: () => void },
+	hooks?: LightboxHooks,
 ): MediaLightbox {
 	return new DomMediaLightbox(ownerDocument, mountParent, hooks);
 }

@@ -1,7 +1,7 @@
 <!--
   The side pane on the right: one tab for each tab a plugin adds (an icon each, its name in the
   tooltip), the open one's panel under them. Which tab is open is kept in this browser. While an
-  attachment is open (not a note), the pane shows its Info in place of the tabs.
+  attachment is open (not a note), the pane has one tab, File Info, in place of the notes' tabs.
 -->
 <script lang="ts">
 	import { Button } from '@parasolui/ui/button'
@@ -32,12 +32,14 @@
 	const tabs = $derived(host.tabs)
 	const items = $derived<PaneTab[]>(tabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon })))
 	const open = $derived(tabs.find((t) => t.id === picked.current) ?? tabs[0] ?? null)
+	/** An attachment's one tab, drawn as the notes' tabs are: its Info. */
+	const fileTabs: PaneTab[] = [{ id: 'file-info', label: 'File Info', icon: 'lucide:info' }]
 </script>
 
 <section class="flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label="Side pane">
 	<div class="pw-pane-bar">
 		{#if files?.current}
-			<span class="pw-pane-title">Info</span>
+			<PaneTabs id="pw-side-file" items={fileTabs} value="file-info" label="Side pane" icons="only" testid="side-tabs" />
 		{:else if open}
 			<PaneTabs id="pw-side" {items} bind:value={() => open.id, (id) => (picked.current = id)} label="Side pane" icons="only" testid="side-tabs" />
 		{/if}
@@ -49,7 +51,9 @@
 		{/if}
 	</div>
 	{#if files?.current}
-		<AttachmentInfo {files} ws={app.ws} />
+		<TabPanel tabs="pw-side-file" value="file-info" class="pw-side-panel parasol-scroll-inset" data-testid="side-file-info">
+			<AttachmentInfo {files} ws={app.ws} />
+		</TabPanel>
 	{:else if open}
 		<TabPanel tabs="pw-side" value={open.id} class="pw-side-panel parasol-scroll-inset" data-testid="side-{open.id}">
 			{#if open.component}
@@ -75,12 +79,6 @@
 		padding-inline: var(--parasol-space-2);
 		/* The rule under it, as the notes list's header and the page's bar draw theirs. */
 		box-shadow: inset 0 -1px 0 var(--border-subtle);
-	}
-	.pw-pane-title {
-		font-size: var(--parasol-type-label);
-		line-height: var(--parasol-leading-label);
-		font-weight: var(--parasol-font-weight-semibold);
-		color: var(--foreground-strong);
 	}
 	:global(.pw-side-panel) {
 		flex: 1;

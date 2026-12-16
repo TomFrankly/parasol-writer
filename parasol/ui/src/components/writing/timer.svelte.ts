@@ -1,5 +1,5 @@
 /**
- * The writing timer (a Pomodoro timer), headless.
+ * The writing timer, headless.
  * StatusTimer, FloatingTimer and TimerDial draw it; this holds the time.
  *
  *   const timer = createWritingTimer({
@@ -32,7 +32,7 @@
 /** The timer's range, in minutes (the dial's: 1 to 180). */
 export const TIMER_MIN_MINUTES = 1
 export const TIMER_MAX_MINUTES = 180
-/** The length before one is set: 25 minutes, a Pomodoro. */
+/** The length before one is set: 25 minutes. */
 export const TIMER_DEFAULT_MINUTES = 25
 /** Seconds before zero that the end sound starts. */
 export const TIMER_END_LEAD = 8

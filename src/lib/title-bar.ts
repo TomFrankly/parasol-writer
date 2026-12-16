@@ -7,9 +7,8 @@
  * With the Window Controls Overlay on (src/lib/window-controls.ts) there is no title bar, but the
  * browser still paints this color behind its own buttons: a box round macOS's traffic lights, and
  * one round the browser's ⋯ menu at the top right (Windows' minimize, maximize and close). One color
- * fills both, and the page can't make them see-through. With the sidebar open it is the sidebar's,
- * so the lights sit on it; otherwise it is the panes' surface just left of the ⋯ (the side pane's,
- * or the page's with the side pane shut).
+ * fills both, and the page can't make them see-through. Both sit on the app's own title strip, which
+ * runs across the window: its color, read just inside the strip the overlay leaves free.
  */
 type Overlay = { visible: boolean; getTitlebarAreaRect(): DOMRect }
 
@@ -19,19 +18,11 @@ function overlayRect(): DOMRect | null {
 	return overlay?.visible ? overlay.getTitlebarAreaRect() : null
 }
 
-/**
- * Where to read the color. With the overlay on: at the traffic lights when an open sidebar is under
- * them (they sit on the sidebar, as in Notion), otherwise just left of the browser's ⋯. Without it,
- * the top-left.
- */
+/** Where to read the color: with the overlay on, the title strip just left of the browser's ⋯; without it, the top-left. */
 function samplePoint(): [number, number] {
 	const r = overlayRect()
 	if (!r) return [Math.min(8, innerWidth - 1), 1]
-	const y = Math.max(1, r.y + 1)
-	const side = document.elementFromPoint(Math.max(0, r.x - 2), y)?.closest('.parasol-sidebar')
-	// A sidebar folded to its rail is narrower than the lights' box plus a little.
-	if (side && side.getBoundingClientRect().right > r.x + 48) return [Math.max(0, r.x - 2), y]
-	return [Math.max(0, Math.min(innerWidth - 1, r.x + r.width - 2)), y]
+	return [Math.max(0, Math.min(innerWidth - 1, r.x + r.width - 2)), Math.max(1, r.y + 1)]
 }
 
 let canvas: CanvasRenderingContext2D | null = null
@@ -86,11 +77,22 @@ export function followThemeColor(root: HTMLElement = document.documentElement) {
 	}
 	new MutationObserver(soon).observe(root, { attributes: true, attributeFilter: ['class', 'style', 'data-wco', 'data-parasol-layout'] })
 	matchMedia('(prefers-color-scheme: dark)').addEventListener('change', soon)
-	// The look (inset, flush), a sidebar or side pane shown or hidden, and the overlay's rows
-	// (window-controls.ts marks them) change what's at the top edge.
-	new MutationObserver(soon).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-layout', 'data-look', 'class', 'data-open', 'data-wco-row'] })
-	// A dialog (the command palette, Settings) opens in a layer of its own under <body>, with a scrim.
-	new MutationObserver(soon).observe(document.body, { childList: true })
+	// The look (inset, flush), a sidebar or side pane shown or hidden, change what's at the top edge.
+	new MutationObserver(soon).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-layout', 'data-look', 'class', 'data-open'] })
+	// A dialog (the command palette, Settings) opens with a scrim, under <body> or in the shell's
+	// layer for popups (DesktopShell's), which may only be drawn after this runs.
+	const dialogs = new MutationObserver(soon)
+	dialogs.observe(document.body, { childList: true })
+	// Looked for until it's there (the shell stays for the app's life), so typing isn't watched.
+	const finding = new MutationObserver(() => findLayer())
+	const findLayer = () => {
+		const layer = document.querySelector('.parasol-desktop-layer')
+		if (!layer) return
+		dialogs.observe(layer, { childList: true })
+		finding.disconnect()
+	}
+	finding.observe(document.body, { childList: true, subtree: true })
+	findLayer()
 	addEventListener('resize', soon)
 	soon()
 }

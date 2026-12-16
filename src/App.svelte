@@ -720,6 +720,38 @@
 		}
 	}
 
+	/** Go to Tab…'s rows: every open tab, in reading order, each previewed; the one in front checked. */
+	function tabRows(): Item[] {
+		const many = tabs.layout.groups.length > 1
+		return tabs.layout.groups.flatMap((g, gi) =>
+			g.tabs.tabs.map((t): Item => {
+				const go = () => {
+					g.tabs.select(t.id)
+					tabs.layout.focus(g.id)
+				}
+				const current = g.id === tabs.layout.group.id && g.tabs.active === t.id
+				const hint = many ? `Group ${gi + 1}` : undefined
+				const id = noteOfTab(t.doc)
+				const n = id ? ws.notes.find((x) => x.id === id) : undefined
+				if (n) return { ...noteItem(n), id: `${g.id}/${t.id}`, hint, current, run: go }
+				const shown = tabItem(t.doc)
+				const f = tabOf(t.doc)?.kind === 'file' ? files.get(tabOf(t.doc)!.id) : null
+				const label = shown?.label ?? 'Untitled'
+				return {
+					id: `${g.id}/${t.id}`,
+					label,
+					icon: shown?.icon ?? 'lucide:file',
+					hint,
+					current,
+					preview: f ? { title: f.name, icon: KIND_ICON[f.kind], where: files.placeOf(f), facts: [['Modified', shortDate(f.modified)]] } : { title: label },
+					run: go,
+				}
+			}),
+		)
+	}
+
+	/** What leads the command bar with nothing typed, under Suggested (Raycast's): those that can run now. */
+	const SUGGESTED = ['note.open', 'tab.go', 'note.new', 'paper.background']
 	// Every command, once.
 	const commands = new ActionRegistry().register(
 		{ id: 'app.palette', label: 'Search commands', group: 'App', keys: ['Mod+K'], hidden: true, inFields: true, run: () => ((paletteAt = null), (paletteOpen = !paletteOpen)) },
@@ -729,12 +761,12 @@
 		{ id: 'note.exportAll', label: 'Export All Notes', group: 'Notes', icon: 'lucide:archive', aliases: ['Download', 'Zip', 'Backup'], enabled: () => ws.roots.some((r) => r.fs), run: () => void exportAllNotes() },
 		{
 			id: 'note.open',
-			label: 'Open Note…',
+			label: 'Search Notes',
 			group: 'Notes',
-			icon: 'lucide:file-text',
+			icon: 'lucide:search',
 			keys: ['Mod+P'],
 			inFields: true,
-			aliases: ['search notes', 'find note', 'go to note', 'quick open'],
+			aliases: ['open note', 'find note', 'go to note', 'quick open'],
 			page: (): Item[] => [...ws.notes].sort((a, b) => b.modified - a.modified).map((n) => noteItem(n)),
 			// What's typed searches titles, tags and every note's text (held in memory, so no wait).
 			search: (q: string): Item[] => searchNotes(ws.notes, (id) => ws.linesOf(id), q).map((f) => noteItem(f.note, f.excerpt)),
@@ -775,6 +807,21 @@
 		{ id: 'mode.focus', label: 'Focus Mode', labelNow: () => (writingModes.focus ? 'Turn Off Focus Mode' : 'Focus Mode'), group: 'Writing', icon: 'lucide:focus', keys: [MODE_KEYS.focus], inFields: true, run: () => setMode('focus', !writingModes.focus) },
 		{ id: 'mode.hemingway', label: 'Hemingway Mode', labelNow: () => (hemingwayOn ? 'Turn Off Hemingway Mode' : 'Hemingway Mode'), group: 'Writing', icon: 'lucide:feather', aliases: ['no backspace', 'forward only'], keys: [MODE_KEYS.hemingway], inFields: true, enabled: () => !!session && !plainOn, run: () => setMode('hemingway', !hemingwayOn) },
 		{ id: 'mode.paper', label: 'Paper Mode', labelNow: () => (paperOn ? 'Turn Off Paper Mode' : 'Paper Mode'), group: 'Writing', icon: 'lucide:file-text', aliases: ['sheet', 'desk'], keys: [MODE_KEYS.paper], inFields: true, enabled: () => !!session, run: () => setMode('paper', !paperOn) },
+		{
+			id: 'paper.background',
+			label: 'Change Background…',
+			group: 'Writing',
+			icon: 'lucide:image',
+			aliases: ['desk', 'paper background', 'wallpaper', 'picture'],
+			enabled: () => !!session && !plainOn,
+			// The note's own desk picture: Paper Mode comes on for it if it's off, so the choice shows.
+			run: () => {
+				if (!session) return
+				if (!paperOn) setMode('paper', true)
+				deskFor = session.id
+				deskOpen = true
+			},
+		},
 		{ id: 'mode.teleprompter', label: 'Teleprompter', group: 'Writing', icon: 'lucide:presentation', aliases: ['read aloud', 'script', 'autocue'], keys: [MODE_KEYS.teleprompter], inFields: true, enabled: () => !!session, run: () => openPrompter() },
 		{ id: 'note.delete', label: 'Move Note to Trash', group: 'Notes', icon: 'lucide:trash-2', noRecent: true, enabled: () => !!note && writable(note.id), run: () => note && void trashNote(note.id) },
 		{ id: 'folder.new', label: 'New Folder', group: 'Folders', icon: 'lucide:folder-plus', keys: ['Mod+Alt+Shift+N'], inFields: true, enabled: () => writable(ws.folder), run: () => void newFolder() },
@@ -818,8 +865,22 @@
 		{ id: 'tab.close', label: 'Close Tab', group: 'Tabs', icon: 'lucide:x', keys: ['Mod+W'], inFields: true, enabled: () => tabs.has, run: () => void tabs.close() },
 		{ id: 'tab.closeOthers', label: 'Close Other Tabs', group: 'Tabs', icon: 'lucide:x', enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => void tabs.closeOthers() },
 		{ id: 'tab.reopen', label: 'Reopen Closed Tab', group: 'Tabs', icon: 'lucide:rotate-ccw', enabled: () => tabs.closed.length > 0, run: () => void tabs.reopen() },
-		{ id: 'tab.next', label: 'Next Tab', group: 'Tabs', icon: 'lucide:arrow-right', enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => tabs.step(1) },
-		{ id: 'tab.previous', label: 'Previous Tab', group: 'Tabs', icon: 'lucide:arrow-left', enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => tabs.step(-1) },
+		// Chrome's and VS Code's keys: ⌃Tab where the browser lets it through (the installed app), ⌘⌥→ too.
+		{ id: 'tab.next', label: 'Next Tab', group: 'Tabs', icon: 'lucide:arrow-right', keys: ['Ctrl+Tab', 'Mod+Alt+ArrowRight'], inFields: true, enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => tabs.step(1) },
+		{ id: 'tab.previous', label: 'Previous Tab', group: 'Tabs', icon: 'lucide:arrow-left', keys: ['Ctrl+Shift+Tab', 'Mod+Alt+ArrowLeft'], inFields: true, enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => tabs.step(-1) },
+		{
+			id: 'tab.go',
+			label: 'Go to Tab…',
+			group: 'Tabs',
+			icon: 'lucide:app-window',
+			aliases: ['switch tab', 'open tabs', 'search tabs'],
+			keys: ['Mod+Shift+A'],
+			inFields: true,
+			enabled: () => tabs.count > 1,
+			page: (): Item[] => tabRows(),
+			pageSearched: false,
+			run: () => ((paletteAt = 'tab.go'), (paletteOpen = true)),
+		},
 		{ id: 'tab.splitRight', label: 'Split Right', group: 'Tabs', icon: 'lucide:columns-2', aliases: ['side by side', 'open to the side'], enabled: () => tabs.has, run: () => void tabs.split('right') },
 		{ id: 'tab.splitDown', label: 'Split Down', group: 'Tabs', icon: 'lucide:rows-2', enabled: () => tabs.has, run: () => void tabs.split('down') },
 		{ id: 'app.settings', label: 'Settings', group: 'App', icon: 'lucide:settings', keys: ['Mod+,'], inFields: true, run: () => openSettings() },
@@ -871,8 +932,19 @@
 	/** The notes list's name, for the note's Back on a phone ("Back to Ideas"). */
 	const listName = $derived(ws.special === 'all' ? 'All Notes' : ws.special === 'bookmarks' ? 'Bookmarks' : (ws.tags.find((t) => t.id === ws.tag)?.label ?? folder?.name ?? 'Notes'))
 	/** The sidebar's header buttons, in the kit's look beside its toggle: Search, then New Note. */
+	/** The Window Controls Overlay is on: the title strip shows (src/lib/window-controls.ts sets `data-wco`). */
+	let wco = $state(false)
+	$effect(() => {
+		const html = document.documentElement
+		const read = () => (wco = html.hasAttribute('data-wco'))
+		read()
+		const watch = new MutationObserver(read)
+		watch.observe(html, { attributes: true, attributeFilter: ['data-wco'] })
+		return () => watch.disconnect()
+	})
 	const sideButtons = $derived<SidebarButton[]>([
-		{ icon: 'lucide:search', label: 'Search', keys: 'Mod+P', testid: 'search', onclick: () => commands.run('note.open') },
+		// The title strip's field searches instead, while it shows.
+		...(wco ? [] : [{ icon: 'lucide:search', label: 'Search', keys: 'Mod+P', testid: 'search', onclick: () => commands.run('note.open') } satisfies SidebarButton]),
 		{ icon: 'lucide:square-pen', label: 'New Note', keys: 'Mod+Alt+N', testid: 'sidebar-new-note', disabled: !newNoteFolder(), onclick: () => commands.run('note.new') },
 	])
 	const settingsTip = { text: 'Settings', keys: bindingKeys('Mod+,', mac) }
@@ -881,7 +953,8 @@
 <svelte:window onkeydown={(e) => commands.handleKey(e)} />
 
 <div class="contents" bind:this={root}>
-	<DesktopShell fill="window" stack bind:pushed bind:narrow>
+	<!-- Installed with the Window Controls Overlay on: a title strip across the window holds the search field, the window's buttons on its ends (window-controls.css). -->
+	<DesktopShell fill="window" stack bind:pushed bind:narrow titleBar={wco} titleBarOver="all" trafficLights={false} onsearch={wco ? () => commands.run('app.palette') : undefined} searchLabel="Search" searchKeys="Mod+K">
 		{#snippet sidebar()}
 			{#if !empty}
 				<Sidebar id="pw-sidebar" label="Parasol Writer" buttons={sideButtons} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={360}>
@@ -960,7 +1033,7 @@
 					</Drawer.Content>
 				</Drawer.Root>
 			{/if}
-			<CommandPalette actions={commands} hues={paletteHue} bind:open={paletteOpen} bind:at={paletteAt} placeholder="Search commands and notes" remember="parasol-writer:palette" />
+			<CommandPalette actions={commands} hues={paletteHue} bind:open={paletteOpen} bind:at={paletteAt} placeholder="Search commands and notes" remember="parasol-writer:palette" suggested={SUGGESTED} />
 		{/snippet}
 		<div class="flex min-h-0 min-w-0 flex-1">
 			{#if !started}
@@ -1092,6 +1165,7 @@
 		ondeskmenu={(at) => v.shown && ((deskMenuFor = v.shown), (deskMenuAt = { at }))}
 		bind:deskRepositioning={() => !!v.shown && deskEditFor === v.shown.id, (on) => (deskEditFor = on && v.shown ? v.shown.id : null)}
 		focus={writingModes.focus}
+		tabBar={(page) => page.closest('.parasol-dgroup')?.querySelector<HTMLElement>(':scope > .parasol-dgroup-bar')}
 		hemingway={!!v.shown && writingModes.on(v.shown.id, 'hemingway') && !plain}
 	/>
 	</div>

@@ -19,8 +19,9 @@
   a word that does or the name's initials ("rm" finds Reader mode), then inside a word (from three
   letters: one letter finds only word starts), then group or alias matches, then
   names that have the typed letters in order ("mvf" finds Move to flow; flourish 108). Rows that
-  match as well go by how often they were run from here (`<remember>:uses`), and an action marked
-  `searchLast` (a Settings page) after the things you can run. The letters that matched are bold.
+  match as well go by how often they were run from here (`<remember>:uses`), a `suggested` action
+  before them, and an action marked `searchLast` (a Settings page), or a row found on a page (a
+  theme), after the commands you can run. The letters that matched are bold.
   While provided lists or a search page's answer are still coming after 300ms, a quiet loading row
   ("Loading…", "Searching…") sits at the list's end; the last answer stays until the next comes,
   and "Nothing matches" waits until there is an answer. From the commands a search is one
@@ -29,7 +30,7 @@
   that finds nothing offers the registry's no-match rows (`actions.provideNoMatch`).
 
   What leads: `first` items, then with something selected (the registry's `context`) its actions
-  under its name, otherwise the last three things run from here (`remember` names where they are
+  under its name, otherwise the `suggested` actions under Suggested and the last three things run from here (`remember` names where they are
   kept; without it there is no Recent). A pick on a page is remembered as `<page action>/<item>`.
   Opening a page, a no-match row and an action marked `noRecent` aren't remembered. With
   `leadWith="used"` the three run most often lead instead, under Frequently used (macOS's name for
@@ -168,6 +169,7 @@
 		hues,
 		findLimit = FIND_LIMIT,
 		searchIn,
+		suggested = [],
 		container = null,
 		screen = false,
 	}: {
@@ -222,6 +224,12 @@
 		remember?: string
 		/** What leads with nothing typed (needs `remember`): the last things run (Recent), or the ones run most often (Frequently used). */
 		leadWith?: 'recent' | 'used'
+		/**
+		 * Action ids that lead under Suggested with nothing typed, before Recent (Raycast's and
+		 * Spotlight's name for it): those that can run now, in this order. In a search they come
+		 * first among rows that match as well.
+		 */
+		suggested?: string[]
 	} = $props()
 	keepScrollGutter()
 
@@ -290,11 +298,20 @@
 		if (context) return context.actions.slice(0, CONTEXT_ROWS).map((a) => ({ ...row(a), id: `lead:${a.id}`, of: a.id, group: context.label }))
 		const byId = new Map([...root, ...deep].map((i) => [i.id, i]))
 		const used = leadWith === 'used'
-		return (used ? mostUsedIds(uses, recent) : recent)
+		const tops = suggested
 			.map((id) => byId.get(id))
 			.filter((i): i is Item => !!i && !i.first)
-			.slice(0, RECENT_ROWS)
-			.map((i) => ({ ...i, id: `lead:${i.id}`, of: i.id, group: used ? 'Frequently used' : 'Recent', hint: deepIds.has(i.id) ? i.group : i.hint }))
+			.map((i) => ({ ...i, id: `suggest:${i.id}`, of: i.id, group: 'Suggested' }))
+		const topIds = new Set(suggested)
+		return [
+			...tops,
+			...(used ? mostUsedIds(uses, recent) : recent)
+				.filter((id) => !topIds.has(id))
+				.map((id) => byId.get(id))
+				.filter((i): i is Item => !!i && !i.first)
+				.slice(0, RECENT_ROWS)
+				.map((i) => ({ ...i, id: `lead:${i.id}`, of: i.id, group: used ? 'Frequently used' : 'Recent', hint: deepIds.has(i.id) ? i.group : i.hint })),
+		]
 	})
 	/** A search page answers what's typed itself, ranked: the palette doesn't filter it again. */
 	const asked = $derived(!!page?.search && typed)
@@ -318,8 +335,11 @@
 	// What's on a page is found by its own name; the page's name finds the page.
 	const hits = $derived.by(() => {
 		if (asked) return all.map((item) => ({ item, via: undefined as string | undefined }))
-		const used = (item: Item) => uses[item.of ?? (page ? `${page.id}/${item.id}` : item.id)] ?? 0
-		const got = searchList(all, { byName: (item) => deepIds.has(item.id), uses: used, after: (item) => !!item.searchLast })
+		const counted = (item: Item) => uses[item.of ?? (page ? `${page.id}/${item.id}` : item.id)] ?? 0
+		// A suggested action first among rows that match as well, then the more used.
+		const used = page ? counted : (item: Item) => (suggested.includes(item.of ?? item.id) ? 1e9 : 0) + counted(item)
+		// What's on a page (a theme on Set theme…) goes after the commands that match as well.
+		const got = searchList(all, { byName: (item) => deepIds.has(item.id), uses: used, after: (item) => !!item.searchLast || (!page && deepIds.has(item.id)) })
 		if (page || !typed) return got
 		return [...got, ...searchList(finds, { byName: () => true, uses: used, limit: findLimit })]
 	})

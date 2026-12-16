@@ -404,7 +404,7 @@
 	{/if}
 {/snippet}
 
-<section class="pw-notes flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label="Notes">
+<section class="pw-notes flex h-full min-h-0 min-w-0 flex-1 flex-col" data-layout={look.layout} aria-label="Notes">
 	<ListHeader title={headTitle} count={special || tag || folder ? String(notes.length) : undefined} sidebarToggle={phone}>
 		{#snippet leading()}
 			{#if headIcon && special}
@@ -577,6 +577,13 @@
 	   the rows off, and the header's start comes nearer the gap above it. */
 	.pw-notes {
 		--parasol-list-edge: var(--parasol-space-2);
+		/* The header's and the toolbar's end lines up with the rows' (ListPane's own end edge, which
+		   leaves the scroll bar room), so New Note's box ends where the rows and cards do. */
+		--parasol-list-edge-end: max(var(--parasol-list-edge), calc(var(--parasol-scrollbar-gutter) + 0.25rem));
+	}
+	/* The gallery's and the table's own side padding. */
+	.pw-notes:is([data-layout='gallery'], [data-layout='table']) {
+		--parasol-list-edge-end: var(--parasol-space-3);
 	}
 	/* A row's ⋯: over its time at the top right, while the pointer is on the row or its menu is open. */
 	.pw-notes :global(.parasol-list-row) {

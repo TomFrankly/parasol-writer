@@ -125,3 +125,44 @@ test('a sidebar section folds away from its heading, and stays folded', async ({
 	await page.reload()
 	await expect(page.getByTestId('sidebar-fold').filter({ hasText: 'Folders' })).toHaveAttribute('aria-expanded', 'false')
 })
+
+// The command bar (Raycast's): Suggested leads with Search Notes; a search puts the commands
+// before the themes that match as well; Go to Tab… previews the open tabs and switches to one.
+test('the command bar: Suggested, commands before themes, Go to Tab', async ({ page }) => {
+	const { errors } = await start(page)
+	const options = page.locator('.parasol-palette [role="option"]')
+	await page.keyboard.press('ControlOrMeta+k')
+	await expect(page.locator('.parasol-palette-group').first()).toHaveText('Suggested')
+	await expect(options.first()).toContainText('Search Notes')
+	// "sea": Search Notes first, before any theme.
+	await page.keyboard.type('sea')
+	await expect(options.first()).toContainText('Search Notes')
+	await page.keyboard.press('Escape')
+	await page.keyboard.press('Escape')
+	await expect(page.locator('.parasol-palette')).toHaveCount(0)
+	// A second note, in a second tab.
+	await page.evaluate(async () => {
+		const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Notes')
+		const w = await (await dir.getFileHandle('Second.md', { create: true })).createWritable()
+		await w.write('The second note.\n')
+		await w.close()
+		window.dispatchEvent(new Event('focus'))
+	})
+	await page.getByTestId('note').filter({ hasText: 'Second' }).click({ modifiers: ['ControlOrMeta'] })
+	await expect(page.getByTestId('note-tabs-tabs').locator('.parasol-dtab')).toHaveCount(2)
+	const active = page.getByTestId('note-tabs-tabs').locator('.parasol-dtab[data-state="on"]')
+	const before = await active.innerText()
+	await page.keyboard.press('ControlOrMeta+k')
+	await page.keyboard.type('go to tab')
+	await page.keyboard.press('Enter')
+	await expect(options).toHaveCount(2)
+	await expect(page.locator('.parasol-palette-preview')).toBeVisible()
+	await page.keyboard.press('ArrowDown')
+	await page.keyboard.press('Enter')
+	await expect(page.locator('.parasol-palette')).toHaveCount(0)
+	await expect(active).not.toHaveText(before)
+	// Next Tab's key goes back round.
+	await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
+	await expect(active).toHaveText(before)
+	expect(errors).toEqual([])
+})

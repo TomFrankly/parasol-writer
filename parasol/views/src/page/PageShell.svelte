@@ -126,6 +126,7 @@
 		deskRepositioning = $bindable(false),
 		paperMenus = 'paper',
 		focus = false,
+		focusLead,
 		barHidden = false,
 		text,
 		label = 'Page',
@@ -204,6 +205,11 @@
 		paperMenus?: 'app' | 'paper'
 		/** Focus mode: the bar and the table of contents step away; the bar returns near the top. */
 		focus?: boolean
+		/**
+		 * A bar just above the page, outside it (the pane's tab bar), that Focus mode slides away
+		 * with the page's own bar, the two as one block. Given the page; read as Focus turns on.
+		 */
+		focusLead?: (page: HTMLElement) => HTMLElement | null | undefined
 		/** The bar is hidden outside Focus mode too (Hide Toolbar): it slides away and comes back near the top, as in Focus mode. */
 		barHidden?: boolean
 		/** The page's text (width, size, font, spacing, weight): a page's own (pageText.text(id)). Default the app's, writingSetting.text. */
@@ -257,7 +263,7 @@
 		if (!article || !barEl || !scroll) return
 		const page = article
 		// Outside Focus mode the table of contents rail hides with the bar (Hide Toolbar) and comes back with it.
-		const made = new FocusBars({ page, bar: barEl, scroll, with: () => [page.querySelector<HTMLElement>(':scope > .dv-toc-layer')] })
+		const made = new FocusBars({ page, bar: barEl, scroll, with: () => [page.querySelector<HTMLElement>(':scope > .dv-toc-layer')], lead: () => (focus ? focusLead?.(page) : null) })
 		bars = made
 		return () => {
 			made.destroy()
@@ -444,7 +450,8 @@
 	}
 	.dv-page:global([data-focus-lifted]) > .dv-bars {
 		position: absolute;
-		inset: 0 0 auto 0;
+		/* Under a lead bar lifted with it (the pane's tab bar), which lies over the page's top. */
+		inset: var(--dv-focus-lead, 0px) 0 auto 0;
 		z-index: 6;
 		background: var(--parasol-pane-fill, var(--background));
 		transition: transform var(--dv-focus-slide, 0ms) ease;

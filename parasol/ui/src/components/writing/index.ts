@@ -11,7 +11,7 @@ export { default as EditorFontPicker } from './editor-font-picker.svelte'
 // A page's ⋯ menu: Font Size and Font Style submenus, and Paper's color and background.
 export { default as TextMenu } from './text-menu.svelte'
 export { default as PaperMenu } from './paper-menu.svelte'
-// The writing timer (a Pomodoro timer): the store, its dial, the status-line part,
+// The writing timer: the store, its dial, the status-line part,
 // the Focus-mode float and the resume question.
 export { default as TimerDial } from './timer-dial.svelte'
 export { default as StatusTimer } from './status-timer.svelte'

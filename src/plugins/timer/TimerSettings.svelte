@@ -1,4 +1,4 @@
-<!-- The Writing Timer's rows on Settings › Timer: its sounds, where it shows, and what a session does when the app closes. -->
+<!-- The Writing Timer's rows on Settings › Writing Timer: its sounds, where it shows, and what a session does when the app closes. -->
 <script lang="ts">
 	import { SettingRow } from '@parasolui/ui/desktop'
 	import { Switch } from '@parasolui/ui/switch'

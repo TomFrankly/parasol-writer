@@ -380,3 +380,34 @@ test('picking a tab shows its note in the notes list', async ({ page }) => {
 	await expect(page.locator('.pw-notes .parasol-list-header')).toContainText('All Notes')
 	await expect(row(page, 'Welcome')).toBeInViewport({ ratio: 1 })
 })
+
+// Focus Mode: with tabs open, the tab bar slides away with the page's bar, the two as one block,
+// and comes back with it; the text doesn't move.
+test('Focus Mode slides the tab bar away with the page bar', async ({ page }) => {
+	await start(page)
+	await row(page, 'Second').click({ modifiers: [mod] })
+	await expect(tabs(page)).toHaveCount(2)
+	const bar = page.locator('[data-dgroup] > .parasol-dgroup-bar')
+	const pageBar = page.locator('[data-dgroup] .dv-bars')
+	const title = page.locator('[data-dgroup] .dv-title-field')
+	const before = (await title.boundingBox())!.y
+	await page.mouse.move(700, 600)
+	await page.keyboard.press('Meta+Shift+M')
+	await expect(page.locator('article.dv-page.focus')).toBeVisible()
+	// Both out of sight, above the pane's top.
+	await expect.poll(async () => (await bar.boundingBox())!.y + (await bar.boundingBox())!.height).toBeLessThanOrEqual(1)
+	await expect.poll(async () => (await pageBar.boundingBox())!.y + (await pageBar.boundingBox())!.height).toBeLessThanOrEqual(1)
+	// Only the pane's own 8px inset, which Focus Mode drops with or without tabs.
+	expect(Math.abs((await title.boundingBox())!.y - before)).toBeLessThanOrEqual(8.5)
+	// Near the top, they come back together: the page's bar right under the tab bar.
+	await page.mouse.move(700, 10)
+	await expect.poll(async () => (await bar.boundingBox())!.y).toBeGreaterThanOrEqual(0)
+	const b = (await bar.boundingBox())!
+	await expect.poll(async () => Math.abs((await pageBar.boundingBox())!.y - (b.y + b.height))).toBeLessThan(1.5)
+	await page.mouse.move(700, 600)
+	await page.keyboard.press('Meta+Shift+M')
+	await expect(page.locator('article.dv-page.focus')).toHaveCount(0)
+	await expect.poll(async () => (await bar.boundingBox())!.y).toBeGreaterThanOrEqual(0)
+	await expect.poll(async () => Math.abs((await title.boundingBox())!.y - before)).toBeLessThan(1)
+	await expect(bar).not.toHaveAttribute('style', /margin/)
+})
