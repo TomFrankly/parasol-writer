@@ -49,9 +49,9 @@ export const paperPaintings = defineSource({
 export const paperUploads = defineSource({
 	id: 'paper-uploads',
 	name: 'Uploads',
-	icon: 'lucide:images',
+	icon: 'lucide:upload',
 	group: 'Paper',
-	desc: 'Pictures you uploaded.',
+	desc: 'Images you uploaded.',
 	gives: ['pictures'],
 	hosts: [],
 	noun: 'upload',
