@@ -8,6 +8,7 @@
 	import type { Node } from 'prosemirror-model'
 	import { HeadingPathBar, PageShell } from '@parasolui/views'
 	import { notePictures, savePictures } from './lib/editor/pictures'
+	import { attachmentPaste } from './lib/editor/attachment-links'
 	import PageEditor from '@parasolui/editor/page-editor'
 	import type { PageEditorHandle, SectionStep } from '@parasolui/editor'
 	import type { EditorMenuItem, Extension, WordCount } from '@parasolui/editor'
@@ -112,7 +113,9 @@
 	const saving = savePictures(pictures.uploads)
 	// A PDF in the note: read as its pictures are, and Open in Tab opens it as a link to it would.
 	const pdfs = pdfViews({ blob: (src) => pictures.mediaPaths.blob?.(src) ?? null, open: (src) => linked?.linkOpener.open(src, { newTab: true }) })
-	const allExtensions = $derived([...extensions, ...NOTE_MARKDOWN, pdfs, saving])
+	// An attachment copied with Copy Link (the notes list) and pasted here is linked from this note.
+	const pasting = attachmentPaste(() => session)
+	const allExtensions = $derived([...extensions, ...NOTE_MARKDOWN, pdfs, saving, pasting])
 	// Notes `@` and `[[` find, and where a link to a note or a file opens.
 	const linked = untrack(() => links?.(() => session?.id ?? null))
 	const services = { ...pictures, ...(linked && { mentions: linked.mentions }) }

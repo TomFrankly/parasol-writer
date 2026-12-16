@@ -5,7 +5,8 @@
  * icon (`moved`).
  *
  * Each icon is drawn on a tile of its color's tint (the command palette's look); an uncolored icon
- * is gray. An emoji or a picture has no tile.
+ * is gray. An emoji has a tile only when one was picked for it (the picker's Background); a
+ * picture has none.
  */
 import { persisted } from '@parasolui/ui/persisted'
 import type { IconValue } from '@parasolui/ui/icon-value'
@@ -78,9 +79,9 @@ export function folderIcon(ws: Workspace, f: Folder, open = false): IconValue {
 	return open && ws.folder === f.id && ws.inFolder ? OPEN : FOLDER
 }
 
-/** An icon's tile hue: its color, gray for an uncolored icon; none for an emoji or a picture. */
+/** An icon's tile hue: its color, gray for an uncolored icon, an emoji's background; none for a picture. */
 export function tileHue(icon: IconValue): Hue | undefined {
-	return icon.type === 'icon' ? (icon.color ?? 'gray') : undefined
+	return icon.type === 'icon' ? (icon.color ?? 'gray') : icon.type === 'emoji' ? icon.background : undefined
 }
 /** The tile, as the custom properties the CSS draws it from: its tint, and the ink for an uncolored icon. */
 export function tileStyle(icon: IconValue): string | undefined {

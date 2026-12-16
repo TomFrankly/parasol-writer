@@ -280,7 +280,9 @@
 			const shown = noteOfTab(tabs.layout.doc)
 			// A tab picked (the note didn't come from the list): the list goes to its note's folder when it
 			// doesn't show it, its parents open in the sidebar, and the list scrolls to it (ListPane's own).
-			if (shown && picked === pickedWas && shown !== pickedWas && !ws.lists(shown)) {
+			// Not when the tab came forward because the one before it went (a deleted attachment's): the
+			// list stays where it was.
+			if (shown && !pruned && picked === pickedWas && shown !== pickedWas && !ws.lists(shown)) {
 				const n = ws.notes.find((x) => x.id === shown)
 				if (n) {
 					for (const f of ws.pathTo(n.folder).slice(0, -1)) ws.setOpen(f.id, true)

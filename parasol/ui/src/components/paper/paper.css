@@ -120,6 +120,18 @@
 	--parasol-code-well: var(--parasol-paper-wash);
 	--parasol-code-inline-bg: var(--parasol-paper-wash);
 	--parasol-code-inline-fg: #eb5757;
+	/* Set here, not left to --parasol-tone-edge above: a theme resolves its code edge on the root
+	   (a dark theme's is near black), so the paper's own edge never reached it. Paper is always
+	   light, so its code takes the light theme's syntax colors, not a dark theme's pale ones. */
+	--parasol-code-edge: var(--parasol-paper-edge);
+	--parasol-code-well-edge: var(--parasol-paper-edge);
+	--parasol-code-inline-edge: transparent;
+	--parasol-code-syntax-keyword: #c2255c;
+	--parasol-code-syntax-string: #2b6a3f;
+	--parasol-code-syntax-number: #1d5fa8;
+	--parasol-code-syntax-comment: #6b6b6b;
+	--parasol-code-syntax-title: #7240c4;
+	--parasol-code-syntax-attr: #9a4b10;
 }
 
 [data-parasol-paper-sheet] {

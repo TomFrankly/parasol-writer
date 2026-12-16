@@ -748,3 +748,13 @@ Left as they are (low): no warning when the browser won't promise to keep the no
 - **kit change** (`parasol/editor/styles/editor-doc.css`): mention chips have no side padding, so punctuation typed after one sits against it, as after a word (the kit already drops the space a picked mention leaves when punctuation follows, as Notion does).
 - The writing timer's gong fades out over its last 3.4 seconds (the recording stops while it still rings).
 - **setup problem**: the kit's component tests (bits-ui `.svelte` files) don't run from Writer's copy under vitest, so kit changes are tested by Playwright here and by the kit's own suite upstream.
+
+## Round 15: PDF embed rim, Copy Link, emoji tiles, code on paper
+
+- **A PDF in a note**: its rim is drawn over the browser's viewer (an `::after` above the frame), so it runs past the viewer's toolbar too; it was under the frame and showed only where the viewer is see-through. The space round the pages and the line under the viewer's toolbar are the browser's own viewer: a page can't reach into it, so only a viewer of Writer's own (PDF.js) could change them.
+- **Deleting an attachment open in a tab** moved the list to another folder: the tab beside it came forward and was taken for a tab picked (which shows its note's folder). A tab that comes forward because one was closed for a deleted file leaves the list where it is (App.svelte).
+- **Copy Link** in an attachment's menu: the clipboard gets `![name](path)` (a link for a file that isn't a picture, a clip or a PDF), and pasted into a note in the same opened folder it's linked from that note (`../attachments/…`), so the same file shows in several notes (`src/lib/editor/attachment-links.ts`).
+- **kit bug** (`parasol/ui/src/components/paper/paper.css`): code blocks on paper kept a dark theme's code edge and pale syntax colors. The theme resolves `--parasol-code-edge` on the root, so the paper's `--parasol-tone-edge` never reached it; paper now sets the code edges and the light syntax colors itself.
+- **kit change** (`parasol/ui/src/icon-value/value.ts`, `components/icon-picker/icon-picker.svelte`, `editable-icon.svelte`): an emoji icon can carry `background` (a hue), and `backgrounds` on IconPicker or EditableIcon shows Background (None or a hue) on the Emoji tab, for an app that draws a tile behind icons. Writer's folder and tag tiles draw it.
+- The tab bar's 96px lift strip stays (Thomas tried it); it's in the kit as of 1c6b1f40.
+- **setup problem**: the kit's icon-value tests need localStorage, which Writer's vitest setup doesn't give, so they run in the kit only.

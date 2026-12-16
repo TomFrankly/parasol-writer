@@ -32,6 +32,8 @@
 	import ViewOptions from './ViewOptions.svelte'
 	import { cardLines, listLook, rowHeightOf, showsEmpty } from '../lib/workspace/list-look.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
+	import { copyAttachmentLink } from '../lib/editor/attachment-links'
+	import { toaster } from '../toaster'
 	import { HEADING_KEY, type Attachment, type Attachments, type ListItem } from '../lib/workspace/attachments.svelte'
 	import AttachmentRow from './AttachmentRow.svelte'
 	import type NotesGallery from './NotesGallery.svelte'
@@ -139,6 +141,15 @@
 	let menuFor = $state<unknown>()
 	const target = $derived(ws.notes.find((n) => n.id === menuFor))
 	const targetFile = $derived(typeof menuFor === 'string' && files.has(menuFor) ? files.get(menuFor) : null)
+	/** Copy Link: pasted into a note, the attachment shows there too. */
+	async function copyLink(a: Attachment) {
+		try {
+			await copyAttachmentLink(a)
+			toaster.success('Link copied')
+		} catch (e) {
+			toaster.error(`Couldn’t copy the link: ${(e as Error).message}`)
+		}
+	}
 	/** The attachment asked about before it's deleted. */
 	let deleting = $state<Attachment | null>(null)
 	let deleteError = $state<string | null>(null)
@@ -411,7 +422,7 @@
 				<span class="pw-header-icon" style={tileStyle(headIcon)}><span class="pw-header-fixed"><ParasolIcon name={special.icon} class="size-4" /></span></span>
 			{:else if headIcon}
 				<span class="pw-header-icon" style={tileStyle(headIcon)}>
-					<EditableIcon value={headIcon} label={tag ? 'Tag icon' : 'Folder icon'} tip="Change Icon" onchange={setHeadIcon} data-testid="header-icon" />
+					<EditableIcon value={headIcon} label={tag ? 'Tag icon' : 'Folder icon'} tip="Change Icon" backgrounds onchange={setHeadIcon} data-testid="header-icon" />
 				</span>
 			{/if}
 		{/snippet}
@@ -516,6 +527,7 @@
 				{#if onopennew}
 					<DropdownMenu.Item onSelect={() => onopennew(f.id, false)} data-testid="file-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</DropdownMenu.Item>
 				{/if}
+				<DropdownMenu.Item onSelect={() => void copyLink(f)} data-testid="file-menu-copy-link"><ParasolIcon name="lucide:link" />Copy Link</DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={() => void files.download(f.id)} data-testid="file-menu-download"><ParasolIcon name="lucide:download" />Download</DropdownMenu.Item>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item variant="destructive" onSelect={() => ((deleteError = null), (deleting = f))} data-testid="file-menu-delete"><ParasolIcon name="lucide:trash-2" />Delete…</DropdownMenu.Item>
@@ -664,6 +676,11 @@
 		background: var(--pw-tile);
 		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile);
 		color: var(--pw-tile-ink);
+	}
+	.pw-header-icon :global(.parasol-icon-value[data-icon-type='emoji']) {
+		border-radius: var(--parasol-radius-2);
+		background: var(--pw-tile, transparent);
+		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile, transparent);
 	}
 	.pw-header-icon :global(.parasol-icon-value[data-icon-type='icon']) {
 		border-radius: var(--parasol-radius-2);

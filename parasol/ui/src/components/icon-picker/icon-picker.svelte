@@ -21,7 +21,9 @@
   PageDown by a page, ↵ picks (the first result once you type), Shift+Tab goes back to the rail, and ⌘[ ⌘] (Ctrl off a Mac) go to the previous and next source.
   Escape clears the search (an empty one goes on to the host, which closes). A source whose icons take a colour
   (Lucide, Tabler) shows Colour beside the search; choosing one recolours the current icon and the
-  grid. Remove (with `onremove`) clears the icon. Big lists load when a source is first shown, never
+  grid. With `backgrounds`, for an app that draws a tile behind each icon, the Emoji source shows
+  Background beside the search: a hue for the emoji's tile, or None (the emoji's `background`).
+  Remove (with `onremove`) clears the icon. Big lists load when a source is first shown, never
   with the page.
 
   Right-click an icon (or ⇧F10) for what else you can do with it: Look closer (Space, a pane
@@ -59,6 +61,7 @@
 		upload = true,
 		link = true,
 		colors = true,
+		backgrounds = false,
 		autofocus = true,
 		label = 'Icon',
 		actions = [],
@@ -82,6 +85,8 @@
 		link?: boolean
 		/** Offer Color for sources whose icons take one. */
 		colors?: boolean
+		/** Offer Background for emoji: the app draws a tile of that hue behind one (`background` on the value). */
+		backgrounds?: boolean
 		/** Focus the search when it opens. */
 		autofocus?: boolean
 		/** What is being picked: the grid's name ("Page icon"). */
@@ -122,7 +127,23 @@
 	const current = $derived(shown.find((s) => s.id === source))
 	const tinted = $derived(tintedBy(current))
 	/** The item as it's picked: in the chosen colour (or none, for Default) when its source takes one; Recent keeps each icon's own. */
-	const withColor = (v: IconValue): IconValue => (v.type !== 'icon' || !tinted ? v : color ? { type: 'icon', name: v.name, color } : { type: 'icon', name: v.name })
+	const withColor = (v: IconValue): IconValue => (v.type === 'emoji' ? withBackground(v, background) : v.type !== 'icon' || !tinted ? v : color ? { type: 'icon', name: v.name, color } : { type: 'icon', name: v.name })
+	// An emoji's tile: kept from the emoji in use, and given to the next one picked.
+	let background = $state<Hue | null>(null)
+	$effect.pre(() => {
+		if (value?.type === 'emoji') background = value.background ?? null
+	})
+	function withBackground(v: Extract<IconValue, { type: 'emoji' }>, h: Hue | null): IconValue {
+		const { background: _, ...plain } = v
+		return backgrounds && h ? { ...plain, background: h } : plain
+	}
+	const EMOJI_SOURCE = 'emoji'
+	let backgroundOpen = $state(false)
+	function chooseBackground(h: Hue | null) {
+		background = h
+		backgroundOpen = false
+		if (value?.type === 'emoji') onpick(withBackground(value, h))
+	}
 	function use(v: IconValue) {
 		noteRecentIcon(v)
 		onpick(v)
@@ -203,6 +224,23 @@
 			</Popover.Content>
 		</Popover.Root>
 	{/if}
+	{#if backgrounds && s.id === EMOJI_SOURCE}
+		<Popover.Root bind:open={backgroundOpen}>
+			<Popover.Trigger>
+				{#snippet child({ props })}
+					<button {...props} type="button" class="parasol-icon-side parasol-focus" aria-label="Background" data-testid="{testid}-background" {@attach shellTooltip('Background')}>
+						<span class="parasol-icon-swatch" style:background={background ? `var(--parasol-hue-${background}-tint)` : undefined}></span>
+					</button>
+				{/snippet}
+			</Popover.Trigger>
+			<Popover.Content align="end" class="w-auto p-2" data-testid="{testid}-backgrounds">
+				<button type="button" class="parasol-icon-default parasol-focus" aria-pressed={!background} onclick={() => chooseBackground(null)} data-testid="{testid}-background-none">
+					<span class="parasol-icon-swatch"></span>None
+				</button>
+				<HuePicker label="Background color" value={background} onchange={(h) => chooseBackground(h)} />
+			</Popover.Content>
+		</Popover.Root>
+	{/if}
 	{#if onremove && value}
 		<button type="button" class="parasol-icon-side parasol-icon-remove parasol-focus" aria-label="Remove" onclick={onremove} data-testid="{testid}-remove" {@attach shellTooltip('Remove')}>
 			<ParasolIcon name="lucide:trash-2" class="parasol-icon-remove-icon size-3.5" /><span class="parasol-icon-remove-text">Remove</span>
@@ -258,6 +296,13 @@
 		width: 0.875rem;
 		height: 0.875rem;
 		border-radius: var(--parasol-radius-full);
+	}
+	/* An emoji's background: a small tile of its tint, or an empty one for None. */
+	.parasol-icon-swatch {
+		width: 0.875rem;
+		height: 0.875rem;
+		border-radius: var(--parasol-radius-4);
+		box-shadow: inset 0 0 0 1px var(--border);
 	}
 	.parasol-icon-default {
 		display: flex;

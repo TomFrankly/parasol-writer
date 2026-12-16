@@ -25,16 +25,24 @@
 <style>
 	/* The block (pdf-embeds.svelte.ts makes it): a framed viewer as wide as the text. */
 	:global(.pw-pdf) {
+		position: relative;
 		margin-block: var(--parasol-space-2);
 		overflow: hidden;
 		border-radius: var(--parasol-radius-8);
+	}
+	/* Its rim is drawn over the viewer: the browser's viewer paints its toolbar and pages to the
+	   frame's edges, so a rim under it showed only where the viewer is see-through. */
+	:global(.pw-pdf)::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
 		box-shadow: inset 0 0 0 1px var(--border);
+		pointer-events: none;
 	}
 	/* Selected: a band of the text selection's color round it, as a selected picture has. */
 	:global(.pw-pdf.ProseMirror-selectednode) {
-		box-shadow:
-			inset 0 0 0 1px var(--border),
-			0 0 0 var(--parasol-space-1) var(--pm-selection);
+		box-shadow: 0 0 0 var(--parasol-space-1) var(--pm-selection);
 	}
 	.pw-pdf-bar {
 		display: flex;

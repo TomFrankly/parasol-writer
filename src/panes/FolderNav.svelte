@@ -9,7 +9,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { InlineEdit } from '@parasolui/ui/inline-edit'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
-	import type { IconValue } from '@parasolui/ui/icon-value'
+	import { sameIcon, type IconValue } from '@parasolui/ui/icon-value'
 	import { IconPicker } from '@parasolui/ui/icon-picker'
 	import * as Popover from '@parasolui/ui/popover'
 	import { folderIcon, icons, tileStyle } from '../lib/workspace/icons.svelte'
@@ -81,8 +81,9 @@
 		const was = picking && (picking.kind === 'tag' ? icons.tag(picking.id) : iconOf(ws.folders.find((f) => f.id === picking?.id) ?? ws.folders[0]))
 		if (picking?.kind === 'folder') icons.setFolder(picking.id, icon)
 		else if (picking) icons.setTag(picking.id, icon)
-		// Color recolors the icon shown: the picker stays open for the icon itself (as EditableIcon's).
-		if (icon && was && icon.type === 'icon' && was.type === 'icon' && icon.name === was.name) return
+		// Color recolors the icon shown, and Background gives an emoji its tile: the picker stays open
+		// for the icon itself (as EditableIcon's).
+		if (icon && was && sameIcon(icon, was)) return
 		const id = picking && (picking.kind === 'tag' ? `tag:${picking.id}` : picking.id)
 		picking = null
 		void tick().then(() => row(id)?.focus())
@@ -237,7 +238,7 @@
 	<Popover.Root bind:open={() => !!picking, (v) => !v && (picking = null)}>
 		<Popover.Content customAnchor={picking ? row(picking.kind === 'tag' ? `tag:${picking.id}` : picking.id) : null} side="right" align="start" class="h-[min(26rem,70vh)] w-[min(24rem,calc(100vw-1rem))] p-0" trapFocus={false} onOpenAutoFocus={pickerFocus} aria-label={picking?.kind === 'tag' ? 'Change the tag icon' : 'Change the folder icon'} data-testid="icon-picker">
 			{#if picking}
-				<IconPicker value={picking.kind === 'tag' ? icons.tag(picking.id) : iconOf(ws.folders.find((f) => f.id === picking?.id) ?? ws.folders[0])} label={picking.kind === 'tag' ? 'Tag icon' : 'Folder icon'} onpick={(icon) => picked(icon)} onremove={() => picked(null)} />
+				<IconPicker value={picking.kind === 'tag' ? icons.tag(picking.id) : iconOf(ws.folders.find((f) => f.id === picking?.id) ?? ws.folders[0])} label={picking.kind === 'tag' ? 'Tag icon' : 'Folder icon'} backgrounds onpick={(icon) => picked(icon)} onremove={() => picked(null)} />
 			{/if}
 		</Popover.Content>
 	</Popover.Root>
@@ -337,6 +338,12 @@
 		background: var(--pw-tile, var(--parasol-tint-hover));
 		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile, var(--parasol-tint-hover));
 		color: var(--pw-tile-ink, var(--muted-foreground));
+	}
+	/* An emoji with a background picked for it (the picker's Background) sits on that tint's tile. */
+	.pw-nav :global(.pw-row > .parasol-sidebar-icon[data-icon-type='emoji']) {
+		border-radius: var(--parasol-radius-2);
+		background: var(--pw-tile, transparent);
+		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile, transparent);
 	}
 	/* A folder a note is dragged over: ringed, as the tree's own drop inside. */
 	.pw-nav :global(.pw-row.pw-drop) {

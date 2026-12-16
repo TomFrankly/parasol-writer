@@ -17,7 +17,15 @@ import { HUES, type Hue } from '@parasolui/tokens/hues'
 
 export type IconValue =
 	| { type: 'icon'; /** An Iconify name, set and icon: "lucide:house", "tabler:home". */ name: string; /** A hue from @parasolui/tokens; the set's own colour when left out. */ color?: Hue }
-	| { type: 'emoji'; /** The emoji itself: "🚀". */ emoji: string; /** Its name, when known ("Rocket"): read out and shown in tooltips. */ label?: string }
+	| {
+			type: 'emoji'
+			/** The emoji itself: "🚀". */
+			emoji: string
+			/** Its name, when known ("Rocket"): read out and shown in tooltips. */
+			label?: string
+			/** A hue for the tile an app draws behind it (IconPicker's `backgrounds`); no tile when left out. */
+			background?: Hue
+	  }
 	| { type: 'picture'; /** An https, data: or blob: address, or a path on the app's own site ("/sprites/25.png"). */ src: string; title?: string }
 
 /**
@@ -60,12 +68,13 @@ export function iconOf(input: unknown): IconValue | null {
 	if (!input || typeof input !== 'object') return null
 	const v = input as Record<string, unknown>
 	if (v.type === 'icon' && typeof v.name === 'string' && ICONIFY_NAME.test(v.name)) return isHue(v.color) ? { type: 'icon', name: v.name, color: v.color } : { type: 'icon', name: v.name }
-	if (v.type === 'emoji' && typeof v.emoji === 'string' && isEmoji(v.emoji)) return typeof v.label === 'string' ? { type: 'emoji', emoji: v.emoji, label: v.label } : { type: 'emoji', emoji: v.emoji }
+	if (v.type === 'emoji' && typeof v.emoji === 'string' && isEmoji(v.emoji))
+		return { type: 'emoji', emoji: v.emoji, ...(typeof v.label === 'string' && { label: v.label }), ...(isHue(v.background) && { background: v.background }) }
 	if (v.type === 'picture' && typeof v.src === 'string' && PICTURE_SRC.test(v.src)) return typeof v.title === 'string' ? { type: 'picture', src: v.src, title: v.title } : { type: 'picture', src: v.src }
 	return null
 }
 
-/** The icon as one string, for a text property: its Iconify name, the emoji or the address. The colour isn't kept. */
+/** The icon as one string, for a text property: its Iconify name, the emoji or the address. The colour (and an emoji's background) isn't kept. */
 export function iconText(icon: IconValue): string {
 	return icon.type === 'icon' ? icon.name : icon.type === 'emoji' ? icon.emoji : icon.src
 }

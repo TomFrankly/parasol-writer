@@ -171,3 +171,30 @@ test('a PDF’s viewer stays open while a note shows in its tab group: going bac
 	await expect(frame).toBeVisible()
 	expect(await frame.evaluate((f) => (f as HTMLIFrameElement & { kept?: boolean }).kept)).toBe(true)
 })
+
+test('deleting an attachment that’s open in a tab leaves the list in its folder', async ({ page }) => {
+	const { errors } = await start(page)
+	await page.evaluate(async (pdf) => {
+		const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Notes')).getDirectoryHandle('attachments', { create: true })
+		for (const name of ['Report.pdf', 'Other.pdf']) {
+			const w = await (await dir.getFileHandle(name, { create: true })).createWritable()
+			await w.write(pdf)
+			await w.close()
+		}
+		window.dispatchEvent(new Event('focus'))
+	}, PDF)
+	await page.getByTestId('folder').filter({ hasText: 'attachments' }).click()
+	await expect(page.locator('.parasol-list-header-title')).toHaveText('attachments')
+	const report = page.locator('[data-testid="attachment"]').filter({ hasText: 'Report.pdf' })
+	await report.click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] })
+	await expect(page.getByTestId('note-tabs-tabs').locator('.parasol-dtab')).toHaveCount(2)
+	await report.click({ button: 'right' })
+	await page.getByTestId('note-menu').getByTestId('file-menu-delete').click()
+	await page.getByTestId('file-delete-go').click()
+	// Its tab closes and the note's tab comes forward, but the list stays with the other attachments.
+	await expect(report).toHaveCount(0)
+	await expect(page.getByTestId('note-tabs-tabs').locator('.parasol-dtab')).toHaveCount(0)
+	await expect(page.locator('.parasol-list-header-title')).toHaveText('attachments')
+	await expect(page.locator('[data-testid="attachment"]').filter({ hasText: 'Other.pdf' })).toBeVisible()
+	expect(errors).toEqual([])
+})

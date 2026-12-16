@@ -33,6 +33,7 @@
 		onupload,
 		upload = true,
 		colors = true,
+		backgrounds = false,
 		size = '1em',
 		label = 'Icon',
 		tip = 'Change icon',
@@ -54,6 +55,8 @@
 		upload?: boolean
 		/** Offer Colour in the picker (off where the icon's colour isn't kept). Default: true. */
 		colors?: boolean
+		/** Offer Background for an emoji, where the app draws a tile behind it (IconPicker's). Default: false. */
+		backgrounds?: boolean
 		/** The icon's width and height, any CSS length. */
 		size?: string
 		/** What the icon is ("Page icon"): the picker's name. */
@@ -152,7 +155,7 @@
 			bind:ref={content}
 			focusFallback={() => button ?? home}
 			data-testid="{testid}-picker">
-			{#if Drawn}<Drawn {sources} value={icon} {label} onpick={pick} onremove={remove} {onupload} {upload} link={upload} {colors} />{:else}<BrowserWait code={picker} bind:typed bind:caret bind:composing {label} data-testid="{testid}-picker-wait" />{/if}
+			{#if Drawn}<Drawn {sources} value={icon} {label} onpick={pick} onremove={remove} {onupload} {upload} link={upload} {colors} {backgrounds} />{:else}<BrowserWait code={picker} bind:typed bind:caret bind:composing {label} data-testid="{testid}-picker-wait" />{/if}
 		</Popover.Content>
 	</Popover.Root>
 {:else}

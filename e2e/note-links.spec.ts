@@ -140,3 +140,38 @@ test('a dropped clip plays from the notes folder', async ({ page }) => {
 	await expect.poll(() => video.evaluate((v) => (v as HTMLVideoElement).src)).toMatch(/^blob:/)
 	await expect.poll(() => read(page, 'Clip.md'), { timeout: 5000 }).toContain('attachments/clip.mp4')
 })
+
+test('Copy Link on an attachment, pasted into a note in another folder, shows it there by a path from that note', async ({ page, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+	const { errors } = await start(page)
+	await page.evaluate(async () => {
+		const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Notes')
+		const write = async (dir: FileSystemDirectoryHandle, name: string, text: string) => {
+			const w = await (await dir.getFileHandle(name, { create: true })).createWritable()
+			await w.write(text)
+			await w.close()
+		}
+		await write(await root.getDirectoryHandle('attachments', { create: true }), 'My Report.pdf', '%PDF-1.4\n%%EOF\n')
+		await write(await root.getDirectoryHandle('Sub', { create: true }), 'Deep.md', 'Deep note\n')
+		window.dispatchEvent(new Event('focus'))
+	})
+	await page.getByTestId('folder').filter({ hasText: 'attachments' }).click()
+	const file = page.locator('[data-testid="attachment"]').filter({ hasText: 'My Report.pdf' })
+	await file.click({ button: 'right' })
+	await page.getByTestId('note-menu').getByTestId('file-menu-copy-link').click()
+	await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('![My Report.pdf](attachments/My%20Report.pdf)')
+	await page.getByTestId('folder').filter({ hasText: 'Sub' }).click()
+	await openNote(page, 'Deep')
+	await editor(page).getByText('Deep note').click()
+	await page.keyboard.press('End')
+	await page.keyboard.press('Enter')
+	await page.evaluate(async () => {
+		const data = new DataTransfer()
+		data.setData('text/plain', await navigator.clipboard.readText())
+		document.querySelector('[data-testid="page"] .ProseMirror')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+	})
+	await expect(editor(page).getByTestId('pdf-embed')).toContainText('My Report.pdf')
+	await expect(editor(page).getByTestId('pdf-embed-frame')).toHaveAttribute('src', /^blob:/)
+	await expect.poll(() => read(page, 'Sub/Deep.md'), { timeout: 5000 }).toContain('![My Report.pdf](../attachments/My%20Report.pdf)')
+	expect(errors).toEqual([])
+})
