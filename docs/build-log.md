@@ -759,3 +759,8 @@ Left as they are (low): no warning when the browser won't promise to keep the no
 - The tab bar's 96px lift strip stays (Thomas tried it); it's in the kit as of 1c6b1f40.
 - **setup problem**: the kit's icon-value tests need localStorage, which Writer's vitest setup doesn't give, so they run in the kit only.
 - **A PDF in a note**, again: a 26px blank band between the name bar and the viewer. The editor keeps spaces as typed (`white-space: pre-wrap`), so the space Svelte leaves between the bar and the frame drew a line of its own. The block sets `white-space: normal`. (Thomas's viewer is Microsoft Edge's, which Playwright's `msedge` channel reproduces; Chrome's headless viewer looks different.)
+
+## Round 17
+
+- **New Note puts the caret in the title** (Bear's, Notion's): App remembers the note it just made, and NotePage focuses PageShell's title (`bind:titleEl`) once the note is drawn.
+- **The note's right-click menu** gains Bookmark (Remove Bookmark when it has one), Rename (F2 too: the row's title becomes a field, as the folder list's does) and Duplicate (a copy beside it, named as Finder names one: "Name copy"; one undo step). Renaming a note that's open goes through its session, as typing its title does.

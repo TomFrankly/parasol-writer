@@ -327,6 +327,14 @@ export class Workspace {
 		return { id: idOf(root, path), step: { kind: 'create', root, path, text } }
 	}
 
+	/** A copy of a note beside it, named as Finder names one ("Name copy", "Name copy 2"). */
+	async duplicateNote(id: string): Promise<{ id: string; step: FileStep }> {
+		const n = this.notes.find((x) => x.id === id)
+		if (!n) throw new Error('That note is gone')
+		const { text } = await this.fsOf(id).read(n.path)
+		return this.newNote(n.folder, `${n.title || 'Untitled'} copy`, text)
+	}
+
 	async newFolder(parentId: string, name = 'New Folder'): Promise<{ id: string; step: FileStep }> {
 		const { root, path: parent } = splitId(parentId)
 		const path = join(parent, freeName(safeName(name, 'New Folder'), '', await this.taken(root, parent)))

@@ -9,6 +9,7 @@
 	import { EmptyState, ListHeader, ListPane, ListRow, ListSearch, ListToolbar, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
 	import { searchNotes } from '../lib/workspace/note-search'
 	import { tick } from 'svelte'
+	import { InlineEdit } from '@parasolui/ui/inline-edit'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
@@ -54,6 +55,8 @@
 		autoselect = true,
 		ondelete,
 		onmove,
+		onduplicate,
+		onrename,
 		phone = false,
 		onpick,
 		list = $bindable(null),
@@ -75,6 +78,10 @@
 		autoselect?: boolean
 		ondelete: (id: string) => void
 		onmove: (id: string, folderId: string) => void
+		/** Duplicate: a copy beside it, named as Finder names one ("Name copy"). */
+		onduplicate: (id: string) => void
+		/** Rename from the list (the menu, or F2): the new title. */
+		onrename: (id: string, title: string) => void
 		/** A phone (the shell’s stack): the header leads with Back to home. */
 		phone?: boolean
 		/** A row was picked (a tap, a click, the keys): on a phone that opens its screen. */
@@ -394,8 +401,23 @@
 		e.preventDefault()
 		onopennew(id, true)
 	}
+	const writable = (id: string) => !!ws.rootOf(id)?.fs
+	/** The note whose title is being typed in its row (Rename, F2). */
+	let renaming = $state<string | null>(null)
+	async function renamed(id: string, text: string | null) {
+		renaming = null
+		const t = text?.trim()
+		if (t && t !== ws.notes.find((n) => n.id === id)?.title) onrename(id, t)
+		await tick()
+		document.querySelector<HTMLElement>(`[data-note-id="${CSS.escape(id)}"]`)?.closest<HTMLElement>('[tabindex]')?.focus()
+	}
 	function keys(e: KeyboardEvent) {
 		if ((e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return
+		if (e.key === 'F2' && ws.note && writable(ws.note)) {
+			e.preventDefault()
+			renaming = ws.note
+			return
+		}
 		if ((e.key === 'Backspace' || e.key === 'Delete') && ws.note) {
 			e.preventDefault()
 			// One note per press: a held key, or a press just after one (the next note is picked by
@@ -491,11 +513,17 @@
 									{/if}
 								</span>
 							{/snippet}
+							{#if renaming === n.id}
+								<div class="flex h-full w-full min-w-0 flex-1 items-center px-2">
+									<InlineEdit editing value={n.title} label="Note title" placeholder="Untitled" fieldClass="m-0 h-8 w-full px-2 py-0" oncommit={(text) => renamed(n.id, text)} oncancel={() => renamed(n.id, null)} data-testid="note-rename" />
+								</div>
+							{:else}
 							<div {...props} class="pw-note-row flex h-full w-full min-w-0 flex-1" draggable="true" ondragstart={(e) => dragStart(e, n)} ondragend={endDrag} data-note-id={n.id} data-testid="note">
 								<!-- A card (View Options): the date, the title (up to two lines), then the note's opening words in the room its tags leave. -->
 								<ListRow title={n.title || 'Untitled'} meta={n.modified ? shortDate(n.modified) : ''} metaAbove={look.dateAbove} titleLines={look.wrapTitles ? 2 : 1} preview={look.preview || excerpt ? (excerpt ?? n.snippet) : undefined} lines={look.preview ? cardLines(look) : undefined} sub={sub ? tagsLine : undefined}>
 								</ListRow>
 							</div>
+							{/if}
 						{/snippet}
 					</ContextMenu.Trigger>
 					{/if}
@@ -512,6 +540,10 @@
 					<DropdownMenu.Item onSelect={() => onopennew(target.id, false)} data-testid="note-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</DropdownMenu.Item>
 					<DropdownMenu.Separator />
 				{/if}
+				<DropdownMenu.Item onSelect={() => bookmarks.toggle(target.id)} data-testid="note-menu-bookmark"><ParasolIcon name={bookmarks.has(target.id) ? 'lucide:bookmark-minus' : 'lucide:bookmark'} />{bookmarks.has(target.id) ? 'Remove Bookmark' : 'Bookmark'}</DropdownMenu.Item>
+				<DropdownMenu.Item disabled={!writable(target.id)} onSelect={() => (renaming = target.id)} data-testid="note-menu-rename"><ParasolIcon name="lucide:pencil" />Rename<DropdownMenu.Shortcut keys="F2" /></DropdownMenu.Item>
+				<DropdownMenu.Item disabled={!writable(target.id)} onSelect={() => onduplicate(target.id)} data-testid="note-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</DropdownMenu.Item>
+				<DropdownMenu.Separator />
 				<DropdownMenu.Sub>
 					<DropdownMenu.SubTrigger disabled={!moves.length}><ParasolIcon name="lucide:folder-input" />Move to</DropdownMenu.SubTrigger>
 					<DropdownMenu.SubContent class="min-w-48">

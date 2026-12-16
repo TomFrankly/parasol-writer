@@ -419,6 +419,27 @@
 		views.flush()
 		await Promise.all(views.sessions.map((s) => s.save()))
 	}
+	/** Rename from the notes list: through the note's session when it's open, so typing there keeps its file. */
+	async function renameFromList(id: string, title: string) {
+		const open = views.of(id)
+		if (open) return renameNote(open.session, title)
+		try {
+			const r = await ws.renameNote(id, title)
+			if (r) history.file(`Renamed to ${title}`, r.step)
+		} catch (e) {
+			toaster.error((e as Error).message)
+		}
+	}
+	async function duplicateNote(id: string) {
+		try {
+			await saveNow()
+			const r = await ws.duplicateNote(id)
+			history.file('Duplicate', r.step)
+			ws.note = r.id
+		} catch (e) {
+			toaster.error((e as Error).message)
+		}
+	}
 	async function renameNote(s: NoteSession | null, title: string) {
 		if (!s) return
 		try {
@@ -635,12 +656,15 @@
 		const pick = app.defaultFolder && ws.folders.some((f) => f.id === app.defaultFolder) ? app.defaultFolder : null
 		return pick && writable(pick) ? pick : (ws.folders.find((f) => f.parent === null && writable(f.id))?.id ?? null)
 	}
+	/** A note New Note just made: its title takes the caret once it's drawn. */
+	let freshNote = $state<string | null>(null)
 	async function newNote() {
 		const at = newNoteFolder()
 		if (!at) return
 		try {
 			const { id, step } = await ws.newNote(at)
 			history.file('New Note', step)
+			freshNote = id
 			if (ws.tag) ws.pickFolder(at)
 			else if (ws.special === 'bookmarks') bookmarks.toggle(id)
 			ws.note = id
@@ -1159,6 +1183,8 @@
 		autoselect={!narrow && !closedAll && !tabs.has}
 		ondelete={trashNote}
 		onmove={moveNote}
+		onduplicate={(id) => void duplicateNote(id)}
+		onrename={(id, t) => void renameFromList(id, t)}
 		phone={narrow}
 		onpick={() => void showNote()}
 	/>
@@ -1216,6 +1242,8 @@
 		tabBar={(page) => page.closest('.parasol-dgroup')?.querySelector<HTMLElement>(':scope > .parasol-dgroup-bar')}
 		links={linksFrom}
 		hemingway={!!v.shown && writingModes.on(v.shown.id, 'hemingway') && !plain}
+		focusTitle={!!v.shown && v.shown === v.session && v.shown.id === freshNote}
+		ontitlefocused={() => (freshNote = null)}
 	/>
 	</div>
 {/snippet}

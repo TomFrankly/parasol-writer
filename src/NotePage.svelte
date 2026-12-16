@@ -40,6 +40,8 @@
 		hemingway = false,
 		plain = false,
 		shared = false,
+		focusTitle = false,
+		ontitlefocused,
 	}: {
 		session: NoteSession | null
 		/** The note's title: its file's name. */
@@ -69,7 +71,21 @@
 		plain?: boolean
 		/** The note is open in another pane too: this page (or its plain text) follows the session's, so typing there shows here. */
 		shared?: boolean
+		/** A note just made: its title takes the caret once the note is drawn (Bear's, Notion's). */
+		focusTitle?: boolean
+		/** The title took it: the host forgets the new note. */
+		ontitlefocused?: () => void
 	} = $props()
+	let titleEl = $state<HTMLTextAreaElement>()
+	$effect(() => {
+		if (!focusTitle || !session?.file || !titleEl) return
+		const el = titleEl
+		// After the frame that draws the note (its pane stops being inert then).
+		requestAnimationFrame(() => {
+			el.focus()
+			ontitlefocused?.()
+		})
+	})
 
 	// The title as typed; renamed on blur, Enter, or after a pause. A new note's file is "Untitled"
 	// (or "Untitled 2"): its title shows empty, with the placeholder, until it's given a name.
@@ -167,6 +183,7 @@
 	<PageShell
 		focusOnMount={false}
 		title={draft}
+		bind:titleEl
 		ontitleinput={titleInput}
 		ontitleblur={titleBlur}
 		ontitlekeydown={(e) => e.key === 'Enter' && commitTitle()}
