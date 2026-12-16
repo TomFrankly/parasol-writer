@@ -207,10 +207,22 @@
 		const n = tabs.length
 		const to = tabs[(tabs.indexOf(tab) + step + n) % n]
 		choose(to)
+		focusPane(to)
+	}
+
+	/** Puts focus where `to`'s pane starts: its search, or Upload's Choose a file…. */
+	function focusPane(to: string) {
 		void tick().then(() => {
 			const target = to === 'upload' ? `${testid}-choose` : `${testid}-grid-search`
 			root?.querySelector<HTMLElement>(`[data-testid="${target}"]`)?.focus({ preventScroll: true })
 		})
+	}
+
+	/** A source clicked on the rail: its search takes focus, ready to type in (not on a touch screen,
+	 *  where that would bring up the keyboard). The arrow keys move along the rail and leave focus there. */
+	function clicked(e: MouseEvent, to: string) {
+		if (e.detail === 0 || matchMedia('(pointer: coarse)').matches) return
+		focusPane(to)
 	}
 
 	let query = $state('')
@@ -422,12 +434,12 @@
 			<div class="parasol-source-rail">
 				<Tabs.List look="parasol" class="parasol-source-tabs" aria-label={railLabel}>
 					{#each sources as s (s.id)}
-						<Tabs.Trigger look="parasol" value={s.id} class="parasol-source-tab parasol-focus-inset" aria-label={s.name} data-testid="{testid}-source-{s.id}" {@attach narrow && shellTooltip(s.name)}>
+						<Tabs.Trigger look="parasol" value={s.id} class="parasol-source-tab parasol-focus-inset" aria-label={s.name} data-testid="{testid}-source-{s.id}" onclick={(e: MouseEvent) => clicked(e, s.id)} {@attach narrow && shellTooltip(s.name)}>
 							<ParasolIcon name={s.icon} />{#if names === 'auto'}<span class="parasol-source-tab-name">{s.short ?? s.name}</span>{/if}
 						</Tabs.Trigger>
 					{/each}
 					{#if upload || link}<div class="parasol-source-rail-line" aria-hidden="true"></div>
-						<Tabs.Trigger look="parasol" value="upload" class="parasol-source-tab parasol-focus-inset" aria-label="Upload" data-testid="{testid}-tab-upload" {@attach narrow && shellTooltip('Upload')}>
+						<Tabs.Trigger look="parasol" value="upload" class="parasol-source-tab parasol-focus-inset" aria-label="Upload" data-testid="{testid}-tab-upload" onclick={(e: MouseEvent) => clicked(e, 'upload')} {@attach narrow && shellTooltip('Upload')}>
 							<ParasolIcon name="lucide:upload" />{#if names === 'auto'}<span class="parasol-source-tab-name">Upload</span>{/if}
 						</Tabs.Trigger>
 					{/if}
