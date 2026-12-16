@@ -10,6 +10,8 @@
  * In dev (`vite`) there's no service worker, so changes show at once.
  */
 
+import { whenFirstContent } from '@parasolui/ui/host'
+
 /** Chrome's install prompt event (not in TypeScript's DOM types). */
 type InstallPrompt = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
 /** The File Handling API's queue (not in TypeScript's DOM types). */
@@ -38,7 +40,9 @@ class Pwa {
 			this.installable = false
 			this.installed = true
 		})
-		if (worker && 'serviceWorker' in navigator) void this.register()
+		// Once the first note has drawn: installing caches the whole app (several MB), which
+		// shouldn't share the network with what the first visit is waiting on.
+		if (worker && 'serviceWorker' in navigator) whenFirstContent(() => void this.register())
 	}
 
 	private async register() {

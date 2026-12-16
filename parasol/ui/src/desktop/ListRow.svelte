@@ -116,7 +116,8 @@
 			const lh = parseFloat(getComputedStyle(el).lineHeight)
 			titleRows = lh > 0 ? Math.min(titleLines, Math.max(1, Math.round(el.getBoundingClientRect().height / lh))) : 1
 		}
-		measure()
+		// The observer's first call comes after layout and before the first paint: measuring here
+		// too made the browser lay the page out again for every row as a list drew.
 		const ro = new ResizeObserver(measure)
 		ro.observe(el)
 		return () => ro.disconnect()

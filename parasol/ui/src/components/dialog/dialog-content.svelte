@@ -16,6 +16,7 @@
 	import { dialogMotionClass } from "./dialog-rules";
 	import { modalRoom, releaseModalRoom } from "../../modalRoom";
 	import { keepScrollGutter } from "../../scroll-gutter";
+	import { dialogScrollLock } from "../../root-hold";
 
 	let {
 		ref = $bindable(null),
@@ -127,6 +128,7 @@
 			"bg-popover text-popover-foreground data-closed:zoom-out-96 data-open:zoom-in-96 ring-foreground/10 grid max-w-[calc(100%_-_2rem)] gap-4 rounded-xl p-4 text-body ring-1 sm:max-w-sm fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none",
 			className
 		)}
+		preventScroll={dialogScrollLock()}
 		{...restProps}
 		{@attach dialogKeys(mac)}
 		{@attach modalRoom()}

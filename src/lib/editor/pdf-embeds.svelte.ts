@@ -81,6 +81,7 @@ class PdfView implements NodeView {
 	private ui: Record<string, unknown>
 	private url: string | null = null
 	private live = true
+	private near: IntersectionObserver | null = null
 
 	constructor(
 		private node: Node,
@@ -107,6 +108,20 @@ class PdfView implements NodeView {
 				onopen: () => host.open(src),
 			},
 		})
+		this.props = { name: String(node.attrs.name) || pdfName(src), url: null, failed: null }
+		// The browser's viewer is slow to start (a process of its own, every page drawn): it starts
+		// only when the block comes within a screen of view, so a note opens and scrolls without
+		// waiting on PDFs further down. Its room is kept meanwhile, so nothing below it moves.
+		if (typeof IntersectionObserver === 'undefined') this.load()
+		else {
+			this.near = new IntersectionObserver((seen) => seen.some((e) => e.isIntersecting) && this.start(), { rootMargin: '100% 0px' })
+			this.near.observe(this.dom)
+		}
+	}
+
+	private start(): void {
+		this.near?.disconnect()
+		this.near = null
 		this.load()
 	}
 
@@ -142,6 +157,7 @@ class PdfView implements NodeView {
 	}
 	destroy() {
 		this.live = false
+		this.near?.disconnect()
 		void unmount(this.ui)
 		if (this.url) URL.revokeObjectURL(this.url)
 	}

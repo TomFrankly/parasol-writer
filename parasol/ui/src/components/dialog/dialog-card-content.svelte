@@ -63,6 +63,7 @@
 	import { restoreFocusOnClose } from '../../restore-focus'
 	import type { ComponentProps, Snippet } from 'svelte'
 	import { keepScrollGutter } from '../../scroll-gutter'
+	import { dialogScrollLock } from '../../root-hold'
 
 	let {
 		ref = $bindable(null),
@@ -252,7 +253,7 @@
 				onInteractOutside={interactOutside}
 				onCloseAutoFocus={closeAutoFocus}
 				onOpenAutoFocus={openAutoFocus}
-				preventScroll={!container}
+				preventScroll={!container && dialogScrollLock()}
 				{...restProps}>
 				{@render children?.()}
 				{#if showCloseButton}

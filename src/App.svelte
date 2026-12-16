@@ -5,6 +5,7 @@
   buttons all run the same thing.
 -->
 <script lang="ts">
+	import { warmUp } from './lib/warm-up'
 	import { onMount, tick, untrack } from 'svelte'
 	import type { PageEditorHandle, SectionStep } from '@parasolui/editor'
 	import { Button } from '@parasolui/ui/button'
@@ -1281,7 +1282,10 @@
 		{bar}
 		section={v.section}
 		onsection={(p) => (v.section = p)}
-		onready={(e) => (v.editor = e)}
+		onready={(e) => {
+			v.editor = e
+			if (e) warmUp()
+		}}
 		menuItems={textItems}
 		onrename={(t) => void renameNote(v.shown, t)}
 		onwords={(c) => (v.words = c)}

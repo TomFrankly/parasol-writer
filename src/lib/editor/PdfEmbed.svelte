@@ -19,7 +19,7 @@
 {:else if url}
 	<iframe class="pw-pdf-frame" src={url} title={name} data-testid="pdf-embed-frame"></iframe>
 {:else}
-	<div class="pw-pdf-note"></div>
+	<div class="pw-pdf-frame" data-testid="pdf-embed-waiting"></div>
 {/if}
 
 <style>

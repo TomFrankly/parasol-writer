@@ -110,6 +110,7 @@
 	import { untrack } from 'svelte'
 	import { Dialog as DialogPrimitive } from 'bits-ui'
 	import DialogPortal from '../components/dialog/dialog-portal.svelte'
+	import { dialogScrollLock } from '../root-hold'
 	import ParasolIcon from '../icon.svelte'
 	import Icon from '../components/icon-picker/icon.svelte'
 	import type { IconValue } from '../icon-value/value'
@@ -905,7 +906,7 @@
 	{#if !container || inside}
 	<DialogPortal to={inside ?? undefined}>
 		{#if !screen}<DialogPrimitive.Overlay class="parasol-palette-scrim" data-contained={inside ? '' : undefined} />{/if}
-		<DialogPrimitive.Content class="parasol-palette" data-contained={inside ? '' : undefined} data-screen={screen || undefined} preventScroll={!inside} aria-label={label} {onEscapeKeydown} onOpenAutoFocus={(e) => (e.preventDefault(), field?.focus())} onCloseAutoFocus={giveBack}>
+		<DialogPrimitive.Content class="parasol-palette" data-contained={inside ? '' : undefined} data-screen={screen || undefined} preventScroll={!inside && dialogScrollLock()} aria-label={label} {onEscapeKeydown} onOpenAutoFocus={(e) => (e.preventDefault(), field?.focus())} onCloseAutoFocus={giveBack}>
 			<DialogPrimitive.Title class="sr-only">{label}</DialogPrimitive.Title>
 			<div class="parasol-palette-field">
 				{#if page}

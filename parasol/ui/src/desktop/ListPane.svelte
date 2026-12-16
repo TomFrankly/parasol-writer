@@ -48,7 +48,7 @@
 	import { edgeFadeOptions, listEdge, listFade, type EdgeFade } from '../list-fade'
 	import { pointerIntent } from '../pointer-intent'
 	import { searchScrollsToTop } from '../search-scroll'
-	import type { Snippet } from 'svelte'
+	import { untrack, type Snippet } from 'svelte'
 	import { pageRows, revealOffset, revealSpan, windowOf, windowOfTops } from '../virtual'
 
 	let {
@@ -163,14 +163,17 @@
 	function scrollTo(i: number) {
 		if (!scroller || !probe) return
 		const fade = listEdge(scroller)
+		// Where the list is scrolled, as its scroll events last said: reading scroller.scrollTop
+		// here, just after rows were added (a new note), made the browser lay the page out again.
+		const at = untrack(() => scrollTop)
 		let top: number | null
 		if (tops) {
 			const max = Math.max(0, tops[items.length] + 2 * edge - viewport)
 			const n = place.get(i) ?? -1
-			if (n === 0) top = scroller.scrollTop === 0 ? null : 0
-			else if (n === options.length - 1) top = scroller.scrollTop >= max ? null : max
-			else top = revealSpan({ top: edge + tops[i], bottom: edge + tops[i + 1], scrollTop: scroller.scrollTop, viewport, fade, max })
-		} else top = revealOffset(i, { scrollTop: scroller.scrollTop, viewport, rowHeight: probe, count: items.length, edge, fade })
+			if (n === 0) top = at === 0 ? null : 0
+			else if (n === options.length - 1) top = at >= max ? null : max
+			else top = revealSpan({ top: edge + tops[i], bottom: edge + tops[i + 1], scrollTop: at, viewport, fade, max })
+		} else top = revealOffset(i, { scrollTop: at, viewport, rowHeight: probe, count: items.length, edge, fade })
 		if (top !== null) scroller.scrollTop = scrollTop = top
 	}
 

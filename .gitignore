@@ -51,3 +51,6 @@ desktop.ini
 .claude/settings.local.json
 
 dist-e2e/
+dist-perf/
+perf/results/
+dist-preview/

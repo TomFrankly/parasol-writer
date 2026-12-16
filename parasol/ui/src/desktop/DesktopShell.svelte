@@ -70,6 +70,7 @@
   popup's scaled card (CLAUDE.md, popup scale).
 -->
 <script lang="ts">
+	import { holdRoot } from '../root-hold'
 	import type { Snippet } from 'svelte'
 	import type { HTMLAttributes } from 'svelte/elements'
 	import { installFocusFit } from '../focus-fit'
@@ -354,13 +355,17 @@
 		const els = [document.documentElement, document.body]
 		const was = els.map((el) => Object.keys(LOCK).map((p) => el.style.getPropertyValue(p)))
 		for (const el of els) for (const [p, v] of Object.entries(LOCK)) el.style.setProperty(p, v)
-		return () =>
+		// The kit's dialogs leave Bits' scroll lock off while the page is held (root-hold.ts).
+		const release = holdRoot()
+		return () => {
+			release()
 			els.forEach((el, i) =>
 				Object.keys(LOCK).forEach((p, j) => {
 					if (was[i][j]) el.style.setProperty(p, was[i][j])
 					else el.style.removeProperty(p)
 				}),
 			)
+		}
 	}
 </script>
 

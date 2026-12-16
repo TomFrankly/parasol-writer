@@ -198,3 +198,31 @@ test('deleting an attachment that’s open in a tab leaves the list in its folde
 	await expect(page.locator('[data-testid="attachment"]').filter({ hasText: 'Other.pdf' })).toBeVisible()
 	expect(errors).toEqual([])
 })
+
+test('a PDF far down a note starts its viewer only as it comes near, keeping its room meanwhile', async ({ page }) => {
+	const { errors } = await start(page)
+	await page.evaluate(async (pdf) => {
+		const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Notes')
+		const att = await dir.getDirectoryHandle('attachments', { create: true })
+		const put = async (d: FileSystemDirectoryHandle, name: string, data: string) => {
+			const w = await (await d.getFileHandle(name, { create: true })).createWritable()
+			await w.write(data)
+			await w.close()
+		}
+		await put(att, 'Far.pdf', pdf)
+		const lines = Array.from({ length: 120 }, (_, i) => `Line ${i + 1} of the long note.`).join('\n\n')
+		await put(dir, 'Far.md', `# Far\n\n${lines}\n\n![Far.pdf](attachments/Far.pdf)\n`)
+		window.dispatchEvent(new Event('focus'))
+	}, PDF)
+	await page.getByTestId('note').filter({ hasText: 'Far' }).first().click()
+	const embed = page.getByTestId('pdf-embed')
+	await expect(embed).toHaveCount(1)
+	await expect(embed.getByTestId('pdf-embed-waiting')).toHaveCount(1)
+	await expect(embed.getByTestId('pdf-embed-frame')).toHaveCount(0)
+	const waiting = await embed.getByTestId('pdf-embed-waiting').evaluate((el) => el.getBoundingClientRect().height)
+	expect(waiting).toBeGreaterThan(200)
+	await embed.scrollIntoViewIfNeeded()
+	await expect(embed.getByTestId('pdf-embed-frame')).toHaveAttribute('src', /^blob:/)
+	expect(await embed.getByTestId('pdf-embed-frame').evaluate((el) => el.getBoundingClientRect().height)).toBe(waiting)
+	expect(errors).toEqual([])
+})
