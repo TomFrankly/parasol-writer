@@ -235,7 +235,9 @@ test.describe('one note in two panes, in Plain Text Mode', () => {
 	test('undo in a pane undoes its own typing, in both', async ({ page }) => {
 		const errors = await start(page)
 		const { l, r } = await split(page)
-		await l.getByText('Delete this note whenever you like.').click()
+		// The line's end: it can wrap in a pane this narrow, and End goes to the end of the row clicked.
+		const b = (await l.getByText('Delete this note whenever you like.').boundingBox())!
+		await page.mouse.click(b.x + b.width - 2, b.y + b.height - 4)
 		await page.keyboard.press('End')
 		await page.keyboard.type(' Left.')
 		await r.getByText('Delete this note whenever you like.').click()

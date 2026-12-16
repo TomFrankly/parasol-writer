@@ -4,6 +4,8 @@
   an older or newer version (or pick one from the list), Restore puts the version back (the note
   as it was is kept as a snapshot first, so nothing is lost), and Close (or Escape) goes back to
   the note. Unchanged stretches fold; a click unfolds one.
+  Preview shows either side in the real editor (the version read only) under its half of the bar,
+  with Compare to come back to the two side by side; the host draws the page then (`mode`).
 -->
 <script lang="ts">
 	import { Button } from '@parasolui/ui/button'
@@ -14,12 +16,15 @@
 	import type { Revision } from '../lib/history/revisions'
 	import { diffCounts, diffLines, sideBySide, type Part, type SideRow } from '../lib/history/diff'
 	import { versionName } from '../lib/history/version-name'
+	import type { CompareMode } from './compare-mode'
 
 	let {
 		history,
 		id,
 		text,
 		name = $bindable(),
+		mode = $bindable('diff'),
+		old = $bindable(null),
 		onrestore,
 		onclose,
 	}: {
@@ -30,6 +35,10 @@
 		text: string
 		/** The version shown: its file's name. */
 		name: string
+		/** Both side by side, or one of them in the editor (the version's or the current one). */
+		mode?: CompareMode
+		/** The version's text, once read (for the host's preview of it). */
+		old?: string | null
 		onrestore: (name: string) => void
 		onclose: () => void
 	} = $props()
@@ -43,7 +52,6 @@
 			if (id === note) versions = r
 		})
 	})
-	let old = $state<string | null>(null)
 	$effect(() => {
 		const want = name
 		old = null
@@ -84,8 +92,9 @@
 
 <svelte:window onkeydown={keys} />
 
-<section class="pw-cmp" aria-label="Compare versions" data-testid="compare">
+<section class="pw-cmp" class:pw-cmp-preview={mode !== 'diff'} aria-label="Compare versions" data-testid="compare" data-mode={mode}>
 	<header class="pw-cmp-bar">
+		{#if mode !== 'now'}
 		<div class="pw-cmp-side pw-cmp-old">
 			<Button variant="ghost" size="icon-sm" aria-label="Older version" disabled={at < 0 || at >= versions.length - 1} onclick={() => step(1)} data-testid="compare-older" {@attach shellTooltip('Older version')}>
 				<ParasolIcon name="lucide:chevron-left" class="size-4" />
@@ -113,10 +122,14 @@
 				<ParasolIcon name="lucide:chevron-right" class="size-4" />
 			</Button>
 			<span class="pw-cmp-grow"></span>
+			{@render switcher('old')}
 			<Button size="sm" disabled={!counts || (!counts.added && !counts.removed)} onclick={() => onrestore(name)} data-testid="compare-restore" {@attach shellTooltip('Make this version the current one. The current text is kept as a snapshot.')}>
 				<ParasolIcon name="lucide:rotate-ccw" />Restore
 			</Button>
+			{#if mode === 'old'}{@render close()}{/if}
 		</div>
+		{/if}
+		{#if mode !== 'old'}
 		<div class="pw-cmp-side pw-cmp-now">
 			<ParasolIcon name="lucide:file-text" class="size-4" />
 			<span class="pw-cmp-label">Current Version</span>
@@ -126,11 +139,12 @@
 				</span>
 			{/if}
 			<span class="pw-cmp-grow"></span>
-			<Button variant="ghost" size="icon-sm" aria-label="Close" onclick={onclose} data-testid="compare-close" {@attach shellTooltip({ text: 'Close', keys: 'Escape' })}>
-				<ParasolIcon name="lucide:x" class="size-4" />
-			</Button>
+			{@render switcher('now')}
+			{@render close()}
 		</div>
+		{/if}
 	</header>
+	{#if mode === 'diff'}
 	<div class="pw-cmp-scroll">
 		{#if lines && !counts?.added && !counts?.removed}
 			<p class="pw-cmp-same">This version is the same as the current one.</p>
@@ -150,7 +164,26 @@
 			{/each}
 		</div>
 	</div>
+	{/if}
 </section>
+
+{#snippet switcher(side: 'old' | 'now')}
+	{#if mode === 'diff'}
+		<Button variant="ghost" size="sm" onclick={() => (mode = side)} data-testid="compare-preview-{side}" {@attach shellTooltip(side === 'old' ? 'See this version in the editor' : 'See the current version in the editor')}>
+			<ParasolIcon name="lucide:eye" />Preview
+		</Button>
+	{:else}
+		<Button variant="ghost" size="sm" onclick={() => (mode = 'diff')} data-testid="compare-diff" {@attach shellTooltip('Back to the two versions side by side')}>
+			<ParasolIcon name="lucide:columns-2" />Compare
+		</Button>
+	{/if}
+{/snippet}
+
+{#snippet close()}
+	<Button variant="ghost" size="icon-sm" aria-label="Close" onclick={onclose} data-testid="compare-close" {@attach shellTooltip({ text: 'Close', keys: 'Escape' })}>
+		<ParasolIcon name="lucide:x" class="size-4" />
+	</Button>
+{/snippet}
 
 <style>
 	.pw-cmp {
@@ -161,9 +194,13 @@
 		min-height: 0;
 		background: var(--background);
 	}
+	/* Previewing, it's only the bar: the page shows under it. */
+	.pw-cmp-preview {
+		flex: none;
+	}
 	.pw-cmp-bar {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
 		flex: none;
 		border-bottom: 1px solid var(--border);
 	}
@@ -182,10 +219,12 @@
 	}
 	.pw-cmp-now {
 		border-top-color: var(--parasol-delta-up);
-		border-left: 1px solid var(--border);
 		background: color-mix(in oklab, var(--parasol-delta-up) 24%, var(--background));
 	}
-	.pw-cmp-now :global(.parasol-icon) {
+	.pw-cmp-old + .pw-cmp-now {
+		border-left: 1px solid var(--border);
+	}
+	.pw-cmp-now > :global(.parasol-icon) {
 		margin-inline-start: var(--parasol-space-2);
 	}
 	.pw-cmp-label {

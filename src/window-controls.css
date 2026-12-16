@@ -16,7 +16,9 @@ html[data-wco] {
 	--pw-wco-height: env(titlebar-area-height, var(--pw-wco-rect-height, 0px));
 }
 html[data-wco] .parasol-desktop-shell[data-title-bar] {
-	--parasol-title-bar-h: max(calc(2 * var(--pw-wco-y) + var(--pw-wco-height)), calc(var(--parasol-control-h-md) + var(--parasol-space-1)));
+	/* Rounded to a whole pixel: the overlay's strip can be a fraction tall, and everything under a
+	   fractional edge draws its text a pixel off its background (an emoji sat high on its tile). */
+	--parasol-title-bar-h: round(up, max(calc(2 * var(--pw-wco-y) + var(--pw-wco-height)), calc(var(--parasol-control-h-md) + var(--parasol-space-1))), 1px);
 	/* The same room at both ends, the larger of the two, so the field is centered on the window. */
 	--parasol-title-bar-end: max(var(--parasol-inset), var(--pw-wco-x), calc(100vw - var(--pw-wco-x) - var(--pw-wco-width)));
 }

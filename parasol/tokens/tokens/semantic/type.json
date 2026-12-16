@@ -181,8 +181,8 @@
 				"$description": "A page of rich text's body (@parasolui/editor's page editor: a task's or a game's notes): reading size, as Notion's, a step over the rows and values around it."
 			},
 			"page-title": {
-				"$value": { "value": 2.5, "unit": "rem" },
-				"$description": "A page's title when the page fills the view (40, as Notion's page); beside a view it is a Heading 1 (page-h1)."
+				"$value": { "value": 2, "unit": "rem" },
+				"$description": "A page's title when the page fills the view: 32, a step over a Heading 1's 30 (as Notion's page shows them, the title a little bigger and bolder); beside a view it is a Heading 1 (page-h1)."
 			},
 			"page-h1": {
 				"$value": {

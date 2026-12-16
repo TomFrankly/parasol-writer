@@ -17,6 +17,7 @@
 	import { pageDesk, pageText, writingSetting } from '@parasolui/ui/writing'
 	import type { NoteSession } from './lib/editor/note-session.svelte'
 	import { NOTE_MARKDOWN, noteSchema } from './lib/markdown/schema'
+	import { readNote } from './lib/markdown/note-file'
 	import type { noteLinks } from './lib/editor/note-links'
 	import { pdfViews } from './lib/editor/pdf-embeds.svelte'
 
@@ -42,6 +43,7 @@
 		shared = false,
 		focusTitle = false,
 		ontitlefocused,
+		version = null,
 	}: {
 		session: NoteSession | null
 		/** The note's title: its file's name. */
@@ -75,7 +77,11 @@
 		focusTitle?: boolean
 		/** The title took it: the host forgets the new note. */
 		ontitlefocused?: () => void
+		/** An earlier version's text, shown instead of the note: read only (Compare's Preview). */
+		version?: string | null
 	} = $props()
+	// The version as a page, read as the note's own file is (its pictures and links work, from the note's folder).
+	const versionDoc = $derived(version == null ? null : readNote(version, noteSchema).doc)
 	let titleEl = $state<HTMLTextAreaElement>()
 	$effect(() => {
 		if (!focusTitle || !session?.file || !titleEl) return
@@ -174,7 +180,7 @@
 	// second pane opening the note doesn't make it again: only another version (an undo, a reload).
 	const plainKey = $derived(session ? `${session.uid}:${session.rev}` : '')
 	$effect(() => {
-		if (!session?.file || plain) untrack(() => onready(null))
+		if (!session?.file || plain || versionDoc) untrack(() => onready(null))
 	})
 </script>
 
@@ -182,7 +188,8 @@
 <div class="flex min-h-0 min-w-0 flex-1 flex-col" oncontextmenu={deskMenu}>
 	<PageShell
 		focusOnMount={false}
-		title={draft}
+		title={versionDoc ? draft || title : draft}
+		titleReadonly={!!versionDoc}
 		bind:titleEl
 		ontitleinput={titleInput}
 		ontitleblur={titleBlur}
@@ -201,7 +208,13 @@
 		focusLead={tabBar}
 		data-testid="page"
 	>
-		{#if session?.file}
+		{#if session?.file && versionDoc}
+			{#key versionDoc}
+				<div data-toc-content data-testid="version-preview">
+					<PageEditor id="{session.uid}-version" initialDoc={versionDoc} readOnly label="{title || 'Untitled'} note, earlier version" output="node" htmlComments footnotes find extensions={allExtensions} tableTools {services} linkOpener={linked?.linkOpener} onchange={() => {}} />
+				</div>
+			{/key}
+		{:else if session?.file}
 			{@const s = session}
 			{#if plain}
 				<div data-toc-content class="pw-plain">

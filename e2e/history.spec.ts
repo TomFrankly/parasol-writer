@@ -119,6 +119,43 @@ test('a version compares side by side, and restoring it keeps the text it replac
 	await expect.poll(() => fileText(page, 'Welcome.md')).toContain('Changed.')
 })
 
+test('Preview shows either side in the editor under its bar, and a split beside Compare keeps it open', async ({ page }) => {
+	const errors = await start(page)
+	await typeLine(page, ' Changed.')
+	await expect.poll(() => fileText(page, 'Welcome.md')).toContain('Changed.')
+	await sideTab(page, 'Edit History').click()
+	await page.getByTestId('version').click()
+	const compare = page.getByTestId('compare')
+	await expect(compare).toHaveAttribute('data-mode', 'diff')
+	// The version in the editor, read only, under the version's (red) bar alone.
+	await page.getByTestId('compare-preview-old').click()
+	await expect(compare).toHaveAttribute('data-mode', 'old')
+	const preview = page.getByTestId('version-preview')
+	await expect(preview.locator('.ProseMirror')).toContainText('Delete this note whenever you like.')
+	await expect(preview.locator('.ProseMirror')).not.toContainText('Changed.')
+	await expect(preview.locator('.ProseMirror')).toHaveAttribute('contenteditable', 'false')
+	await expect(page.getByTestId('compare-counts')).toHaveCount(0)
+	await expect(page.getByTestId('compare-restore')).toBeVisible()
+	await page.screenshot({ path: 'test-results/history-preview-old.png' })
+	await page.getByTestId('compare-diff').click()
+	await expect(compare).toHaveAttribute('data-mode', 'diff')
+	// The current version: the note's own editor, under the green bar.
+	await page.getByTestId('compare-preview-now').click()
+	await expect(compare).toHaveAttribute('data-mode', 'now')
+	await expect(preview).toHaveCount(0)
+	await expect(editor(page)).toContainText('Changed.')
+	await expect(page.getByTestId('compare-version')).toHaveCount(0)
+	await page.getByTestId('compare-diff').click()
+	// Split Right: the new pane is the active one, and Compare stays in its own.
+	await page.keyboard.press('ControlOrMeta+k')
+	await page.keyboard.type('Split Right')
+	await page.keyboard.press('Enter')
+	await expect(page.locator('[data-dgroup]')).toHaveCount(2)
+	await expect(page.locator('[data-dgroup]').nth(0).getByTestId('compare')).toBeVisible()
+	await expect(page.locator('[data-dgroup]').nth(1).getByTestId('compare')).toHaveCount(0)
+	expect(errors).toEqual([])
+})
+
 test('Save Snapshot keeps the note as it is now, with a name', async ({ page }) => {
 	await start(page)
 	await sideTab(page, 'Edit History').click()

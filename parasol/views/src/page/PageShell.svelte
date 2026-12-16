@@ -655,7 +655,7 @@
 		border: 0;
 		background: transparent;
 		/* A page's title is its biggest text: a Heading 1 beside the view, a step over it as a whole
-		   page (30 and 40, as Notion's side peek and page). */
+		   page (30, then 32: a Heading 1 under it reads smaller without being dwarfed, as on Notion’s page). */
 		font-size: var(--parasol-type-page-h1);
 		/* The page's font (writingSetting.text.font); unset, the app's. */
 		font-family: var(--parasol-editor-font);

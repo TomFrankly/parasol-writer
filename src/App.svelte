@@ -78,6 +78,7 @@
 	import { NoteNav } from './lib/workspace/note-nav.svelte'
 	import { printPage } from '@parasolui/ui/print'
 	import CompareView from './panes/CompareView.svelte'
+	import type { CompareMode } from './panes/compare-mode'
 	import { versionTime } from './lib/history/version-name'
 	import { timeOf } from './lib/history/revisions'
 	import { cornerGroups, noteOfTab, noteTabs, pruneTabs, rekeyTabs, tabKey, tabOf } from './lib/workspace/tabs.svelte'
@@ -554,10 +555,11 @@
 		() => session?.id ?? null,
 		() => toaster.success('Time’s up. Nice work.'),
 	)
-	// Compare: a version of the open note beside it, in its pane (CompareView), till closed or another note shows.
-	let comparing = $state<{ id: string; name: string } | null>(null)
+	// Compare: a version of the open note beside it, in the note's pane (CompareView), till it's
+	// closed or that pane shows another note. Its pane, not the active one: a split beside it keeps it.
+	let comparing = $state<{ group: string; id: string; name: string; mode: CompareMode; old: string | null } | null>(null)
 	$effect(() => {
-		if (comparing && ws.note !== comparing.id) comparing = null
+		if (comparing && views.get(comparing.group)?.session?.id !== comparing.id) comparing = null
 	})
 	async function restoreVersion(name: string) {
 		const id = comparing?.id
@@ -596,7 +598,7 @@
 		compare(name) {
 			if (!session) return
 			void saveNow()
-			comparing = { id: session.id, name }
+			comparing = { group: tabs.layout.activeId, id: session.id, name, mode: 'diff', old: null }
 			if (narrow) void showNote()
 		},
 		run: (id) => commands.run(id),
@@ -1268,11 +1270,11 @@
 	{@const plain = !!v.shown && plainText.current}
 	{#snippet bar()}{@render pageBar(v, vn)}{/snippet}
 	<!-- While the next note loads, the one before stays drawn but takes no typing: an edit would go to the wrong note. -->
-	{@const compareHere = !!comparing && v === view && v.shown?.id === comparing.id}
+	{@const compareHere = !!comparing && v.group === comparing.group && v.shown?.id === comparing.id}
 	{#if compareHere && comparing && v.shown}
-		<CompareView history={history} id={comparing.id} text={v.shown.text} bind:name={() => comparing?.name ?? '', (n) => comparing && (comparing = { ...comparing, name: n })} onrestore={(n) => void restoreVersion(n)} onclose={() => (comparing = null)} />
+		<CompareView history={history} id={comparing.id} text={v.shown.text} bind:name={() => comparing?.name ?? '', (n) => comparing && (comparing.name = n)} bind:mode={() => comparing?.mode ?? 'diff', (m) => comparing && (comparing.mode = m)} bind:old={() => comparing?.old ?? null, (t) => comparing && (comparing.old = t)} onrestore={(n) => void restoreVersion(n)} onclose={() => (comparing = null)} />
 	{/if}
-	<div class={compareHere ? 'hidden' : 'contents'} inert={v.shown !== v.session}>
+	<div class={compareHere && comparing?.mode === 'diff' ? 'hidden' : 'contents'} inert={v.shown !== v.session}>
 	<NotePage
 		session={v.shown}
 		title={vn?.title ?? ''}
@@ -1294,6 +1296,7 @@
 		links={linksFrom}
 		hemingway={!!v.shown && writingModes.on(v.shown.id, 'hemingway') && !plain}
 		focusTitle={!!v.shown && v.shown === v.session && v.shown.id === freshNote}
+		version={compareHere && comparing?.mode === 'old' ? comparing.old : null}
 		ontitlefocused={() => (freshNote = null)}
 	/>
 	</div>

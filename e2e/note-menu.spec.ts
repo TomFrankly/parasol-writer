@@ -58,7 +58,7 @@ test('a note’s menu bookmarks, renames and duplicates it', async ({ page }) =>
 	expect(errors).toEqual([])
 })
 
-test('the title is bigger than a Heading 1 (Notion’s 40 and 30)', async ({ page }) => {
+test('the title is bigger than a Heading 1 (32 over 30, as Notion’s)', async ({ page }) => {
 	await start(page)
 	const sizes = await page.evaluate(() => {
 		const pm = document.querySelector('[data-testid="page"] .ProseMirror')!
@@ -70,7 +70,7 @@ test('the title is bigger than a Heading 1 (Notion’s 40 and 30)', async ({ pag
 		h.remove()
 		return out
 	})
-	expect(sizes).toEqual([40, 30])
+	expect(sizes).toEqual([32, 30])
 })
 
 test('the note menu exports and prints the note; Print prints the page alone', async ({ page }) => {
