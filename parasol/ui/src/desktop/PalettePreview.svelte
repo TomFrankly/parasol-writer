@@ -61,6 +61,11 @@
 		padding: 0.875rem 1rem;
 		border-left: 1px solid var(--border-subtle);
 		overflow: hidden;
+		/* The page's text runs to the pane's foot and fades there, with no band of blank pane
+		   between the fade and the footer's divider. */
+		&:has(.parasol-palette-preview-body) {
+			padding-block-end: 0;
+		}
 		& h3 {
 			display: flex;
 			align-items: flex-start;

@@ -100,6 +100,14 @@
 		hover?.hide()
 		if (href) opener?.open(href, { newTab: true })
 	}
+	/** The address: one of the app's own pages opens in the app (⌘ or Ctrl in a new tab), not in a new browser window (a second copy of an installed app). */
+	function openAddress(e: MouseEvent) {
+		const href = link?.href
+		hover?.hide()
+		if (!href || !openable || !opener) return
+		e.preventDefault()
+		opener.open(href, { newTab: e.metaKey || e.ctrlKey })
+	}
 	function edit() {
 		const at = link
 		hover?.hide()
@@ -137,7 +145,7 @@
 			href={href ?? undefined}
 			target="_blank"
 			rel="noopener noreferrer"
-			onclick={() => hover?.hide()}
+			onclick={openAddress}
 			data-testid="link-hover-address"
 			{@attach shellTooltip({ text: link.href })}>{link.href.replace(/^https?:\/\/(www\.)?/, '')}</a
 		>

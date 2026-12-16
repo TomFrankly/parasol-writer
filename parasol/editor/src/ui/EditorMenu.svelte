@@ -24,7 +24,7 @@
 	import { barItemsOf } from '../core/runtime'
 	import { secondaryPress, selectBlocks } from '../extensions/box-select'
 	import { copySelection, pasteFromClipboard } from '../extensions/clipboard'
-	import { linkAround, safeHref, setLink } from '../extensions/link'
+	import { linkAround, openInNewTab, safeHref, setLink, type LinkOpener } from '../extensions/link'
 	import { toggle, type MarkName } from '../extensions/marks'
 	import { markActive } from '../extensions/menus'
 	import { pasteAsPlainText } from '../extensions/paste'
@@ -41,6 +41,7 @@
 		onerror,
 		webSearch = null,
 		textItems,
+		opener,
 	}: {
 		view: EditorView
 		/** Read and copy only. */
@@ -54,6 +55,8 @@
 		webSearch?: string | null
 		/** The app's own items for the selected text (trimmed, never empty), after Search the web. */
 		textItems?: (text: string) => EditorMenuItem[]
+		/** The app's own pages (PageEditor's `linkOpener`): Open link opens one in the app's new tab, not the browser's. */
+		opener?: LinkOpener
 	} = $props()
 
 	type TextMenu = { at: { x: number; y: number }; keyboard: boolean; empty: boolean; code: boolean; href: string | null; items: BarItem[]; query: string; own: EditorMenuItem[] }
@@ -148,10 +151,13 @@
 	const copy = choose(() => void copySelection(view))
 	const paste = choose(() => void pasteFromClipboard(view, onerror))
 	const pastePlain = choose(() => void pasteAsPlainText(view, onerror))
-	const openLink = (href: string) => choose(() => {
-		const url = safeHref(href)
-		if (url) window.open(url, '_blank', 'noopener')
-	})
+	const openLink = (href: string) =>
+		choose(() =>
+			openInNewTab(href, opener, () => {
+				const url = safeHref(href)
+				if (url) window.open(url, '_blank', 'noopener')
+			}),
+		)
 	const copyLink = (href: string) =>
 		choose(() => {
 			navigator.clipboard?.writeText(href).catch(() => onerror('The browser didn’t let the editor copy the link.'))

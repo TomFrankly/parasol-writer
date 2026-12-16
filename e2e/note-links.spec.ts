@@ -90,17 +90,44 @@ test('wiki links in a note read as chips and are written back as they were', asy
 	expect(await read(page, 'Wiki.md')).toBe(text.replace('.\n', '. End\n'))
 })
 
-test('a dropped PDF is kept in attachments and linked by name; ⌘-click opens it in a tab', async ({ page }) => {
+test('a dropped PDF is kept in attachments and shown in the note; Open in Tab opens it in a tab', async ({ page }) => {
 	const { errors } = await start(page)
 	await put(page, { 'Doc.md': 'A note\n' })
 	await openNote(page, 'Doc')
 	await drop(page, 'Report.pdf', 'application/pdf', '%PDF-1.4\n%%EOF\n')
-	await expect(editor(page).locator('a', { hasText: 'Report.pdf' })).toBeVisible()
-	await expect.poll(() => read(page, 'Doc.md'), { timeout: 5000 }).toContain('[Report.pdf](attachments/Report.pdf)')
+	const embed = editor(page).getByTestId('pdf-embed')
+	await expect(embed).toContainText('Report.pdf')
+	await expect(embed.getByTestId('pdf-embed-frame')).toHaveAttribute('src', /^blob:/)
+	await expect.poll(() => read(page, 'Doc.md'), { timeout: 5000 }).toContain('![Report.pdf](attachments/Report.pdf)')
 	expect(await read(page, 'attachments/Report.pdf')).toContain('%PDF')
-	await editor(page).locator('a', { hasText: 'Report.pdf' }).click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] })
+	await embed.getByTestId('pdf-embed-open').click()
 	await expect(page.locator('.parasol-dtab[data-state="on"]')).toContainText('Report.pdf')
+	await expect(page.getByTestId('attachment-pdf')).toBeVisible()
 	expect(errors).toEqual([])
+})
+
+test('a PDF line in a note reads as its viewer and is written back as it was; a link to one opens in the app', async ({ page }) => {
+	await start(page)
+	await page.evaluate(async () => {
+		const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Notes')).getDirectoryHandle('attachments', { create: true })
+		const w = await (await dir.getFileHandle('My Report.pdf', { create: true })).createWritable()
+		await w.write('%PDF-1.4\n%%EOF\n')
+		await w.close()
+	})
+	const text = 'Above\n\n![My Report.pdf](attachments/My%20Report.pdf)\n\nSee [the report](attachments/My%20Report.pdf).\n'
+	await put(page, { 'Pdf.md': text })
+	await openNote(page, 'Pdf')
+	await expect(editor(page).getByTestId('pdf-embed')).toContainText('My Report.pdf')
+	await expect(editor(page).getByTestId('pdf-embed-frame')).toHaveAttribute('src', /^blob:/)
+	await editor(page).getByText('Above').click()
+	await page.keyboard.press('End')
+	await page.keyboard.type('!')
+	await expect.poll(() => read(page, 'Pdf.md'), { timeout: 5000 }).toBe(text.replace('Above', 'Above!'))
+	// The link's right-click Open Link opens the file in Writer, not a second copy of the app.
+	await editor(page).locator('a', { hasText: 'the report' }).click({ button: 'right' })
+	await page.getByTestId('editor-menu-open-link').click()
+	await expect(page.locator('.parasol-dtab[data-state="on"]')).toContainText('My Report.pdf')
+	expect(page.context().pages()).toHaveLength(1)
 })
 
 test('a dropped clip plays from the notes folder', async ({ page }) => {

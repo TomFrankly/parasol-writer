@@ -297,6 +297,30 @@ test('dragging a tab shows a split preview only where it would dock beside anoth
 	await expect(page.locator('[data-dgroup]')).toHaveCount(2)
 })
 
+test('a tab pulled down from its bar offers no split until it has crossed a strip under the bar; frames let the drag through', async ({ page }) => {
+	await start(page)
+	await row(page, 'Second').click({ modifiers: [mod] })
+	await expect(tabs(page)).toHaveCount(2)
+	const zone = page.locator('.parasol-dgroup-zone')
+	const body = (await page.locator('[data-dgroup] .parasol-dgroup-stage').first().boundingBox())!
+	const tab = (await tabs(page).nth(1).boundingBox())!
+	await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2)
+	await page.mouse.down()
+	await page.mouse.move(tab.x + tab.width / 2 + 6, tab.y + tab.height / 2)
+	// Straight down, near the left edge but just under the bar: nothing yet.
+	await page.mouse.move(body.x + 10, body.y + 40, { steps: 6 })
+	await expect(zone).toHaveCount(0)
+	// While a tab is carried no frame takes the pointer (a PDF's viewer would keep the drag).
+	expect(await page.evaluate(() => document.documentElement.hasAttribute('data-parasol-tab-drag'))).toBe(true)
+	// Past the strip, the left edge is offered.
+	await page.mouse.move(body.x + 10, body.y + 160, { steps: 6 })
+	await expect(page.locator('.parasol-dgroup-stage[data-zone="left"]')).toHaveCount(1)
+	await page.keyboard.press('Escape')
+	await page.mouse.up()
+	expect(await page.evaluate(() => document.documentElement.hasAttribute('data-parasol-tab-drag'))).toBe(false)
+	await expect(page.locator('[data-dgroup]')).toHaveCount(1)
+})
+
 // With the tab bar shown, the notes list's toggle leads it and the side pane's ends it (VS Code's,
 // Obsidian's): the page's own bar keeps only its note's buttons. One tab: they're back in the page's bar.
 test('with tabs, the pane toggles move into the tab bar', async ({ page }) => {

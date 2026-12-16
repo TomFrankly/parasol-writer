@@ -155,3 +155,19 @@ test('an attachment’s menu (right-click or ⋯): Open in New Tab, Download, an
 	await expect(zip).toHaveCount(0)
 	expect(errors).toEqual([])
 })
+
+test('a PDF’s viewer stays open while a note shows in its tab group: going back to it doesn’t load it again', async ({ page }) => {
+	await start(page)
+	await addFiles(page)
+	await page.locator('[data-testid="attachment"][data-kind="pdf"]').click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] })
+	const frame = page.getByTestId('attachment-pdf')
+	await expect(frame).toHaveAttribute('src', /^blob:/)
+	await frame.evaluate((f) => ((f as HTMLIFrameElement & { kept?: boolean }).kept = true))
+	// Back to the note's tab, then the PDF's again: the same viewer, not a new one at page one.
+	const tabsIn = page.getByTestId('note-tabs-tabs').locator('.parasol-dtab')
+	await tabsIn.first().click()
+	await expect(frame).toBeHidden()
+	await tabsIn.last().click()
+	await expect(frame).toBeVisible()
+	expect(await frame.evaluate((f) => (f as HTMLIFrameElement & { kept?: boolean }).kept)).toBe(true)
+})

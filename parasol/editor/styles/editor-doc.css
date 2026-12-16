@@ -782,7 +782,8 @@
 }
 .pm-doc .pm-mention {
 	--pm-mention-fill: transparent;
-	padding-inline: var(--parasol-space-1);
+	/* No side padding: punctuation typed after a chip sits against it ("[Note]?"), as after a
+	   word (insert.ts takes the space out). The fill hugs the text, as Notion's does. */
 	color: color-mix(in srgb, var(--foreground) 45%, var(--muted-foreground));
 	white-space: nowrap;
 	cursor: pointer;

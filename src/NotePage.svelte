@@ -17,6 +17,7 @@
 	import type { NoteSession } from './lib/editor/note-session.svelte'
 	import { NOTE_MARKDOWN, noteSchema } from './lib/markdown/schema'
 	import type { noteLinks } from './lib/editor/note-links'
+	import { pdfViews } from './lib/editor/pdf-embeds.svelte'
 
 	let {
 		session,
@@ -109,7 +110,9 @@
 	const pictures = notePictures(() => session)
 	// …and so are pictures that come in as data (pasted HTML, a note that held them).
 	const saving = savePictures(pictures.uploads)
-	const allExtensions = $derived([...extensions, ...NOTE_MARKDOWN, saving])
+	// A PDF in the note: read as its pictures are, and Open in Tab opens it as a link to it would.
+	const pdfs = pdfViews({ blob: (src) => pictures.mediaPaths.blob?.(src) ?? null, open: (src) => linked?.linkOpener.open(src, { newTab: true }) })
+	const allExtensions = $derived([...extensions, ...NOTE_MARKDOWN, pdfs, saving])
 	// Notes `@` and `[[` find, and where a link to a note or a file opens.
 	const linked = untrack(() => links?.(() => session?.id ?? null))
 	const services = { ...pictures, ...(linked && { mentions: linked.mentions }) }

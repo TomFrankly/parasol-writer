@@ -68,7 +68,9 @@ const nodeFor = (view: EditorView, file: File, src: string): Node => {
 	const { nodes, marks } = view.state.schema;
 	const type = mediaType(file);
 	if (!type) {
-		// Another kept file (Uploads.files): a line linking to it, named after it.
+		// Another kept file (Uploads.files): the app's own block for it, or a line linking to it, named after it.
+		const own = servicesOf(view.state).uploads.fileNode?.(file, src, view.state.schema);
+		if (own) return own;
 		const name = file.name || 'File';
 		return nodes.paragraph.create(null, marks.link ? view.state.schema.text(name, [marks.link.create({ href: src })]) : view.state.schema.text(name));
 	}

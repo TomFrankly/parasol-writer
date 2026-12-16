@@ -7,6 +7,7 @@
  * New in the restructure. The defaults are the old ones from media.ts, schema.ts and
  * mention-core.ts. No DOM is touched until a default uploader runs, so this loads in Node.
  */
+import type { Node, Schema } from 'prosemirror-model';
 import type { PagesService } from '@parasolui/tree';
 export type { PageInfo, PagesService } from '@parasolui/tree';
 
@@ -25,6 +26,11 @@ export interface Uploads {
 	 * Without it, only pictures and clips are taken and anything else is refused.
 	 */
 	files?: boolean;
+	/**
+	 * With `files`: the block such a file goes in as (an app's own PDF viewer block), or null for
+	 * the link. Given the file, what `upload` answered, and the document's schema.
+	 */
+	fileNode?: (file: File, src: string, schema: Schema) => Node | null;
 	/**
 	 * The app's own media chooser (a media library): asked for a picture or a clip by the `/` menu and
 	 * PageEditor's `pick()` before the file picker. Resolves to what the document stores (a path or

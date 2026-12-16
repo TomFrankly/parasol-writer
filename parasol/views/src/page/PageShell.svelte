@@ -334,7 +334,7 @@
 	{/if}
 	<!-- The text's variables go on the scroll, not the page: Focus mode's bar sets the page's own inline style.
 	     data-pm-page: Hemingway mode's room above the text goes above the cover and title, not under the title. -->
-	<div class="dv-scroll" data-pm-page data-box-select-area data-print-page bind:this={scroll} {@attach gutterVariable('--parasol-end-gutter', article)} data-parasol-paper={paperOn ? '' : undefined} style={textStyle}>
+	<div class="dv-scroll" data-pm-page data-box-select-area data-print-page bind:this={scroll} {@attach gutterVariable('--parasol-end-gutter', article)} data-parasol-paper={paperOn ? '' : undefined} data-empty={empty ? '' : undefined} style={textStyle}>
 		{#if empty}
 			{@render empty()}
 		{:else}
@@ -566,6 +566,12 @@
 		/* What's under the properties is swapped whole (a host's tabs): the browser's scroll anchoring
 		   would chase a node that's gone and move the page, and the tabs with it (rule 93). */
 		overflow-anchor: none;
+	}
+	/* `empty` in the page's place (a file's own viewer, a message) fills the pane edge to edge:
+	   it scrolls itself if it needs to, so no scrollbar room on either side. */
+	.dv-scroll[data-empty] {
+		scrollbar-gutter: auto;
+		padding-inline-start: 0;
 	}
 	/* One column for the title, the properties and the page's text: they share its left edge (the
 	   editor adds no inset of its own), and beside the view or as a whole page alike it stops at the

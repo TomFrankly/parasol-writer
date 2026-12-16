@@ -1,10 +1,10 @@
 <!--
   An open attachment, in the note's place under the same bar: a picture in the lightbox's viewer
-  (wheel or pinch to zoom, drag to pan, its bar to zoom, fit, copy and download), a PDF in the browser's own viewer, audio and video with their controls,
+  (wheel or pinch to zoom, drag to pan, its bar to zoom, fit, copy and download), a PDF in the browser's own viewer (the last few kept open, hidden, so going back to one shows it where it was at once), audio and video with their controls,
   and anything else as its icon and name with Download and Open in New Tab.
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte'
+	import { untrack, type Snippet } from 'svelte'
 	import { PageShell } from '@parasolui/views'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
@@ -28,6 +28,35 @@
 			(e: Error) => live && (failed = e.message),
 		)
 		return () => (live = false)
+	})
+
+	/**
+	 * The PDFs shown lately, each in a viewer of its own that stays open while another file shows.
+	 * The browser's viewer opens a PDF at page one and then jumps to where it was left; a viewer kept
+	 * open just shows again. Never reordered (a moved iframe loads again); the least used goes first.
+	 */
+	const KEEP_PDFS = 4
+	let pdfs = $state<{ id: string; name: string; src: string }[]>([])
+	const used = new Map<string, number>()
+	$effect(() => {
+		const f = file
+		const url = src
+		if (!f || f.kind !== 'pdf' || !url) return
+		used.set(f.id, performance.now())
+		untrack(() => {
+			const at = pdfs.findIndex((p) => p.id === f.id)
+			if (at >= 0) {
+				if (pdfs[at].src !== url || pdfs[at].name !== f.name) pdfs[at] = { id: f.id, name: f.name, src: url }
+				return
+			}
+			let next = [...pdfs, { id: f.id, name: f.name, src: url }]
+			if (next.length > KEEP_PDFS) {
+				const oldest = next.reduce((a, b) => ((used.get(a.id) ?? 0) <= (used.get(b.id) ?? 0) ? a : b))
+				used.delete(oldest.id)
+				next = next.filter((p) => p !== oldest)
+			}
+			pdfs = next
+		})
 	})
 
 	function download() {
@@ -66,7 +95,7 @@
 			{:else if file.kind === 'image'}
 				<div class="pw-att-image" {@attach viewer(src, file.name)} data-testid="attachment-image"></div>
 			{:else if file.kind === 'pdf'}
-				<iframe class="pw-att-frame" {src} title={file.name} data-testid="attachment-pdf"></iframe>
+				<!-- Its viewer is among the kept ones below. -->
 			{:else if file.kind === 'video'}
 				<!-- svelte-ignore a11y_media_has_caption -->
 				<video class="pw-att-video" {src} controls onloadedmetadata={(e) => facts({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight, duration: e.currentTarget.duration })} data-testid="attachment-video"></video>
@@ -87,6 +116,10 @@
 					</div>
 				</div>
 			{/if}
+			{#each pdfs as p (p.id)}
+				{@const on = p.id === file.id && !failed}
+				<iframe class="pw-att-frame" class:pw-att-off={!on} src={p.src} title={p.name} inert={!on} aria-hidden={!on || undefined} data-testid={on ? 'attachment-pdf' : undefined}></iframe>
+			{/each}
 		</div>
 	{/if}
 {/snippet}
@@ -104,6 +137,11 @@
 	.pw-att[data-kind='pdf'] {
 		padding: 0;
 	}
+	/* A kept viewer while another file shows: drawn at its size, unseen, so it stays where it was. */
+	.pw-att-off {
+		visibility: hidden;
+		pointer-events: none;
+	}
 	/* The lightbox's viewer fills the page edge to edge (it keeps its own margin round the picture). */
 	.pw-att[data-kind='image'] {
 		padding: 0;
@@ -113,7 +151,12 @@
 		width: 100%;
 		height: 100%;
 	}
+	.pw-att {
+		position: relative;
+	}
 	.pw-att-frame {
+		position: absolute;
+		inset: 0;
 		width: 100%;
 		height: 100%;
 		border: 0;

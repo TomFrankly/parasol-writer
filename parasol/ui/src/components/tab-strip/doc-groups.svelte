@@ -225,6 +225,8 @@
 
 	// ---- dragging a tab between groups ----
 	type Zone = 'center' | SplitSide | 'tabs'
+	/** How far under its own group's bar a dragged tab goes before that group offers a split, px. */
+	const LIFT = 96
 	let carry = $state<{ tab: string; from: string; shown: Shown; x: number; y: number; pointer: number } | null>(null)
 	let target = $state<{ group: string; zone: Zone; index: number; line: number } | null>(null)
 
@@ -250,6 +252,10 @@
 				target = { group, zone: 'tabs', index, line: edge - box.left }
 				return
 			}
+			// Under its own bar, a tab just pulled down offers nothing yet: it starts at the bar's left,
+			// so the left edge would light first whichever way it's headed. A strip a little taller than
+			// a tab's own pull must be crossed (IntelliJ's and Dockview's drop targets work the same way).
+			if (carry && group === carry.from && y - bar.bottom < Math.min(LIFT, (box.bottom - bar.bottom) / 4)) return
 			const fx = (x - box.left) / box.width
 			const fy = (y - bar.bottom) / (box.bottom - bar.bottom)
 			// The top edge is offered only once there's a stacked split: before that, a tab pulled down
@@ -300,11 +306,15 @@
 			carry = null
 			target = null
 		}
+		// A frame's page (a PDF's viewer, an embed) would take the pointer's moves and its release: none
+		// gets them while a tab is carried.
+		document.documentElement.toggleAttribute('data-parasol-tab-drag', true)
 		window.addEventListener('pointermove', move)
 		window.addEventListener('pointerup', up)
 		window.addEventListener('pointercancel', cancel)
 		window.addEventListener('keydown', cancel, true)
 		return () => {
+			document.documentElement.removeAttribute('data-parasol-tab-drag')
 			window.removeEventListener('pointermove', move)
 			window.removeEventListener('pointerup', up)
 			window.removeEventListener('pointercancel', cancel)
@@ -573,6 +583,9 @@
 	}
 	.parasol-dgroup-end {
 		margin-left: auto;
+	}
+	:global(html[data-parasol-tab-drag] :is(iframe, embed, object)) {
+		pointer-events: none;
 	}
 	:global(.parasol-dgroup-body) {
 		display: flex;

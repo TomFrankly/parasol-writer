@@ -235,6 +235,20 @@
 		})
 		untrack(() => views.sync(want))
 	})
+	// Each group's last attachment stays drawn, hidden, while a note shows there: a PDF goes back to
+	// where it was at once (the browser's viewer opens a PDF at page one, then jumps).
+	let keptFile = $state<Record<string, string>>({})
+	$effect.pre(() => {
+		const open = new Set(tabs.keys)
+		const was = untrack(() => keptFile)
+		const next: Record<string, string> = {}
+		for (const g of tabs.layout.groups) {
+			const t = tabOf(g.tabs.doc)
+			if (t?.kind === 'file') next[g.id] = t.id
+			else if (was[g.id] && open.has(tabKey('file', was[g.id]))) next[g.id] = was[g.id]
+		}
+		if (Object.keys(next).length !== Object.keys(was).length || Object.entries(next).some(([g, id]) => was[g] !== id)) keptFile = next
+	})
 	/** A tab's note or attachment still exists (or is in an opened folder that's waiting for access, so can't be listed). */
 	function tabExists(key: string): boolean {
 		const t = tabOf(key)
@@ -1100,11 +1114,14 @@
 						{#snippet children({ group })}
 							{@const t = tabOf(group.tabs.doc)}
 							{@const v = views.get(group.id)}
-							{#if t?.kind === 'file'}
-								{@const a = files.get(t.id)}
+							{@const fileId = t?.kind === 'file' ? t.id : keptFile[group.id]}
+							{#if fileId}
+								{@const a = files.get(fileId)}
+								{@const on = t?.kind === 'file'}
 								{#snippet bar()}{@render fileBar(group.id, a)}{/snippet}
-								<AttachmentView {files} file={a} {bar} />
-							{:else if v}{@render pane(v)}{/if}
+								<div class={on ? 'contents' : 'pw-kept-file'} inert={!on} aria-hidden={!on || undefined}><AttachmentView {files} file={a} {bar} /></div>
+							{/if}
+							{#if t?.kind !== 'file' && v}{@render pane(v)}{/if}
 						{/snippet}
 						{#snippet empty()}
 							{@const v = views.get(tabs.layout.group.id)}
@@ -1331,6 +1348,18 @@
 	:global(.pw-side-sheet) {
 		display: flex;
 		flex-direction: column;
+	}
+	/* A group's last attachment while a note shows there (keptFile): laid out at the group's size, unseen. */
+	:global(.parasol-dgroup-body):has(> .pw-kept-file) {
+		position: relative;
+	}
+	.pw-kept-file {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		visibility: hidden;
+		pointer-events: none;
 	}
 	.pw-desk-default {
 		display: flex;
