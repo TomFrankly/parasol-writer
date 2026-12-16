@@ -62,6 +62,9 @@
 	import * as Dialog from '@parasolui/ui/dialog'
 	import * as Drawer from '@parasolui/ui/drawer'
 	import { bookmarks } from './lib/workspace/bookmarks.svelte'
+	import { tagChips } from './lib/editor/tag-chips'
+	import { headerTags } from './lib/workspace/tags'
+	import { PageProperties } from '@parasolui/views'
 	import { spelling } from './lib/spelling/spell-extension'
 	import SpellMenu from './lib/spelling/SpellMenu.svelte'
 	import { exportAllNow, exportFolderNow, exportNoteNow, importNow, warnTemporary } from './lib/export/transfer'
@@ -187,9 +190,20 @@
 	// Each group of tabs (a pane) has its own editor (NoteViews); the active group's open note is
 	// `ws.note`, so the notes list, the breadcrumbs, the side pane and every command follow it.
 	const tabs = noteTabs()
+	/** A tag's color, from its icon: the pills in the page, the lists and the pickers share it. */
+	const tagHue = (t: string) => {
+		const i = icons.tag(t)
+		return i.type === 'icon' ? i.color : undefined
+	}
+	// The pages redraw their #tag pills when a tag's color changes.
+	const tagRedraws = new Set<() => void>()
+	$effect(() => {
+		for (const t of ws.tags) tagHue(t.id)
+		untrack(() => tagRedraws.forEach((r) => r()))
+	})
 	const views = new NoteViews({
 		make: (id) => (writable(id) ? new NoteSession(id, ws.fsOf(id), noteSchema, written) : null),
-		extensions: () => [undoKeys, spelling(speller)],
+		extensions: () => [undoKeys, spelling(speller), tagChips(tagHue, (redraw) => (tagRedraws.add(redraw), () => tagRedraws.delete(redraw)))],
 		opened: () => history.close(),
 		error: (m) => toaster.error(m),
 	})
@@ -326,10 +340,7 @@
 	const tags = new NoteTags({
 		ws,
 		change: (id, edit) => history.change(id, edit),
-		hueOf: (t) => {
-			const i = icons.tag(t)
-			return i.type === 'icon' ? i.color : undefined
-		},
+		hueOf: tagHue,
 	})
 	$effect(() => tags.sync())
 	// The icon picker's icons come from the app's own copy of Lucide (its own chunk, loaded when the
@@ -988,7 +999,12 @@
 		paper={!!v.session && writingModes.on(v.session.id, 'paper')}
 		focus={writingModes.focus}
 		hemingway={!!v.session && writingModes.on(v.session.id, 'hemingway') && !plain}
+		properties={vn && v.session?.file && headerTags(v.session.file.frontMatter).length ? noteTags : undefined}
 	/>
+	{#snippet noteTags()}
+		<!-- The tags in the note's front matter, under its title (as Obsidian's Properties): the same list as Note Info's. -->
+		<PageProperties vm={tags.vm} id={vn!.id} fields={[tags.field]} testid="page-tags" />
+	{/snippet}
 {/snippet}
 
 {#snippet fileBar(group: string, a: Attachment | null)}

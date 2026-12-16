@@ -33,6 +33,7 @@
 		hemingway = false,
 		plain = false,
 		shared = false,
+		properties,
 	}: {
 		session: NoteSession | null
 		/** The note's title: its file's name. */
@@ -54,6 +55,8 @@
 		plain?: boolean
 		/** The note is open in another pane too: this page (or its plain text) follows the session's, so typing there shows here. */
 		shared?: boolean
+		/** What shows under the title, above the text (the tags in the note's front matter). Not in Plain Text Mode, which shows the front matter as text. */
+		properties?: Snippet
 	} = $props()
 
 	// The title as typed; renamed on blur, Enter, or after a pause. A new note's file is "Untitled"
@@ -159,6 +162,7 @@
 					{/if}
 				</div>
 			{:else}
+				{@render properties?.()}
 				{#key key}
 					<div data-toc-content>
 						<PageEditor

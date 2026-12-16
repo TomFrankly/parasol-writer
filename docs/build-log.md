@@ -616,3 +616,10 @@ Snags:
 - DesktopShell adds its history entry in `$effect.pre`, so it lands before MasterDetail's. Writer no longer waits a `tick()` between them when opening a note from home.
 - MarkdownSource leaves autocorrect and autocapitalize on for touch with spell check on.
 - The sidebar-tree `hold` and ghost `pointer-events` patches are now the kit's own; Writer's copy already matched.
+
+## Tags: one system, both places (Obsidian style)
+
+- A `#tag` in the page shows as a tag pill in its color (`src/lib/editor/tag-chips.ts`, a decoration: the text stays `#tag`). Not in code or links.
+- Tags in the front matter show under the title as the note's Tags property (the kit's PageProperties, the same list as Note Info), only when the front matter has tags. Plain Text Mode shows the front matter as text instead.
+- Taking a tag off in Note Info (or the list's picker) also takes its `#tag` out of the text (`withTags`), with the space beside it; `#` in code stays.
+- Adding a tag in Note Info still writes the front matter, as Obsidian does.

@@ -12,7 +12,7 @@ const WELCOME = `Your notes are plain Markdown files. Everything you write here 
 
 - Make a note with **New Note** (⌥⌘N), a folder with **New Folder**.
 - Drag notes onto folders, and folders into each other.
-- Tag a note by writing \`#\` before a word anywhere in it, like \`#ideas\`.
+- Tag a note by writing \`#\` before a word anywhere in it, like \`#ideas\`, or add tags in Note Info.
 
 Delete this note whenever you like. #welcome
 `
