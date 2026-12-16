@@ -623,3 +623,26 @@ Snags:
 - Obsidian notes' inline `#tags` no longer count as tags; their front-matter tags do.
 - The Welcome note carries its tag in its front matter and says to tag in Note Info.
 - Tried first and taken back the same day: `#tags` drawn as pills in the page, and the front matter's tags shown under the title.
+
+## Switching notes without a flash
+
+Switching notes (a row in the notes list, a tab) flashed, and in Paper Mode the desk's picture seemed to load again. Measured in headless Chromium by sampling the page every animation frame across a switch:
+
+| | Before | After |
+| --- | --- | --- |
+| Frames with no page at all | 1 (the "No note selected" empty state, no desk) | 0 |
+| Same desk picture | the desk made again: picture at once, the moving painting missing for 3 frames (~50 ms) while a new WebGL context started | the same desk element throughout; nothing reloads or fades |
+| A note with its own desk picture, not yet loaded | ~5 frames (~80 ms) of the desk's color alone, then a 220 ms fade in | the note before stays up until the picture has decoded (at most 500 ms), then page and picture change in the same frame |
+
+Cause: `NoteViews.show` put the new note's session on the pane at once, before its file had loaded. With no file, NotePage passed `empty` to PageShell, which turns Paper Mode off for an empty page (`paper && !empty`), so for one frame the pane drew the empty state and the PaperDesk unmounted; the next frame made a new desk.
+
+Fix (Writer only, no kit change):
+
+- `NoteView` has a `shown` session beside `session`: the note drawn. It changes only when the new note has loaded and, in Paper Mode, its desk picture is decoded (`deskReady` in `lib/editor/desk-ready.ts`, which calls the kit's `preloadPaper`). The pane, its bar and its props follow `shown`, so the old page stays painted until the new one can draw, and they swap in one Svelte update. The section and word count reset at that moment too.
+- The editor commands and undo act on the open note's editor only once it's drawn (`NoteView.current`). Opening a note from the keyboard focuses its page after `views.settled()`.
+- An e2e test (writing.spec.ts) samples every frame over four switches and fails on any frame without the sheet or the text, a second desk element, a frame without the picture, or a fade of the same picture.
+
+Notes on the kit:
+
+- A different desk picture still crossfades for 220 ms in PaperDesk once it's set (with motion on, the moving painting on top changes at once). That's PaperDesk's design for picking a new background; nothing to fix.
+- A PaperDesk made anew starts a new WebGL context, so its moving painting comes a few frames after the plain picture. Writer no longer makes the desk again on a switch, so this only shows when Paper Mode is turned on.
