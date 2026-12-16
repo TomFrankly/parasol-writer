@@ -1,29 +1,29 @@
 <!--
   Edit History: everything done in the app, most recent at the top (the kit's HistoryPanel; click a
-  row to go back to just after it; ⌘Z and ⇧⌘Z undo and redo). Under it,
-  the open note's earlier versions: pick one to compare it with the note now, line by line, and
-  Restore it (an entry on the history, so Undo takes it back).
+  row to go back to just after it; ⌘Z and ⇧⌘Z undo and redo). Under it, the open note's versions:
+  Save Snapshot keeps the note as it is now (named, if you like, and never pruned), and a click on a
+  version compares it with the note now, side by side in the note's pane, where it can be restored.
 -->
 <script lang="ts">
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { HistoryPanel } from '@parasolui/ui/desktop'
+	import * as Popover from '@parasolui/ui/popover'
+	import { Input } from '@parasolui/ui/input'
 	import type { PluginApp } from '../../lib/plugins/plugin.svelte'
 	import type { Revision } from '../../lib/history/revisions'
-	import { diffCounts, diffLines, foldSame } from '../../lib/history/diff'
-	import { shortDate } from '../../lib/dates'
+	import { versionTime } from '../../lib/history/version-name'
 
 	let { app }: { app: PluginApp } = $props()
 	const history = $derived(app.history)
 
 	// The open note's versions, read again after each save.
 	let versions = $state<Revision[]>([])
-	let picked = $state<string | null>(null)
-	let pickedText = $state<string | null>(null)
 	const id = $derived(app.session?.id ?? null)
 	$effect(() => {
 		const note = id
 		void app.session?.modified
+		void history.revisionsKept
 		if (!note) {
 			versions = []
 			return
@@ -32,28 +32,14 @@
 			if (id === note) versions = r
 		})
 	})
-	$effect(() => {
-		void id
-		picked = null
-	})
-	$effect(() => {
-		const name = picked
-		const note = id
-		pickedText = null
-		if (!name || !note) return
-		void history.revisionText(note, name).then((t) => {
-			if (picked === name) pickedText = t
-		})
-	})
-	const diff = $derived(pickedText !== null && app.session ? diffLines(pickedText, app.session.text) : null)
-	const counts = $derived(diff ? diffCounts(diff) : null)
-	const shown = $derived(diff ? foldSame(diff) : [])
-	const when = (at: number) => `${shortDate(at)}${new Date(at).toDateString() === new Date().toDateString() ? '' : `, ${new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`}`
 
-	async function restore() {
-		if (!picked) return
-		await history.restore(picked)
-		picked = null
+	let naming = $state(false)
+	let snapshotName = $state('')
+	async function snapshot(e?: SubmitEvent) {
+		e?.preventDefault()
+		naming = false
+		await history.snapshot(snapshotName)
+		snapshotName = ''
 	}
 </script>
 
@@ -64,46 +50,38 @@
 
 	{#if app.session}
 		<section class="pw-versions" aria-label="Versions of this note">
-			<h3>Versions of this note</h3>
+			<div class="pw-versions-head">
+				<h3>Versions</h3>
+				<Popover.Root bind:open={naming}>
+					<Popover.Trigger>
+						{#snippet child({ props })}
+							<Button {...props} variant="ghost" size="xs" data-testid="snapshot-save"><ParasolIcon name="lucide:camera" />Save Snapshot</Button>
+						{/snippet}
+					</Popover.Trigger>
+					<Popover.Content side="bottom" align="end" class="w-64" aria-label="Save Snapshot" data-testid="snapshot-popover">
+						<form class="pw-snapshot-form" onsubmit={(e) => void snapshot(e)}>
+							<Input bind:value={snapshotName} placeholder="Name (optional)" aria-label="Snapshot name" data-testid="snapshot-name" />
+							<Button type="submit" size="sm" data-testid="snapshot-go">Save</Button>
+						</form>
+					</Popover.Content>
+				</Popover.Root>
+			</div>
 			{#if versions.length}
 				<ul>
 					{#each versions as v (v.name)}
 						<li>
-							<Button variant="ghost" size="sm" class="pw-version" aria-pressed={picked === v.name} onclick={() => (picked = picked === v.name ? null : v.name)} data-testid="version">
-								<ParasolIcon name="lucide:clock" />
-								<span>{when(v.at)}</span>
+							<Button variant="ghost" size="sm" class="pw-version" onclick={() => app.compare(v.name)} data-testid="version">
+								<ParasolIcon name={v.snapshot ? 'lucide:camera' : 'lucide:clock'} />
+								{#if v.label}<span class="pw-version-name">{v.label}</span>{/if}
+								<span class="pw-version-time">{versionTime(v.at)}</span>
 							</Button>
 						</li>
 					{/each}
 				</ul>
 			{:else}
-				<p class="pw-versions-none">Earlier versions show here as you write, one every 10 minutes at most.</p>
+				<p class="pw-versions-none">Earlier versions show here as you write, one every 10 minutes at most. Save Snapshot keeps one now.</p>
 			{/if}
 		</section>
-
-		{#if picked && diff && counts}
-			<section class="pw-compare" aria-label="Changes since this version" data-testid="compare">
-				<div class="pw-compare-bar">
-					<span class="pw-compare-counts">
-						{#if counts.added || counts.removed}
-							<span class="pw-added">+{counts.added}</span> <span class="pw-removed">−{counts.removed}</span> lines since
-						{:else}
-							Same as now
-						{/if}
-					</span>
-					<Button size="sm" disabled={!counts.added && !counts.removed} onclick={() => void restore()} data-testid="version-restore">Restore</Button>
-				</div>
-				<ol class="pw-diff">
-					{#each shown as line, i (i)}
-						{#if line.kind === 'folded'}
-							<li class="pw-diff-folded">{line.count} unchanged {line.count === 1 ? 'line' : 'lines'}</li>
-						{:else}
-							<li class="pw-diff-{line.kind}"><span class="pw-diff-sign" aria-hidden="true">{line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ' '}</span>{line.text || ' '}</li>
-						{/if}
-					{/each}
-				</ol>
-			</section>
-		{/if}
 	{/if}
 </div>
 
@@ -114,18 +92,20 @@
 		gap: var(--parasol-space-3);
 		padding: var(--parasol-space-3) var(--parasol-space-2);
 	}
-	.pw-compare-bar {
+	/* Its heading and note start where the versions' times do (a ghost button's text). */
+	.pw-versions-head,
+	.pw-versions-none {
+		padding-inline-start: var(--parasol-space-2);
+	}
+	.pw-versions-head {
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
 		gap: var(--parasol-space-2);
-	}
-	/* Its heading and note start where the versions' times do (a ghost button's text). */
-	.pw-versions h3,
-	.pw-versions-none {
-		padding-inline: var(--parasol-space-2);
+		margin: 0 0 var(--parasol-space-1);
 	}
 	.pw-versions h3 {
-		margin: 0 0 var(--parasol-space-1);
+		margin: 0;
 		font-size: var(--parasol-type-caption);
 		font-weight: var(--parasol-font-weight-semibold);
 		color: var(--subtle-foreground);
@@ -142,67 +122,23 @@
 		width: 100%;
 		justify-content: flex-start;
 	}
-	.pw-versions :global(.pw-version[aria-pressed='true']) {
-		background: var(--parasol-tint-active);
+	.pw-version-name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-weight: var(--parasol-font-weight-medium);
 		color: var(--foreground-strong);
+	}
+	.pw-version-time {
+		color: var(--muted-foreground);
+	}
+	.pw-snapshot-form {
+		display: flex;
+		gap: var(--parasol-space-2);
 	}
 	.pw-versions-none {
 		margin: 0;
 		font-size: var(--parasol-type-caption);
 		color: var(--muted-foreground);
-	}
-	.pw-compare {
-		display: flex;
-		flex-direction: column;
-		gap: var(--parasol-space-2);
-	}
-	.pw-compare-counts {
-		flex: 1;
-		font-size: var(--parasol-type-caption);
-		color: var(--muted-foreground);
-	}
-	.pw-added {
-		color: var(--parasol-delta-up);
-	}
-	.pw-removed {
-		color: var(--parasol-delta-down);
-	}
-	.pw-diff {
-		margin: 0;
-		padding: var(--parasol-space-2) 0;
-		border: 1px solid var(--border);
-		border-radius: var(--parasol-radius-6);
-		list-style: none;
-		font-family: var(--parasol-font-mono);
-		font-size: var(--parasol-type-caption);
-		line-height: var(--parasol-leading-caption);
-		overflow-x: auto;
-	}
-	.pw-diff li {
-		padding: 0 var(--parasol-space-2);
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-	}
-	.pw-diff-sign {
-		display: inline-block;
-		width: 1.25em;
-		color: var(--subtle-foreground);
-	}
-	.pw-diff-folded {
-		color: var(--subtle-foreground);
-		font-style: italic;
-	}
-	.pw-diff-same {
-		color: var(--muted-foreground);
-	}
-	.pw-diff-added {
-		background: var(--parasol-delta-up-tint);
-		color: var(--foreground);
-	}
-	.pw-diff-removed {
-		background: var(--parasol-delta-down-tint);
-		color: var(--foreground);
-		text-decoration: line-through;
-		text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
 	}
 </style>

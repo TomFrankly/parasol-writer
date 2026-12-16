@@ -764,3 +764,13 @@ Left as they are (low): no warning when the browser won't promise to keep the no
 
 - **New Note puts the caret in the title** (Bear's, Notion's): App remembers the note it just made, and NotePage focuses PageShell's title (`bind:titleEl`) once the note is drawn.
 - **The note's right-click menu** gains Bookmark (Remove Bookmark when it has one), Rename (F2 too: the row's title becomes a field, as the folder list's does) and Duplicate (a copy beside it, named as Finder names one: "Name copy"; one undo step). Renaming a note that's open goes through its session, as typing its title does.
+
+## Round 18
+
+- **The title is bigger than a Heading 1 again** (40 and 30, Notion's): NotePage now passes PageShell's `full` (a whole page), which Writer had left out, so the title was the H1's 30. The title already used the font picked for the text (`--parasol-editor-font`).
+- **The ⋯ menu**: Export Note and Print… where Save was. Save stays a command and ⌘S (habit, and it keeps the browser's own Save Page from opening) but leaves the menu: saving is automatic.
+- **Print / Save as PDF** (`note.print`, the ⋯ menu): the kit's `printPage()` on the active pane's page, with the word count and reading time at the end. The browser's print dialog has Save as PDF.
+- **Back and Forward between notes** (⌘[ and ⌘], `note.back`/`note.forward`): `NoteNav` keeps every note shown as a step, as a browser does, skipping notes that are gone and following renames.
+- **Folder search** searches what the list shows, so with Show Subfolder Contents on it finds the subfolders' notes too (it already did; now tested).
+- **Snapshots**: Save Snapshot (the History tab, with an optional name, or the command) keeps the note as it is now. Snapshot names live in the revisions folder's `snapshots.json`; snapshots are never pruned, and merge when a note's revisions merge.
+- **Compare**: picking a version in the History tab opens it beside the note now, in the note's pane (`CompareView`): a red bar for the version (‹ › and a list to switch), a green one for the current version with the +/− line counts, rows paired side by side with the changed words marked, unchanged stretches folded. Restore makes the version the current text and keeps the text it replaced as a snapshot ("Before restoring 3:16 PM"), so nothing since is lost; ⌘Z takes it back too.

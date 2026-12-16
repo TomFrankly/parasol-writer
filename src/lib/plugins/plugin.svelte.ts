@@ -47,6 +47,8 @@ export type PluginApp = {
 	readonly tags: NoteTags
 	/** Shows the page (on a narrow window the side pane may cover it). */
 	showPage(): void
+	/** Compares one of the open note's versions (its file's name) with the note now, in the note's pane. */
+	compare(name: string): void
 	/** Runs one of the app's commands by id. */
 	run(id: string): boolean
 }

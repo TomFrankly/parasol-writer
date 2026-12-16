@@ -75,6 +75,11 @@
 	import { DocGroups } from '@parasolui/ui/tab-strip'
 	import { NoteViews, type NoteView } from './lib/editor/note-views.svelte'
 	import { deskReady } from './lib/editor/desk-ready'
+	import { NoteNav } from './lib/workspace/note-nav.svelte'
+	import { printPage } from '@parasolui/ui/print'
+	import CompareView from './panes/CompareView.svelte'
+	import { versionTime } from './lib/history/version-name'
+	import { timeOf } from './lib/history/revisions'
 	import { cornerGroups, noteOfTab, noteTabs, pruneTabs, rekeyTabs, tabKey, tabOf } from './lib/workspace/tabs.svelte'
 
 	const theme = createTheme(THEME)
@@ -356,6 +361,7 @@
 		history.moved(move)
 		icons.moved(move)
 		bookmarks.moved(move)
+		nav.moved(move)
 	}
 	ws.bookmarks = () => bookmarks.ids
 
@@ -388,6 +394,16 @@
 		},
 	})
 	$effect(() => tags.sync())
+	// Back and Forward between notes (⌘[ and ⌘]): every note shown is a step.
+	const nav = new NoteNav()
+	$effect(() => nav.saw(ws.note))
+	const noteExists = (id: string) => ws.notes.some((n) => n.id === id)
+	function walk(dir: 'back' | 'forward') {
+		const id = dir === 'back' ? nav.goBack(noteExists) : nav.goForward(noteExists)
+		if (!id) return
+		ws.note = id
+		openNote(id, false)
+	}
 	// The icon picker's icons come from the app's own copy of Lucide (its own chunk, loaded when the
 	// picker first shows), so it works offline; emoji's names load from Iconify when online.
 	setIconSources([
@@ -538,6 +554,21 @@
 		() => session?.id ?? null,
 		() => toaster.success('Time’s up. Nice work.'),
 	)
+	// Compare: a version of the open note beside it, in its pane (CompareView), till closed or another note shows.
+	let comparing = $state<{ id: string; name: string } | null>(null)
+	$effect(() => {
+		if (comparing && ws.note !== comparing.id) comparing = null
+	})
+	async function restoreVersion(name: string) {
+		const id = comparing?.id
+		await history.restore(name, `Before restoring ${versionTime(timeOf(name))}`)
+		if (comparing?.id === id) comparing = null
+		toaster.success('Version restored. The text it replaced is saved as a snapshot.')
+	}
+	async function saveSnapshot() {
+		const r = await history.snapshot()
+		if (r) toaster.success('Snapshot saved')
+	}
 	const pluginApp: PluginApp = {
 		ws,
 		get note() {
@@ -562,6 +593,12 @@
 		history,
 		tags,
 		showPage() {},
+		compare(name) {
+			if (!session) return
+			void saveNow()
+			comparing = { id: session.id, name }
+			if (narrow) void showNote()
+		},
 		run: (id) => commands.run(id),
 	}
 
@@ -677,6 +714,12 @@
 	async function exportFolder(id: string) {
 		await saveNow()
 		await exportFolderNow(ws, id)
+	}
+	/** Print / Save as PDF: the note's page alone (the kit's printPage), with its word count and reading time at the end. */
+	async function printNote() {
+		await saveNow()
+		const page = activePage()
+		await printPage({ host: page?.querySelector<HTMLElement>('[data-print-page]') ?? undefined, footer: words ? { words: words.words, wpm: reading.current } : null })
 	}
 	async function exportNote() {
 		await saveNow()
@@ -842,6 +885,10 @@
 		{ id: 'app.update', label: 'Reload to Update', group: 'App', icon: 'lucide:refresh-cw', enabled: () => pwa.updateReady, run: () => pwa.update() },
 		{ id: 'edit.undo', label: 'Undo', labelNow: () => history.undoLabel, group: 'Edit', icon: 'lucide:undo-2', keys: ['Mod+Z'], enabled: () => history.canUndo, run: () => history.undo() },
 		{ id: 'edit.redo', label: 'Redo', labelNow: () => history.redoLabel, group: 'Edit', icon: 'lucide:redo-2', keys: ['Mod+Shift+Z'], enabled: () => history.canRedo, run: () => history.redo() },
+		{ id: 'note.back', label: 'Back', group: 'Notes', icon: 'lucide:arrow-left', aliases: ['Previous note', 'History'], keys: ['Mod+['], inFields: true, enabled: () => nav.canBack(noteExists), run: () => walk('back') },
+		{ id: 'note.forward', label: 'Forward', group: 'Notes', icon: 'lucide:arrow-right', aliases: ['Next note', 'History'], keys: ['Mod+]'], inFields: true, enabled: () => nav.canForward(noteExists), run: () => walk('forward') },
+		{ id: 'note.print', label: 'Print…', group: 'Notes', icon: 'lucide:printer', aliases: ['Save as PDF', 'PDF', 'Export PDF'], enabled: () => !!session, run: () => void printNote() },
+		{ id: 'note.snapshot', label: 'Save Snapshot', group: 'Notes', icon: 'lucide:camera', aliases: ['Version', 'Checkpoint', 'History'], enabled: () => !!session, run: () => void saveSnapshot() },
 		{ id: 'note.save', label: 'Save', group: 'Notes', icon: 'lucide:save', keys: ['Mod+S'], inFields: true, enabled: () => !!session, run: () => void saveNow() },
 		{
 			id: 'mode.plain',
@@ -1221,7 +1268,11 @@
 	{@const plain = !!v.shown && plainText.current}
 	{#snippet bar()}{@render pageBar(v, vn)}{/snippet}
 	<!-- While the next note loads, the one before stays drawn but takes no typing: an edit would go to the wrong note. -->
-	<div class="contents" inert={v.shown !== v.session}>
+	{@const compareHere = !!comparing && v === view && v.shown?.id === comparing.id}
+	{#if compareHere && comparing && v.shown}
+		<CompareView history={history} id={comparing.id} text={v.shown.text} bind:name={() => comparing?.name ?? '', (n) => comparing && (comparing = { ...comparing, name: n })} onrestore={(n) => void restoreVersion(n)} onclose={() => (comparing = null)} />
+	{/if}
+	<div class={compareHere ? 'hidden' : 'contents'} inert={v.shown !== v.session}>
 	<NotePage
 		session={v.shown}
 		title={vn?.title ?? ''}
@@ -1334,7 +1385,8 @@
 					<ParasolIcon name="lucide:presentation" />Teleprompter<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.teleprompter, mac)} />
 				</DropdownMenu.Item>
 				<DropdownMenu.Separator />
-				<DropdownMenu.Item onSelect={() => void saveNow()}><ParasolIcon name="lucide:save" />Save<DropdownMenu.Shortcut keys={bindingKeys('Mod+S', mac)} /></DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={() => void exportNote()} data-testid="note-export"><ParasolIcon name="lucide:download" />Export Note</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={() => void printNote()} data-testid="note-print"><ParasolIcon name="lucide:printer" />Print…</DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={() => commands.run('note.move')}><ParasolIcon name="lucide:folder-input" />Move to…</DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={() => commands.run('note.delete')}><ParasolIcon name="lucide:trash-2" />Move to Trash</DropdownMenu.Item>
 			</DropdownMenu.Content>

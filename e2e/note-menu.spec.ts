@@ -57,3 +57,84 @@ test('a note’s menu bookmarks, renames and duplicates it', async ({ page }) =>
 	await expect(row(page, 'Third draft')).toBeVisible()
 	expect(errors).toEqual([])
 })
+
+test('the title is bigger than a Heading 1 (Notion’s 40 and 30)', async ({ page }) => {
+	await start(page)
+	const sizes = await page.evaluate(() => {
+		const pm = document.querySelector('[data-testid="page"] .ProseMirror')!
+		const h = document.createElement('h1')
+		h.textContent = 'x'
+		pm.prepend(h)
+		const size = (e: Element) => parseFloat(getComputedStyle(e).fontSize)
+		const out = [size(document.querySelector('[data-testid="page-title"]')!), size(h)]
+		h.remove()
+		return out
+	})
+	expect(sizes).toEqual([40, 30])
+})
+
+test('the note menu exports and prints the note; Print prints the page alone', async ({ page }) => {
+	const { errors } = await start(page)
+	await page.evaluate(() => {
+		;(window as unknown as { printed: string[] }).printed = []
+		window.print = () => {
+			const host = document.querySelector('[data-print-host]')
+			;(window as unknown as { printed: string[] }).printed.push(document.documentElement.classList.contains('parasol-print-page') && host?.closest('[data-testid="page"]') ? host.textContent ?? '' : 'wrong')
+		}
+	})
+	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('note-print').click()
+	await expect.poll(() => page.evaluate(() => (window as unknown as { printed: string[] }).printed)).toEqual([expect.stringContaining('plain Markdown files')])
+	await expect.poll(() => page.evaluate(() => (window as unknown as { printed: string[] }).printed[0])).toMatch(/words/)
+	await page.getByTestId('note-menu-button').click()
+	const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('note-export').click()])
+	expect(download.suggestedFilename()).toBe('Welcome.md')
+	expect(errors).toEqual([])
+})
+
+test('Back and Forward go between the notes shown (⌘[ and ⌘])', async ({ page }) => {
+	const { errors } = await start(page)
+	await page.getByTestId('new-note').click()
+	await expect(page.getByTestId('page-title')).toBeFocused()
+	await page.keyboard.type('Second')
+	await page.keyboard.press('Enter')
+	await expect(row(page, 'Second')).toBeVisible()
+	const title = page.getByTestId('page-title')
+	await page.keyboard.press('ControlOrMeta+BracketLeft')
+	await expect(title).toHaveValue('Welcome')
+	await page.keyboard.press('ControlOrMeta+BracketRight')
+	await expect(title).toHaveValue('Second')
+	await row(page, 'Welcome').click()
+	await expect(title).toHaveValue('Welcome')
+	// A note picked after going back drops what was ahead.
+	await page.keyboard.press('ControlOrMeta+BracketLeft')
+	await expect(title).toHaveValue('Second')
+	await page.keyboard.press('ControlOrMeta+BracketRight')
+	await expect(title).toHaveValue('Welcome')
+	expect(errors).toEqual([])
+})
+
+test('a folder’s search finds its subfolders’ notes when the list shows them', async ({ page }) => {
+	const { errors } = await start(page)
+	await page.evaluate(async () => {
+		const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Notes')
+		const sub = await root.getDirectoryHandle('Inner', { create: true })
+		const w = await (await sub.getFileHandle('Deep.md', { create: true })).createWritable()
+		await w.write('A zebra lives here.\n')
+		await w.close()
+		window.dispatchEvent(new Event('focus'))
+	})
+	await expect(page.getByTestId('folder').filter({ hasText: 'Inner' })).toBeVisible()
+	const field = page.locator('input[aria-label="Search notes"]')
+	await page.getByTestId('search-notes').click()
+	await field.fill('zebra')
+	await expect(page.getByTestId('note')).toHaveCount(0)
+	await page.getByTestId('settings').click()
+	await page.getByTestId('settings-subfolders').click()
+	await page.keyboard.press('Escape')
+	await expect(page.getByTestId('settings-subfolders')).toHaveCount(0)
+	await expect(field).toHaveValue('zebra')
+	await expect(page.getByTestId('note')).toHaveCount(1)
+	await expect(row(page, 'Deep')).toBeVisible()
+	expect(errors).toEqual([])
+})

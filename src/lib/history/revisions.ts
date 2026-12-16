@@ -6,6 +6,10 @@
  * The app takes one before it overwrites a note, at most every 10 minutes for typing, and always
  * before a restore or an undo replaces the whole note. Each note keeps its newest 100, none older
  * than 60 days. A note's revisions move with it when it's renamed or moved (Workspace.move).
+ *
+ * Snapshots are revisions taken on purpose (Save Snapshot, or the note as it was before a restore),
+ * with an optional name. Their names are kept in the folder's `snapshots.json` (file name → name,
+ * "" for none), and they're never pruned.
  */
 import { join, type RootFS } from '../fs/types'
 
@@ -20,7 +24,24 @@ export type Revision = {
 	name: string
 	/** When it was taken, ms since 1970. */
 	at: number
+	/** A snapshot: taken on purpose, kept until deleted. */
+	snapshot?: boolean
+	/** A snapshot's name ("" or none: unnamed). */
+	label?: string
 }
+
+export const SNAPSHOTS_FILE = 'snapshots.json'
+
+async function readSnapshots(fs: RootFS, path: string): Promise<Record<string, string>> {
+	try {
+		const data = JSON.parse((await fs.read(join(revisionsOf(path), SNAPSHOTS_FILE))).text) as unknown
+		if (!data || typeof data !== 'object') return {}
+		return Object.fromEntries(Object.entries(data).filter((e): e is [string, string] => typeof e[1] === 'string'))
+	} catch {
+		return {}
+	}
+}
+const writeSnapshots = (fs: RootFS, path: string, names: Record<string, string>) => fs.write(join(revisionsOf(path), SNAPSHOTS_FILE), JSON.stringify(names, null, '\t'))
 
 /** The folder that holds a note's (or, for a folder, its notes') revisions. */
 export const revisionsOf = (path: string) => join(REVISIONS_DIR, path)
@@ -33,9 +54,10 @@ export const timeOf = (name: string) =>
 /** A note's revisions, newest first. */
 export async function listRevisions(fs: RootFS, path: string): Promise<Revision[]> {
 	const entries = await fs.list(revisionsOf(path)).catch((): never[] => [])
+	const snaps = entries.some((e) => e.name === SNAPSHOTS_FILE) ? await readSnapshots(fs, path) : {}
 	return entries
 		.filter((e) => e.kind === 'file')
-		.map((e) => ({ name: e.name, at: timeOf(e.name) }))
+		.map((e): Revision => (e.name in snaps ? { name: e.name, at: timeOf(e.name), snapshot: true, label: snaps[e.name] } : { name: e.name, at: timeOf(e.name) }))
 		.filter((r) => Number.isFinite(r.at))
 		.sort((a, b) => b.at - a.at)
 }
@@ -44,19 +66,25 @@ export async function readRevision(fs: RootFS, path: string, name: string): Prom
 	return (await fs.read(join(revisionsOf(path), name))).text
 }
 
-/** Keeps `text` as a revision of the note at `path`, then drops the ones past the limits. */
-export async function saveRevision(fs: RootFS, path: string, text: string, at = Date.now()): Promise<Revision> {
+/** Keeps `text` as a revision of the note at `path` (a snapshot, with `snapshot` its name), then drops the ones past the limits. */
+export async function saveRevision(fs: RootFS, path: string, text: string, at = Date.now(), snapshot?: string): Promise<Revision> {
 	let name = stamp(at)
 	// Two in the same millisecond (a test, a quick restore): the later one a millisecond on.
 	while (await fs.stat(join(revisionsOf(path), name))) name = stamp(timeOf(name) + 1)
 	await fs.write(join(revisionsOf(path), name), text)
+	if (snapshot !== undefined) await writeSnapshots(fs, path, { ...(await readSnapshots(fs, path)), [name]: snapshot.trim() })
 	await pruneRevisions(fs, path, at)
-	return { name, at: timeOf(name) }
+	return snapshot === undefined ? { name, at: timeOf(name) } : { name, at: timeOf(name), snapshot: true, label: snapshot.trim() }
+}
+
+/** Names (or renames) a snapshot; "" leaves it unnamed. */
+export async function nameSnapshot(fs: RootFS, path: string, name: string, label: string) {
+	await writeSnapshots(fs, path, { ...(await readSnapshots(fs, path)), [name]: label.trim() })
 }
 
 export async function pruneRevisions(fs: RootFS, path: string, now = Date.now()) {
 	const cutoff = now - REVISION_DAYS * 86_400_000
-	const all = await listRevisions(fs, path)
+	const all = (await listRevisions(fs, path)).filter((r) => !r.snapshot)
 	for (const [i, r] of all.entries())
 		if (i >= REVISION_LIMIT || r.at < cutoff) await fs.remove(join(revisionsOf(path), r.name), { recursive: true }).catch(() => {})
 }
@@ -71,7 +99,19 @@ export async function moveRevisions(fs: RootFS, from: string, to: string) {
 }
 
 async function mergeInto(fs: RootFS, from: string, to: string) {
+	const names = async (dir: string): Promise<Record<string, string>> => {
+		try {
+			return JSON.parse((await fs.read(join(dir, SNAPSHOTS_FILE))).text) as Record<string, string>
+		} catch {
+			return {}
+		}
+	}
+	// Both sets' snapshot names are kept, a renamed file's name following it.
+	const mine = await names(from)
+	const merged = await names(to)
+	const hadNames = Object.keys(mine).length > 0
 	for (const e of await fs.list(from)) {
+		if (e.name === SNAPSHOTS_FILE) continue
 		const src = join(from, e.name)
 		let at = join(to, e.name)
 		const there = await fs.stat(at)
@@ -81,8 +121,10 @@ async function mergeInto(fs: RootFS, from: string, to: string) {
 		}
 		for (let i = 2; await fs.stat(at); i++) at = join(to, e.name.replace(/(\.[^.]*)?$/, ` ${i}$1`))
 		await fs.rename(src, at)
+		if (e.name in mine) merged[at.slice(to.length + 1)] = mine[e.name]!
 	}
-	await fs.remove(from).catch(() => {})
+	if (hadNames) await fs.write(join(to, SNAPSHOTS_FILE), JSON.stringify(merged, null, '\t'))
+	await fs.remove(from, { recursive: true }).catch(() => {})
 }
 
 /** Decides when typing makes a revision: the first save of a note, then every 10 minutes. */

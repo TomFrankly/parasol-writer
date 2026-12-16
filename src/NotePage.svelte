@@ -188,6 +188,7 @@
 		ontitleblur={titleBlur}
 		ontitlekeydown={(e) => e.key === 'Enter' && commitTitle()}
 		toc={false}
+		full
 		label={session ? `${title || 'Untitled'} note` : 'Note'}
 		empty={session?.file ? undefined : none}
 		subbar={session?.state === 'conflict' ? conflict : section.length ? path : undefined}

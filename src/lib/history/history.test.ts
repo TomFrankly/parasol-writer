@@ -150,3 +150,19 @@ describe('foldSame', () => {
 		expect(shown.map((l) => (l.kind === 'folded' ? `…${l.count}` : l.kind[0]))).toEqual(['…7', 's', 's', 's', 'r', 'a', 's', 's', 's', '…6'])
 	})
 })
+
+describe('sideBySide', () => {
+	it('pairs a changed line with the one that replaced it, its changed words marked', async () => {
+		const { diffLines, sideBySide } = await import('./diff')
+		const rows = sideBySide(diffLines('a\nThe cat sat\nb', 'a\nThe dog sat\nb\nc'))
+		expect(rows[1]).toEqual({ kind: 'change', left: [{ text: 'The ', changed: false }, { text: 'cat', changed: true }, { text: ' sat', changed: false }], right: [{ text: 'The ', changed: false }, { text: 'dog', changed: true }, { text: ' sat', changed: false }] })
+		expect(rows[3]).toEqual({ kind: 'change', left: null, right: [{ text: 'c', changed: true }] })
+	})
+	it('folds a long unchanged run, keeping three lines by each change', async () => {
+		const { diffLines, sideBySide } = await import('./diff')
+		const same = Array.from({ length: 20 }, (_, i) => `line ${i}`).join('\n')
+		const rows = sideBySide(diffLines(`x\n${same}\ny`, `X\n${same}\nY`))
+		expect(rows.map((r) => r.kind)).toEqual(['change', 'same', 'same', 'same', 'folded', 'same', 'same', 'same', 'change'])
+		expect(rows.find((r) => r.kind === 'folded')).toMatchObject({ count: 14 })
+	})
+})

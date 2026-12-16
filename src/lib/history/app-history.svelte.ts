@@ -19,7 +19,7 @@ import type { PageEditorHandle } from '@parasolui/editor'
 import type { FileStep, Workspace } from '../workspace/workspace.svelte'
 import type { NoteSession, WriteReason } from '../editor/note-session.svelte'
 import { splitId } from '../workspace/workspace.svelte'
-import { listRevisions, readRevision, RevisionClock, saveRevision, type Revision } from './revisions'
+import { listRevisions, nameSnapshot, readRevision, RevisionClock, saveRevision, type Revision } from './revisions'
 
 /** A text entry: the note's text before the stretch and after it. */
 type TextWork = { kind: 'text'; id: string; before: string; after: string; open: boolean }
@@ -48,6 +48,8 @@ export class AppHistory {
 		redo: () => this.redo(),
 	})
 	private chain: Promise<void> = Promise.resolve()
+	/** Counts the revisions kept: whatever lists them reads it to list them again. */
+	revisionsKept = $state(0)
 	private readonly clock = new RevisionClock()
 
 	constructor(private host: AppHistoryHost) {}
@@ -241,6 +243,9 @@ export class AppHistory {
 
 	/** Before a note is overwritten: a revision of what it was, when one is due. */
 	private async keepRevision(s: NoteSession, before: string, why: WriteReason) {
+		// A restore keeps the note as it was as a snapshot, named for the version put back.
+		const label = why === 'restore' ? this.restoring : undefined
+		if (why === 'restore') this.restoring = undefined
 		if (!before.trim() || why === 'redo') return
 		const fs = this.host.ws.fsOf(s.id)
 		const { path } = splitId(s.id)
@@ -248,7 +253,8 @@ export class AppHistory {
 			const always = why === 'restore' || why === 'undo' || why === 'outside'
 			if (!always && !this.clock.due(s.id, (await listRevisions(fs, path))[0]?.at)) return
 			this.clock.took(s.id)
-			await saveRevision(fs, path, before)
+			await saveRevision(fs, path, before, Date.now(), label)
+			this.revisionsKept++
 		} catch {
 			// A revision that can't be written never stops a save.
 		}
@@ -260,13 +266,36 @@ export class AppHistory {
 	async revisionText(id: string, name: string): Promise<string> {
 		return readRevision(this.host.ws.fsOf(id), splitId(id).path, name)
 	}
-	/** Puts a revision back as the open note's text: one entry on the history, so ⌘Z takes it back. */
-	async restore(name: string) {
+	/** What the next restore's snapshot of the note as it was is named. */
+	private restoring: string | undefined
+	/**
+	 * Puts a revision back as the open note's text: one entry on the history, so ⌘Z takes it back.
+	 * The note as it was is kept first, as a snapshot (`label` names it), so nothing since is lost.
+	 */
+	async restore(name: string, label = 'Before restoring') {
 		const { session, editor } = this.host
 		if (!session) return
 		const text = await this.revisionText(session.id, name)
 		editor?.flush()
 		await session.save()
+		if (text === session.text) return
+		this.restoring = label
 		await session.replace(text, 'restore')
+	}
+	/** Keeps the open note as it is now as a snapshot, named `label` ("" for none). */
+	async snapshot(label = ''): Promise<Revision | null> {
+		const { session, editor } = this.host
+		if (!session) return null
+		editor?.flush()
+		await session.save()
+		const r = await saveRevision(this.host.ws.fsOf(session.id), splitId(session.id).path, session.text, Date.now(), label)
+		this.clock.took(session.id)
+		this.revisionsKept++
+		return r
+	}
+	/** Names (or renames) one of a note's snapshots. */
+	async nameSnapshot(id: string, name: string, label: string) {
+		await nameSnapshot(this.host.ws.fsOf(id), splitId(id).path, name, label)
+		this.revisionsKept++
 	}
 }

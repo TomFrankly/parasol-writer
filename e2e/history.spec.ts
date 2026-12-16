@@ -86,7 +86,7 @@ test('Edit History lists what was done and goes back to the start', async ({ pag
 	await page.screenshot({ path: 'test-results/history.png' })
 })
 
-test('a version can be compared and restored, and Undo takes the restore back', async ({ page }) => {
+test('a version compares side by side, and restoring it keeps the text it replaced as a snapshot', async ({ page }) => {
 	await start(page)
 	const original = (await fileText(page, 'Welcome.md'))!
 	await typeLine(page, ' Changed.')
@@ -95,14 +95,47 @@ test('a version can be compared and restored, and Undo takes the restore back', 
 	// The first save kept the note as it was.
 	await expect(page.getByTestId('version')).toHaveCount(1)
 	await page.getByTestId('version').click()
-	await expect(page.getByTestId('compare')).toContainText('+1 −1 lines since')
+	const compare = page.getByTestId('compare')
+	await expect(compare).toBeVisible()
+	await expect(page.locator('[data-testid="page"]:visible')).toHaveCount(0)
+	await expect(page.getByTestId('compare-counts')).toHaveText('+1 −1 lines')
+	// The changed line, side by side: the new words marked on the right.
+	await expect(compare.getByTestId('compare-added').locator('mark')).toContainText('Changed.')
 	await page.screenshot({ path: 'test-results/history-compare.png' })
-	await page.getByTestId('version-restore').click()
+	await page.getByTestId('compare-restore').click()
+	await expect(compare).toHaveCount(0)
 	await expect.poll(() => fileText(page, 'Welcome.md')).toBe(original)
 	await expect(editor(page)).not.toContainText('Changed.')
+	// The text it replaced is a snapshot now, named for the version restored.
+	const snap = page.getByTestId('version').filter({ hasText: 'Before restoring' })
+	await expect(snap).toHaveCount(1)
+	await snap.click()
+	await expect(page.getByTestId('compare-version')).toContainText('Before restoring')
+	await expect(compare.getByTestId('compare-removed').first()).toContainText('Changed.')
+	await page.keyboard.press('Escape')
+	await expect(compare).toHaveCount(0)
 	await editor(page).click()
 	await page.keyboard.press('ControlOrMeta+z')
 	await expect.poll(() => fileText(page, 'Welcome.md')).toContain('Changed.')
+})
+
+test('Save Snapshot keeps the note as it is now, with a name', async ({ page }) => {
+	await start(page)
+	await sideTab(page, 'Edit History').click()
+	await page.getByTestId('snapshot-save').click()
+	await page.getByTestId('snapshot-name').fill('First draft')
+	await page.getByTestId('snapshot-go').click()
+	await expect(page.getByTestId('version').filter({ hasText: 'First draft' })).toHaveCount(1)
+	await typeLine(page, ' Later.')
+	await expect.poll(() => fileText(page, 'Welcome.md')).toContain('Later.')
+	await page.getByTestId('version').filter({ hasText: 'First draft' }).click()
+	await expect(page.getByTestId('compare-version')).toContainText('First draft')
+	await expect(page.getByTestId('compare-added').locator('mark')).toContainText('Later.')
+	// The snapshot survives a reload, named.
+	await page.reload()
+	await expect(editor(page)).toBeVisible()
+	await sideTab(page, 'Edit History').click()
+	await expect(page.getByTestId('version').filter({ hasText: 'First draft' })).toHaveCount(1)
 })
 
 test('a note’s versions move with it when it’s renamed', async ({ page }) => {
