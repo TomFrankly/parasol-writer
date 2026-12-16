@@ -1001,6 +1001,8 @@
 	{@const vn = noteOf(v.shown)}
 	{@const plain = !!v.shown && plainText.current}
 	{#snippet bar()}{@render pageBar(v, vn)}{/snippet}
+	<!-- While the next note loads, the one before stays drawn but takes no typing: an edit would go to the wrong note. -->
+	<div class="contents" inert={v.shown !== v.session}>
 	<NotePage
 		session={v.shown}
 		title={vn?.title ?? ''}
@@ -1018,6 +1020,7 @@
 		focus={writingModes.focus}
 		hemingway={!!v.shown && writingModes.on(v.shown.id, 'hemingway') && !plain}
 	/>
+	</div>
 {/snippet}
 
 {#snippet fileBar(group: string, a: Attachment | null)}
