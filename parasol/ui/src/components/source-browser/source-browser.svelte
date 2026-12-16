@@ -405,6 +405,17 @@
 	}
 	const menuItem = $derived(menuFor as T | undefined)
 	const rows = $derived(menuItem !== undefined && current ? actionRows(menuItem, pickerBuiltIns, actions, sourceBuiltIns(current), current.actions) : [])
+	let menuOpen = $state(false)
+	/** Space is Look closer's key, as the menu shows: it runs from anywhere in the menu, with or without a row highlighted. */
+	function spaceLooks(e: KeyboardEvent) {
+		if (e.key !== ' ' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !canLook || menuItem === undefined) return
+		if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+		e.preventDefault()
+		e.stopPropagation()
+		const it = menuItem
+		menuOpen = false
+		look(it)
+	}
 	function runRow(a: ItemAction<T>) {
 		if (menuItem === undefined || !current) return
 		void a.run(menuItem, ctx(current))
@@ -414,9 +425,9 @@
 	const placeholderFor = (s: BrowseSource<T>) => placeholder?.(s) ?? s.hint ?? `Search ${s.name}`
 </script>
 
-<ContextMenu.Root bind:value={menuFor} onOpenChange={(open) => !open && (menuAt = null)}>
+<ContextMenu.Root bind:open={menuOpen} bind:value={menuFor} onOpenChange={(open) => !open && (menuAt = null)}>
 	<ContextMenu.Open at={menuAt} />
-	<ContextMenu.Content class="min-w-56" data-testid="{testid}-menu" onCloseAutoFocus={(e: Event) => lookedAway && e.preventDefault()}>
+	<ContextMenu.Content class="min-w-56" data-testid="{testid}-menu" onCloseAutoFocus={(e: Event) => lookedAway && e.preventDefault()} onkeydowncapture={spaceLooks}>
 		{#each rows as row, i (('action' in row ? row.action.id : '-') + i)}
 			{#if 'action' in row}
 				<ContextMenu.Item data-action={row.action.id} variant={row.action.danger ? 'destructive' : 'default'} onSelect={() => runRow(row.action)}>

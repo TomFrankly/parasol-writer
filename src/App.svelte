@@ -868,7 +868,7 @@
 			{/if}
 			<TrashConfirm bind:ask={trashAsk} />
 			<Dialog.Root bind:open={deskOpen}>
-				<Dialog.Content look="surface" size="lg" growCard={false} class="flex h-[min(36rem,80vh)] flex-col overflow-hidden p-0" data-testid="desk-dialog">
+				<Dialog.Content look="surface" size="lg" growCard={false} class="flex h-[min(36rem,80vh)] flex-col gap-0 overflow-hidden p-0" data-testid="desk-dialog">
 					<Dialog.Header class="sr-only"><Dialog.Title>Paper Background</Dialog.Title></Dialog.Header>
 					{#if deskOpen && note}{#await import('@parasolui/ui/paper') then { PaperBackgroundPicker }}<PaperBackgroundPicker
 							desk={pageDesk.desk(note.id)}
