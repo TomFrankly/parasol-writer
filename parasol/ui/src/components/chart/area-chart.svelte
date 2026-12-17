@@ -2,14 +2,17 @@
   A stacked area chart: how a whole splits into parts over the same labels, each series stacked on
   the ones before it, each band a soft gradient with a 2 px line on top. Pointing at it, or ← →
   with it focused, shows a crosshair and a tooltip with every part and the total; a ChartCard's
-  number follows the total. Search words: stacked area, area graph, composition over time, share.
+  number follows the total. A `reference` draws a threshold or goal for the total as a dashed line
+named at its right end; `zero={false}` (or a `min`) starts the axis near the totals instead of at
+0, with a middle tick. Search words: stacked area, area graph, composition over time, share,
+threshold, reference line, goal line.
 
     <AreaChart labels={months} series={[{ name: 'Organic', values: a }, { name: 'Paid', values: b }]} />
 
   For one or two lines to compare use LineChart; for exact counts per bucket, BarChart.
 -->
 <script lang="ts">
-	import { axisMax, chartFocus, chartId, formatValue, linePath, seriesTable, shareTable, shownSeries, STYLE, ticks, tickValue, type ChartFormat, type ChartSeries } from './chart-scale.svelte.js'
+	import { axisRange, chartFocus, chartId, formatValue, linePath, seriesTable, shareTable, shownSeries, STYLE, tickValue, type ChartFormat, type ChartSeries } from './chart-scale.svelte.js'
 	import ChartTooltip from './chart-tooltip.svelte'
 	import './chart.css'
 
@@ -19,6 +22,9 @@
 		format = 'number',
 		height = 220,
 		label,
+		reference,
+		zero = true,
+		min,
 	}: {
 		/** The labels along the x axis, one per value (days, months). */
 		labels: string[]
@@ -30,6 +36,12 @@
 		height?: number
 		/** What the chart shows, for screen readers (default: the series names). */
 		label?: string
+		/** A threshold or goal for the total: a dashed line at `value` with `label` at its right end. The axis always reaches it. */
+		reference?: { value: number; label: string }
+		/** Start the axis at 0. Off, the axis hugs the totals and labels its middle too. Default: true. */
+		zero?: boolean
+		/** Where the axis starts (or lower, if a total is below it); the top and the middle tick are round steps above it. */
+		min?: number
 	} = $props()
 
 	const focus = chartFocus()
@@ -48,14 +60,16 @@
 		return out
 	})
 	const totals = $derived(stack[stack.length - 1] ?? [])
-	const scale = $derived(ticks(axisMax(totals), 2))
+	// Off zero, the axis fits the totals; the lowest band's own values don't set it.
+	const scale = $derived(axisRange(totals, { reference: reference?.value, zero, min }))
 	const pl = $derived(Math.max(...scale.ticks.map((t) => tickValue(t, format).length)) * 7.2 + 10)
 	const pt = 8
 	const pb = 22
 	const iw = $derived(Math.max(1, width - pl - 6))
 	const ih = $derived(height - pt - pb)
 	const x = (i: number) => pl + (n < 2 ? iw / 2 : (i / (n - 1)) * iw)
-	const y = (v: number) => pt + ih - (v / scale.top) * ih
+	// Clamped to the plot: on an axis that starts above 0 the lowest band runs off its bottom.
+	const y = (v: number) => pt + ih - Math.min(1, Math.max(0, (v - scale.min) / (scale.max - scale.min || 1))) * ih
 	const every = $derived(Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 70)))))
 
 	function band(k: number) {
@@ -87,7 +101,7 @@
 			{height}
 			role="img"
 			tabindex="0"
-			aria-label={label ?? `Stacked area chart: ${shown.map((s) => s.name).join(', ')}, ${labels[0]} to ${labels[n - 1]}`}
+			aria-label={label ?? `Stacked area chart: ${shown.map((s) => s.name).join(', ')}, ${labels[0]} to ${labels[n - 1]}${reference ? `, ${reference.label}` : ''}`}
 			onpointermove={move}
 			onpointerleave={() => show(null)}
 			onkeydown={key}
@@ -101,8 +115,12 @@
 					</linearGradient>
 				{/each}
 			</defs>
-			<text class="parasol-chart-tick" x={pl - 8} y={y(0) + 3.5} text-anchor="end">{tickValue(0, format)}</text>
-			<text class="parasol-chart-tick" x={pl - 8} y={y(scale.top) + 3.5} text-anchor="end">{tickValue(scale.top, format)}</text>
+			{#each scale.ticks as t, k (t)}
+				<!-- 0 and the top; the middle too when the axis doesn't start at 0. -->
+				{#if k === 0 || k === scale.ticks.length - 1 || scale.min !== 0}
+					<text class="parasol-chart-tick" x={pl - 8} y={y(t) + 3.5} text-anchor="end">{tickValue(t, format)}</text>
+				{/if}
+			{/each}
 			{#each labels as l, i (i)}
 				{#if i % every === 0}<text class="parasol-chart-tick" x={x(i)} y={height - 6} text-anchor={i === 0 ? 'start' : 'middle'}>{l}</text>{/if}
 			{/each}
@@ -111,6 +129,10 @@
 				<path class="parasol-chart-line" d={linePath(stack[k].map((v, i) => [x(i), y(v)]))} stroke={s.color} stroke-width={STYLE.line} />
 			{/each}
 			<line class="parasol-chart-base" x1={pl} x2={pl + iw} y1={pt + ih + 0.5} y2={pt + ih + 0.5} />
+			{#if reference}
+				<line class="parasol-chart-reference" x1={pl} x2={pl + iw} y1={Math.round(y(reference.value)) + 0.5} y2={Math.round(y(reference.value)) + 0.5} />
+				<text class="parasol-chart-reference-label" x={pl + iw} y={Math.round(y(reference.value)) - 4.5} text-anchor="end">{reference.label}</text>
+			{/if}
 			{#if at != null}
 				<line class="parasol-chart-crosshair" x1={x(at)} x2={x(at)} y1={pt} y2={pt + ih} />
 				{#each shown as s, k (s.index)}

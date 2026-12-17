@@ -246,7 +246,7 @@
 			// A kind whose cell has a control of its own (a button) is live, value or not.
 			const own = !!vm.kind(f)?.live
 			const live = own || (LIVE.has(f.type) && !none)
-			return { key: f.id, label: f.name, icon: vm.icon(f), testid: `page-prop-${f.id}`, live, editable: !f.readOnly && !f.computed && !(live && f.type === 'checkbox' && !own), marked: isOverride(data), empty: none && !own && !data.error, copy: own ? '' : copyValueText(data.value, f, vm.kinds), field: f, data } satisfies DetailField & { field: Field; data: unknown }
+			return { key: f.id, label: f.name, icon: vm.icon(f), testid: `page-prop-${f.id}`, live, editable: vm.writes(f) && !f.computed && !(live && f.type === 'checkbox' && !own), marked: isOverride(data), empty: none && !own && !data.error, copy: own ? '' : copyValueText(data.value, f, vm.kinds), field: f, data } satisfies DetailField & { field: Field; data: unknown }
 		})
 	const rowProps = $derived(propsOf(fields))
 	// A calculated value is always drawn by the snippet (Empty too), so every one sits at the same inset.
@@ -423,7 +423,7 @@
 	page={id}
 	bind:title={() => shownTitle, setShownTitle}
 	bind:titleEl
-	titleReadonly={sectionHead ? !page : vm.primary?.readOnly}
+	titleReadonly={sectionHead ? !page : vm.primary?.readOnly || vm.readOnly}
 	titleBadge={sectionHead ? `H${sectionHead.level}` : undefined}
 	ontitleinput={titleInput}
 	ontitleblur={titleBlur}
@@ -547,7 +547,7 @@
 	{#if Editor && staged.done}
 		{#key id}{#if vm.source.bodyLoaded?.(id) ?? true}
 			<!-- The source's editor services and extensions: the app's page tree and mentions, its own block kinds. -->
-			<Editor bind:this={page} {id} doc={vm.source.body?.(id) ?? null} hemingway={hemingwayOn} onwords={writing?.status ? (c: { words: number; selected: number }) => (count = { words: c.words, selected: c.selected }) : undefined} label="{vm.title(id) || 'Untitled'} page" services={vm.source.editorServices as EditorProps['services']} extensions={(vm.source.editorExtensionsFor?.(id) ?? vm.source.editorExtensions) as EditorProps['extensions']} onchange={(d, row) => vm.source.setBody?.(row, d)} section={sectionPath} onsection={(p: SectionStep[]) => setSection(p)} onsectiongone={() => setSection(null)} />
+			<Editor bind:this={page} {id} doc={vm.source.body?.(id) ?? null} readOnly={vm.readOnly} hemingway={hemingwayOn} onwords={writing?.status ? (c: { words: number; selected: number }) => (count = { words: c.words, selected: c.selected }) : undefined} label="{vm.title(id) || 'Untitled'} page" services={vm.source.editorServices as EditorProps['services']} extensions={(vm.source.editorExtensionsFor?.(id) ?? vm.source.editorExtensions) as EditorProps['extensions']} onchange={(d, row) => vm.source.setBody?.(row, d)} section={sectionPath} onsection={(p: SectionStep[]) => setSection(p)} onsectiongone={() => setSection(null)} />
 		{/if}{/key}
 	{/if}
 {/snippet}

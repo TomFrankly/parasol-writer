@@ -52,6 +52,48 @@ export const axisMax = (values: Iterable<number>): number => {
 	return max > 0 ? max : 1
 }
 
+/** A value axis: its bottom (`min`), its top (`max`) and the values its labels sit at. */
+export type AxisRange = { min: number; max: number; ticks: number[] }
+
+const round12 = (v: number) => +v.toPrecision(12)
+
+/**
+ * The value axis of a line, area or bar chart, on the same round numbers as `ticks` and `axisMax`.
+ *
+ * - By default it runs from 0 to a round top (`ticks: [0, top / 2, top]`, as the charts always had).
+ *   Values below 0 get a round bottom on the same scale and a tick at 0 (`[-bottom, 0, top]`); the
+ *   bottom is at least a quarter of the top, so a few small losses still read as bars.
+ * - `reference` (a threshold line) always fits, with a tenth of its value to spare above it so its
+ *   line and label never sit on the plot's edge.
+ * - `zero: false` lets the axis hug the data: two round steps that cover it (`[bottom, middle, top]`),
+ *   so a total moving from 2,050 to 2,094 reads as a rise, not a flat line near the top. It still
+ *   starts at 0 when a value is 0 or below.
+ * - `min` starts the axis at that value (or lower, if a value is below it), with two round steps above.
+ */
+export function axisRange(values: Iterable<number>, options: { reference?: number; zero?: boolean; min?: number } = {}): AxisRange {
+	const { reference, zero = true } = options
+	const all = [...values]
+	if (reference != null) all.push(reference + Math.abs(reference) * 0.1)
+	const hi = all.length ? Math.max(...all) : 0
+	const lo = all.length ? Math.min(...all) : 0
+	const steps = (start: number) => {
+		let step = niceStep(Math.max(hi - start, Math.abs(hi) * 0.01) / 2)
+		let min = options.min != null ? start : Math.floor(start / step) * step
+		while (min + 2 * step < hi) {
+			step = niceStep(step * 1.01)
+			if (options.min == null) min = Math.floor(start / step) * step
+		}
+		return { min: round12(min), max: round12(min + 2 * step), ticks: [round12(min), round12(min + step), round12(min + 2 * step)] }
+	}
+	if (options.min != null && options.min !== 0) return steps(Math.min(options.min, lo))
+	if (!zero && options.min == null && lo > 0) return steps(lo)
+	if (lo >= 0) return { min: 0, ...pick(ticks(axisMax(all), 2)) }
+	const top = hi > 0 ? ticks(axisMax(all), 1).top : 0
+	const bottom = ticks(Math.max(-lo, top / 4), 1).top
+	return { min: -bottom, max: top, ticks: top > 0 ? [-bottom, 0, top] : [-bottom, 0] }
+}
+const pick = (t: { top: number; ticks: number[] }) => ({ max: t.top, ticks: t.ticks })
+
 /** Decimals `v` needs to read exactly (0.025 → 3), up to 6. */
 const decimalsOf = (v: number) => {
 	for (let d = 0; d < 6; d++) if (Math.abs(+v.toFixed(d) - v) < 1e-9) return d
@@ -64,6 +106,8 @@ const decimalsOf = (v: number) => {
  */
 export function tickValue(v: number, format: ChartFormat = 'number'): string {
 	if (typeof format === 'function' || format === 'duration') return formatValue(v, format, true)
+	// A value below 0 reads with a minus sign (−5), not a hyphen.
+	if (v < 0) return `−${tickValue(-v, format)}`
 	const d = decimalsOf(v)
 	if (d === 0 || Math.abs(v) >= 1e3) return formatValue(v, format, true)
 	const fixed = v.toLocaleString('en-US', { maximumFractionDigits: d })
@@ -83,6 +127,8 @@ const compact = (v: number) => {
 /** `v` as text in `format`. `short` makes a long number compact (axis labels). */
 export function formatValue(v: number, format: ChartFormat = 'number', short = false): string {
 	if (typeof format === 'function') return format(v)
+	// A value below 0 reads with a minus sign (−5), not a hyphen, as the axis ticks do.
+	if (v < 0) return `−${formatValue(-v, format, short)}`
 	switch (format) {
 		case 'compact':
 			return compact(v)
@@ -106,6 +152,7 @@ export function formatValue(v: number, format: ChartFormat = 'number', short = f
  */
 export function exactValue(v: number, format: ChartFormat = 'number'): string {
 	if (typeof format === 'function' || format === 'duration') return formatValue(v, format)
+	if (v < 0) return `−${exactValue(-v, format)}`
 	const full = (d: number) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: 2 })
 	if (format === 'currency') return `$${full(Number.isInteger(v) ? 0 : 2)}`
 	if (format === 'percent') return `${full(0)}%`
@@ -117,6 +164,13 @@ export function barUp(x: number, y: number, w: number, h: number, r: number = ST
 	if (h <= 0.5 || w <= 0) return ''
 	r = Math.max(0, Math.min(r, w / 2, h))
 	return `M${x},${y + h}V${y + r}A${r},${r} 0 0 1 ${x + r},${y}H${x + w - r}A${r},${r} 0 0 1 ${x + w},${y + r}V${y + h}Z`
+}
+
+/** A vertical bar below the zero line: its data-end (bottom) rounded, square at the zero line `y`. */
+export function barDown(x: number, y: number, w: number, h: number, r: number = STYLE.end): string {
+	if (h <= 0.5 || w <= 0) return ''
+	r = Math.max(0, Math.min(r, w / 2, h))
+	return `M${x},${y}V${y + h - r}A${r},${r} 0 0 0 ${x + r},${y + h}H${x + w - r}A${r},${r} 0 0 0 ${x + w},${y + h - r}V${y}Z`
 }
 
 /** A horizontal bar: its data-end (right) rounded, square at the start. */
@@ -191,6 +245,11 @@ export function seriesTable(first: string, labels: string[], series: ChartSeries
 	return { head: [first, ...series.map((s) => s.name)], rows: labels.map((l, i) => [l, ...series.map((s) => formatValue(s.values[i] ?? 0, format))]) }
 }
 const KEY = Symbol('parasol-chart-focus')
+/**
+ * Gives the charts inside a component a ChartFocus to report to: a frame of your own in place of
+ * ChartCard reads the focused mark, the Legend's hidden series and the chart's table from it. Call
+ * it in the frame's script; give it no focus and the chart reports to nobody.
+ */
 export const provideChartFocus = (f: ChartFocus) => setContext(KEY, f)
 export const chartFocus = () => getContext<ChartFocus | undefined>(KEY)
 
@@ -213,6 +272,10 @@ export type KpiItem = {
 	href?: string
 	/** The tile for what's shown now: drawn selected (`aria-current` on a link, `aria-pressed` on a button). */
 	current?: boolean
+	/** A line under the number saying what it's measured against ("vs. previous 30 days"). One line; it truncates. */
+	sub?: string
+	/** A short explanation behind an info button at the end of the label row, shown as a tooltip ("Opens are approximate: some mail apps load images for privacy."). */
+	tip?: string
 }
 
 /** One row of a BarList. */

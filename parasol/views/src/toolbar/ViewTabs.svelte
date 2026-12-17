@@ -17,6 +17,10 @@
   the menu (design rule 105), so the view you're in always shows as a selected tab. Narrower
   still, all the tabs fold into one menu with the bar (SegmentedControl's `collapsed`).
 
+  A view's count (SavedViews' `count`, the rows still to deal with) follows its name, muted, in its
+  tab, the "N more" menu, the tabs' one menu and the `tabs={false}` name; with the labels hidden it's
+  in the tab's tooltip.
+
   `tabs={false}`, for an app whose sidebar lists the views (rule 100): no tabs and no +, only the
   view you're in, its icon and name, as the button that opens its menu.
 
@@ -32,7 +36,7 @@
 	import { Button } from '@parasolui/ui/button'
 	import { SegmentedControl, shellTooltip } from '@parasolui/ui/desktop'
 	import { tick, untrack } from 'svelte'
-	import type { ViewKind } from '../core/view'
+	import type { ViewConfig, ViewKind } from '../core/view'
 	import type { IconName } from '@parasolui/ui/icon'
 	import { LAYOUTS, layoutOf } from '../layouts'
 	import type { SavedViews } from '../saved-views'
@@ -60,7 +64,17 @@
 	const list = $derived(views?.all.length ? views.all : [vm.view])
 	const nameOf = (v: { name: string; kind: ViewKind }) => v.name || layoutOf(v.kind).label
 	const iconOf = (v: { kind: ViewKind; icon?: string }): IconName => (v.icon as IconName | undefined) || layoutOf(v.kind).icon
-	const optionOf = (v: { id: string; name: string; kind: ViewKind; icon?: string }) => ({ value: v.id, label: nameOf(v), icon: iconOf(v) })
+	/** The view's count (SavedViews' `count`), or null for none. */
+	const countOf = (v: ViewConfig): number | null => {
+		const n = views?.count?.(v)
+		return typeof n === 'number' && Number.isFinite(n) ? n : null
+	}
+	const counted = $derived(!!views?.count)
+	const optionOf = (v: ViewConfig) => {
+		const n = countOf(v)
+		// With the labels hidden the count goes with the name in the tooltip.
+		return { value: v.id, label: nameOf(v), icon: iconOf(v), title: n != null && labels === 'hide' ? `${nameOf(v)} (${n})` : undefined, count: n }
+	}
 
 	/**
 	 * The tabs' order on screen: the views' own order, except that a view picked from the "N more"
@@ -192,6 +206,13 @@
 	}
 </script>
 
+<!-- A tab with its count after the name (SavedViews' `count`): muted, as a page's tabs count. -->
+{#snippet tabItem(o: { value: string; label: string; icon?: IconName; count?: number | null })}
+	{#if o.icon}<ParasolIcon name={o.icon} class="parasol-seg-icon size-(--parasol-icon-md)" />{/if}
+	<span class="parasol-seg-label">{o.label}</span>
+	{#if o.count != null}<span class="dv-view-count" data-testid="view-count">{o.count}</span>{/if}
+{/snippet}
+
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	bind:this={box}
@@ -206,7 +227,27 @@
 	}}
 >
 	{#if tabs}
-	<SegmentedControl label="Views" kind="tabs" value={vm.view.id} {options} {labels} {collapsed} onchange={(id) => id !== vm.view.id && views?.select(id)} onreselect={(_, el, e) => reselect(el, e)} optionProps={tabProps} />
+	{#if counted && collapsed}
+		<!-- The tabs as one menu, with their counts (SegmentedControl's own collapsed menu has none). -->
+		{@const now = list.find((v) => v.id === vm.view.id) ?? vm.view}
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger>
+				{#snippet child({ props })}
+					<Button {...props} variant="ghost" size="sm" class="parasol-seg-menu gap-1 px-2 font-normal" aria-label="Views: {nameOf(now)}" data-collapsed {@attach shellTooltip(`Views: ${nameOf(now)}`)}><ParasolIcon name={iconOf(now)} class="size-4" /><ParasolIcon name="lucide:chevron-down" class="size-3 opacity-60" /></Button>
+				{/snippet}
+			</DropdownMenu.Trigger>
+			<DropdownMenu.Content align="start" class="min-w-44">
+				<DropdownMenu.RadioGroup value={vm.view.id} onValueChange={(id) => id !== vm.view.id && views?.select(id)}>
+					{#each list as v (v.id)}
+						{@const n = countOf(v)}
+						<DropdownMenu.RadioItem value={v.id} data-value={v.id}><ParasolIcon name={iconOf(v)} /><DropdownMenu.ItemText text={nameOf(v)} />{#if n != null}<DropdownMenu.Shortcut data-testid="view-count">{n}</DropdownMenu.Shortcut>{/if}</DropdownMenu.RadioItem>
+					{/each}
+				</DropdownMenu.RadioGroup>
+			</DropdownMenu.Content>
+		</DropdownMenu.Root>
+	{:else}
+	<SegmentedControl label="Views" kind="tabs" value={vm.view.id} {options} {labels} {collapsed} onchange={(id) => id !== vm.view.id && views?.select(id)} onreselect={(_, el, e) => reselect(el, e)} optionProps={tabProps} item={counted ? tabItem : undefined} />
+	{/if}
 	{/if}
 	{#if tabs && hidden.length}
 		<DropdownMenu.Root>
@@ -217,7 +258,8 @@
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="start" class="min-w-56">
 				{#each hidden as v (v.id)}
-					<DropdownMenu.Item onSelect={() => pickHidden(v.id)}><ParasolIcon name={iconOf(v)} /><DropdownMenu.ItemText text={nameOf(v)} /></DropdownMenu.Item>
+					{@const n = countOf(v)}
+					<DropdownMenu.Item onSelect={() => pickHidden(v.id)}><ParasolIcon name={iconOf(v)} /><DropdownMenu.ItemText text={nameOf(v)} />{#if n != null}<DropdownMenu.Shortcut data-testid="view-count">{n}</DropdownMenu.Shortcut>{/if}</DropdownMenu.Item>
 				{/each}
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
@@ -231,7 +273,7 @@
 					<!-- The narrowest bar: the tabs are one menu of views, so the view's own menu has this button. -->
 					<Button {...props} variant="ghost" size="icon-sm" class={quietIcon} aria-label="{nameOf(vm.view)} options" data-view-menu data-testid="view-options" {@attach shellTooltip({ text: `Options for “${nameOf(vm.view)}”` })}><ParasolIcon name="lucide:chevron-down" class="size-4" /></Button>
 				{:else}
-					<Button {...props} variant="ghost" size="sm" class={[quiet, 'dv-view-title']} aria-label="{nameOf(vm.view)} options" data-view-menu data-testid="view-options" {@attach shellTooltip({ text: `Options for “${nameOf(vm.view)}”` })}><ParasolIcon name={iconOf(vm.view)} class="size-4" /><span class="dv-view-name" data-testid="view-title">{nameOf(vm.view)}</span><ParasolIcon name="lucide:chevron-down" class="size-3 opacity-60" /></Button>
+					<Button {...props} variant="ghost" size="sm" class={[quiet, 'dv-view-title']} aria-label="{nameOf(vm.view)} options" data-view-menu data-testid="view-options" {@attach shellTooltip({ text: `Options for “${nameOf(vm.view)}”` })}><ParasolIcon name={iconOf(vm.view)} class="size-4" /><span class="dv-view-name" data-testid="view-title">{nameOf(vm.view)}</span>{#if countOf(vm.view) != null}<span class="dv-view-count" data-testid="view-count">{countOf(vm.view)}</span>{/if}<ParasolIcon name="lucide:chevron-down" class="size-3 opacity-60" /></Button>
 				{/if}
 			{/snippet}
 		</DropdownMenu.Trigger>
@@ -289,6 +331,15 @@
 	/* The view's name stays whole while there's room and ends in … when there isn't. */
 	.dv-view-tabs :global(.dv-view-title) {
 		min-width: 0;
+	}
+	/* A view's count: after its name, muted, its digits one width (PageTabs' counts). Hidden with the labels. */
+	.dv-view-count {
+		color: var(--muted-foreground);
+		font-variant-numeric: tabular-nums;
+		font-weight: 400;
+	}
+	.dv-view-tabs :global([data-labels='hide'] .dv-view-count) {
+		display: none;
 	}
 	.dv-view-name {
 		overflow: hidden;

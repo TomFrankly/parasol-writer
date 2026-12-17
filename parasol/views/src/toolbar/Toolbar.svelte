@@ -17,6 +17,8 @@
   support desk's inbox, whose sidebar holds the views): no tabs, panel buttons or ⋯ menu, only
   `lead` (the view's name), search, Settings (where Properties, Filter, Sort and Group live, with
   the rules and sorts counted on its button), ⋯ when it has items, and the app's `end` and New.
+  With `tabs` it has the views' tabs as well, after `lead`: they fold as the full bar's do (into
+  "N more", then one menu), before anything else in it gets smaller.
   A view with hidden rows shows their count on an eye button, whose menu shows them or unhides them all.
 -->
 <script lang="ts">
@@ -63,7 +65,7 @@
 		newLabel = 'New',
 		searchPlaceholder = 'Find rows',
 		toolbar = 'full',
-		tabs = true,
+		tabs,
 	}: {
 		vm: ViewModel
 		views?: SavedViews
@@ -79,10 +81,12 @@
 		searchPlaceholder?: string
 		/** `full`: the views' tabs, the panel buttons and ⋯. `compact`: only `lead`, search and Settings (which holds the panels and counts the rules), then ⋯, `end` and New. */
 		toolbar?: 'full' | 'compact'
-		/** The views as tabs (rule 100); false for an app whose sidebar lists them: the current view's name only. */
+		/** The views as tabs (rule 100; on by default in the full bar, off in the compact one); false for an app whose sidebar lists them: the current view's name only (the full bar), nothing (the compact one). */
 		tabs?: boolean
 	} = $props()
 	const compact = $derived(toolbar === 'compact')
+	/** The views' tabs: the full bar's unless turned off, the compact bar's only when asked for. */
+	const showTabs = $derived(tabs ?? !compact)
 
 	/**
 	 * The bar takes the largest form that fits its own width (rule 58, the kit's fitBar): 0 full
@@ -94,7 +98,7 @@
 	 * Before any of those, the views' tabs that don't fit fold one by one into their "N more" menu
 	 * (rule 105), so the first `tabsToFold` fits only fold tabs; `step` is the ladder above, after them.
 	 */
-	const tabsToFold = $derived(compact || !tabs ? 0 : Math.max(0, (views?.all.length ?? 1) - 1))
+	const tabsToFold = $derived(!showTabs ? 0 : Math.max(0, (views?.all.length ?? 1) - 1))
 	const fold = $derived(Math.min(fit, tabsToFold))
 	const step = $derived(Math.max(0, fit - tabsToFold))
 	const labels = $derived<'show' | 'hide'>(step >= 1 ? 'hide' : 'show')
@@ -323,7 +327,7 @@
 	<!-- A hidden sidebar's button (only while it's hidden, in a DesktopShell). -->
 	<SidebarToggle />
 	{#if lead}<div class="dv-lead">{@render lead()}</div>{/if}
-	{#if !compact}<ViewTabs {vm} {views} {labels} {fold} {tabs} collapsed={step >= 3} />{/if}
+	{#if !compact || showTabs}<ViewTabs {vm} {views} {labels} {fold} tabs={showTabs} collapsed={step >= 3} />{/if}
 	<div class="dv-end">
 	{#if compact}
 		{#if hiddenRows}{@render hiddenMenu()}{/if}

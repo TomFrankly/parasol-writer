@@ -16,11 +16,13 @@
   `disabled` greys the row and its control can't be used (it takes no hover); `reason` says why, on
   the line under it, in place of the description, and is read with the row (aria-describedby).
   `sub` is a setting that depends on the one above it: indented under it, and given `disabled`
-  while that one is off. `badge` is a short tag after the name ("New", "Beta").
+  while that one is off. `badge` is a short tag after the name ("New", "Beta"). `info` sits right
+  after the name too: an info button whose tooltip says more, for text that would crowd the row.
 
     <SettingRow label="Sync" ><Switch bind:checked={sync} /></SettingRow>
     <SettingRow label="Sync over cellular" sub disabled={!sync}><Switch bind:checked={cellular} /></SettingRow>
     <SettingRow label="Reduce motion" disabled reason="On because your system reduces motion">…</SettingRow>
+    <SettingRow label="Double opt-in">{#snippet info()}<Button size="icon-xs" variant="ghost" aria-label="About double opt-in" {@attach shellTooltip(WHY)}><ParasolIcon name="lucide:info" /></Button>{/snippet}<Switch … /></SettingRow>
 
   The row itself takes focus (tabindex -1) and lights up under the keyboard: put `settingRows()`
   (setting-keys.ts) on the element that holds a page's rows, and ↑ ↓ move between the settings and
@@ -51,6 +53,7 @@
 		badge,
 		scrub,
 		changed = false,
+		info,
 		children,
 	}: {
 		/** The setting's name, at the row's start, tied to its control. */
@@ -71,6 +74,8 @@
 		scrub?: ScrubOptions
 		/** Differs from where it started: a dot before the name. */
 		changed?: boolean
+		/** Right after the name: an info button with a tooltip that says more. It stays usable while the row is disabled. */
+		info?: Snippet
 		/** The control, at the row's end: a Select, a Switch. */
 		children: Snippet
 	} = $props()
@@ -98,7 +103,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div class="parasol-setting" data-size={size} data-disabled={disabled || undefined} data-sub={sub || undefined} data-changed={changed || undefined} role="group" tabindex="-1" aria-labelledby={id} aria-describedby={note ? `${id}-d` : undefined} aria-disabled={disabled || undefined}>
-	<span class="parasol-setting-label"><span {id} class="parasol-setting-name" data-scrub={scrub ? '' : undefined} {@attach scrub ? dragName : undefined}>{label}</span>{#if badge}<Badge variant="secondary" class="parasol-setting-badge">{badge}</Badge>{/if}</span>
+	<span class="parasol-setting-label"><span {id} class="parasol-setting-name" data-scrub={scrub ? '' : undefined} {@attach scrub ? dragName : undefined}>{label}</span>{#if badge}<Badge variant="secondary" class="parasol-setting-badge">{badge}</Badge>{/if}{#if info}<span class="parasol-setting-info">{@render info()}</span>{/if}</span>
 	<div class="parasol-setting-control" inert={disabled || undefined}>{@render children()}</div>
 	{#if note}<p class="parasol-setting-description" id="{id}-d" data-reason={disabled && reason ? '' : undefined}>{note}</p>{/if}
 </div>
@@ -193,6 +198,15 @@
 	.parasol-setting[data-disabled] .parasol-setting-control {
 		opacity: 0.5;
 		pointer-events: none;
+	}
+	.parasol-setting-info {
+		display: inline-flex;
+		align-items: center;
+		margin-inline-start: var(--parasol-space-1);
+		vertical-align: middle;
+		/* An icon button no taller than the name's line, so the row keeps its height. */
+		margin-block: calc(var(--parasol-space-1) * -1);
+		color: var(--muted-foreground);
 	}
 	:global(.parasol-setting-badge) {
 		margin-inline-start: var(--parasol-space-2);

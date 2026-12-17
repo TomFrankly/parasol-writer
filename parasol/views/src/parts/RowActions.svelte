@@ -76,12 +76,12 @@
 	<DropdownMenu.Item onSelect={() => vm.sel.selectAllRows()} data-testid="menu-select-all"><ParasolIcon name="lucide:list-checks" />Select all {vm.rowCount.toLocaleString()}<DropdownMenu.Shortcut keys="{mod}A" /></DropdownMenu.Item>
 	<DropdownMenu.Separator />
 {/if}
-{#if targets.length === 1 && (vm.canOpen || (vm.primary && !vm.primary.readOnly))}
+{#if targets.length === 1 && (vm.canOpen || vm.canRename)}
 	{#if vm.canOpen}
 	<DropdownMenu.Item onSelect={() => vm.open(row, 'side')} data-testid="menu-open"><ParasolIcon name="lucide:panel-right-open" />Open<DropdownMenu.Shortcut keys="{mod}↵" /></DropdownMenu.Item>
 	{#if vm.rowIn !== 'app'}<DropdownMenu.Item onSelect={() => vm.open(row, 'page')}><ParasolIcon name="lucide:maximize-2" />Open as a page</DropdownMenu.Item>{/if}
 	{/if}
-	{#if vm.primary && !vm.primary.readOnly}
+	{#if vm.canRename}
 		<DropdownMenu.Item onSelect={() => (vm.layout === 'table' ? vm.sel.edit({ row, field: vm.primary!.id }) : (vm.renaming = row))} data-testid="menu-rename"><ParasolIcon name="lucide:pencil" />Rename<DropdownMenu.Shortcut keys="F2" /></DropdownMenu.Item>
 	{/if}
 	<DropdownMenu.Separator />
@@ -91,7 +91,7 @@
 	{#if vm.canSortOnce && sortsKids}<SortOnceItems {vm} scope={{ parent: row }} label="Sort sub-items" testid="menu-sort-subitems" />{/if}
 	<DropdownMenu.Separator />
 {/if}
-{#if f && !f.primary && !f.readOnly && !range}
+{#if f && !f.primary && vm.writes(f) && !range}
 	{#if targets.length > 1}
 		<DropdownMenu.Item onSelect={() => setLater(f.id)} data-testid="menu-edit-field"><ParasolIcon name="lucide:text-cursor-input" /><DropdownMenu.ItemText before="Edit " text={f.name} after={many} /></DropdownMenu.Item>
 	{:else}

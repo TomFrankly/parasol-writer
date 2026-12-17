@@ -1,6 +1,7 @@
 <!--
   A row's gutter, at the start of the row: its number, which turns into a checkbox when you point
-  at it or it's selected (press and drag down the gutter to select a run of rows), and a grip that
+  at it or it's selected (without checkboxes, ViewModel.checkboxes, it stays a number; without
+  numbers, ViewModel.rowNumbers, the box shows only then) (press and drag down the gutter to select a run of rows), and a grip that
   moves the row when the view isn't sorted or grouped, or opens the row's menu (the view's
   right-click menu, under the grip) when clicked. A sorted view has no grip: its rows can't be moved.
 -->
@@ -61,7 +62,7 @@
 		}}
 		onclick={(e) => e.preventDefault()}
 		><!-- The grip's dots (design rule 88): six dots of radius 1, as one path. --><svg class="dv-dots" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 2a1 1 0 1 0 2 0a1 1 0 1 0-2 0M5 2a1 1 0 1 0 2 0a1 1 0 1 0-2 0M1 7a1 1 0 1 0 2 0a1 1 0 1 0-2 0M5 7a1 1 0 1 0 2 0a1 1 0 1 0-2 0M1 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M5 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0" /></svg></Button
-	><!-- svelte-ignore a11y_no_static_element_interactions --><div class="dv-pick" data-testid="row-pick" onpointerdown={onselectdown}
+	><!-- svelte-ignore a11y_no_static_element_interactions --><div class="dv-pick" class:nobox={!vm.checkboxes} data-testid="row-pick" onpointerdown={vm.checkboxes ? onselectdown : undefined}
 		>{#if !numbered}<span class="dv-n">{n}</span>{/if}<span class="dv-box" aria-hidden="true">{#if on}<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}</span></div
 	></div>
 
@@ -134,5 +135,12 @@
 	:global([role='row']:hover) .dv-n,
 	.on .dv-n {
 		visibility: hidden;
+	}
+	/* No checkboxes (ViewHost's `checkboxes` off): the number stays, and no box comes up. */
+	.dv-gutter .dv-pick.nobox .dv-box {
+		display: none;
+	}
+	.dv-gutter .dv-pick.nobox .dv-n {
+		visibility: visible;
 	}
 </style>

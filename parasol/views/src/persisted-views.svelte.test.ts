@@ -282,3 +282,62 @@ describe('persistedViews with a store', () => {
 		expect(c.all[1].name).toBe('Caught ones')
 	})
 })
+
+// An app that changes what its views should be (a new row height) moves the views kept before, once.
+describe('persistedViews migrate', () => {
+	const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms))
+	const roomy = (v: ViewConfig) => {
+		if (v.kind === 'table') v.density = 'roomy'
+	}
+
+	it('migrates views kept in this browser once per version, not the starters', () => {
+		localStorage.clear()
+		const runs: string[] = []
+		const a = persistedViews('t:migrate', () => fields, starters)
+		a.all[0].density = 'compact'
+		flushSync()
+		const b = persistedViews('t:migrate', () => fields, starters, { migrate: (v) => (runs.push(v.name), roomy(v)) })
+		expect(runs).toEqual(['All', 'Caught'])
+		expect(b.all[0].density).toBe('roomy')
+		// Made compact again after the migration, it stays so on the next visit.
+		b.all[0].density = 'compact'
+		flushSync()
+		const c = persistedViews('t:migrate', () => fields, starters, { migrate: (v) => (runs.push(v.name), roomy(v)) })
+		expect(runs).toHaveLength(2)
+		expect(c.all[0].density).toBe('compact')
+		// A new version runs it again.
+		const d = persistedViews('t:migrate', () => fields, starters, { migrate: (v) => (runs.push(v.name), roomy(v)), version: 2 })
+		expect(runs).toHaveLength(4)
+		expect(d.all[0].density).toBe('roomy')
+		// Starters are made as they should be: a fresh visit runs nothing.
+		localStorage.clear()
+		persistedViews('t:migrate', () => fields, starters, { migrate: (v) => void runs.push(v.name) })
+		expect(runs).toHaveLength(4)
+	})
+
+	it('migrates the saved copy with the view, keeping the view’s unsaved changes', () => {
+		localStorage.clear()
+		const a = persistedViews('t:migrate-drafts', () => fields, starters, { drafts: true })
+		a.all[0].sorts = [{ field: 'name', dir: 'asc' }]
+		flushSync()
+		const b = persistedViews('t:migrate-drafts', () => fields, starters, { drafts: true, migrate: (v) => ({ ...v, name: `${v.name}!`, id: 'other' }) })
+		expect(b.all.map((v) => v.name)).toEqual(['All!', 'Caught!'])
+		// The id stays, so the current view and the unsaved change still match.
+		expect(b.view.id).toBe(a.all[0].id)
+		expect(b.changed!(b.all[0])).toBe(true)
+	})
+
+	it("migrates a store's views and sends them back migrated", async () => {
+		localStorage.clear()
+		const kept = starters().map((v) => ({ ...v, density: 'compact' as const }))
+		const sent: ViewConfig[][] = []
+		const a = persistedViews('t:migrate-store', () => fields, starters, { saveAfter: 0, migrate: roomy, store: { load: async () => kept, save: (all) => void sent.push(all) } })
+		await wait()
+		flushSync()
+		await wait(5)
+		expect(a.all.map((v) => v.density)).toEqual(['roomy', 'roomy'])
+		expect(sent).toHaveLength(1)
+		expect(sent[0].map((v) => v.density)).toEqual(['roomy', 'roomy'])
+		expect(kept[0].density).toBe('compact')
+	})
+})

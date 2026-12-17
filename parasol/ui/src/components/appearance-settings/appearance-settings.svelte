@@ -19,6 +19,11 @@
     <AppearanceSettings {theme} {look} oncustomize={() => ((settingsOpen = false), (themePage = 'look'), (themeOpen = true))} />
     <AppearanceSettings {theme} {look} bind:collapse />
     <AppearanceSettings {theme} {look} bind:textSize bind:reduceMotion />
+
+  `descriptions={false}` leaves out the line under each row, for an app whose other settings pages
+  have none. A row that's off still says why (Reduce motion while the computer's setting is on).
+
+    <AppearanceSettings {theme} {look} descriptions={false} />
 -->
 <script lang="ts" module>
 	/** Text size: Default, or Large (bigger text and controls, @parasolui/tokens' Large density). */
@@ -44,6 +49,7 @@
 		collapse = $bindable(),
 		textSize = $bindable(),
 		reduceMotion = $bindable(),
+		descriptions = true,
 	}: {
 		/** The app's theme (createTheme): the page's theme choice reads and sets it. */
 		theme: ThemeState
@@ -57,7 +63,11 @@
 		textSize?: TextSize
 		/** Whether the app turns its animations off: adds a Reduce motion row (Accessibility). */
 		reduceMotion?: boolean
+		/** Each row's line under it. `false` leaves them out, but a row that's off still says why. Default: true. */
+		descriptions?: boolean
 	} = $props()
+	/** A row's description, unless they're off. */
+	const say = (text: string) => (descriptions ? text : undefined)
 	// The computer's Reduce motion setting, kept current: while it's on, the app's switch reads on and
 	// can't be turned off, with the line that says why (as macOS greys a forced setting).
 	let systemReduces = $state(osMotionReduced())
@@ -95,7 +105,7 @@
 
 <!-- A section of one row named like the row has no heading: "Theme" over "Theme" said it twice. -->
 <section class="parasol-appearance" aria-label="Theme">
-	<SettingRow label="Theme" description="System follows your computer’s light or dark mode.">
+	<SettingRow label="Theme" description={say("System follows your computer’s light or dark mode.")}>
 		<Select.Root type="single" value={theme.choice} onValueChange={setTheme}>
 			<Select.Trigger size="sm" aria-label="Theme" bind:ref={trigger}>{themeLabel(theme.choice)}</Select.Trigger>
 			<Select.Content align="end">
@@ -113,19 +123,19 @@
 <section class="parasol-appearance" aria-label={oncustomize ? 'Look' : undefined} aria-labelledby={oncustomize ? undefined : 'parasol-appearance-look'}>
 	{#if !oncustomize}<h2 class="parasol-appearance-heading" id="parasol-appearance-look">Look</h2>{/if}
 	{#if oncustomize}
-		<SettingRow label="Look" description="Layout, tones, backdrop, glass and grain, on top of the theme. Customize it beside the app, so each change shows as you make it.">
+		<SettingRow label="Look" description={say("Layout, tones, backdrop, glass and grain, on top of the theme. Customize it beside the app, so each change shows as you make it.")}>
 			<span class="parasol-appearance-value">{preset?.name ?? 'Custom'}</span>
 			<Button size="sm" variant="secondary" onclick={oncustomize} data-testid="appearance-customize">Customize…</Button>
 		</SettingRow>
 	{:else}
-		<LookSettings {theme} {look} />
+		<LookSettings {theme} {look} {descriptions} />
 	{/if}
 </section>
 
 {#if collapse}
 	<section class="parasol-appearance" aria-labelledby="parasol-appearance-sidebar">
 		<h2 class="parasol-appearance-heading" id="parasol-appearance-sidebar">Sidebar</h2>
-		<SettingRow label="Collapse to" description="What the sidebar’s button does: shrink it to its icons, or hide it, with a button at the start of the page’s header to bring it back.">
+		<SettingRow label="Collapse to" description={say("What the sidebar’s button does: shrink it to its icons, or hide it, with a button at the start of the page’s header to bring it back.")}>
 			<Select.Root type="single" value={collapse} onValueChange={(v) => v && (collapse = v as SidebarCollapse)}>
 				<Select.Trigger size="sm" aria-label="Collapse sidebar to">{COLLAPSE.find((o) => o.value === collapse)?.label}</Select.Trigger>
 				<Select.Content align="end">
@@ -140,7 +150,7 @@
 	<section class="parasol-appearance" aria-labelledby="parasol-appearance-access">
 		<h2 class="parasol-appearance-heading" id="parasol-appearance-access">Accessibility</h2>
 		{#if textSize !== undefined}
-			<SettingRow label="Text size" description="Large makes text and controls bigger everywhere in the app.">
+			<SettingRow label="Text size" description={say("Large makes text and controls bigger everywhere in the app.")}>
 				<Select.Root type="single" value={textSize} onValueChange={(v) => v && (textSize = v as TextSize)}>
 					<Select.Trigger size="sm" aria-label="Text size" data-testid="appearance-text-size">{TEXT_SIZES.find((o) => o.value === textSize)?.label}</Select.Trigger>
 					<Select.Content align="end">
@@ -150,7 +160,7 @@
 			</SettingRow>
 		{/if}
 		{#if reduceMotion !== undefined}
-			<SettingRow label="Reduce motion" description="Turns off animations. Your computer’s Reduce motion setting does too." disabled={systemReduces} reason="On because your system reduces motion">
+			<SettingRow label="Reduce motion" description={say("Turns off animations. Your computer’s Reduce motion setting does too.")} disabled={systemReduces} reason="On because your system reduces motion">
 				<Switch checked={reduceMotion || systemReduces} disabled={systemReduces} onCheckedChange={(v) => (reduceMotion = v)} aria-label="Reduce motion" data-testid="appearance-reduce-motion" />
 			</SettingRow>
 		{/if}
