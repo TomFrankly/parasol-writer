@@ -11,7 +11,6 @@
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { EmptyState } from '@parasolui/ui/desktop'
-	import { createMediaLightbox } from '@parasolui/ui/lightbox'
 	import { KIND_ICON, fileSize, kindLabel, type Attachment, type Attachments } from '../lib/workspace/attachments.svelte'
 	import { opensInTab, textPreview, type ShowAs } from '../lib/files/show'
 
@@ -92,12 +91,22 @@
 	/** A picture in the lightbox's viewer, filling the page: zoom, pan and its bar (Copy, Download). */
 	function viewer(url: string, alt: string) {
 		return (box: HTMLElement) => {
-			const lb = createMediaLightbox(document, box, { inline: true })
-			lb.open({ src: url, alt })
+			// The viewer's code comes the first time a picture opens (the lightbox's own chunk).
+			let lb: { destroy(): void } | undefined
+			let gone = false
+			void import('@parasolui/ui/lightbox/standalone').then(({ createMediaLightbox }) => {
+				if (gone) return
+				const shown = createMediaLightbox(document, box, { inline: true })
+				shown.open({ src: url, alt })
+				lb = shown
+			})
 			const img = new Image()
 			img.onload = () => facts({ width: img.naturalWidth, height: img.naturalHeight })
 			img.src = url
-			return () => lb.destroy()
+			return () => {
+				gone = true
+				lb?.destroy()
+			}
 		}
 	}
 	const facts = (extra: { width?: number; height?: number; duration?: number }) => file && (files.facts[file.id] = { ...files.facts[file.id], ...extra })

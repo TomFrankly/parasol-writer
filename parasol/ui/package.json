@@ -38,6 +38,7 @@
 		"./group-header": "./src/components/group-header/index.ts",
 		"./hue-picker": "./src/components/hue-picker/index.ts",
 		"./icon-picker": "./src/components/icon-picker/index.ts",
+		"./icon-picker/picker": "./src/components/icon-picker/picker-code.svelte.ts",
 		"./icon-value": "./src/icon-value/index.ts",
 		"./inline-edit": "./src/components/inline-edit/index.ts",
 		"./input": "./src/components/input/index.ts",

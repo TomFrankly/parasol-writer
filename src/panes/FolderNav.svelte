@@ -10,7 +10,7 @@
 	import { InlineEdit } from '@parasolui/ui/inline-edit'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
 	import { sameIcon, type IconValue } from '@parasolui/ui/icon-value'
-	import { IconPicker } from '@parasolui/ui/icon-picker'
+	import { picker } from '@parasolui/ui/icon-picker/picker'
 	import * as Popover from '@parasolui/ui/popover'
 	import { folderIcon, icons, tileStyle } from '../lib/workspace/icons.svelte'
 	import { splitId, type Folder, type Tag, type Workspace } from '../lib/workspace/workspace.svelte'
@@ -74,9 +74,15 @@
 	// Change Icon from a folder's or a tag's menu: the picker beside its row.
 	let picking = $state<{ kind: 'folder' | 'tag'; id: string } | null>(null)
 	function changeIcon(kind: 'folder' | 'tag', id: string) {
-		// After the menu has closed and put focus back on its row, so the picker's search keeps it.
-		requestAnimationFrame(() => requestAnimationFrame(() => (picking = { kind, id })))
+		// After the menu has closed and put focus back on its row, so the picker's search keeps it,
+		// and once the picker's code is in (its own chunk, fetched when a menu opens).
+		const loaded = picker.load()
+		requestAnimationFrame(() => requestAnimationFrame(() => void loaded.then((ok) => ok && (picking = { kind, id }))))
 	}
+	// A row's menu has Change Icon: the picker's code starts coming as the menu opens.
+	$effect(() => {
+		if (folderMenuOpen || tagMenuFor !== undefined) picker.preload()
+	})
 	function picked(icon: IconValue | null) {
 		const was = picking && (picking.kind === 'tag' ? icons.tag(picking.id) : iconOf(ws.folders.find((f) => f.id === picking?.id) ?? ws.folders[0]))
 		if (picking?.kind === 'folder') icons.setFolder(picking.id, icon)
@@ -237,7 +243,8 @@
 	{/if}
 	<Popover.Root bind:open={() => !!picking, (v) => !v && (picking = null)}>
 		<Popover.Content customAnchor={picking ? row(picking.kind === 'tag' ? `tag:${picking.id}` : picking.id) : null} side="right" align="start" class="h-[min(26rem,70vh)] w-[min(24rem,calc(100vw-1rem))] p-0" trapFocus={false} onOpenAutoFocus={pickerFocus} aria-label={picking?.kind === 'tag' ? 'Change the tag icon' : 'Change the folder icon'} data-testid="icon-picker">
-			{#if picking}
+			{#if picking && picker.current}
+				{@const IconPicker = picker.current}
 				<IconPicker value={picking.kind === 'tag' ? icons.tag(picking.id) : iconOf(ws.folders.find((f) => f.id === picking?.id) ?? ws.folders[0])} label={picking.kind === 'tag' ? 'Tag icon' : 'Folder icon'} backgrounds onpick={(icon) => picked(icon)} onremove={() => picked(null)} />
 			{/if}
 		</Popover.Content>
