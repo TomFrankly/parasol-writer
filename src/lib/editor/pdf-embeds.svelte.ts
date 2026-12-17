@@ -134,7 +134,7 @@ class PdfView implements NodeView {
 		bytes.then(
 			(b): void => {
 				if (!this.live) return
-				// The bytes come typed by what they really are (lib/files/show): a file named .pdf that
+				// The bytes come typed by what they really are (showFile, @parasolui/uploads/show): a file named .pdf that
 				// isn't one never reaches the frame.
 				if (b.type !== 'application/pdf') {
 					this.props = { ...this.props, failed: 'This file isn’t a PDF' }

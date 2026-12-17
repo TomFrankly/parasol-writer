@@ -8,7 +8,6 @@ import type { Extension, MediaPaths, Uploads } from '@parasolui/editor'
 import { Plugin } from 'prosemirror-state'
 import { join, parentOf } from '../fs/types'
 import { pdfNode } from './pdf-embeds.svelte'
-import { showFile } from '../files/show'
 import { takeFile } from '../files/take'
 import type { NoteSession } from './note-session.svelte'
 
@@ -76,8 +75,9 @@ export function notePictures(session: () => NoteSession | null): { uploads: Uplo
 					else if (p && p !== '.') parts.push(p)
 				}
 				const path = parts.join('/')
-				// Typed by what the bytes really are (lib/files/show): an SVG cleaned, a page never a page.
-				return s.files.readBytes(path).then((raw) => showFile(raw, path).then((shown) => shown.blob))
+				// The raw bytes: the editor makes every object URL through showFile (@parasolui/uploads/show),
+				// typed by what the bytes really are, so an SVG is cleaned and a page never runs.
+				return s.files.readBytes(path)
 			},
 		},
 	}

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Files in a notes folder are shown by what their bytes are, never run (lib/files/show.ts), and
+// Files in a notes folder are shown by what their bytes are, never run (showFile, @parasolui/uploads/show), and
 // files dropped into a note are checked and cleaned first (lib/files/take.ts).
 
 async function start(page: Page) {

@@ -4,7 +4,13 @@
  * by every view showing it and counted: when the last view lets go, the URL is revoked after a
  * grace period, so a picture that is redrawn (undo, a move, a re-render) reuses its URL instead of
  * loading again.
+ *
+ * The bytes come from the app, and the app's files can come from anyone, so every URL is made
+ * from `showFile`'s retyped copy (@parasolui/uploads/show), never the blob as given: a picture or
+ * clip keeps its real type, an SVG is cleaned, and a page or a script is typed so it runs nothing,
+ * even opened in a tab of its own (a blob URL has the app's origin).
  */
+import { showFile } from '@parasolui/uploads/show';
 
 /** How long an unused URL is kept before it is revoked. */
 export const RELEASE_GRACE_MS = 1200;
@@ -12,11 +18,14 @@ export const RELEASE_GRACE_MS = 1200;
 type Held = { url: Promise<string>; count: number; timer: ReturnType<typeof setTimeout> | null };
 const held = new Map<string, Held>();
 
-/** The object URL for `key`, made from `load()` the first time; release it with `releaseObjectUrl`. */
+/**
+ * The object URL for `key` (the file's path, whose extension tells recordings apart), made from
+ * `load()` the first time, through `showFile`; release it with `releaseObjectUrl`.
+ */
 export function holdObjectUrl(key: string, load: () => Promise<Blob>): Promise<string> {
 	let h = held.get(key);
 	if (!h) {
-		h = { url: load().then((blob) => URL.createObjectURL(blob)), count: 0, timer: null };
+		h = { url: load().then(async (blob) => URL.createObjectURL((await showFile(blob, key)).blob)), count: 0, timer: null };
 		held.set(key, h);
 		// A load that fails is forgotten, so the next view tries again.
 		h.url.catch(() => held.get(key) === h && held.delete(key));

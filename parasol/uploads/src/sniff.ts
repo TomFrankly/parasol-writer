@@ -81,7 +81,8 @@ function ftyp(brand: string): SniffedType | null {
 	return null;
 }
 
-const UTF8 = new TextDecoder('utf-8', { fatal: true });
+// ignoreBOM spelled out: Cloudflare Workers' types require it, and this file runs in a Worker.
+const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false });
 const BOM = [0xef, 0xbb, 0xbf];
 
 /**
@@ -147,3 +148,22 @@ export const EXTENSION: Record<SniffedType, string> = {
 	'application/json': 'json',
 	'text/plain': 'txt'
 };
+
+/**
+ * Other names a type's files go by, beside its usual extension: a recording's `.m4a` is an MP4
+ * inside, an `.opus` an Ogg, a `.mkv` reads as WebM. A file named with one keeps it.
+ */
+export const ALIASES: Partial<Record<SniffedType, readonly string[]>> = {
+	'image/jpeg': ['jpeg', 'jpe', 'jfif'],
+	'image/heic': ['heif'],
+	'image/tiff': ['tif'],
+	'video/mp4': ['m4v', 'm4a', 'm4b'],
+	'audio/mp4': ['m4b', 'm4v', 'mp4'],
+	'video/quicktime': ['qt'],
+	'audio/ogg': ['oga', 'ogv', 'opus'],
+	'video/webm': ['weba', 'mkv', 'mka'],
+	'audio/mpeg': ['mpga'],
+	'text/plain': ['md', 'markdown', 'csv', 'tsv', 'text']
+};
+
+export { headersFor, INERT_TYPES, isInert, type InertType } from './headers';

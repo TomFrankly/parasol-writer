@@ -29,12 +29,62 @@ Each file:
    WebP lose metadata without re-encoding (`stripMetadata`): `location` (default) drops GPS, XMP,
    IPTC and comments; `all` keeps only what drawing needs plus a JPEG's orientation.
 4. **Renamed.** No folders or unsafe characters, at most 120 characters, and the extension of
-   what the file really is.
+   what the file really is (or another name for it: a `voice.m4a` that is an MP4 inside stays
+   `.m4a`, as do `.m4b`, `.m4v`, `.opus`, `.oga`, `.ogv`, `.weba` and `.mkv`).
 
 Files fetched from the web go through `cleanFile(blob, name, rule)`.
 
 Built-in kinds: `image` (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO), `svg`, `psd`, `pdf`, `video`,
-`audio`, `font`, `json`, `text`, `zip`. An app adds its own as an `UploadKind` object.
+`audio`, `font`, `json`, `text`, `zip`, `recording` (m4a, m4b, opus, oga, ogv, weba, mkv),
+`document` (zip-based office files, e-books and design files: docx, xlsx, pptx, odt, epub,
+pages, key, sketch, fig and more), `photo` (HEIC and TIFF, kept with their metadata) and
+`source` (code, logs, subtitles, and HTML or XML kept as plain text). An app adds its own as an
+`UploadKind` object.
+
+A rule turns away any file none of its kinds takes. With `others: 'keep'` it keeps it instead,
+as a folder of notes keeps any file dropped in: typed `application/octet-stream` (downloaded,
+never opened as a page), under a safe name, at most `OTHERS_MAX_BYTES` (2 GB, or the rule's
+`maxBytes`). A file whose name claims a kind the checks know but whose bytes aren't that kind is
+still turned away: "“photo.png” isn’t really a PNG file".
+
+## Showing a file
+
+A blob URL has the page's origin, so a user's file opened from one (in an `<iframe>`, a new
+tab, or a link) runs with the app's full access if the browser treats it as a page: HTML, XHTML,
+XML, or an SVG opened on its own. Make every object URL of a user's file from `showFile`:
+
+```ts
+import { showFile, opensInTab } from '@parasolui/uploads/show';
+
+const { as, blob } = await showFile(file, name); // as: 'image' | 'svg' | 'pdf' | 'audio' | 'video' | 'text' | 'file'
+const url = URL.createObjectURL(blob); // blob.type is one of INERT_TYPES
+if (opensInTab(as)) window.open(url, '_blank', 'noopener');
+```
+
+It reads the type from the bytes, never the name, and retypes the blob: pictures, PDF, audio and
+video as what they are, an SVG only after `sanitizeSvg`, any text (an HTML page included) as
+`text/plain;charset=utf-8`, and everything else as `application/octet-stream`, which the browser
+downloads. `textPreview(blob, max)` gives a text file's first `max` bytes (256 KB by default),
+cut at a line, and whether there's more. The kit's `AttachmentViewer` (`@parasolui/ui/attachment-viewer`)
+and the page editor's stored pictures and clips go through it.
+
+## Serving a stored file
+
+A server or Worker that hands stored user files back sends `headersFor(type, name)`, with the
+type `sniffType` read from the bytes: that type, `X-Content-Type-Options: nosniff`,
+`Content-Disposition: attachment` for anything not in `INERT_TYPES`, and
+`Content-Security-Policy: sandbox` on everything but a PDF (the browser's PDF viewer won't open
+in a sandbox).
+
+```ts
+import { headersFor, sniffType, SNIFF_BYTES } from '@parasolui/uploads/sniff';
+
+const type = sniffType(new Uint8Array(await object.slice(0, SNIFF_BYTES).arrayBuffer()));
+return new Response(object, { headers: headersFor(type, name) });
+```
+
+`@parasolui/uploads/sniff` has no DOM and doesn't import DOMPurify, so it runs in a Worker.
+`@parasolui/uploads/svg` is the SVG cleaning alone, for the browser.
 
 ## SVG needs a DOM
 

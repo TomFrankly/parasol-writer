@@ -8,7 +8,7 @@
  * the active tab is `current` (the app sets it from the tabs).
  */
 import { isNote, join } from '../fs/types'
-import { showFile, type ShowAs } from '../files/show'
+import { showFile, type ShowAs } from '@parasolui/uploads/show'
 import { idOf, splitId, type Note, type Workspace } from './workspace.svelte'
 
 export type AttachmentKind = 'image' | 'pdf' | 'audio' | 'video' | 'other'
@@ -228,7 +228,7 @@ export class Attachments {
 
 	/**
 	 * How an attachment shows and a blob URL for it (made once, made again when the file changes).
-	 * The bytes go through lib/files/show: typed by what they really are, so a page or a script in
+	 * The bytes go through showFile (@parasolui/uploads/show): typed by what they really are, so a page or a script in
 	 * the folder is never run with the app's access, and an SVG is cleaned.
 	 */
 	async shown(a: Attachment): Promise<{ url: string; as: ShowAs; blob: Blob }> {

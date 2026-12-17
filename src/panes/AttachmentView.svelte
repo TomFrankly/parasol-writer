@@ -2,7 +2,7 @@
   An open attachment, in the note's place under the same bar: a picture in the lightbox's viewer
   (wheel or pinch to zoom, drag to pan, its bar to zoom, fit, copy and download), a PDF in the browser's own viewer (the last few kept open, hidden, so going back to one shows it where it was at once), audio and video with their controls,
   a text file as its text, and anything else as its icon and name with Download. How each shows is
-  decided by what its bytes are (lib/files/show), never by its name: a page or script in the folder
+  decided by what its bytes are (showFile, @parasolui/uploads/show), never by its name: a page or script in the folder
   is never run, and only what the browser draws without running opens in a browser tab.
 -->
 <script lang="ts">
@@ -12,7 +12,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { EmptyState } from '@parasolui/ui/desktop'
 	import { KIND_ICON, fileSize, kindLabel, type Attachment, type Attachments } from '../lib/workspace/attachments.svelte'
-	import { opensInTab, textPreview, type ShowAs } from '../lib/files/show'
+	import { opensInTab, textPreview, type ShowAs } from '@parasolui/uploads/show'
 
 	/** `file`: the attachment this tab shows (null while a kept tab's file is read). */
 	let { files, file, bar }: { files: Attachments; file: Attachment | null; bar: Snippet } = $props()
@@ -82,10 +82,10 @@
 	}
 	/**
 	 * Opens the file in a browser tab of its own. Only a file shown as something the browser draws
-	 * without running gets here (`opensInTab`), its blob typed for that (lib/files/show).
+	 * without running gets here (`opensInTab`), its blob typed for that (showFile, @parasolui/uploads/show).
 	 */
 	function openInTab() {
-		// link-ok: a blob URL the app made from the file's bytes, typed so it runs nothing (lib/files/show).
+		// link-ok: a blob URL the app made from the file's bytes, typed so it runs nothing (showFile, @parasolui/uploads/show).
 		if (src && as && opensInTab(as)) window.open(src, '_blank', 'noopener')
 	}
 	/** A picture in the lightbox's viewer, filling the page: zoom, pan and its bar (Copy, Download). */

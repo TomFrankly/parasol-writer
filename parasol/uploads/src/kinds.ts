@@ -37,7 +37,35 @@ export const KINDS = {
 	font: { id: 'font', label: 'Fonts', types: ['font/woff', 'font/woff2', 'font/ttf', 'font/otf'], maxBytes: 20 * MB, accept: ['.woff', '.woff2', '.ttf', '.otf'] },
 	json: { id: 'json', label: 'JSON files', types: ['application/json', 'text/plain'], extensions: ['json'], maxBytes: 20 * MB, accept: ['application/json', '.json'] },
 	text: { id: 'text', label: 'Text files', types: ['text/plain', 'application/json'], extensions: ['txt', 'md', 'markdown', 'csv', 'tsv'], maxBytes: 10 * MB, accept: ['text/plain', 'text/markdown', 'text/csv', '.txt', '.md', '.csv', '.tsv'] },
-	zip: { id: 'zip', label: 'Zip files', types: ['application/zip'], extensions: ['zip'], maxBytes: 2048 * MB, accept: ['application/zip', '.zip'] }
+	zip: { id: 'zip', label: 'Zip files', types: ['application/zip'], extensions: ['zip'], maxBytes: 2048 * MB, accept: ['application/zip', '.zip'] },
+	/**
+	 * Recordings whose extension is more exact than their bytes (an `.m4a` is often an MP4 inside,
+	 * an `.opus` an Ogg, a `.mkv` reads as WebM): checked like audio and video, and they keep their
+	 * own extension.
+	 */
+	recording: { id: 'recording', label: 'Recordings', types: ['audio/mp4', 'video/mp4', 'audio/ogg', 'video/webm'], extensions: ['m4a', 'm4b', 'opus', 'oga', 'ogv', 'weba', 'mkv'], maxBytes: 2048 * MB, accept: ['.m4a', '.m4b', '.opus', '.oga', '.ogv', '.weba', '.mkv'] },
+	/** Documents that are zips inside: office files, e-books, design files. */
+	document: {
+		id: 'document',
+		label: 'Documents',
+		types: ['application/zip'],
+		extensions: ['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'epub', 'pages', 'numbers', 'key', 'sketch', 'fig', 'xd'],
+		maxBytes: 2048 * MB,
+		accept: ['.docx', '.xlsx', '.pptx', '.odt', '.ods', '.odp', '.epub', '.pages', '.numbers', '.key', '.sketch', '.fig', '.xd']
+	},
+	/**
+	 * Photos a browser may not draw (iPhone photos, scans). Kept as they came: their metadata
+	 * (location included) is not stripped, as it is from JPEG, PNG and WebP.
+	 */
+	photo: { id: 'photo', label: 'Photos', types: ['image/heic', 'image/tiff'], maxBytes: 100 * MB, accept: ['image/heic', 'image/heif', 'image/tiff', '.heic', '.heif', '.tif', '.tiff'] },
+	/** Text beyond `text`: code, logs, subtitles, a page's source. Kept as plain text, never as a page. */
+	source: {
+		id: 'source',
+		label: 'Text files',
+		types: ['text/plain', 'application/json'],
+		extensions: ['log', 'html', 'htm', 'xhtml', 'xml', 'css', 'js', 'mjs', 'ts', 'py', 'rb', 'sh', 'yaml', 'yml', 'toml', 'ini', 'csv', 'tsv', 'srt', 'vtt', 'tex', 'rtf'],
+		maxBytes: 20 * MB
+	}
 } as const satisfies Record<string, UploadKind>;
 
 export type KindName = keyof typeof KINDS;

@@ -70,6 +70,14 @@ export type ButtonProps = WithElementRef<HTMLButtonAttributes> &
 		/** Parasol UI: "parasol" drops the kit classes; the caller passes the whole look as `class`. */
 		look?: "kit" | "parasol";
 		/**
+		 * Makes the button a link. Only a web or mail address, a path or a hash is kept (`appHref`);
+		 * any other scheme, `blob:` and `data:` included, is dropped and the link goes nowhere. To open
+		 * a file in a tab of its own, use `onclick` with `window.open` on an object URL made from
+		 * `showFile`'s blob (@parasolui/uploads/show), as AttachmentViewer does: a blob URL has the
+		 * app's origin, so one made from the file as it came could run a page with the app's access.
+		 */
+		href?: string | null;
+		/**
 		 * Parasol UI: what the button's action is doing (the `button-states` flourish). The button
 		 * keeps its width in every state. `pending` shows a spinner after 300ms (and keeps it at
 		 * least 500ms) and blocks clicks; `done` draws a check; `error` shows Retry with a shake, and

@@ -6,16 +6,23 @@ Anything else in the package is private and can move.
 
 ## `@parasolui/uploads`
 
+- `ALIASES`
 - `EXTENSION`
 - `type FileSource`
+- `INERT_TYPES`
+- `type InertType`
 - `KINDS`
 - `type KindName`
 - `type MetadataLevel`
+- `OTHERS_MAX_BYTES`
 - `type RejectReason`
 - `type Rejection`
 - `SNIFF_BYTES`
+- `type ShowAs`
+- `type Shown`
 - `type SniffedType`
 - `type SvgWindow`
+- `TEXT_PREVIEW_BYTES`
 - `type Upload`
 - `type UploadKind`
 - `type UploadRule`
@@ -25,15 +32,19 @@ Anything else in the package is private and can move.
 - `dragHasFiles`
 - `extensionOf`
 - `formatBytes`
+- `headersFor`
+- `isInert`
 - `kindOf`
 - `looksLikeSvg`
 - `matchKind`
+- `opensInTab`
 - `pasteHasFiles`
 - `rejectionMessage`
 - `removeGps`
 - `safeName`
 - `sanitizeSvg`
 - `setSvgWindow`
+- `showFile`
 - `sniffType`
 - `stripJpeg`
 - `stripMetadata`
@@ -41,6 +52,7 @@ Anything else in the package is private and can move.
 - `stripWebp`
 - `takeFile`
 - `takeFiles`
+- `textPreview`
 
 ## `@parasolui/uploads/kinds`
 
@@ -56,6 +68,7 @@ Anything else in the package is private and can move.
 ## `@parasolui/uploads/take`
 
 - `type FileSource`
+- `OTHERS_MAX_BYTES`
 - `type RejectReason`
 - `type Rejection`
 - `type Upload`
@@ -67,3 +80,34 @@ Anything else in the package is private and can move.
 - `safeName`
 - `takeFile`
 - `takeFiles`
+
+## `@parasolui/uploads/show`
+
+- `INERT_TYPES`
+- `type InertType`
+- `type ShowAs`
+- `type Shown`
+- `TEXT_PREVIEW_BYTES`
+- `opensInTab`
+- `showFile`
+- `textPreview`
+
+## `@parasolui/uploads/sniff`
+
+- `ALIASES`
+- `EXTENSION`
+- `INERT_TYPES`
+- `type InertType`
+- `SNIFF_BYTES`
+- `type SniffedType`
+- `headersFor`
+- `isInert`
+- `looksLikeSvg`
+- `sniffType`
+
+## `@parasolui/uploads/svg`
+
+- `type SvgWindow`
+- `cleanCss`
+- `sanitizeSvg`
+- `setSvgWindow`

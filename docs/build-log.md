@@ -802,3 +802,12 @@ Left as they are (low): no warning when the browser won't promise to keep the no
 - **kit bug** (`parasol/ui/src/components/button/button.svelte`, `value/fit.ts`): Button drops `blob:` hrefs, so Open in New Tab with `href` did nothing; it uses `onclick` now.
 - **kit change** (`parasol/ui/package.json`): `./icon-picker/picker` exports the kit's picker loader. Correction: the warning logged in round 20 as a kit bug was Writer's own static imports.
 - Kit items 65–74 (a `show` module for `@parasolui/uploads`, the editor's blobs through it, keeping other files, more kinds, `safeName` renaming recordings, `./sniff` and `./svg` subpaths, an attachment viewer, server headers) are in the kit notes for the kit thread.
+
+## Round 22: the kit's file safety
+
+- **Kit copy up to kit PR 422** (`kit-safe-files`, 895f5d96): the kit now has what round 21 proposed (items 65–74). A three-way sync: 15 files taken, 8 added, `ui/package.json` merged, no conflicts. The copy now has no local patches: `parasol/` matches the kit byte for byte.
+- **Writer uses the kit's `showFile`** (`@parasolui/uploads/show`): `src/lib/files/show.ts` is gone. The kit's version is a little better: an `.m4a` recording shows as audio rather than video, and a text preview with no line break in its first 256 KB shows that text rather than nothing.
+- **Writer's uploads rule uses the kit's kinds and `others: 'keep'`**: `src/lib/files/take.ts` keeps only the rule (`NOTE_FILES`) and turns a refusal into an error. The kit's message names the kind with its article ("isn’t really a PNG file", "an MP3", "a JPEG").
+- **The editor makes its object URLs through `showFile` itself**, so `pictures.ts` hands it the raw bytes rather than running `showFile` a second time.
+- **Writer keeps its own attachment view**: the kit's `AttachmentViewer` does less here (no zoom viewer for pictures, no kept PDF frames, no way to learn a clip's size and length for Note Info, a generic label and icon for other files, Download and Open in New Tab under every kind). Kit item 75.
+- The main script grew 2 KB (2,205 → 2,207 KB): the kit's sniffer now loads with it rather than on first use.

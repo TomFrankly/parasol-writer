@@ -18,6 +18,10 @@ Anything else in the package is private and can move.
 - `LookSettings`
 - `type TextSize`
 
+## `@parasolui/ui/attachment-viewer`
+
+- `AttachmentViewer`
+
 ## `@parasolui/ui/badge`
 
 - `Badge`
@@ -380,6 +384,10 @@ Anything else in the package is private and can move.
 - `EditableIcon`
 - `Icon`
 - `IconPicker`
+
+## `@parasolui/ui/icon-picker/picker`
+
+- `picker`
 
 ## `@parasolui/ui/icon-value`
 

@@ -1,6 +1,6 @@
 // SVG cleaning needs a DOM: it's covered in the browser (e2e/file-safety.spec.ts).
 import { describe, expect, it } from 'vitest'
-import { INERT_TYPES, opensInTab, showFile, textPreview } from './show'
+import { INERT_TYPES, opensInTab, showFile, textPreview } from '@parasolui/uploads/show'
 import { takeFile } from './take'
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89])

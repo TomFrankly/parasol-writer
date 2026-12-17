@@ -146,13 +146,15 @@ describe('a clip the app keeps as a file', () => {
 			made.push(`blob:clip/${made.length + 1}`);
 			return made.at(-1)!;
 		});
-		vi.useFakeTimers();
+		// Not setImmediate: jsdom's FileReader, which reads the file's bytes, runs on it.
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		const kept = { ...paths, blob: (src: string) => (src.startsWith('attachments/') ? Promise.resolve(new Blob(['x'])) : null) };
 		const view = new VideoView(schema.nodes.video.create({ src: 'attachments/clip.mp4', poster: 'attachments/clip.jpg' }) as Node, kept);
 		const img = view.dom.querySelector('img')!;
 		view.load(false);
-		await vi.advanceTimersByTimeAsync(0);
-		expect(img.getAttribute('src')).toMatch(/^blob:clip\//);
+		// The file is read (and checked) before it has a URL.
+		await vi.waitFor(() => expect(img.getAttribute('src')).toMatch(/^blob:clip\//));
+		await vi.waitFor(() => expect(view.video!.getAttribute('src')).toMatch(/^blob:clip\//));
 		expect(view.video!.getAttribute('src')).toMatch(/^blob:clip\//);
 		expect(view.video!.getAttribute('poster')).toBe(img.getAttribute('src'));
 		view.destroy();

@@ -10,6 +10,7 @@
 	"exports": {
 		"./action-bar": "./src/components/action-bar/index.ts",
 		"./appearance-settings": "./src/components/appearance-settings/index.ts",
+		"./attachment-viewer": "./src/components/attachment-viewer/index.ts",
 		"./badge": "./src/components/badge/index.ts",
 		"./button": "./src/components/button/index.ts",
 		"./calendar": "./src/components/calendar/index.ts",

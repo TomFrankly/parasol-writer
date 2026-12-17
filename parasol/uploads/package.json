@@ -7,7 +7,10 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./kinds": "./src/kinds.ts",
-		"./take": "./src/take.ts"
+		"./take": "./src/take.ts",
+		"./show": "./src/show.ts",
+		"./sniff": "./src/sniff.ts",
+		"./svg": "./src/svg.ts"
 	},
 	"dependencies": {
 		"dompurify": "3.5.0"
