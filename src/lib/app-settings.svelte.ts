@@ -10,6 +10,14 @@ export type AppSettings = {
 	defaultFolder: string | null
 	/** A folder's list also shows the notes in the folders inside it. */
 	subfolders: boolean
+	/** The folder tree shows each folder's notes under it, and a folder opens in place (no notes list for it). */
+	treeNotes: boolean
+	/** The folder tree shows each folder's other files too (pictures, PDFs), mixed in with its notes. */
+	treeFiles: boolean
+	/** The folder tree's order: by name, or the last edited first. */
+	treeSort: 'name' | 'modified'
+	/** The folder tree puts a folder's folders before its notes and files. */
+	foldersFirst: boolean
 	/** Tooltips show on hover. */
 	tooltips: boolean
 	/** Motion is cut down to fades, whatever the system says. */
@@ -31,6 +39,10 @@ export type AppSettings = {
 export const APP_SETTINGS_DEFAULTS: AppSettings = {
 	defaultFolder: null,
 	subfolders: false,
+	treeNotes: false,
+	treeFiles: true,
+	treeSort: 'name',
+	foldersFirst: true,
 	tooltips: true,
 	reduceMotion: false,
 	spellcheck: true,

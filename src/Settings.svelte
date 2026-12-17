@@ -73,7 +73,7 @@
 		storage.kept === true
 			? 'Kept on this device. The browser won’t clear them to make room.'
 			: storage.kept === false
-				? 'The browser may clear these if space runs low. Export them now and then to keep a copy.'
+				? 'Not kept yet: the browser may clear these if space runs low. Export them now and then to keep a copy.'
 				: 'This browser doesn’t say whether it keeps them. Export them now and then to keep a copy.',
 	)
 </script>
@@ -91,6 +91,9 @@
 							{#each folders as f (f.id)}<Select.Item value={f.id} label={f.name} />{/each}
 						</Select.Content>
 					</Select.Root>
+				</SettingRow>
+				<SettingRow label="Show notes in sidebar" description="Each folder’s notes and files sit under it in the sidebar, as in Obsidian or VS Code. A folder opens in place; the notes list shows for All Notes, Bookmarks and tags.">
+					<Switch bind:checked={s.treeNotes} aria-label="Show notes in sidebar" data-testid="settings-tree-notes" />
 				</SettingRow>
 				<SettingRow label="Show subfolder contents" description="A folder’s list also shows the notes in the folders inside it.">
 					<Switch bind:checked={s.subfolders} aria-label="Show subfolder contents" data-testid="settings-subfolders" />
@@ -110,9 +113,11 @@
 					<h2 class="pw-settings-heading" id="pw-settings-storage">Storage</h2>
 					{#if inBrowser}
 						<SettingRow label="Notes in this browser" description={keptText}>
-							<span class="pw-settings-state" data-testid="settings-storage" data-kept={storage.kept}>{storage.kept === true ? 'Kept' : storage.kept === false ? 'Not kept' : ''}</span>
+							<!-- Not kept: just the button (the description says why), so no word floats beside it. -->
 							{#if storage.kept === false}
-								<Button variant="outline" size="sm" onclick={() => void storage.request()} data-testid="settings-storage-keep">Keep</Button>
+								<Button variant="outline" size="sm" onclick={() => void storage.request()} data-testid="settings-storage-keep">Keep on This Device</Button>
+							{:else if storage.kept}
+								<span class="pw-settings-state" data-testid="settings-storage">Kept</span>
 							{/if}
 						</SettingRow>
 					{/if}

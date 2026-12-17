@@ -80,6 +80,7 @@
 	import { DocGroups } from '@parasolui/ui/tab-strip'
 	import { NoteViews, type NoteView } from './lib/editor/note-views.svelte'
 	import { followListSearch } from './lib/workspace/search-marks.svelte'
+	import { TreeFiles } from './lib/workspace/tree-files.svelte'
 	import { deskReady } from './lib/editor/desk-ready'
 	import { NoteNav } from './lib/workspace/note-nav.svelte'
 	import { printPage } from '@parasolui/ui/print'
@@ -196,6 +197,11 @@
 		pushed = true
 		if (noteShown) hideNote()
 	}
+	// The folder tree holds the folder's notes (Show Notes): a phone's Back from a note goes home to
+	// it, not to a list of the same notes.
+	$effect.pre(() => {
+		if (narrow && treeOnly && pushed && !noteShown) pushed = false
+	})
 	// Home shows no note; a wide window has no sheet.
 	$effect.pre(() => {
 		if (!pushed) noteShown = false
@@ -215,6 +221,10 @@
 	const note = $derived(ws.notes.find((n) => n.id === ws.note) ?? null)
 	/** The folder's attachments (files that aren't notes), and the one open in the note's place. */
 	const files = new Attachments(ws)
+	// Show Notes (Settings › General): the folder tree holds the notes and files, and a folder opens in
+	// place, so the notes list shows only for All Notes, Bookmarks and tags.
+	const treeFiles = new TreeFiles(ws, () => app.treeNotes)
+	const treeOnly = $derived(app.treeNotes && ws.inFolder)
 	/** More Backgrounds… (the ⋯ menu's Paper Background): the picture picker for this note's desk. */
 	let deskOpen = $state(false)
 	/** The note whose Paper Background the picker sets: the one whose desk was right-clicked, else the open note. */
@@ -655,6 +665,8 @@
 	// Folders.
 	function pickFolder(id: string, fromKeys = false) {
 		ws.pickFolder(id)
+		// The tree holds the folder's notes: no list to show.
+		if (app.treeNotes) return
 		showList()
 		if (fromKeys) void tick().then(() => noteList?.focus())
 	}
@@ -760,6 +772,11 @@
 		const title = ws.notes.find((n) => n.id === id)?.title
 		return { step: await ws.trash(id, 'note'), message: `Moved ${title || 'Untitled'} to the Trash` }
 	})
+	/** A note picked in the folder tree. */
+	function openFromTree(id: string, fromKeys: boolean) {
+		ws.note = id
+		openNote(id, fromKeys)
+	}
 	function openNote(_id: string, fromKeys: boolean) {
 		void showNote()
 		// The new note's page is drawn once it has loaded (NoteViews keeps the one before till then).
@@ -1103,7 +1120,7 @@
 				<Sidebar id="pw-sidebar" label="Parasol Writer" buttons={sideButtons} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={360}>
 					<FolderNav
 						{ws}
-						rail={sidebarMode !== 'open'}
+						rail={sidebarMode !== 'open' && !narrow}
 						bind:renaming
 						onpick={pickFolder}
 						ontag={pickTag}
@@ -1118,6 +1135,10 @@
 						onopenfolder={() => void addFolder()}
 						onimport={(id) => void importNow(ws, id)}
 						onexport={(id) => void exportFolder(id)}
+						{treeFiles}
+						openFile={files.open}
+						onopennote={openFromTree}
+						onopenfile={(a) => (files.show(a), void showNote())}
 					/>
 				</Sidebar>
 			{/if}
@@ -1205,9 +1226,11 @@
 					{/snippet}
 				</MasterDetail>
 			{:else}
-				<DockPane side="start" id="pw-notes-pane" bind:open={notesOpen} defaultSize={280} min={220} max={900} room={320} label="Notes width">
-					{@render notesList()}
-				</DockPane>
+				{#if !treeOnly}
+					<DockPane side="start" id="pw-notes-pane" bind:open={notesOpen} defaultSize={280} min={220} max={900} room={320} label="Notes width">
+						{@render notesList()}
+					</DockPane>
+				{/if}
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
 					<!-- One note shows no tab bar; a second tab (⌘-click, Open in New Tab) or a split brings it. -->
 					<DocGroups layout={tabs.layout} item={tabItem} label="Open notes" hideSingle splitKey={false} canClose={tabs.canClose} minWidth={320} testid="note-tabs">

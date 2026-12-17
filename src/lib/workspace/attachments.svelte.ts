@@ -81,8 +81,8 @@ export function duration(seconds: number): string {
 	return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`
 }
 
-const hidden = (name: string) => name.startsWith('.') || name === 'node_modules'
-const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+export const hidden = (name: string) => name.startsWith('.') || name === 'node_modules'
+export const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
 
 /** How many folders' attachment lists are kept. */
 const KEEP_LISTS = 30
@@ -157,6 +157,12 @@ export class Attachments {
 		if (!a) return
 		this.opened[id] = a
 		this.onopen(id, newTab, background)
+	}
+
+	/** Opens an attachment found elsewhere (the folder tree's), as `pick` opens one of the list's. */
+	show(a: Attachment, newTab = false, background = false) {
+		this.opened[a.id] = a
+		this.onopen(a.id, newTab, background)
 	}
 
 	/**
