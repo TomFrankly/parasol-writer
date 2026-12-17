@@ -105,6 +105,31 @@ test('the tree keeps its open folders across a reload, and pressing the resize b
 	expect(errors).toEqual([])
 })
 
+test('a folder’s menu marks only its own row, not the folders above it', async ({ page }) => {
+	const { errors } = await start(page)
+	await page.getByTestId('folders-menu').click()
+	await page.getByTestId('folders-show-notes').click()
+	await page.keyboard.press('Escape')
+	const root = page.getByTestId('root-folder').first()
+	await root.click({ button: 'right' })
+	await page.getByTestId('folder-menu-new').click()
+	await page.getByTestId('folder-rename').fill('Inner')
+	await page.keyboard.press('Enter')
+	const inner = page.getByTestId('folder').filter({ hasText: 'Inner' })
+	await expect(inner).toBeVisible()
+	await page.mouse.move(700, 600)
+	await page.waitForTimeout(300)
+	const bg = (l: typeof root) => l.evaluate((e) => getComputedStyle(e).backgroundColor)
+	const rest = await bg(root)
+	await inner.hover()
+	await page.locator('li', { has: inner }).last().getByRole('button', { name: 'Folder menu' }).click()
+	await expect(page.getByTestId('folder-menu')).toBeVisible()
+	await page.waitForTimeout(300)
+	expect(await bg(inner)).not.toBe(rest)
+	expect(await bg(root)).toBe(rest)
+	expect(errors).toEqual([])
+})
+
 test.describe('on a phone', () => {
 	const { defaultBrowserType: _browser, ...iphone } = devices['iPhone 15']
 	test.use({ ...iphone })

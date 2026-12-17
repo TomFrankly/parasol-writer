@@ -319,7 +319,7 @@
 		color: var(--foreground);
 	}
 	/* The row under an open menu keeps its hover face. */
-	.parasol-sidebar-li:has(.parasol-sidebar-menu :global([aria-expanded='true'])) > .parasol-sidebar-item:not([data-active]) {
+	.parasol-sidebar-li:has(> .parasol-sidebar-menu :global([aria-expanded='true'])) > .parasol-sidebar-item:not([data-active]) {
 		background: var(--parasol-tint-hover);
 		color: var(--foreground);
 	}
