@@ -32,8 +32,11 @@
 	import NotePage from './NotePage.svelte'
 	import SidePane from './panes/SidePane.svelte'
 	import AttachmentView from './panes/AttachmentView.svelte'
+	import CodeFileView, { saveCodeFiles } from './panes/CodeFileView.svelte'
+	import { isCodeFile, parseExtensions } from './lib/code/code-file'
+	import { codeSettings } from './plugins/code/settings'
 	import { fullScreen } from './lib/fullscreen.svelte'
-	import { Attachments, KIND_ICON, type Attachment, type ListItem } from './lib/workspace/attachments.svelte'
+	import { Attachments, KIND_ICON, kindOf, type Attachment, type ListItem } from './lib/workspace/attachments.svelte'
 	import { FloatingTimer, FocusExitButton, TextMenu, pageDesk, pageText, PaperMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import type { EditorMenuItem, WordCount } from '@parasolui/editor'
 	import { PluginHost, type PluginApp } from './lib/plugins/plugin.svelte'
@@ -57,6 +60,7 @@
 	import { pwa } from './lib/pwa.svelte'
 	import { idOf, splitId } from './lib/workspace/workspace.svelte'
 	import { appSettings } from './lib/app-settings.svelte'
+	import { applySyntaxTheme } from './lib/code/syntax-themes.palette'
 	import { speller } from './lib/spelling/speller.svelte'
 	import TrashConfirm, { type TrashAsk } from './panes/TrashConfirm.svelte'
 	import CloseTemporary, { type CloseAsk } from './panes/CloseTemporary.svelte'
@@ -75,6 +79,9 @@
 	import { setMotion } from '@parasolui/ui/motion'
 	import { DocGroups } from '@parasolui/ui/tab-strip'
 	import { NoteViews, type NoteView } from './lib/editor/note-views.svelte'
+	import { followListSearch } from './lib/workspace/search-marks.svelte'
+	import { TreeFiles } from './lib/workspace/tree-files.svelte'
+	import { keepOpenFolders } from './lib/workspace/tree-memory.svelte'
 	import { deskReady } from './lib/editor/desk-ready'
 	import { NoteNav } from './lib/workspace/note-nav.svelte'
 	import { printPage } from '@parasolui/ui/print'
@@ -90,12 +97,14 @@
 	const mac = hostPlatform() === 'mac'
 
 	const ws = new Workspace()
+	keepOpenFolders(ws)
 	// Settings › General.
 	const app = appSettings.current
 	$effect.pre(() => {
 		ws.subfolders = app.subfolders
 		tooltips.enabled = app.tooltips
 		setMotion(app.reduceMotion ? 'reduced' : 'full')
+		applySyntaxTheme(app.syntaxTheme)
 	})
 	let started = $state(false)
 	onMount(() => {
@@ -190,6 +199,11 @@
 		pushed = true
 		if (noteShown) hideNote()
 	}
+	// The folder tree holds the folder's notes (Show Notes): a phone's Back from a note goes home to
+	// it, not to a list of the same notes.
+	$effect.pre(() => {
+		if (narrow && treeOnly && pushed && !noteShown) pushed = false
+	})
 	// Home shows no note; a wide window has no sheet.
 	$effect.pre(() => {
 		if (!pushed) noteShown = false
@@ -209,6 +223,10 @@
 	const note = $derived(ws.notes.find((n) => n.id === ws.note) ?? null)
 	/** The folder's attachments (files that aren't notes), and the one open in the note's place. */
 	const files = new Attachments(ws)
+	// Show Notes (Settings › General): the folder tree holds the notes and files, and a folder opens in
+	// place, so the notes list shows only for All Notes, Bookmarks and tags.
+	const treeFiles = new TreeFiles(ws, () => app.treeNotes)
+	const treeOnly = $derived(app.treeNotes && ws.inFolder)
 	/** More Backgrounds… (the ⋯ menu's Paper Background): the picture picker for this note's desk. */
 	let deskOpen = $state(false)
 	/** The note whose Paper Background the picker sets: the one whose desk was right-clicked, else the open note. */
@@ -254,6 +272,8 @@
 		})
 		untrack(() => views.sync(want))
 	})
+	// The notes list's search marks its words in each open note.
+	followListSearch(views)
 	// Each group's last attachment stays drawn, hidden, while a note shows there: a PDF goes back to
 	// where it was at once (the browser's viewer opens a PDF at page one, then jumps).
 	let keptFile = $state<Record<string, string>>({})
@@ -369,6 +389,14 @@
 					if (on !== writingModes.on(to, mode)) writingModes.set(to, mode, on)
 				}
 		}
+		// Files open in tabs keep showing under their new names (renamed from the path bar).
+		for (const [id, a] of Object.entries(files.opened)) {
+			const to = move(id)
+			if (!to || to === id) continue
+			const { path } = splitId(to)
+			const name = path.slice(path.lastIndexOf('/') + 1)
+			files.opened[to] = { ...a, id: to, path, folder: move(a.folder) ?? a.folder, name, kind: kindOf(name) }
+		}
 		// Open notes and their tabs take the new ids.
 		views.moved(move)
 		rekeyTabs(tabs, move)
@@ -466,6 +494,16 @@
 			const r = await ws.duplicateNote(id)
 			history.file('Duplicate', r.step)
 			ws.note = r.id
+		} catch (e) {
+			toaster.error((e as Error).message)
+		}
+	}
+	/** Rename a file that isn't a note (an attachment, a code file) from its path bar. */
+	async function renameFromBar(id: string, name: string) {
+		try {
+			await saveCodeFiles()
+			const r = await ws.renameFile(id, name)
+			if (r) history.file(`Renamed to ${name}`, r.step)
 		} catch (e) {
 			toaster.error((e as Error).message)
 		}
@@ -644,15 +682,27 @@
 		} else pickFolder(id)
 	}
 
+	/** A pick in the sidebar shows its notes: the list opens again if it was hidden (a phone pushes it). */
+	function openList() {
+		notesOpen = true
+		showList()
+	}
+	function pickSpecial(which: 'all' | 'bookmarks') {
+		ws.pickSpecial(which)
+		notesOpen = true
+	}
+
 	// Folders.
 	function pickFolder(id: string, fromKeys = false) {
 		ws.pickFolder(id)
-		showList()
+		// The tree holds the folder's notes: no list to show.
+		if (app.treeNotes) return
+		openList()
 		if (fromKeys) void tick().then(() => noteList?.focus())
 	}
 	function pickTag(id: string, fromKeys = false) {
 		ws.pickTag(id)
-		showList()
+		openList()
 		if (fromKeys) void tick().then(() => noteList?.focus())
 	}
 	async function newFolder(parent = ws.folder) {
@@ -752,6 +802,11 @@
 		const title = ws.notes.find((n) => n.id === id)?.title
 		return { step: await ws.trash(id, 'note'), message: `Moved ${title || 'Untitled'} to the Trash` }
 	})
+	/** A note picked in the folder tree. */
+	function openFromTree(id: string, fromKeys: boolean) {
+		ws.note = id
+		openNote(id, fromKeys)
+	}
 	function openNote(_id: string, fromKeys: boolean) {
 		void showNote()
 		// The new note's page is drawn once it has loaded (NoteViews keeps the one before till then).
@@ -940,8 +995,8 @@
 		{ id: 'note.delete', label: 'Move Note to Trash', group: 'Notes', icon: 'lucide:trash-2', noRecent: true, enabled: () => !!note && writable(note.id), run: () => note && void trashNote(note.id) },
 		{ id: 'folder.new', label: 'New Folder', group: 'Folders', icon: 'lucide:folder-plus', keys: ['Mod+Alt+Shift+N'], inFields: true, enabled: () => writable(ws.folder), run: () => void newFolder() },
 		{ id: 'note.bookmark', label: 'Bookmark', labelNow: () => (bookmarks.has(note?.id) ? 'Remove Bookmark' : 'Bookmark'), group: 'Notes', icon: 'lucide:bookmark', aliases: ['favorite', 'star', 'pin'], enabled: () => !!note, run: () => note && bookmarks.toggle(note.id) },
-		{ id: 'view.all', label: 'All Notes', group: 'View', icon: 'lucide:files', run: () => ws.pickSpecial('all') },
-		{ id: 'view.bookmarks', label: 'Bookmarks', group: 'View', icon: 'lucide:bookmark', run: () => ws.pickSpecial('bookmarks') },
+		{ id: 'view.all', label: 'All Notes', group: 'View', icon: 'lucide:files', run: () => pickSpecial('all') },
+		{ id: 'view.bookmarks', label: 'Bookmarks', group: 'View', icon: 'lucide:bookmark', run: () => pickSpecial('bookmarks') },
 		{ id: 'trash.open', label: 'Open Trash', group: 'Notes', icon: 'lucide:trash', aliases: ['deleted', 'restore', 'recycle bin', 'bin'], enabled: () => ws.roots.some((r) => r.fs), run: () => (trashOpen = true) },
 		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: canPickFolders, run: () => void addFolder() },
 		{ id: 'folder.private', label: 'Keep Notes in This Browser', group: 'Folders', icon: 'lucide:database', enabled: () => !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws).catch(() => toaster.error(PRIVATE_WINDOW)) },
@@ -974,7 +1029,7 @@
 			inFields: true,
 			run: () => (sidebarMode = sidebarMode === 'open' ? 'rail' : 'open'),
 		},
-		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => (notesOpen ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, run: () => (notesOpen = !notesOpen) },
+		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => (notesOpen ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => !treeOnly, run: () => (notesOpen = !notesOpen) },
 		{ id: 'view.side', label: 'Show or Hide Side Pane', labelNow: () => ((narrow ? sideSheet : sideOpen) ? 'Hide Side Pane' : 'Show Side Pane'), group: 'View', icon: 'lucide:panel-right', keys: ['Mod+Shift+\\'], inFields: true, run: () => (narrow ? (sideSheet = !sideSheet) : (sideOpen = !sideOpen)) },
 		{ id: 'tab.close', label: 'Close Tab', group: 'Tabs', icon: 'lucide:x', keys: ['Mod+W'], inFields: true, enabled: () => tabs.has, run: () => void tabs.close() },
 		{ id: 'tab.closeOthers', label: 'Close Other Tabs', group: 'Tabs', icon: 'lucide:x', enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => void tabs.closeOthers() },
@@ -1004,6 +1059,10 @@
 	)
 	const plugins = new PluginHost(BUILT_IN, commands, pluginApp)
 	const timerOn = $derived(plugins.on('timer'))
+	/** Code Files: which open files show in the code editor. */
+	const codeOn = $derived(plugins.on('code'))
+	const codeExtra = $derived(parseExtensions(codeSettings.current.extra))
+	const asCode = (a: Attachment | null) => !!a && codeOn && a.kind === 'other' && isCodeFile(a.name, codeExtra)
 	function tip(id: string): ShellTip {
 		const key = commands.get(id)?.keys?.[0]
 		return { text: commands.labelOf(id), keys: key ? bindingKeys(key, mac) : undefined }
@@ -1088,14 +1147,14 @@
 	<DesktopShell fill="window" stack bind:pushed bind:narrow titleBar={wco} titleBarOver="all" trafficLights={false} onsearch={wco ? () => commands.run('app.palette') : undefined} searchLabel="Search" searchKeys="Mod+K">
 		{#snippet sidebar()}
 			{#if !empty}
-				<Sidebar id="pw-sidebar" label="Parasol Writer" buttons={sideButtons} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={360}>
+				<Sidebar id="pw-sidebar" label="Parasol Writer" buttons={sideButtons} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={app.treeNotes ? 1000 : 360}>
 					<FolderNav
 						{ws}
-						rail={sidebarMode !== 'open'}
+						rail={sidebarMode !== 'open' && !narrow}
 						bind:renaming
 						onpick={pickFolder}
 						ontag={pickTag}
-						onspecial={(k) => ws.pickSpecial(k)}
+						onspecial={pickSpecial}
 						onnewfolder={(id) => void newFolder(id)}
 						onrename={renameFolder}
 						ondelete={trashFolder}
@@ -1106,6 +1165,19 @@
 						onopenfolder={() => void addFolder()}
 						onimport={(id) => void importNow(ws, id)}
 						onexport={(id) => void exportFolder(id)}
+						{treeFiles}
+						openFile={files.open}
+						onopennote={openFromTree}
+						onopenfile={(a) => (files.show(a), void showNote())}
+						{files}
+						noteActions={{
+							opennew: narrow ? undefined : (id) => openInNewTab(id),
+							opennewfile: narrow ? undefined : (a) => files.show(a, true),
+							rename: (id, t) => void renameFromList(id, t),
+							duplicate: (id) => void duplicateNote(id),
+							move: moveNote,
+							trash: trashNote,
+						}}
 					/>
 				</Sidebar>
 			{/if}
@@ -1180,7 +1252,7 @@
 							{#if files.current}
 								{@const a = files.current}
 								{#snippet bar()}{@render fileBar(tabs.layout.activeId, a)}{/snippet}
-								<AttachmentView {files} file={a} {bar} />
+								{#if asCode(a)}<CodeFileView {files} file={a} {bar} />{:else}<AttachmentView {files} file={a} {bar} />{/if}
 							{:else if view}
 								{@render pane(view)}
 							{:else}
@@ -1193,9 +1265,11 @@
 					{/snippet}
 				</MasterDetail>
 			{:else}
-				<DockPane side="start" id="pw-notes-pane" bind:open={notesOpen} defaultSize={280} min={220} max={900} room={320} label="Notes width">
-					{@render notesList()}
-				</DockPane>
+				{#if !treeOnly}
+					<DockPane side="start" id="pw-notes-pane" bind:open={notesOpen} defaultSize={280} min={220} max={900} room={320} label="Notes width">
+						{@render notesList()}
+					</DockPane>
+				{/if}
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
 					<!-- One note shows no tab bar; a second tab (⌘-click, Open in New Tab) or a split brings it. -->
 					<DocGroups layout={tabs.layout} item={tabItem} label="Open notes" hideSingle splitKey={false} canClose={tabs.canClose} minWidth={320} testid="note-tabs">
@@ -1207,7 +1281,7 @@
 								{@const a = files.get(fileId)}
 								{@const on = t?.kind === 'file'}
 								{#snippet bar()}{@render fileBar(group.id, a)}{/snippet}
-								<div class={on ? 'contents' : 'pw-kept-file'} inert={!on} aria-hidden={!on || undefined}><AttachmentView {files} file={a} {bar} /></div>
+								<div class={on ? 'contents' : 'pw-kept-file'} inert={!on} aria-hidden={!on || undefined}>{#if asCode(a)}<CodeFileView {files} file={a} {bar} />{:else}<AttachmentView {files} file={a} {bar} />{/if}</div>
 							{/if}
 							{#if t?.kind !== 'file' && v}{@render pane(v)}{/if}
 						{/snippet}
@@ -1260,9 +1334,10 @@
 {/snippet}
 
 {#snippet notesToggle()}
-	<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
+	<!-- No notes list while the folder tree holds the folder's notes, so no button for it. -->
+	{#if !treeOnly}<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
 		<ParasolIcon name="lucide:panel-left" class="size-4" />
-	</Button>
+	</Button>{/if}
 {/snippet}
 
 {#snippet sideToggle()}
@@ -1321,7 +1396,7 @@
 {#snippet fileBar(group: string, a: Attachment | null)}
 	{#if narrow}{@render back()}{:else if !tabBar && group === corners.first}{@render notesToggle()}{/if}
 	<div class="pw-bar-place">
-		<Breadcrumbs items={narrow ? fileCrumbs(a).slice(-1) : fileCrumbs(a)} label="Where this file is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
+		<Breadcrumbs items={narrow ? fileCrumbs(a).slice(-1) : fileCrumbs(a)} label="Where this file is" testid="crumbs" onnavigate={(id) => openCrumb(id)} onrename={a && writable(a.id) ? (name) => renameFromBar(a.id, name) : undefined} />
 	</div>
 	{#if narrow}
 		{@render sideButton()}
@@ -1335,7 +1410,7 @@
 	{#if narrow}{@render back()}{:else if !tabBar && v.group === corners.first}{@render notesToggle()}{/if}
 	<div class="pw-bar-place">
 		<!-- A phone: only the note's title (the bar has no room for the path; Back names the list). -->
-		<Breadcrumbs items={narrow ? crumbsOf(vn).slice(-1) : crumbsOf(vn)} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
+		<Breadcrumbs items={narrow ? crumbsOf(vn).slice(-1) : crumbsOf(vn)} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} onrename={vn && v.shown && writable(vn.id) ? (name) => renameNote(v.shown, name) : undefined} />
 	</div>
 	{#if v.shown}
 		{@const session = v.shown}

@@ -87,6 +87,8 @@
 	const refCap = $derived(field.type !== 'ref' ? Infinity : wrap ? (allFor !== undefined && allFor === where ? Infinity : refLimit()) : LINE_REFS)
 	const refIds = $derived(ids.length > refCap ? ids.slice(0, refCap) : ids)
 	const pic = $derived(field.type === 'image' ? pictureOf(value) : null)
+	/** No value to show: what Field.emptyText stands in for. */
+	const blank = $derived(value == null || value === '' || (Array.isArray(value) && !value.length))
 	// Digits of the same width, and the end edge, for a Number, a kind that says so, and a formula's number.
 	const num = $derived(typeOf(field, kinds).align === 'end' || givesNumber(value, field))
 	const unit = $derived(field.unit && typeof value === 'number' ? { before: unitAt(field) === 'before', gap: unitSpaced(field) ? '\u00a0' : '' } : null)
@@ -103,6 +105,9 @@
 {:else if field.pageIcon}
 	<!-- The page icon field shown as a property: the icon itself, as before the title. -->
 	<Icon value={typeof value === 'string' || isIconCell(value) ? value : null} size="1.25em" class="dv-icon-value" />
+{:else if field.emptyText && blank && field.type !== 'checkbox' && field.type !== 'image'}
+	<!-- No value: the field's own text for one (Field.emptyText), muted. -->
+	<span class="dv-text muted" class:num data-testid="empty-text">{field.emptyText}</span>
 {:else if field.type === 'choice' || field.type === 'multi'}
 	<TagList class="dv-tags" items={tags} {wrap} />
 {:else if field.type === 'ref'}

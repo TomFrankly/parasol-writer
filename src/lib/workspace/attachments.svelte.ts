@@ -8,7 +8,7 @@
  * the active tab is `current` (the app sets it from the tabs).
  */
 import { isNote, join } from '../fs/types'
-import { showFile, type ShowAs } from '@parasolui/uploads/show'
+import { showFileUrl, type ShownFile } from '@parasolui/ui/attachment-viewer'
 import { idOf, splitId, type Note, type Workspace } from './workspace.svelte'
 
 export type AttachmentKind = 'image' | 'pdf' | 'audio' | 'video' | 'other'
@@ -81,8 +81,10 @@ export function duration(seconds: number): string {
 	return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`
 }
 
-const hidden = (name: string) => name.startsWith('.') || name === 'node_modules'
-const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+export const hidden = (name: string) => name.startsWith('.') || name === 'node_modules'
+// One collator, made once: `localeCompare` with options makes one per call, which a folder of thousands of files feels.
+const names = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+export const byName = (a: { name: string }, b: { name: string }) => names.compare(a.name, b.name)
 
 /** How many folders' attachment lists are kept. */
 const KEEP_LISTS = 30
@@ -121,8 +123,8 @@ export class Attachments {
 	/** Opens an attachment in a tab: the app's tabs set it. */
 	onopen: (id: string, newTab: boolean, background: boolean) => void = () => {}
 
-	private urls = new Map<string, { modified: number; url: string; as: ShowAs; blob: Blob }>()
-	private reading = new Map<string, Promise<{ modified: number; url: string; as: ShowAs; blob: Blob }>>()
+	private urls = new Map<string, { modified: number; shown: ShownFile }>()
+	private reading = new Map<string, Promise<ShownFile>>()
 	private gen = 0
 
 	constructor(private ws: Workspace) {
@@ -157,6 +159,12 @@ export class Attachments {
 		if (!a) return
 		this.opened[id] = a
 		this.onopen(id, newTab, background)
+	}
+
+	/** Opens an attachment found elsewhere (the folder tree's), as `pick` opens one of the list's. */
+	show(a: Attachment, newTab = false, background = false) {
+		this.opened[a.id] = a
+		this.onopen(a.id, newTab, background)
 	}
 
 	/**
@@ -221,8 +229,9 @@ export class Attachments {
 	}
 
 	/** Deletes the file from its folder (asked about first): its tabs close, its row goes. */
-	async remove(id: string): Promise<void> {
-		const a = this.get(id)
+	async remove(of: string | Attachment): Promise<void> {
+		const a = typeof of === 'string' ? this.get(of) : of
+		const id = typeof of === 'string' ? of : of.id
 		const fs = this.ws.rootOf(id)?.fs
 		if (!a || !fs) throw new Error('This folder needs access first')
 		await fs.remove(a.path)
@@ -232,8 +241,8 @@ export class Attachments {
 	}
 
 	/** Saves a copy where the browser saves downloads. */
-	async download(id: string): Promise<void> {
-		const a = this.get(id)
+	async download(of: string | Attachment): Promise<void> {
+		const a = typeof of === 'string' ? this.get(of) : of
 		if (!a) return
 		const link = document.createElement('a')
 		// link-ok: a blob URL the app made from the file's own bytes, never a typed or read address.
@@ -248,13 +257,13 @@ export class Attachments {
 	}
 
 	/**
-	 * How an attachment shows and a blob URL for it (made once, made again when the file changes).
-	 * The bytes go through showFile (@parasolui/uploads/show): typed by what they really are, so a page or a script in
-	 * the folder is never run with the app's access, and an SVG is cleaned.
+	 * How an attachment shows and a blob URL for it (made once, made again when the file changes), for
+	 * AttachmentViewer's `shown`. The bytes go through showFileUrl (@parasolui/ui/attachment-viewer): typed by
+	 * what they really are, so a page or a script in the folder is never run with the app's access, and an SVG is cleaned.
 	 */
-	async shown(a: Attachment): Promise<{ url: string; as: ShowAs; blob: Blob }> {
+	async shown(a: Attachment): Promise<ShownFile> {
 		const hit = this.urls.get(a.id)
-		if (hit && hit.modified === a.modified) return hit
+		if (hit && hit.modified === a.modified) return hit.shown
 		// The list's thumbnail and the viewer ask at once: one read.
 		const key = `${a.id}\u0000${a.modified}`
 		const going = this.reading.get(key)
@@ -262,16 +271,19 @@ export class Attachments {
 		const read = (async () => {
 			const fs = this.ws.rootOf(a.id)?.fs
 			if (!fs) throw new Error('This folder needs access first')
-			const { as, blob } = await showFile(await fs.readBytes(a.path), a.name)
-			const url = URL.createObjectURL(blob)
+			const shown = await showFileUrl(await fs.readBytes(a.path), a.name)
 			const was = this.urls.get(a.id)
-			if (was) URL.revokeObjectURL(was.url)
-			const out = { modified: a.modified, url, as, blob }
-			this.urls.set(a.id, out)
-			return out
+			if (was) URL.revokeObjectURL(was.shown.url)
+			this.urls.set(a.id, { modified: a.modified, shown })
+			return shown
 		})()
 		this.reading.set(key, read)
 		return read.finally(() => this.reading.delete(key))
+	}
+
+	/** The storage an attachment is in, or null while its folder needs access. */
+	fsOf(a: Attachment) {
+		return this.ws.rootOf(a.id)?.fs ?? null
 	}
 
 	/** Lets go of the URLs of attachments no longer shown or open. */
@@ -279,7 +291,7 @@ export class Attachments {
 		const keep = new Set([...this.items.map((a) => a.id), ...Object.keys(this.opened)])
 		for (const [id, u] of this.urls)
 			if (!keep.has(id)) {
-				URL.revokeObjectURL(u.url)
+				URL.revokeObjectURL(u.shown.url)
 				this.urls.delete(id)
 			}
 	}

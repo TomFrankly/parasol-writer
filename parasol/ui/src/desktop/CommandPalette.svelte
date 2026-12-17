@@ -999,11 +999,11 @@
 										</span>
 									{:else if item.icon}{@render glyph(item.icon, 'parasol-palette-icon')}{:else}<span class="parasol-palette-icon"></span>{/if}
 									<span class="parasol-palette-label">{@render named(item)}</span>
-									{#if tinted && flat && item.group}<span class="parasol-palette-hint" data-part="where">{item.group}</span>{/if}
+									{#if tinted && flat && item.group}<span class="parasol-palette-hint" data-part="where" {@attach shellTooltip({ text: item.group, truncated: true })}>{item.group}</span>{/if}
 									{#if tinted}<span class="parasol-palette-push"></span>{/if}
 									{#if via.get(item.id) && via.get(item.id) !== item.hint}<span class="parasol-palette-hint" data-part="via">{via.get(item.id)}</span>{/if}
-									{#if item.hint}<span class="parasol-palette-hint" data-part="hint">{item.hint}</span>{/if}
-									{#if !tinted && flat && item.group}<span class="parasol-palette-hint" data-part="where">{item.group}</span>{/if}
+									{#if item.hint}<span class="parasol-palette-hint" data-part="hint" {@attach shellTooltip({ text: item.hint, truncated: true })}>{item.hint}</span>{/if}
+									{#if !tinted && flat && item.group}<span class="parasol-palette-hint" data-part="where" {@attach shellTooltip({ text: item.group, truncated: true })}>{item.group}</span>{/if}
 									{#if item.keys?.[0]}<span class="parasol-palette-keys">
 											<ShortcutKeys keys={bindingKeys(item.keys[0], mac)} />
 											{#if item.keys[1]}<span class="parasol-palette-or">or</span><ShortcutKeys keys={bindingKeys(item.keys[1], mac)} />{/if}
@@ -1143,10 +1143,7 @@
 	}
 	/* The name keeps most of the row; a hint gives way to it, cut short. */
 	:global(.parasol-palette[data-screen]) .parasol-palette-hint {
-		flex: none;
 		max-width: 38%;
-		overflow: hidden;
-		text-overflow: ellipsis;
 	}
 	.parasol-palette-cancel {
 		flex: none;
@@ -1198,7 +1195,9 @@
 		flex: none;
 		width: 1.75rem;
 		height: 1.75rem;
-		margin-left: -0.375rem;
+		/* Out to both sides by the button's padding: its arrow sits where the magnifier does, and a
+		   page's text starts where the commands' does. */
+		margin-inline: -0.375rem;
 		border: 0;
 		border-radius: var(--parasol-radius-6);
 		background: transparent;
@@ -1269,8 +1268,9 @@
 			color: var(--muted-foreground);
 		}
 	}
+	/* The name barely shrinks beside a hint's 1000 (parasol-palette-hint): it gives way only once the hints are gone. */
 	.parasol-palette-label {
-		flex: 1;
+		flex: 1 0.001 auto;
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -1282,7 +1282,7 @@
 	   the name; an alias, a hint and the keys stay at the right. */
 	.parasol-palette-row[data-tinted] {
 		& .parasol-palette-label {
-			flex: 0 1 auto;
+			flex: 0 0.001 auto;
 		}
 		& .parasol-palette-push {
 			flex: 1;
@@ -1345,8 +1345,14 @@
 		font-size: var(--parasol-type-caption);
 		color: var(--muted-foreground);
 	}
+	/* A hint (where a result sits, the command it runs) gives way before the name and never takes
+	   more than half the row. Cut, it shows whole in a tooltip. */
 	.parasol-palette-hint {
-		flex: none;
+		flex: 0 1000 auto;
+		min-width: 0;
+		max-width: 50%;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		font-size: var(--parasol-type-caption);
 		color: var(--muted-foreground);
 		white-space: nowrap;

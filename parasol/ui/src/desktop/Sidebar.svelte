@@ -278,6 +278,7 @@
 		const ghost = nav.cloneNode(true) as HTMLElement
 		ghost.setAttribute('aria-hidden', 'true')
 		ghost.setAttribute('inert', '')
+		ghost.setAttribute('data-sidebar-ghost', '')
 		seen = { width: r.width, left: r.left, top: r.top, height: r.height, scroll: nav.querySelector('.parasol-sidebar-body')?.scrollTop ?? 0, ghost }
 	})
 	$effect(() => {
@@ -311,7 +312,7 @@
 			// element is placed against, so the copy goes where the nav was within that frame.
 			const at = toFixedFrame(frame, { left: before.left, top: before.top })
 			ghost.style.cssText = `position:fixed;z-index:50;margin:0;pointer-events:none;left:${at.left}px;top:${at.top}px;width:${before.width / k}px;height:${before.height / k}px;`
-			// Before the nav, so the nav stays the main area's neighbour (look.css reads `.parasol-sidebar + main`).
+			// Before the nav, beside the main area's other siblings (look.css skips it by `data-sidebar-ghost`).
 			shown.before(ghost)
 			// A clone starts scrolled to the top: put it where the list was.
 			const body = ghost.querySelector<HTMLElement>('.parasol-sidebar-body')

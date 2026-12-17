@@ -5,9 +5,10 @@ import { flushSync } from 'svelte'
 import { readFileSync } from 'node:fs'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { ensureSyntaxTree } from '@codemirror/language'
+import { HighlightStyle, StreamLanguage, ensureSyntaxTree, highlightingFor, language as languageFacet, syntaxHighlighting } from '@codemirror/language'
+import { tags } from '@lezer/highlight'
 import MarkdownSource from './MarkdownSource.svelte'
-import { sourceExtensions } from './source-view'
+import { codeHighlight, sourceExtensions } from './source-view'
 import type { MarkdownSourceHandle } from './types'
 
 // jsdom lays nothing out: CodeMirror measures text ranges, which it lacks.
@@ -144,5 +145,82 @@ describe('sourceExtensions: spelling on a touch screen', () => {
 		pointer(true)
 		expect(attrs(true)).toEqual({ autocorrect: 'on', autocapitalize: 'sentences' })
 		expect(attrs(false)).toEqual({ autocorrect: 'off', autocapitalize: 'off' })
+	})
+})
+
+describe('MarkdownSource language and extensions', () => {
+	/** A small language: `let` is a keyword, the rest plain. */
+	const tiny = StreamLanguage.define<null>({
+		name: 'tiny',
+		startState: () => null,
+		token: (stream) => (stream.match('let') ? 'keyword' : (stream.next(), null)),
+	})
+	const CODE = 'let a = 1\n'
+	const langName = (h: MarkdownSourceHandle) => h.view.state.facet(languageFacet)?.name ?? null
+	const own = (value: string) => EditorView.contentAttributes.of({ 'data-own': value })
+
+	it('edits another language in place of Markdown, in the code colors, and `[]` is plain text', async () => {
+		const a = await open({ value: CODE, language: tiny })
+		expect(langName(a.handle)).toBe('tiny')
+		expect(highlightingFor(a.handle.view.state, [tags.keyword])).toBe(codeHighlight.style([tags.keyword]))
+		cleanup()
+		const b = await open({ value: CODE, language: [] })
+		expect(langName(b.handle)).toBeNull()
+		cleanup()
+		const c = await open({ value: CODE })
+		expect(langName(c.handle)).toBe('markdown')
+	})
+
+	it('a language with its own colors uses them, not the code colors', async () => {
+		const mine = HighlightStyle.define([{ tag: tags.keyword, color: 'red' }])
+		const { handle } = await open({ value: CODE, language: [tiny, syntaxHighlighting(mine)] })
+		expect(highlightingFor(handle.view.state, [tags.keyword])).toBe(mine.style([tags.keyword]))
+	})
+
+	it('swaps a new language in place: the same editor, text, caret and undo', async () => {
+		const { handle, rerender } = await open({ value: CODE, language: tiny })
+		const { undoDepth } = await import('@codemirror/commands')
+		const view = handle.view
+		view.dispatch({ changes: { from: 0, insert: '// ' }, selection: { anchor: 3 } })
+		// The parent hands the typed text back, as an app's onchange does.
+		await rerender({ value: handle.text, language: undefined })
+		flushSync()
+		expect(handle.view).toBe(view)
+		expect(langName(handle)).toBe('markdown')
+		expect(handle.text).toBe('// ' + CODE)
+		expect(view.state.selection.main.head).toBe(3)
+		expect(undoDepth(view.state)).toBe(1)
+	})
+
+	it('adds the app’s own extensions and swaps a new list in place', async () => {
+		const { handle, rerender, onchange } = await open({ extensions: [own('a')] })
+		const { undoDepth } = await import('@codemirror/commands')
+		const view = handle.view
+		expect(view.contentDOM.getAttribute('data-own')).toBe('a')
+		view.dispatch({ changes: { from: 0, insert: 'X' } })
+		onchange.mockClear()
+		await rerender({ value: handle.text, extensions: [own('b')] })
+		flushSync()
+		expect(handle.view).toBe(view)
+		expect(view.contentDOM.getAttribute('data-own')).toBe('b')
+		expect(handle.text).toBe('X' + BODY)
+		expect(undoDepth(view.state)).toBe(1)
+		expect(onchange).not.toHaveBeenCalled()
+		await rerender({ value: handle.text, extensions: undefined })
+		flushSync()
+		expect(view.contentDOM.hasAttribute('data-own')).toBe(false)
+	})
+
+	it('keeps the language and extensions when a new value replaces the text', async () => {
+		const { handle, rerender } = await open({ value: CODE, language: tiny, extensions: [own('a')] })
+		await rerender({ value: 'let b = 2\n' })
+		flushSync()
+		expect(langName(handle)).toBe('tiny')
+		expect(handle.view.contentDOM.getAttribute('data-own')).toBe('a')
+	})
+
+	it('sourceExtensions takes them too, for an app’s own CodeMirror', () => {
+		const state = EditorState.create({ doc: CODE, extensions: sourceExtensions({ label: 'x', language: tiny, extensions: [own('a')] }) })
+		expect(state.facet(languageFacet)?.name).toBe('tiny')
 	})
 })

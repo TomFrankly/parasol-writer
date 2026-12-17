@@ -7,6 +7,7 @@
  * in view (`frameStyle`). So a cover framed in a side pane still reads right full width, on a
  * phone and on a card's thumbnail.
  */
+import { formatBytes as uploadSize } from '@parasolui/uploads/kinds'
 
 /** Who made a picture, and under what terms. */
 export type Credit = { text: string; url?: string; license?: string; licenseUrl?: string }
@@ -127,11 +128,8 @@ export const sameFrame = (a: Pick<Picture, 'focus' | 'zoom'>, b: Pick<Picture, '
 /** One line of a picture's details: a name and a value you can copy. */
 export type InfoRow = { label: string; value: string; href?: string }
 
-/** A size in bytes the way details show it: `840 KB`, `2.4 MB`. */
-export function formatBytes(bytes: number): string {
-	const mb = bytes / (1024 * 1024)
-	return mb < 0.1 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${mb.toFixed(1)} MB`
-}
+/** A size in bytes the way details show it, as Finder does: `15 bytes`, `840 KB`, `2.4 MB` (@parasolui/uploads' formatBytes). */
+export const formatBytes = (bytes: number): string => uploadSize(bytes)
 
 /** A MIME type as a file type: `image/png` → `PNG`. */
 export function typeLabel(type: string): string {

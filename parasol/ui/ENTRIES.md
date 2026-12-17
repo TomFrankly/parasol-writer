@@ -21,6 +21,10 @@ Anything else in the package is private and can move.
 ## `@parasolui/ui/attachment-viewer`
 
 - `AttachmentViewer`
+- `type MediaFacts`
+- `type ShownFile`
+- `isShownFile`
+- `showFileUrl`
 
 ## `@parasolui/ui/badge`
 
@@ -111,6 +115,7 @@ Anything else in the package is private and can move.
 - `chartTickValue`
 - `exactChartValue`
 - `formatChartValue`
+- `provideChartFocus`
 - `seriesColor`
 - `ticks`
 
@@ -1267,6 +1272,7 @@ Anything else in the package is private and can move.
 - `PaneFoot`
 - `PrevNext`
 - `Prose`
+- `ROW_HEIGHTS`
 - `type RowAction`
 - `SETTINGS_SPLIT_AT`
 - `SHORTCUT_SETTINGS_PAGE`
@@ -1306,11 +1312,15 @@ Anything else in the package is private and can move.
 - `TabBar`
 - `type TabBarItem`
 - `type TableColumn`
+- `type TableDensity`
 - `type TableSort`
 - `type Tier`
 - `Tile`
 - `TipList`
 - `type TreeDropZone`
+- `TreeList`
+- `type TreeListRow`
+- `type TreeListRowProps`
 - `barStep`
 - `clampSize`
 - `confirmShellTip`
@@ -1320,10 +1330,12 @@ Anything else in the package is private and can move.
 - `edgeBar`
 - `focusSettingRow`
 - `fuzzyMatch`
+- `getSidebarMode`
 - `initialsMatch`
 - `jobsSummary`
 - `keySize`
 - `markRuns`
+- `markScrolls`
 - `maxSize`
 - `mostUsedIds`
 - `moveSelection`
@@ -1337,6 +1349,7 @@ Anything else in the package is private and can move.
 - `recentIds`
 - `rowActionForKey`
 - `rowActionsDescription`
+- `rowHeightPx`
 - `scrollStop`
 - `scrolls`
 - `search`
@@ -1722,6 +1735,8 @@ Anything else in the package is private and can move.
 
 - `type FitBar`
 - `type RovingToolbarOptions`
+- `barEdges`
+- `barInk`
 - `fitBar`
 - `refitBar`
 - `rovingToolbar`

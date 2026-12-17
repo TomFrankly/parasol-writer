@@ -17,6 +17,8 @@
   support desk's inbox, whose sidebar holds the views): no tabs, panel buttons or ⋯ menu, only
   `lead` (the view's name), search, Settings (where Properties, Filter, Sort and Group live, with
   the rules and sorts counted on its button), ⋯ when it has items, and the app's `end` and New.
+  With `tabs` it has the views' tabs as well, after `lead`: they fold as the full bar's do (into
+  "N more", then one menu), before anything else in it gets smaller.
   A view with hidden rows shows their count on an eye button, whose menu shows them or unhides them all.
 -->
 <script lang="ts">
@@ -26,7 +28,7 @@
 	import { Button } from '@parasolui/ui/button'
 	import { SearchField, SidebarToggle, shellTooltip } from '@parasolui/ui/desktop'
 	import { onMount, tick, untrack, type Snippet } from 'svelte'
-	import { fitBar, refitBar, rovingToolbar } from '@parasolui/ui/toolbar'
+	import { barEdges, fitBar, refitBar, rovingToolbar } from '@parasolui/ui/toolbar'
 	import { addAdvancedFilter, addFilter, filterCount, type ViewKind } from '../core/view'
 	import { viewport } from '@parasolui/ui/viewport'
 	import { moreGroups } from './more-items'
@@ -63,7 +65,7 @@
 		newLabel = 'New',
 		searchPlaceholder = 'Find rows',
 		toolbar = 'full',
-		tabs = true,
+		tabs,
 	}: {
 		vm: ViewModel
 		views?: SavedViews
@@ -79,10 +81,12 @@
 		searchPlaceholder?: string
 		/** `full`: the views' tabs, the panel buttons and ⋯. `compact`: only `lead`, search and Settings (which holds the panels and counts the rules), then ⋯, `end` and New. */
 		toolbar?: 'full' | 'compact'
-		/** The views as tabs (rule 100); false for an app whose sidebar lists them: the current view's name only. */
+		/** The views as tabs (rule 100; on by default in the full bar, off in the compact one); false for an app whose sidebar lists them: the current view's name only (the full bar), nothing (the compact one). */
 		tabs?: boolean
 	} = $props()
 	const compact = $derived(toolbar === 'compact')
+	/** The views' tabs: the full bar's unless turned off, the compact bar's only when asked for. */
+	const showTabs = $derived(tabs ?? !compact)
 
 	/**
 	 * The bar takes the largest form that fits its own width (rule 58, the kit's fitBar): 0 full
@@ -94,7 +98,7 @@
 	 * Before any of those, the views' tabs that don't fit fold one by one into their "N more" menu
 	 * (rule 105), so the first `tabsToFold` fits only fold tabs; `step` is the ladder above, after them.
 	 */
-	const tabsToFold = $derived(compact || !tabs ? 0 : Math.max(0, (views?.all.length ?? 1) - 1))
+	const tabsToFold = $derived(!showTabs ? 0 : Math.max(0, (views?.all.length ?? 1) - 1))
 	const fold = $derived(Math.min(fit, tabsToFold))
 	const step = $derived(Math.max(0, fit - tabsToFold))
 	const labels = $derived<'show' | 'hide'>(step >= 1 ? 'hide' : 'show')
@@ -189,7 +193,7 @@
 		vm.tell(`Exported ${allRows(vm.result).length} rows`, null)
 	}
 	/** A CSV to import, checked by @parasolui/uploads. */
-	const CSV: UploadRule = { kinds: [{ id: 'csv', label: 'CSV files', types: ['text/plain'], extensions: ['csv', 'tsv', 'txt'], maxBytes: 50 * 1024 * 1024, accept: ['.csv', 'text/csv'] }], maxFiles: 1 }
+	const CSV: UploadRule = { kinds: [{ id: 'csv', label: 'CSV files', types: ['text/plain'], extensions: ['csv', 'tsv', 'txt'], maxBytes: 50_000_000, accept: ['.csv', 'text/csv'] }], maxFiles: 1 }
 	async function picked() {
 		const chosen = file?.files?.[0]
 		// Cleared now, so picking the same file again is a new pick.
@@ -319,11 +323,11 @@
 {/snippet}
 
 <!-- One Tab stop for the buttons (rule 30, rovingToolbar): ← → move between them; the views' tabs and the search field keep their own stops and keys. -->
-<div class="dv-toolbar" role="toolbar" aria-label="View" bind:this={bar} {@attach measure} {@attach rovingToolbar()} data-step={step} data-fold={fold || undefined} data-bulk={bulk || undefined} data-compact={compact || undefined} data-testid="toolbar" {@attach fitBar({ get steps() { return 4 + tabsToFold }, step: () => fit, set: (n) => (fit = n) })}>
+<div class="dv-toolbar" role="toolbar" aria-label="View" bind:this={bar} {@attach measure} {@attach rovingToolbar()} data-step={step} data-fold={fold || undefined} data-bulk={bulk || undefined} data-compact={compact || undefined} data-testid="toolbar" {@attach barEdges()} {@attach fitBar({ get steps() { return 4 + tabsToFold }, step: () => fit, set: (n) => (fit = n) })}>
 	<!-- A hidden sidebar's button (only while it's hidden, in a DesktopShell). -->
 	<SidebarToggle />
 	{#if lead}<div class="dv-lead">{@render lead()}</div>{/if}
-	{#if !compact}<ViewTabs {vm} {views} {labels} {fold} {tabs} collapsed={step >= 3} />{/if}
+	{#if !compact || showTabs}<ViewTabs {vm} {views} {labels} {fold} tabs={showTabs} collapsed={step >= 3} />{/if}
 	<div class="dv-end">
 	{#if compact}
 		{#if hiddenRows}{@render hiddenMenu()}{/if}
@@ -439,7 +443,10 @@
 		height: calc(var(--parasol-control-h-md) + var(--parasol-inset));
 		/* Every control in the bar is one height, the icon buttons' (rule 101): tabs, search, menus. */
 		--parasol-bar-control-h: var(--parasol-space-7); /* the icon buttons' size-7 */
-		padding: 0 var(--parasol-space-3);
+		/* The bar gutter where one is set (a DesktopShell page), less what its first and last controls'
+		   padding hangs out (barEdges), so its glyphs line up with the page's other bars. */
+		padding-block: 0;
+		padding-inline: calc(var(--parasol-bar-gutter, var(--parasol-space-3)) - var(--parasol-bar-hang-start, 0px)) calc(var(--parasol-bar-gutter, var(--parasol-space-3)) - var(--parasol-bar-hang-end, 0px));
 		border-bottom: 1px solid var(--border-subtle);
 		min-width: 0;
 		overflow: hidden;
@@ -497,7 +504,7 @@
 		align-items: center;
 		gap: var(--parasol-space-1);
 		--parasol-bar-control-h: var(--parasol-space-7);
-		padding: var(--parasol-space-1-5) var(--parasol-space-3);
+		padding: var(--parasol-space-1-5) var(--parasol-bar-gutter, var(--parasol-space-3));
 		border-bottom: 1px solid var(--border-subtle);
 		min-width: 0;
 		& > :global(.parasol-search) {

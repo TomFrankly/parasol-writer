@@ -7,6 +7,8 @@ import { canWrap, widthOf, type ViewConfig } from '../core/view'
 import { BREAKPOINTS } from '@parasolui/tokens/viewport'
 
 export const GUTTER = 56
+/** The gutter with nothing in it (no row numbers, no checkboxes: a read-only table's): a margin before the first column. */
+export const BARE_GUTTER = 8
 export const ADD_COLUMN = 44
 
 export type Column = { field: Field; width: number; left: number; frozen: boolean; lastFrozen: boolean }
@@ -19,13 +21,14 @@ export type Column = { field: Field; width: number; left: number; frozen: boolea
  * no title column to grow, the blank stays blank: the add column's track runs on to the edge
  * (`template`), so the header and the row rules still do.
  */
-function widths(view: ViewConfig, fields: Field[], room: number): number[] {
+function widths(view: ViewConfig, fields: Field[], room: number, gutter: number): number[] {
 	const base = onPhone(
 		fields.map((f) => widthOf(view, f)),
 		Math.min(view.frozen, fields.length),
 		room,
+		gutter,
 	)
-	const spare = Math.floor(room - (GUTTER + base.reduce((a, w) => a + w, 0) + ADD_COLUMN))
+	const spare = Math.floor(room - (gutter + base.reduce((a, w) => a + w, 0) + ADD_COLUMN))
 	const title = fields.findIndex((f) => f.primary && canWrap(f) && view.fields.find((p) => p.id === f.id)?.width === undefined)
 	if (spare <= 0 || title < 0) return base
 	return base.map((w, i) => (i === title ? w + spare : w))
@@ -44,9 +47,9 @@ export const PHONE_MIN = 200
  * few words) to PHONE_FROZEN of the width, so the columns after them show beside them rather than
  * a sliver: a 260px title column and the gutter would fill a 375px phone on their own.
  */
-function onPhone(base: number[], frozen: number, room: number): number[] {
+function onPhone(base: number[], frozen: number, room: number, gutter: number): number[] {
 	if (room < PHONE_MIN || room >= BREAKPOINTS.phone || !frozen) return base
-	const cap = Math.max(96, Math.floor((room - GUTTER) * PHONE_FROZEN))
+	const cap = Math.max(96, Math.floor((room - gutter) * PHONE_FROZEN))
 	const total = base.slice(0, frozen).reduce((a, w) => a + w, 0)
 	if (total <= cap) return base
 	return base.map((w, i) => (i < frozen ? Math.max(64, Math.floor((w * cap) / total)) : w))
@@ -55,10 +58,11 @@ function onPhone(base: number[], frozen: number, room: number): number[] {
 /** The narrowest title column whose Open button shows its label; narrower, the icon alone. */
 export const OPEN_FULL_MIN = 160
 
-export function columns(view: ViewConfig, fields: Field[], room = 0): Column[] {
-	let x = GUTTER
+/** `gutter`: the row gutter's width, GUTTER unless it's bare (BARE_GUTTER). */
+export function columns(view: ViewConfig, fields: Field[], room = 0, gutter = GUTTER): Column[] {
+	let x = gutter
 	const frozen = Math.min(view.frozen, fields.length)
-	const ws = widths(view, fields, room)
+	const ws = widths(view, fields, room, gutter)
 	return fields.map((field, i) => {
 		const width = ws[i]
 		const c = { field, width, left: x, frozen: i < frozen, lastFrozen: i === frozen - 1 }
@@ -67,11 +71,11 @@ export function columns(view: ViewConfig, fields: Field[], room = 0): Column[] {
 	})
 }
 
-export const tableWidth = (cols: Column[]) => GUTTER + cols.reduce((a, c) => a + c.width, 0) + ADD_COLUMN
+export const tableWidth = (cols: Column[], gutter = GUTTER) => gutter + cols.reduce((a, c) => a + c.width, 0) + ADD_COLUMN
 
 /**
  * The grid's column template: the gutter, each field, the add button. The add button's track takes
  * whatever is left when the table is narrower than its pane (every column sized by hand), so the
  * header and the row lines still run to the pane's edge (rule 78).
  */
-export const template = (cols: Column[]) => `${GUTTER}px ${cols.map((c) => `${c.width}px`).join(' ')} minmax(${ADD_COLUMN}px, 1fr)`
+export const template = (cols: Column[], gutter = GUTTER) => `${gutter}px ${cols.map((c) => `${c.width}px`).join(' ')} minmax(${ADD_COLUMN}px, 1fr)`

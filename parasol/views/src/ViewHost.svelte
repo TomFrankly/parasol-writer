@@ -342,7 +342,7 @@
 	import { rowIntent } from './parts/row-intent'
 	import SlowLine from './parts/SlowLine.svelte'
 	import ErrorLine from './parts/ErrorLine.svelte'
-	import { EmptyState, MenuButton, DockPane } from '@parasolui/ui/desktop'
+	import { EmptyState, MenuButton, DockPane, markScrolls } from '@parasolui/ui/desktop'
 	import { viewport } from '@parasolui/ui/viewport'
 	import { BUSY_MIN_VISIBLE_MS, useDelayedBusy } from '@parasolui/ui/delayed-busy'
 	import { Button } from '@parasolui/ui/button'
@@ -400,7 +400,7 @@
 		newLabel = 'New',
 		searchPlaceholder = 'Find rows',
 		toolbar = 'full',
-		tabs = true,
+		tabs,
 		onmenu,
 		menu,
 		fieldMenu,
@@ -416,6 +416,10 @@
 		centerPeek = false,
 		beside = false,
 		container = null,
+		readOnly = false,
+		rowNumbers,
+		checkboxes,
+		open = 'button',
 	}: {
 		/** The rows and properties the view shows. */
 		source: DataSource
@@ -423,7 +427,7 @@
 		view: ViewConfig
 		/** The source's saved views: the toolbar's tabs list them, the same list the app's sidebar shows (design rule 100). Without it, the one view's tab. */
 		views?: SavedViews
-		/** The views as the toolbar's tabs (on by default). False for an app whose sidebar lists the views (rule 100): the toolbar names the view you're in, and its name opens the view's menu. */
+		/** The views as the toolbar's tabs (on by default in the full toolbar). False for an app whose sidebar lists the views (rule 100): the toolbar names the view you're in, and its name opens the view's menu. True with `toolbar="compact"` puts the tabs in the compact bar too: they stay tabs while they fit, then fold into "N more" and last into one menu. */
 		tabs?: boolean
 		/** With `page` and `address`: a row the address names is drawn at once, before the source has it. */
 		openEarly?: boolean
@@ -529,7 +533,7 @@
 		newLabel?: string
 		/** The toolbar's search field's placeholder, naming what it finds: 'Find rows' by default; "Find tickets" in a help desk. */
 		searchPlaceholder?: string
-		/** The toolbar's form. `full` (the default): the views' tabs, Filter and Sort buttons, Settings (Layout, Properties, Group) and ⋯. `compact`, for one fixed view in an app that lists its views elsewhere: only `lead`, search and Settings (which holds those panels and counts the rules and sorts), then ⋯, `end` and New. */
+		/** The toolbar's form. `full` (the default): the views' tabs, Filter and Sort buttons, Settings (Layout, Properties, Group) and ⋯. `compact`, for one fixed view in an app that lists its views elsewhere: only `lead`, search and Settings (which holds those panels and counts the rules and sorts), then ⋯, `end` and New; with `tabs`, the views' tabs too. */
 		toolbar?: 'full' | 'compact'
 		/** Opens the app's sidebar drawer: shown as the kit's MenuButton at the toolbar's start on a phone. */
 		onmenu?: () => void
@@ -576,6 +580,27 @@
 		container?: HTMLElement | 'parent' | null
 		/** With `rowIn="app"`: the app has a pane open beside the view (its own document pane, tabs). A table keeps the column widths it had and scrolls sideways while the pane narrows it, as with the host's own side peek; false gives the room back. */
 		beside?: boolean
+		/**
+		 * Nothing in the view changes the data: no editing values, titles or pages, no New or Add
+		 * row, no Delete, no moving rows, no Add a property or property changes, no Trash, no undo.
+		 * Sorting, filtering, grouping, search, the layout and its settings still work, and the app's
+		 * row menu (`menu`) comes first. A table also drops its row numbers and checkboxes unless
+		 * `rowNumbers` or `checkboxes` turn them on. For a list whose rows are changed elsewhere (a
+		 * page of its own); the source stays writable for the app and for other views. Set it before
+		 * the view is drawn: changing it draws the view again.
+		 */
+		readOnly?: boolean
+		/** The table's row numbers in its gutter. On unless `readOnly`. */
+		rowNumbers?: boolean
+		/** The table's checkboxes to select rows, in its gutter: on unless `readOnly`. Turn them on in a read-only view whose row menu (`menu`) acts on all the selected rows. */
+		checkboxes?: boolean
+		/**
+		 * How a row opens from the view. `button` (the default): a table row's Open button, a click
+		 * on an item in the other layouts, ⌘↵ and the row menu. `row`: a click anywhere on a table's
+		 * row opens it too (not a drag, a ⇧ or ⌘ click, or a click on a link or button in it), and so
+		 * does ↵; the Open button goes. `false`: rows don't open from the view.
+		 */
+		open?: 'button' | 'row' | false
 	} = $props()
 	/** An Escape a row's page took (a picker, a property) doesn't also close the modal. */
 	const modalEsc = innerEscape()
@@ -603,9 +628,13 @@
 	// worked out again before it lands), and those are let go with the one that did.
 	const built = new Set<ViewModel>()
 	const vm = $derived.by(() => {
-		const next = new ViewModel(source, view)
+		const next = new ViewModel(source, view, { readOnly })
 		untrack(() => {
 			built.add(next)
+			// As drawn from the first frame (the effect below keeps them up to date).
+			next.rowNumbers = rowNumbers ?? !readOnly
+			next.checkboxes = checkboxes ?? !readOnly
+			next.opens = open
 			const was = shownVm?.source === source ? shownVm.vm : null
 			if (was?.opened && hasRow(source, was.opened)) {
 				next.opened = was.opened
@@ -644,6 +673,11 @@
 	})
 	$effect(() => {
 		vm.beside = beside
+	})
+	$effect(() => {
+		vm.rowNumbers = rowNumbers ?? !readOnly
+		vm.checkboxes = checkboxes ?? !readOnly
+		vm.opens = open
 	})
 	$effect(() => {
 		vm.triage = triage
@@ -1278,12 +1312,12 @@
 		<div class="dv-view" class:away={covered} inert={covered} {@attach searchMarks(() => vm.view.search)}>
 			{#if header}<div class="dv-header" data-testid="view-header">{@render header()}</div>{/if}
 			<ViewBody {vm} {views} lead={(onmenu && viewport.phone) || lead ? start : undefined} {end} onnew={newHandler} {newLabel} {searchPlaceholder} {toolbar} {tabs} {busy} {settingsDocked}>
-				{#if failed && !vm.source.rows.length}<div class="dv-empty-state" data-testid="view-error">
+				{#if failed && !vm.source.rows.length}<div class="dv-empty-state" data-testid="view-error" {@attach markScrolls()}>
 						<EmptyState icon="lucide:cloud-off" title="Couldn't load these rows" description={failed}>
 							{#snippet actions()}{#if retry}<Button variant="outline" size="sm" onclick={retry} data-testid="view-retry">Retry</Button>{/if}{/snippet}
 						</EmptyState>
 					</div>
-				{:else if firstLoad || skeleton.current}<LayoutSkeleton {vm} shown={skeleton.current} />{:else if empty && !vm.source.rows.length && !vm.empty}<div class="dv-empty-state" data-testid="view-empty">{@render empty()}</div>{:else}{#key vm}<div class="dv-layouts" class:listed tabindex="-1" bind:this={layouts} bind:clientWidth={areaWidth}>
+				{:else if firstLoad || skeleton.current}<LayoutSkeleton {vm} shown={skeleton.current} />{:else if empty && !vm.source.rows.length && !vm.empty}<div class="dv-empty-state" data-testid="view-empty" {@attach markScrolls()}>{@render empty()}</div>{:else}{#key vm}<div class="dv-layouts" class:listed tabindex="-1" bind:this={layouts} bind:clientWidth={areaWidth}>
 						<div class="dv-own" class:behind={listed} bind:this={own} style:width={frozen === null ? undefined : `${frozen}px`} inert={listed} aria-hidden={listed || undefined} bind:clientWidth={ownWidth}><Layout {vm} /></div>
 						{#if listed}<Listed {vm} />{/if}
 					</div>{/key}{/if}
@@ -1410,6 +1444,9 @@
 		flex-direction: column;
 		height: 100%;
 		overflow: auto;
-		overscroll-behavior: none;
+	}
+	/* No rubber band, only while it scrolls (markScrolls), as the layouts do. */
+	.dv-empty-state:global([data-scrolls-y]) {
+		overscroll-behavior-y: none;
 	}
 </style>

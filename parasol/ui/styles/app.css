@@ -42,6 +42,22 @@
 		-webkit-user-select: text;
 		user-select: text;
 	}
+	/* Over an installed app's drag region, a layer that isn't no-drag passes its clicks to the window. */
+	:is(
+			.parasol-desktop-layer > *,
+			[role='dialog'],
+			[role='alertdialog'],
+			[role='menu'],
+			[role='listbox'],
+			[role='tooltip'],
+			[data-slot$='-content'],
+			[data-slot$='-overlay'],
+			[data-parasol-toaster],
+			.parasol-teleprompter
+		) {
+		-webkit-app-region: no-drag;
+		app-region: no-drag;
+	}
 	:focus-visible {
 		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);
 		outline-offset: var(--parasol-focus-ring-offset);

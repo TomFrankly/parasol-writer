@@ -13,6 +13,10 @@ const options = [
 ]
 
 describe('SegmentedControl', () => {
+	it('names an option by its label, or by its own name where it shows more (a count)', () => {
+		const { container } = render(SegmentedControl, { value: 'list', label: 'Layout', options: [options[0], { ...options[1], name: 'Table, 2' }] })
+		expect([...container.querySelectorAll('[role="radio"]')].map((e) => e.getAttribute('aria-label'))).toEqual(['List', 'Table, 2'])
+	})
 	it('keeps focus when it changes form while focused', async () => {
 		const { container, rerender } = render(SegmentedControl, { label: 'Layout', value: 'table', options, collapsed: true })
 		container.querySelector<HTMLElement>('[data-collapsed]')!.focus()

@@ -15,6 +15,7 @@
 	import ParasolIcon from '../../icon.svelte'
 	import type { IconName } from '../../icons'
 	import type { Snippet } from 'svelte'
+	import { barEdges } from '../../bar-edges'
 
 	let {
 		tone = 'neutral',
@@ -28,7 +29,7 @@
 		tone?: 'neutral' | 'info' | 'warn' | 'error'
 		/** `box`: a rounded box set in from the pane's sides. `bar`: a strip across the pane's full width, with a rule under it (a warning over a thread, as Gmail's). */
 		variant?: 'box' | 'bar'
-		/** A bar's room before its icon (a CSS length), so its text can line up with the pane's content. The page pad unless given. */
+		/** A bar's room before its icon (a CSS length), so its text can line up with the pane's content. Unless given: the bar gutter (`--parasol-bar-gutter`, in a DesktopShell page), else the page pad. */
 		inset?: string
 		/** An icon before the words. */
 		icon?: IconName
@@ -39,7 +40,7 @@
 	} = $props()
 </script>
 
-<div class="parasol-notice" data-tone={tone} data-variant={variant} style:--parasol-notice-inset={inset} role="status">
+<div class="parasol-notice" data-tone={tone} data-variant={variant} style:--parasol-notice-inset={inset} role="status" {@attach variant === 'bar' ? barEdges() : undefined}>
 	{#if icon}<ParasolIcon name={icon} class="parasol-notice-icon size-3.5" />{/if}
 	<span class="parasol-notice-text">{@render children()}</span>
 	{#if action}<span class="parasol-notice-action">{@render action()}</span>{/if}
@@ -60,10 +61,14 @@
 		color: var(--tone);
 		font-size: var(--parasol-type-caption);
 	}
+	/* Its start is `inset` if given, else the bar gutter where one is set (a DesktopShell page), so
+	   its icon lines up with the page's other bars, else the page pad; its end is the bar gutter
+	   too, less what the action's padding hangs out (barEdges). */
 	.parasol-notice[data-variant='bar'] {
 		margin: 0;
 		border-radius: 0;
-		padding-inline-start: var(--parasol-notice-inset, var(--parasol-page-pad));
+		padding-inline-start: var(--parasol-notice-inset, calc(var(--parasol-bar-gutter, var(--parasol-page-pad)) - var(--parasol-bar-hang-start, 0px)));
+		padding-inline-end: calc(var(--parasol-bar-gutter, 0.375rem) - var(--parasol-bar-hang-end, 0px));
 		border-block-end: 1px solid color-mix(in oklab, var(--tone) 20%, var(--background));
 	}
 	.parasol-notice[data-tone='neutral'] {

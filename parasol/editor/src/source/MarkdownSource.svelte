@@ -13,6 +13,10 @@
     changes nothing.
   - `shared`: the same text is edited in another editor too (a second pane). Its edits come in as
     just what changed: this editor's caret, selection, scroll and undo stay put.
+  - `language` edits another language in place of Markdown (a code file): a CodeMirror language such
+    as `javascript()`, colored with the theme's code syntax tokens unless it brings its own colors;
+    `[]` is plain text. `extensions` adds the app's own CodeMirror extensions (line numbers, a
+    minimap). A new value of either swaps in place, keeping the text, caret, scroll and undo.
   - Colours are the kit's tokens (the page's text and background, the code syntax colours), in
     every theme. The size and line spacing follow the app's text settings for the page
     (`--parasol-editor-scale`, `--parasol-editor-line`), and the column is the host's (PageShell's text
@@ -26,6 +30,7 @@
 -->
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte'
+	import type { Extension } from '@codemirror/state'
 	import type { MarkdownSourceHandle } from './types'
 
 	let {
@@ -39,6 +44,8 @@
 		placeholder,
 		font = 'mono',
 		shared = false,
+		language,
+		extensions,
 		class: className = '',
 		...rest
 	}: {
@@ -62,13 +69,17 @@
 		font?: 'mono' | 'text'
 		/** The text is edited in another editor too: a new value merges in, keeping this one's caret, scroll and undo. */
 		shared?: boolean
+		/** The language in place of Markdown, to edit a code file: a CodeMirror language (`javascript()`), colored with the theme's code syntax tokens unless it brings its own; `[]` for plain text. Default: Markdown. A new one swaps in place. */
+		language?: Extension
+		/** The app's own CodeMirror extensions, after the editor's (line numbers, a minimap). A new list swaps in place, keeping the text, caret, scroll and undo. */
+		extensions?: Extension
 		/** Classes added to the root element. */
 		class?: string
 		[attr: `data-${string}`]: unknown
 	} = $props()
 
 	let host = $state<HTMLDivElement>()
-	let made: { setText(text: string): void; destroy(): void } | null = null
+	let made: { setText(text: string): void; setLanguage(language: Extension | undefined): void; setExtensions(extensions: Extension | undefined): void; destroy(): void } | null = null
 	let failed = $state(false)
 	let ready = $state(false)
 	let gone = false
@@ -96,6 +107,12 @@
 		get shared() {
 			return shared
 		},
+		get language() {
+			return language
+		},
+		get extensions() {
+			return extensions
+		},
 		onchange: (text: string) => onchange?.(text),
 	}
 
@@ -122,6 +139,16 @@
 	$effect(() => {
 		const text = value
 		if (ready) untrack(() => made?.setText(text))
+	})
+
+	// A new language or new extensions from the app swap in place (the same ones change nothing).
+	$effect(() => {
+		const next = language
+		if (ready) untrack(() => made?.setLanguage(next))
+	})
+	$effect(() => {
+		const next = extensions
+		if (ready) untrack(() => made?.setExtensions(next))
 	})
 
 	onDestroy(() => {

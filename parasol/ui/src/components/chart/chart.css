@@ -48,3 +48,19 @@
 		transition: none;
 	}
 }
+/* A threshold or goal (a chart's `reference`): a dashed line in the comparison ink, named at its
+ * right end over a halo in the card's color, so the name reads where a line runs under it. */
+.parasol-chart-reference {
+	stroke: var(--parasol-chart-compare);
+	stroke-width: 1.5;
+	stroke-dasharray: 4 4;
+}
+.parasol-chart-reference-label {
+	fill: var(--muted-foreground);
+	stroke: var(--card, var(--background));
+	stroke-width: 3;
+	stroke-linejoin: round;
+	paint-order: stroke;
+	font-size: var(--parasol-type-caption);
+	font-weight: 500;
+}

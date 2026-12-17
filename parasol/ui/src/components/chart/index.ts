@@ -23,6 +23,7 @@ export {
 	ticks,
 	ChartFocus,
 	chartFocus,
+	provideChartFocus,
 	type ChartFormat,
 	type ChartTable,
 	type ChartSeries,

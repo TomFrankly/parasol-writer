@@ -71,6 +71,8 @@ export function tableKey(e: KeyboardEvent, vm: ViewModel): boolean {
 	if (k === 'Enter' && mod(e) && !sel.focus && sel.rows.length && vm.canOpen) return (vm.open(vm.rows.find((r) => sel.isRow(r)) ?? sel.rows[0]), true)
 	const f = sel.focus && vm.field(sel.focus.field)
 	if (!sel.focus || !f) return false
+	// A view whose rows open with a click on them (ViewHost's `open="row"`): ↵ opens the row too.
+	if (k === 'Enter' && !mod(e) && !e.shiftKey && !e.altKey && vm.opens === 'row' && vm.canOpen) return (vm.open(sel.focus.row), true)
 	if (k === ' ' && f.type === 'checkbox' && !vm.kind(f)?.editor) {
 		const on = vm.cell(sel.focus.row, f.id).value === true
 		const cells = sel.cells.filter((c) => vm.field(c.field)?.type === 'checkbox')

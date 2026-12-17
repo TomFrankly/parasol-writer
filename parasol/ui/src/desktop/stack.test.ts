@@ -57,6 +57,18 @@ describe('DesktopShell stack', () => {
 		expect(screen.getByTestId('stack-search').textContent).toContain('Search')
 	})
 
+	it('getSidebarMode: a sidebar collapsed to a rail draws open as a phone’s home, and as a rail when wide', async () => {
+		shellWidth(390)
+		render(Fixture, { mode: 'rail' })
+		await settle()
+		expect(screen.getByTestId('mode-probe').textContent).toBe('open')
+		cleanup()
+		shellWidth(1200)
+		render(Fixture, { mode: 'rail' })
+		await settle()
+		expect(screen.getByTestId('mode-probe').textContent).toBe('rail')
+	})
+
 	it('a row pushes its page, with Back that goes home', async () => {
 		shellWidth(390)
 		render(Fixture)

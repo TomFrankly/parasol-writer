@@ -16,7 +16,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { openLightbox } from '@parasolui/ui/lightbox'
 	import { Button } from '@parasolui/ui/button'
-	import { Skeleton, shellTooltip } from '@parasolui/ui/desktop'
+	import { Skeleton, shellTooltip, markScrolls } from '@parasolui/ui/desktop'
 	import SyncMark from '../parts/SyncMark.svelte'
 	import { isOverride, type Field } from '../core/model'
 	import { copyValueText, writable } from '../core/commands'
@@ -43,7 +43,7 @@
 	import { frameStyle, stillOf } from '@parasolui/ui/picture'
 	type Ghost = ReturnType<typeof liftGhost>
 	import { paneEasing } from '@parasolui/ui/motion'
-	import { columns, GUTTER, OPEN_FULL_MIN, tableWidth, template, type Column } from './layout'
+	import { BARE_GUTTER, columns, GUTTER, OPEN_FULL_MIN, tableWidth, template, type Column } from './layout'
 	/** A column as its cells draw it: worked out once a column, not once a cell. */
 	type Shape = Pick<Column, 'field' | 'frozen' | 'lastFrozen'> & { wrap: boolean; end: boolean }
 	import { RowWindow } from '@parasolui/ui/list'
@@ -105,7 +105,10 @@
 		const peeking = untrack(() => (!!vm.opened && vm.openAs === 'side' && vm.rowIn === 'pane') || (vm.rowIn === 'app' && vm.beside))
 		room = peeking && room ? Math.max(room, w) : w
 	})
-	const cols = $derived(columns(vm.view, vm.fields, room))
+	/** The row gutter holds the row numbers or the checkboxes (ViewHost's `rowNumbers`, `checkboxes`); with neither it's a bare margin (a read-only table's). */
+	const gutterOn = $derived(vm.rowNumbers || vm.checkboxes)
+	const gutter = $derived(gutterOn ? GUTTER : BARE_GUTTER)
+	const cols = $derived(columns(vm.view, vm.fields, room, gutter))
 	// What the cells and the calculations row draw from: the same objects while only the widths
 	// change, so a pane easing open beside the table (a new `room` every frame) moves the grid's
 	// template and the frozen edges, and doesn't draw every cell again (it did: six times an open).
@@ -124,12 +127,12 @@
 		return out
 	})
 	const lefts = $derived(cols.map((c) => c.left))
-	const tpl = $derived(template(cols))
-	const width = $derived(tableWidth(cols))
+	const tpl = $derived(template(cols, gutter))
+	const width = $derived(tableWidth(cols, gutter))
 	// The title's Open button is its icon alone in a narrow title column (a phone), so it doesn't
 	// cover the start of the title and the sub-items arrow beside it; its tooltip still says Open.
 	const openIconOnly = $derived((cols.find((c) => c.field.primary)?.width ?? Infinity) < OPEN_FULL_MIN)
-	const frozenWidth = $derived(cols.filter((c) => c.frozen).reduce((a, c) => a + c.width, GUTTER))
+	const frozenWidth = $derived(cols.filter((c) => c.frozen).reduce((a, c) => a + c.width, gutter))
 	/**
 	 * Over a positional source (a paged or query source, far longer than what it holds) the table
 	 * works from the count and the rows held: items, positions and the window cost what's drawn,
@@ -453,13 +456,24 @@
 				const to = cellAt(ev.clientX, ev.clientY)
 				if (to) vm.sel.pick(to, true)
 			},
-			// A plain click on a value types into it (a checkbox ticks itself); a drag or a ⇧-click selects.
+			// A plain click on a value types into it (a checkbox ticks itself), or opens its row
+			// (ViewHost's `open="row"`); a drag or a ⇧-click selects.
 			end: (dragged, _, cancelled) => {
-				if (!dragged && !cancelled && plain) editOnClick(c)
+				if (!dragged && !cancelled && plain) clickCell(c, e.target)
 			},
 		})
 	}
 
+	/**
+	 * A click on a value. With `open="row"`, it opens the row, unless it was on a link or button in
+	 * the value (that does its own thing) or text in it is selected; otherwise it types into it.
+	 */
+	const clickCell = (c: { row: string; field: string }, target: EventTarget | null) => {
+		if (vm.opens !== 'row' || !vm.canOpen) return editOnClick(c)
+		if (target instanceof Element && target.closest('a, button, input, [role="button"]')) return
+		if (String(document.getSelection() ?? '').trim()) return
+		vm.open(c.row)
+	}
 	/** A click on a value types into it; a checkbox ticks itself, unless its kind has an editor. */
 	const editOnClick = (c: { row: string; field: string }) => {
 		if (vm.field(c.field)?.type !== 'checkbox' || vm.kind(vm.field(c.field) ?? {})?.editor) vm.startEdit(c)
@@ -473,7 +487,7 @@
 	function touchCell(e: PointerEvent, c: { row: string; field: string }) {
 		const tap = () => {
 			vm.sel.pick(c)
-			editOnClick(c)
+			clickCell(c, e.target)
 		}
 		const { clientX: x, clientY: y } = e
 		const menu = () => {
@@ -825,9 +839,10 @@
 	     it) is `still`: off screen, the browser skips its style and layout (1,000 rows). -->
 	{@const still = !win.on && !(rect && i >= rect.r0 - 1 && i <= rect.r1 + 1) && vm.sel.editing?.row !== id && !vm.sel.isRow(id) && vm.opened !== id && !movingRows?.has(id)}
 	<div class="dv-row" class:still class:odd={isOdd(key, i)} role="row" aria-rowindex={ariaRow(i)} aria-selected={vm.sel.isRow(id) ? 'true' : 'false'} class:selected={vm.showsSelected(id)} class:opened={vm.opened === id} class:hiddenrow={hidden} class:dimrow={!!vm.result.dim?.[id]} class:moving={movingRows?.has(id)} data-row-id={id} data-group={gkey} {@attach win.on && win.measure(key)}
-		><div class="dv-sticky dv-gut" role="rowheader"
-			><RowGutter {vm} {id} n={i + 1} {hidden} {noGrip} {numbered} onselectdown={(e) => rowDown(e, id)} ongripdown={(e, open) => gripDown(e, id, open)} /></div
-		><!-- A cell is drawn with as little as it can be: no space between its parts, and what most cells
+		>{#if gutterOn}<div class="dv-sticky dv-gut" role="rowheader"
+			><RowGutter {vm} {id} n={i + 1} {hidden} {noGrip} numbered={numbered || !vm.rowNumbers} onselectdown={(e) => rowDown(e, id)} ongripdown={(e, open) => gripDown(e, id, open)} /></div
+		>{:else}<div class="dv-sticky dv-gut" role="gridcell"></div>{/if}
+		<!-- A cell is drawn with as little as it can be: no space between its parts, and what most cells
 		     never show (the copy button, the typed-over mark, the save mark, the fill handle and the title's
 		     Open button) under one test, so a plain value costs three blocks, not eight (scrolling draws
 		     every cell of each row that comes into view). -->{#each shape as c, j (c.field.id)}
@@ -860,7 +875,7 @@
 				>{#if editing}<CellEditor field={c.field} value={d.value} seed={vm.sel.seed} wrap={c.wrap} title={c.field.id === vm.primary?.id} count={vm.editTargets?.length ?? 1} kinds={vm.kinds} rows={vm.editTargets ? [...new Set(vm.editTargets.map((t) => t.row))] : [id]} align={c.end ? 'end' : 'start'} onoptions={vm.canEditOptions(c.field) ? () => vm.editOptions(c.field.id) : undefined} oncommit={(t, m) => vm.commitEdit(t, m)} oncancel={(typed) => vm.cancelEdit(typed)} />{/if}<div class="dv-val"
 					>{#if c.field.primary}{#if thumbs}{@const pic = coverPicture(vm, id)}{@const still = stillOf(pic)}<span class="dv-row-thumb" class:empty={!still} data-testid="row-thumb">{#if still}<img src={still} alt="" draggable="false" style={frameStyle(pic)} />{/if}</span>{/if}<RowIcon {vm} {id} place="table" />{/if}<CellValue field={c.field} value={d.value} error={d.error} kinds={vm.kinds} row={id} grid wrap={c.wrap} muted={d.origin === 'formula' && c.field.type === 'text' && !c.field.primary} ontoggle={!writable(vm.source, c.field.id) ? undefined : () => vm.setAll([{ row: id, field: c.field.id }], d.value === true ? 'no' : 'yes')} /></div
 				>{#if (c.field.primary && vm.canOpen) || (copyOn && !editing && (focus || slot(id).field === c.field.id)) || isOverride(d) || vm.source.sync?.cellState(id, c.field.id) || (canFill && rect && i === rect.r1 && j === rect.c1 && !vm.sel.editing)}
-					{#if c.field.primary && !editing && vm.canOpen}
+					{#if c.field.primary && !editing && vm.canOpen && vm.opens !== 'row'}
 						<Button variant="outline" size="xs" class={['dv-open h-6 gap-1.5 bg-background text-label font-medium text-muted-foreground', openIconOnly ? 'w-6 px-0' : 'px-2']} aria-label={openIconOnly ? 'Open' : undefined} onpointerdown={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()} onclick={() => vm.open(id)} data-testid="open-row" data-search-skip {@attach shellTooltip({ text: openTip(vm.view), keys: '⌘↵' })}><ParasolIcon name="lucide:panel-right-open" class="size-3.5" />{#if !openIconOnly}Open{/if}</Button>
 					{/if}
 					{#if copyOn && !editing && (focus || slot(id).field === c.field.id)}
@@ -893,6 +908,7 @@
 	class:nolines={!showsLines(vm.view)}
 	class:striped
 	class:norules={rowStyleOf(vm.view) !== 'lines'}
+	class:rowopens={vm.opens === 'row' && vm.canOpen}
 	role="grid"
 	aria-label="Table"
 	aria-rowcount={ariaRows}
@@ -911,14 +927,14 @@
 >
 	<!-- Pointer only: which cell is under the pointer, for its copy button (the focused cell has its own). -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="dv-scroll parasol-scroll-inset" class:scrolledx={scrolledX} bind:this={scroller} onpointerover={pointerOver} onpointerleave={() => hover(null)} {@attach win.scroller} onscroll={() => ((scrolledX = (scroller?.scrollLeft ?? 0) > 0), holdGroup())} style:scroll-padding-left="{frozenWidth}px" style:--rowh="{rowH}px" style:--grouph="{GROUP_H}px" style:--moreh="{MORE_H}px">
+	<div class="dv-scroll parasol-scroll-inset" class:scrolledx={scrolledX} bind:this={scroller} onpointerover={pointerOver} onpointerleave={() => hover(null)} {@attach win.scroller} {@attach markScrolls()} onscroll={() => ((scrolledX = (scroller?.scrollLeft ?? 0) > 0), holdGroup())} style:scroll-padding-left="{frozenWidth}px" style:--rowh="{rowH}px" style:--grouph="{GROUP_H}px" style:--moreh="{MORE_H}px">
 		<div class="dv-inner" style:width="{Math.max(width, room)}px" style:--dv-cols={tpl}>
 			<!-- svelte-ignore a11y_interactive_supports_focus -->
 			<div class="dv-row dv-headrow" role="row" aria-rowindex="1" style:grid-template-columns={tpl} bind:this={headRow}>
-				<div class="dv-sticky dv-gut dv-all" role="columnheader">
-					<button type="button" class="dv-allbox" class:on={vm.sel.count > 0} role="checkbox" aria-checked={!vm.sel.count ? 'false' : allPicked ? 'true' : 'mixed'} aria-label="Select all rows" tabindex="-1" onclick={() => (allPicked ? vm.sel.clear() : vm.sel.selectAllRows())} data-testid="select-all"
+				<div class="dv-sticky dv-gut dv-all" role={vm.checkboxes ? 'columnheader' : 'gridcell'}>
+					{#if vm.checkboxes}<button type="button" class="dv-allbox" class:on={vm.sel.count > 0} role="checkbox" aria-checked={!vm.sel.count ? 'false' : allPicked ? 'true' : 'mixed'} aria-label="Select all rows" tabindex="-1" onclick={() => (allPicked ? vm.sel.clear() : vm.sel.selectAllRows())} data-testid="select-all"
 						>{#if vm.sel.count}<svg viewBox="0 0 16 16" aria-hidden="true"><path d={allPicked ? 'M3.5 8.5l3 3 6-7' : 'M4 8h8'} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}</button
-					>
+					>{/if}
 				</div>
 				{#each cols as c (c.field.id)}
 					<div role="columnheader" class="dv-hcell" class:dv-sticky={c.frozen} class:lastfrozen={c.lastFrozen} class:dragging={colDrag?.id === c.field.id} style:left={c.frozen ? `${c.left}px` : undefined} data-col-head={c.field.id}>
@@ -1045,10 +1061,17 @@
 		   this, and a fraction of a pixel per row puts the rules below off the pixel grid, drawn faint. */
 		line-height: var(--parasol-leading-body);
 	}
+	/* No rubber band, only on an axis it scrolls (markScrolls): a table grown to its rows inside a
+	   page that scrolls must not end the wheel there. */
+	.dv-scroll:global([data-scrolls-y]) {
+		overscroll-behavior-y: none;
+	}
+	.dv-scroll:global([data-scrolls-x]) {
+		overscroll-behavior-x: none;
+	}
 	.dv-scroll {
 		height: 100%;
 		overflow: auto;
-		overscroll-behavior: none;
 		/* Clear of the sticky header and summary rows, and at the end a little room for an editor's shadow. */
 		scroll-padding-top: var(--parasol-space-9);
 		scroll-padding-bottom: var(--parasol-space-9);
@@ -1246,6 +1269,10 @@
 	}
 	.dv-row.moving > :global(*) > :global(*) {
 		opacity: 0.4;
+	}
+	/* Rows open with a click on them (ViewHost's `open="row"`). */
+	.rowopens .dv-cell {
+		cursor: pointer;
 	}
 	.dv-cell {
 		position: relative;

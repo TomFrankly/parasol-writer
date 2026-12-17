@@ -41,6 +41,12 @@
       {/snippet}
     </ContextMenu.Trigger>
 
+  In a flat tree (TreeList: a long tree drawn as one list, only the rows near the screen) a row's
+  rows aren't nested in it: they're the rows after it. `level` is its depth there (its indent, and
+  its aria-level with `posinset` and `setsize`), `expandable` makes it a parent with no `children`,
+  and `ontoggle` hears its chevron, its keys and its press open or close it. TreeList gives a row
+  all of these in the props it hands the row's snippet.
+
   In a DesktopShell's narrow stack (its `stack`), pressing a row that goes somewhere (`onclick` or
   `href`) pushes the page over home. `push={false}` for a row that does something in place: Search,
   which opens the command bar, or a row that opens a menu or a dialog (Theme, Open Folder…), which
@@ -86,6 +92,11 @@
 		empty,
 		add,
 		push = true,
+		level,
+		posinset,
+		setsize,
+		expandable = false,
+		ontoggle,
 		...rest
 	}: {
 		/** An icon name ("lucide:folder"), or an icon value (a page's icon: a set's icon in its color, an emoji, a picture). */
@@ -123,6 +134,16 @@
 		add?: { label: string; onclick: (event: MouseEvent) => void; testid?: string }
 		/** In a DesktopShell's narrow stack, pressing it shows the page over home. Off for a row that acts in place (Search). */
 		push?: boolean
+		/** In a flat tree (TreeList): the row's depth, 0 at the top. Its rows are the rows after it, not nested in it. */
+		level?: number
+		/** In a flat tree: its place among its siblings, from 1 (only some rows are in the page). */
+		posinset?: number
+		/** In a flat tree: how many siblings it has, itself included. */
+		setsize?: number
+		/** In a flat tree: the row has rows under it (or may), so it shows a chevron and opens. */
+		expandable?: boolean
+		/** The row's own controls (its chevron, → and ←, a press on a row that only holds rows) opened or closed it. */
+		ontoggle?: (expanded: boolean) => void
 		/** Added to the row's own class (a trigger's props carry one; it must not replace the row's). */
 		class?: unknown
 		/** Anything else goes on the row's element: a Popover or menu trigger's props (ThemeMenu's `trigger`). */
@@ -132,12 +153,18 @@
 	const mode = getSidebarMode()
 	const link = sidebarLink()
 	const rail = $derived(mode() === 'rail')
+	/** A row of a flat tree: its rows follow it in the list. */
+	const flat = $derived(level !== undefined)
 	/** It shows or hides rows under it: it has some, or (open sidebar) it may (`empty`). */
-	const parent = $derived(!!children || (!rail && empty !== undefined))
+	const parent = $derived(!!children || (!rail && (expandable || empty !== undefined)))
 	/** The end buttons (+ and ⋯), open sidebar only. */
 	const ends = $derived(!rail && (!!menu || !!add))
 	/** A row that only holds rows: pressing it shows or hides them. */
-	const folder = $derived(!!children && !onclick && !href && !rest.onclick)
+	const folder = $derived((!!children || expandable) && !onclick && !href && !rest.onclick)
+	function toggle(open: boolean) {
+		expanded = open
+		ontoggle?.(open)
+	}
 	/** In a rail, a parent's rows open in a menu beside it (its own action moves into the menu). */
 	const flyout = $derived(rail && !!children)
 	/** The row's own action, for the menu's first row. */
@@ -161,8 +188,8 @@
 		if (flyout) {
 			if (e.key !== 'ArrowRight' || menuOpen) return
 			menuOpen = true
-		} else if (e.key === 'ArrowRight' && !expanded) expanded = true
-		else if (e.key === 'ArrowLeft' && expanded) expanded = false
+		} else if (e.key === 'ArrowRight' && !expanded) toggle(true)
+		else if (e.key === 'ArrowLeft' && expanded) toggle(false)
 		else return
 		e.preventDefault()
 	}
@@ -189,7 +216,7 @@
 			;(more.onclick as Handler<MouseEvent>)?.(e)
 			if (flyout) return
 			act(e)
-			if (folder) expanded = !expanded
+			if (folder) toggle(!expanded)
 			else pushPage(more)
 		}}
 	>
@@ -205,7 +232,7 @@
 {/snippet}
 
 {#if icon || hue || !rail}
-<li class="parasol-sidebar-li" style:--parasol-sidebar-menu-w={ends && menuWidth ? `${menuWidth}px` : undefined} data-menu={ends || undefined} data-parent={parent ? '' : undefined} data-rail={(children && rail) || undefined} data-bare={(parent && !icon && !hue) || undefined}>
+<li class="parasol-sidebar-li" style:--parasol-sidebar-menu-w={ends && menuWidth ? `${menuWidth}px` : undefined} style:--parasol-sidebar-level={flat && level ? level : undefined} data-level={flat ? level : undefined} aria-level={flat ? (level ?? 0) + 1 : undefined} aria-posinset={flat ? posinset : undefined} aria-setsize={flat ? setsize : undefined} data-menu={ends || undefined} data-parent={parent ? '' : undefined} data-rail={(children && rail) || undefined} data-bare={(parent && !icon && !hue) || undefined}>
 	{#if flyout && children}
 		<Popover.Root bind:open={menuOpen}>
 			<Popover.Trigger>
@@ -240,7 +267,7 @@
 			data-expanded={expanded || undefined}
 			data-active={active || undefined}
 			{@attach shellTooltip(expanded ? 'Collapse' : 'Expand')}
-			onclick={() => (expanded = !expanded)}
+			onclick={() => toggle(!expanded)}
 		>
 			<ParasolIcon name="lucide:chevron-right" class="size-3.5" />
 		</button>
@@ -263,7 +290,7 @@
 			{@render menu?.()}
 		</span>
 	{/if}
-	{#if parent && (expanded || rail)}
+	{#if parent && !flat && (expanded || rail)}
 		<!-- In a rail only the open row shows (CSS below), so where you are stays in sight. -->
 		<!-- A plain list (no role="group": that takes the list role away, and its <li>s are then list items of nothing; axe `listitem`). -->
 		<ul class="parasol-sidebar-sub" aria-label={label} data-rail={rail || undefined}>
@@ -276,6 +303,10 @@
 <style>
 	.parasol-sidebar-li {
 		position: relative;
+	}
+	/* A flat tree's row: indented by its depth, as far as nesting would have (.parasol-sidebar-sub). */
+	.parasol-sidebar-li[data-level] {
+		margin-inline-start: calc(var(--parasol-sidebar-level, 0) * var(--parasol-space-3));
 	}
 	/* The ⋯ button: hidden until the row is pointed at, holds focus or has its menu open; then it
 	   sits on the row's end, in the count's place, with no face of its own: the row's hover or
@@ -319,7 +350,7 @@
 		color: var(--foreground);
 	}
 	/* The row under an open menu keeps its hover face. */
-	.parasol-sidebar-li:has(.parasol-sidebar-menu :global([aria-expanded='true'])) > .parasol-sidebar-item:not([data-active]) {
+	.parasol-sidebar-li:has(> .parasol-sidebar-menu :global([aria-expanded='true'])) > .parasol-sidebar-item:not([data-active]) {
 		background: var(--parasol-tint-hover);
 		color: var(--foreground);
 	}

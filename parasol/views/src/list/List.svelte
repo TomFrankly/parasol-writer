@@ -15,7 +15,7 @@
 	import NoMatches from '../parts/NoMatches.svelte'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
-	import { shellTooltip, ListRow, Skeleton } from '@parasolui/ui/desktop'
+	import { shellTooltip, ListRow, Skeleton, markScrolls } from '@parasolui/ui/desktop'
 	import type { ViewModel } from '../view-model.svelte'
 	import { GroupHeader, type Hue } from '@parasolui/ui/group-header'
 	import ItemFields from '../parts/ItemFields.svelte'
@@ -428,7 +428,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div bind:this={root} class="dv-list parasol-scroll-inset" role="grid" aria-label="List" aria-multiselectable="true" aria-activedescendant={active} tabindex="0" data-focus-park onkeydown={(e) => (triageKey(e, vm) || itemKey(e, vm)) && e.preventDefault()} oncopy={(e) => itemCopy(e, vm)} data-testid="list" {@attach marquee(vm)} {@attach holdsTouch} {@attach win.scroller} {@attach keepInPlace(hold)} {@attach listFade(edgeFadeOptions(vm.edgeFade))}>
+<div bind:this={root} class="dv-list parasol-scroll-inset" role="grid" aria-label="List" aria-multiselectable="true" aria-activedescendant={active} tabindex="0" data-focus-park onkeydown={(e) => (triageKey(e, vm) || itemKey(e, vm)) && e.preventDefault()} oncopy={(e) => itemCopy(e, vm)} data-testid="list" {@attach markScrolls()} {@attach marquee(vm)} {@attach holdsTouch} {@attach win.scroller} {@attach keepInPlace(hold)} {@attach listFade(edgeFadeOptions(vm.edgeFade))}>
 	<div {@attach win.body}></div>
 	<!-- Why there's nothing, above New (so it's read first). -->
 	<!-- Also when grouped: a view whose groups are all empty (and hidden) would otherwise draw nothing (as Table does). -->
@@ -502,11 +502,18 @@
 		position: relative;
 		height: 100%;
 		overflow: auto;
-		overscroll-behavior: none;
 		/* The scrollbar's room is kept while it's away, so the pictures at the rows' end don't move
 		   sideways when it comes and goes. */
 		scrollbar-gutter: stable;
 		padding: var(--parasol-space-3) var(--parasol-space-4) var(--parasol-space-6);
+	}
+	/* No rubber band, only while it scrolls (markScrolls): a list grown to its rows inside a page
+	   that scrolls must not end the wheel there. */
+	.dv-list:global([data-scrolls-y]) {
+		overscroll-behavior-y: none;
+	}
+	.dv-list:global([data-scrolls-x]) {
+		overscroll-behavior-x: none;
 	}
 	.dv-group {
 		margin-bottom: var(--parasol-space-4);

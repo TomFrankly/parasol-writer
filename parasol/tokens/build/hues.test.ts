@@ -11,7 +11,7 @@ import { HUES, hueSchemes, hueSources } from '../generated/hues'
 import { themeInfo, themes } from '../generated/themes'
 import { tokens } from '../generated/tokens'
 import resolver from '../tokens/resolver.json'
-import { emitHuesCss, emitHuesTs, type HuesDoc } from './hues'
+import { emitHuesCss, emitHuesTs, NEUTRAL, type HuesDoc, type ThemeHues } from './hues'
 
 type Lab = [number, number, number]
 type Rgb = [number, number, number]
@@ -79,12 +79,12 @@ function page(value: string): Lab {
 describe('categorical hues', () => {
 	for (const theme of themes) {
 		// A theme may nudge its scheme's lightness (resolver.json, the theme's `hues`).
-		const tuned = (resolver.modifiers.theme.$extensions['com.parasolui'].themes as Record<string, { hues?: object }>)[theme]?.hues
+		const { neutral, ...tuned } = (resolver.modifiers.theme.$extensions['com.parasolui'].themes as Record<string, { hues?: ThemeHues }>)[theme]?.hues ?? {}
 		const scheme = { ...hueSchemes[themeInfo[theme].scheme], ...tuned }
 		const bg = page(tokens['surface.bg-0'].values[theme])
 		for (const hue of HUES) {
 			it(`${hue} keeps its contrast in ${theme}`, () => {
-				const { angle, chroma } = hueSources[hue]
+				const { angle, chroma } = hue === NEUTRAL && neutral ? neutral : hueSources[hue]
 				const solid = oklch(scheme.solidLightness, chroma, angle)
 				const text = oklch(scheme.textLightness, chroma * scheme.textChroma, angle)
 				const fill = mix(solid, bg, scheme.tintMix / 100)
@@ -104,7 +104,7 @@ describe('categorical hues', () => {
 		const blocks = css.split('}').filter((b) => b.includes('--parasol-hue-l-text'))
 		// One block per scheme, then one per theme that nudges its scheme's lightness, then the
 		// always-light surfaces (Paper mode's sheet and its menus).
-		const tuned = Object.values(resolver.modifiers.theme.$extensions['com.parasolui'].themes as Record<string, { hues?: object }>).filter((t) => t.hues).length
+		const tuned = Object.values(resolver.modifiers.theme.$extensions['com.parasolui'].themes as Record<string, { hues?: ThemeHues }>).filter((t) => t.hues?.solidLightness !== undefined || t.hues?.textLightness !== undefined).length
 		expect(blocks).toHaveLength(3 + tuned)
 		for (const b of blocks) for (const hue of HUES) for (const role of ['', '-text', '-tint']) expect(b).toContain(`--parasol-hue-${hue}${role}:`)
 		for (const theme of themes) expect(css, theme).toMatch(theme === 'light' ? /:root,\n:where\(\.light-mode\)/ : new RegExp(`parasol-${theme}|where\\(\\.dark`))
@@ -117,6 +117,21 @@ describe('categorical hues', () => {
 		expect(last).toContain(`--parasol-hue-l-text: ${hueSchemes.light.textLightness};`)
 		expect(last).toContain(`--parasol-hue-tint-mix: ${hueSchemes.light.tintMix}%;`)
 		for (const hue of HUES) expect(last).toContain(`--parasol-hue-${hue}-tint: color-mix(in oklab, var(--parasol-hue-${hue}) var(--parasol-hue-tint-mix), var(--background));`)
+	})
+
+	it('a one-hue theme gives gray its own hue, so an uncolored icon keeps its tint', () => {
+		const themesExt = resolver.modifiers.theme.$extensions['com.parasolui'].themes as Record<string, { hues?: ThemeHues; monochrome?: true }>
+		for (const [t, info] of Object.entries(themesExt)) if (info.monochrome) expect(info.hues?.neutral, t).toBeDefined()
+		for (const t of ['hacker', 'terminalAmber']) {
+			const css = readFileSync(join(__dirname, `../generated/themes/${t}.css`), 'utf8')
+			const { angle, chroma } = themesExt[t].hues!.neutral!
+			expect(css).toContain(`--parasol-hue-gray-h: ${angle};`)
+			expect(css).toContain(`--parasol-hue-gray-c: ${chroma};`)
+			// DesktopShell's inactive window fades its icons without greying them.
+			expect(css).toContain('--parasol-inactive-icon-filter: none;')
+		}
+		expect(readFileSync(join(__dirname, '../generated/themes/nordDark.css'), 'utf8')).toContain('--parasol-inactive-icon-filter: grayscale(1);')
+		expect(() => emitHuesCss(JSON.parse(readFileSync(join(__dirname, '../tokens/hues.json'), 'utf8')), { modifiers: { theme: { contexts: { x: [] }, $extensions: { 'com.parasolui': { themes: { x: { label: 'X', scheme: 'dark', hues: { neutral: { angle: 1 } } } } } } } } } as never)).toThrow(/neutral needs an angle and a chroma/)
 	})
 
 	it('refuses a hue without an angle', () => {

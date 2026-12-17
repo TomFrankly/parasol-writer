@@ -67,7 +67,9 @@ Anything else in the package is private and can move.
 - `type PageTab`
 - `PageTabs`
 - `PageTabsBody`
+- `PageTitleField`
 - `type PageWriting`
+- `type PagedInitial`
 - `PagedSource`
 - `type PagedSourceOptions`
 - `type PersistOptions`

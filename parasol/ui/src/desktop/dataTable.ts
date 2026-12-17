@@ -4,6 +4,22 @@
  */
 
 export type SortDir = 'asc' | 'desc'
+
+/** A table's row height, by name: Layout settings' Row height in a data view. */
+export type TableDensity = 'compact' | 'normal' | 'roomy'
+/**
+ * The row heights, lowest first, with each one's height in pixels. The one list both DataTable
+ * (`density`) and the data views' Row height read, so a plain table sits at the same height as
+ * a view beside it.
+ */
+export const ROW_HEIGHTS: { value: TableDensity; label: string; px: number }[] = [
+	{ value: 'compact', label: 'Compact', px: 34 },
+	{ value: 'normal', label: 'Normal', px: 40 },
+	{ value: 'roomy', label: 'Roomy', px: 48 },
+]
+/** A row's height in pixels for a density (Compact for one this doesn't know). */
+export const rowHeightPx = (density: TableDensity): number => (ROW_HEIGHTS.find((h) => h.value === density) ?? ROW_HEIGHTS[0]).px
+
 export type TableSort = { key: string; dir: SortDir } | null
 
 export type TableColumn<T> = {
@@ -19,6 +35,12 @@ export type TableColumn<T> = {
 	compare?: (a: T, b: T) => number
 	/** The header keeps its label for screen readers but shows nothing (an icon or actions column). */
 	hideLabel?: boolean
+	/**
+	 * What the column means, shown as a tooltip when the header is hovered or focused, and read as
+	 * the header's description. The way to explain a column: DataTable's `header` snippet is for a
+	 * real control in the header.
+	 */
+	tip?: string
 }
 
 /** A click on a column's header: ascending, then descending, then back to the given order. */

@@ -342,6 +342,13 @@
 	--parasol-resize-handle: var(--control-border);
 }
 
+/* An inactive window's icons: grey, but a one-hue theme's keep their hue (DesktopShell). */
+:root.parasol-deepSeaDark,
+.deepSeaDark-mode,
+.ui-lab-deepSeaDark {
+	--parasol-inactive-icon-filter: grayscale(1);
+}
+
 /* Solid fallbacks (design rule 33): no glass where the user asked for less transparency or plain colours. */
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
 	:root.parasol-deepSeaDark,

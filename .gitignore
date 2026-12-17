@@ -54,3 +54,6 @@ dist-e2e/
 dist-perf/
 perf/results/
 dist-preview/
+
+# Parasol Writer's own data, made when this repo is opened as a Writer workspace
+.parasol/

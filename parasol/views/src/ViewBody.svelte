@@ -28,7 +28,7 @@
 		newLabel,
 		searchPlaceholder,
 		toolbar = 'full',
-		tabs = true,
+		tabs,
 		busy = false,
 		settingsDocked = true,
 		children,
@@ -49,7 +49,7 @@
 		searchPlaceholder?: string
 		/** The toolbar's form: `full`, or `compact` (lead, search and Settings only). */
 		toolbar?: 'full' | 'compact'
-		/** The views as the toolbar's tabs; false when the app's sidebar lists them. */
+		/** The views as the toolbar's tabs (on by default in the full toolbar, off in the compact one); false when the app's sidebar lists them. */
 		tabs?: boolean
 		/** The rows are on their way (aria-busy on the layout). */
 		busy?: boolean

@@ -7,14 +7,16 @@ import { WRITING_SECTION_PAGES } from '@parasolui/ui/writing'
 
 const MODES = 'Writing Modes'
 export const SETTINGS_PAGES: SettingsPage[] = [
-	{ id: 'general', label: 'General', icon: 'lucide:settings', keywords: ['Default folder', 'New notes', 'Subfolders', 'Tooltips', 'Reduce motion', 'Animation', 'Import', 'Export', 'Download', 'Backup', 'Zip', 'Storage', 'Kept on this device'] },
+	{ id: 'general', label: 'General', icon: 'lucide:settings', keywords: ['Default folder', 'New notes', 'Subfolders', 'Show notes in sidebar', 'Folder tree', 'File tree', 'Files', 'Tooltips', 'Reduce motion', 'Animation', 'Import', 'Export', 'Download', 'Backup', 'Zip', 'Storage', 'Kept on this device'] },
 	{ id: 'appearance', label: 'Appearance', icon: 'lucide:palette', keywords: ['Theme', 'Dark mode', 'Light mode', 'Look', 'Layout'] },
 	{ id: 'editor', label: 'Editor', icon: 'lucide:pen-line', keywords: ['Text width', 'Full width', 'Text size', 'Font size', 'Font', 'Typeface', 'Line spacing', 'Line height', 'Weight', 'Toolbar', 'Status bar', 'Indent guides', 'Paper Mode on new notes'] },
 	{ id: 'spelling', label: 'Spelling', icon: 'lucide:spell-check', keywords: ['Spell check', 'Spelling', 'Dictionary', 'Language', 'English', 'Custom words', 'Ignore'] },
 	{ id: 'plugins', label: 'Plugins', icon: 'lucide:plug', keywords: ['Extensions', 'Side pane', 'Tabs', 'Headings', 'Note Info', 'Edit History'] },
+	{ id: 'about', label: 'About', icon: 'lucide:info', keywords: ['Version', 'GitHub', 'Source code', 'License', 'Open source', 'Third-party', 'Credits', 'Fonts', 'Packages'] },
 	{ ...WRITING_SECTION_PAGES.focus, group: MODES },
 	{ ...WRITING_SECTION_PAGES.hemingway, group: MODES },
 	{ ...WRITING_SECTION_PAGES.paper, group: MODES },
 	{ ...WRITING_SECTION_PAGES.teleprompter, group: MODES },
+	{ id: 'plain', label: 'Plain Text Mode', icon: 'lucide:code', group: MODES, keywords: ['Markdown', 'Source', 'Full width', 'Line numbers', 'Minimap', 'Margins', 'Padding', 'Title', 'Code'] },
 	{ id: 'timer', label: 'Writing Timer', icon: 'lucide:timer', group: MODES, keywords: ['Timer', 'Sounds', 'Status bar', 'Pause', 'Stop', 'Close', 'Reload'] },
 ]

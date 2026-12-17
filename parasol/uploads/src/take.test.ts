@@ -1,7 +1,7 @@
 // jsdom (the default): sanitizeSvg cleans SVGs in its window.
 import { describe, expect, it } from 'vitest';
-import { acceptOf, KINDS, type UploadKind } from './kinds';
-import { cleanFile, rejectionMessage, safeName, takeFiles } from './take';
+import { acceptOf, formatBytes, KINDS, type UploadKind } from './kinds';
+import { cleanFile, OTHERS_MAX_BYTES, rejectionMessage, safeName, takeFiles } from './take';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0, 0, 0, 0]);
 const file = (parts: BlobPart[], name: string, type = '') => new File(parts, name, { type });
@@ -167,5 +167,21 @@ describe('acceptOf', () => {
 		expect(acceptOf(['svg', SKETCH])).toBe('image/svg+xml,.svg,application/zip,.sketch');
 		expect(acceptOf(['image'])).toContain('image/webp');
 		expect(KINDS.image.types).not.toContain('image/svg+xml');
+	});
+});
+
+describe('formatBytes', () => {
+	it('reads sizes as Finder does: bytes under 1,000, then KB, MB and GB of 1,000', () => {
+		expect([0, 1, 15, 999].map(formatBytes)).toEqual(['Zero bytes', '1 byte', '15 bytes', '999 bytes']);
+		expect([1000, 1499, 2048, 840_000].map(formatBytes)).toEqual(['1 KB', '1 KB', '2 KB', '840 KB']);
+		expect([999_999, 2_400_000, 52_428_800].map(formatBytes)).toEqual(['1 MB', '2.4 MB', '52.4 MB']);
+		expect([2_000_000_000, 2_147_483_648, 1_234_567_890_000].map(formatBytes)).toEqual(['2 GB', '2.15 GB', '1.23 TB']);
+	});
+
+	it('reads every limit as the round number it is', () => {
+		const limits = [...Object.values(KINDS).map((k) => k.maxBytes), OTHERS_MAX_BYTES].map(formatBytes);
+		for (const limit of limits) expect(limit).toMatch(/^\d+ (KB|MB|GB)$/);
+		expect(formatBytes(KINDS.image.maxBytes)).toBe('50 MB');
+		expect(formatBytes(OTHERS_MAX_BYTES)).toBe('2 GB');
 	});
 });

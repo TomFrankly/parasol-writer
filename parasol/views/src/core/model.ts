@@ -182,8 +182,16 @@ export type Field = {
 	 * How a date shows. Left out, as a date ("Nov 12, 2026", with its time for a moment). `relative`
 	 * (Notion's Relative date format) shows it from now ("5 minutes ago", "Yesterday 4:12 PM",
 	 * "In 3 days"), kept current while it's on screen, with the exact date on hover (RelativeTime).
+	 * `hide-year` is Full date without the year for a date in this year ("Nov 12"), so a list of recent dates reads short.
 	 */
 	dateFormat?: DateFormat
+	/**
+	 * What a value left empty shows as in every view, in place of nothing: "–" in a column of
+	 * numbers, so a missing value reads as missing rather than a gap. Muted, and never a value
+	 * (sorting, filtering, copying and Export see an empty value). For every type that shows text,
+	 * a tag or a link; a checkbox and a picture show as they are. Left out, nothing shows.
+	 */
+	emptyText?: string
 	/**
 	 * A date's time of day, for a value that has one: 12-hour ("4:12 PM") or 24-hour ("16:12"). Left
 	 * out, the locale's.
@@ -274,9 +282,10 @@ export type Field = {
 
 /**
  * How a date shows (Notion's Date format): `full` "Nov 12, 2026" (the default), `mdy` 11/12/2026,
- * `dmy` 12/11/2026, `ymd` 2026/11/12, `relative` from now ("5 minutes ago", "In 3 days").
+ * `dmy` 12/11/2026, `ymd` 2026/11/12, `relative` from now ("5 minutes ago", "In 3 days"),
+ * `hide-year` as Full date without the year for a date in this year ("Nov 12"; "Nov 12, 2025" in another year).
  */
-export type DateFormat = 'full' | 'mdy' | 'dmy' | 'ymd' | 'relative'
+export type DateFormat = 'full' | 'hide-year' | 'mdy' | 'dmy' | 'ymd' | 'relative'
 /** A time of day's clock: `12h` (4:12 PM) or `24h` (16:12). */
 export type TimeFormat = '12h' | '24h'
 /** How a number's thousands show: `commas` (1,000) or `plain` (1000). */

@@ -44,7 +44,7 @@ describe('infoRows', () => {
 		expect(rows.map((r) => r.label)).toEqual(['Name', 'Author', 'License', 'Source', 'Dimensions', 'Type', 'Size', 'Address'])
 		expect(rows[0].value).toBe('Lindesnes_fyr.jpg')
 		expect(rows.find((r) => r.label === 'Dimensions')?.value).toBe('800 × 600')
-		expect(rows.find((r) => r.label === 'Size')?.value).toBe('2.4 MB')
+		expect(rows.find((r) => r.label === 'Size')?.value).toBe('2.5 MB')
 		expect(rows.find((r) => r.label === 'Source')?.href).toBe('https://commons/p')
 	})
 	it('leaves out an address that is only data', () => {
@@ -52,6 +52,7 @@ describe('infoRows', () => {
 	})
 	it('formats', () => {
 		expect(formatBytes(2048)).toBe('2 KB')
+		expect(formatBytes(15)).toBe('15 bytes')
 		expect(typeLabel('image/jpeg')).toBe('JPEG')
 		expect(typeLabel('image/svg+xml')).toBe('SVG')
 		expect(fileName('https://x/a%20b.png?x=1')).toBe('a b.png')

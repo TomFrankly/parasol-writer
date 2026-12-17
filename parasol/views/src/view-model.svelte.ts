@@ -4,7 +4,7 @@
  * and a gallery over the same model show the same rows and the same selection.
  */
 import type { EdgeFade } from '@parasolui/ui/list'
-import type { CellRef, DataSource, Field, RowOrder, SourceChange, Value } from './core/model'
+import type { Abilities, CellRef, DataSource, Field, RowOrder, SourceChange, Value } from './core/model'
 import { fieldById, isFilling, isPositional, orderAt, primaryField, rowsToCome, sortOptions } from './core/model'
 import { eachRowOnce } from './core/once-rows'
 import { allRows, holdGroupOrder, rowComparator, runQuery, visibleRows, type QueryResult } from './core/query'
@@ -173,21 +173,37 @@ export type FieldMenuItem = {
 	run: () => void
 }
 
+/** What a read-only view leaves out of its source: every way to change the rows, the properties or a page. */
+const WRITES = new Set<PropertyKey>(['addRow', 'removeRows', 'moveRows', 'reorder', 'restoreRows', 'purgeRows', 'trashed', 'addField', 'updateField', 'removeField', 'moveField', 'duplicateField', 'setFormula', 'setReverse', 'setBody', 'putImage', 'uploadFile', 'undo', 'redo'])
+/** A read-only view's abilities: nothing to edit, move, add or undo; opening rows as the source says. */
+const READ_ONLY: Partial<Abilities> = { edit: false, editFields: false, moveRows: false, addRow: false, undo: false }
+
 /**
- * A source that says `can.addRow: false` as the views see it: without `addRow`, so every way a view
- * adds a row (New row, Add row, Duplicate, Import) is left out by the one check it already makes.
- * Read when the view model is made: set the ability before the view is drawn.
+ * The source as the views see it. One that says `can.addRow: false` is without `addRow`, so every way
+ * a view adds a row (New row, Add row, Duplicate, Import) is left out by the one check it already
+ * makes. A read-only view's (ViewHost's `readOnly`) is without every way to change anything
+ * (WRITES) and says so in `can`, so each control that edits is left out by the check it already
+ * makes for a source that can't. Read when the view model is made: set both before the view is drawn.
  */
-function withoutAdding<S extends DataSource>(source: S): S {
-	if (source.can.addRow !== false || !source.addRow) return source
+function asViewed<S extends DataSource>(source: S, readOnly: boolean): S {
+	const hide = readOnly ? WRITES : source.can.addRow === false && source.addRow ? new Set<PropertyKey>(['addRow']) : null
+	if (!hide) return source
 	const bound = boundOn(source)
+	/** One read-only `can` per `can` the source has, so a read gives the same object while it stays. */
+	const cans = new WeakMap<Abilities, Abilities>()
 	return new Proxy(source, {
 		get(target, prop) {
-			if (prop === 'addRow') return undefined
+			if (hide.has(prop)) return undefined
 			// On the source itself (not the proxy), so its private fields and getters work.
-			return bound(Reflect.get(target, prop, target))
+			const v = Reflect.get(target, prop, target)
+			if (readOnly && prop === 'can') {
+				let c = cans.get(v as Abilities)
+				if (!c) cans.set(v as Abilities, (c = { ...(v as Abilities), ...READ_ONLY }))
+				return c
+			}
+			return bound(v)
 		},
-		has: (target, prop) => prop !== 'addRow' && Reflect.has(target, prop),
+		has: (target, prop) => !hide.has(prop) && Reflect.has(target, prop),
 	})
 }
 
@@ -733,11 +749,30 @@ export class ViewModel {
 
 	source: DataSource
 
+	/**
+	 * Nothing in the view changes the data (ViewHost's `readOnly`): no editing values, titles or
+	 * pages, no adding, deleting or moving rows, no adding, changing or deleting properties, no undo.
+	 * Sorting, filtering, grouping, search, the layout and its settings still work. Fixed for the model.
+	 */
+	readonly readOnly: boolean
+	/** The table's row numbers in its gutter (ViewHost's `rowNumbers`). On unless the view is read-only. */
+	rowNumbers = $state(true)
+	/** The table's checkboxes to select rows in its gutter (ViewHost's `checkboxes`). On unless the view is read-only. */
+	checkboxes = $state(true)
+	/**
+	 * How a row opens from the view (ViewHost's `open`): `button`, its Open button and a click on an
+	 * item (a list's, a card's), ⌘↵ and the row menu; `row`, a click anywhere on a table's row too,
+	 * and ↵; false, it doesn't open from the view at all.
+	 */
+	opens = $state<'button' | 'row' | false>('button')
+
 	constructor(
 		source: DataSource,
 		public view: ViewConfig,
+		options: { readOnly?: boolean } = {},
 	) {
-		this.source = withoutAdding(tracked(source))
+		this.readOnly = !!options.readOnly
+		this.source = asViewed(tracked(source), this.readOnly)
 		this.sel = new Selection(
 			() => this.order,
 			() => this.fieldIds,
@@ -1427,7 +1462,7 @@ export class ViewModel {
 	 * own Rename command or menu item. False when the view has no title to type in, or no such row.
 	 */
 	rename(id: string): boolean {
-		if (!this.primary || this.primary.readOnly || !this.rows.includes(id)) return false
+		if (!this.canRename || !this.rows.includes(id)) return false
 		this.sel.pickRow(id, 'only')
 		this.#revealThenType(id)
 		return true
@@ -1530,7 +1565,15 @@ export class ViewModel {
 	}
 
 	get canOpen() {
-		return this.source.can.open !== false
+		return this.source.can.open !== false && this.opens !== false
+	}
+	/** Whether a property's values can be typed into from the view: it isn't `readOnly`, nor is the view. */
+	writes(f: Field | undefined): boolean {
+		return !!f && !f.readOnly && !this.readOnly
+	}
+	/** Whether rows can be renamed in place (F2, a double-click on a title, Rename). */
+	get canRename(): boolean {
+		return this.writes(this.primary)
 	}
 	/**
 	 * Closes the open row, keeping your place on it: the row that was open is left selected (in a

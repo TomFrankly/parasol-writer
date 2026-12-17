@@ -85,8 +85,8 @@ test('a browser that may clear them says so, with Keep to ask again', async ({ p
 	})
 	await start(page)
 	await openGeneral(page)
-	await expect(page.getByTestId('settings-storage')).toHaveText('Not kept')
-	await expect(page.getByRole('dialog')).toContainText('The browser may clear these if space runs low')
+	await expect(page.getByTestId('settings-storage')).toHaveCount(0)
+	await expect(page.getByRole('dialog')).toContainText('Not kept yet: the browser may clear these if space runs low')
 	await expect(page.getByTestId('settings-storage-keep')).toBeVisible()
 })
 

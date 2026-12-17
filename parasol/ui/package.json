@@ -144,6 +144,7 @@
 		"@parasolui/sources": "*",
 		"@parasolui/uploads": "*",
 		"@parasolui/tokens": "*",
+		"@parasolui/tree": "*",
 		"@iconify/svelte": "^4.0.2",
 		"@internationalized/date": "^3.12.4",
 		"bits-ui": "^2.19.5",

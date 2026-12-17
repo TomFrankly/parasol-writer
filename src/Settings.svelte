@@ -21,6 +21,8 @@
 	import { appSettings } from './lib/app-settings.svelte'
 	import SpellingSettings from './lib/spelling/SpellingSettings.svelte'
 	import { storage } from './lib/workspace/storage.svelte'
+	import { MATCH_THEME, SYNTAX_THEMES } from './lib/code/syntax-themes.palette'
+	import AboutSettings from './lib/about/AboutSettings.svelte'
 
 	let {
 		open = $bindable(false),
@@ -59,6 +61,7 @@
 	const folders = $derived(ws.folders.filter((f) => ws.rootOf(f.id)?.fs).map((f) => ({ id: f.id, name: ws.pathTo(f.id).map((x) => x.name).join(' › ') })))
 	const firstFolder = 'first'
 	const folderName = $derived(folders.find((f) => f.id === s.defaultFolder)?.name ?? 'First folder')
+	const syntaxName = $derived(SYNTAX_THEMES.find((t) => t.id === s.syntaxTheme)?.label ?? 'Match App Theme')
 	const timer = $derived(host.plugins.find((p) => p.id === 'timer'))
 	/** Notes kept in the browser (or this window only): Storage says whether the browser keeps them. */
 	const inBrowser = $derived(ws.roots.some((r) => r.kind === 'private'))
@@ -70,7 +73,7 @@
 		storage.kept === true
 			? 'Kept on this device. The browser won’t clear them to make room.'
 			: storage.kept === false
-				? 'The browser may clear these if space runs low. Export them now and then to keep a copy.'
+				? 'Not kept yet: the browser may clear these if space runs low. Export them now and then to keep a copy.'
 				: 'This browser doesn’t say whether it keeps them. Export them now and then to keep a copy.',
 	)
 </script>
@@ -88,6 +91,9 @@
 							{#each folders as f (f.id)}<Select.Item value={f.id} label={f.name} />{/each}
 						</Select.Content>
 					</Select.Root>
+				</SettingRow>
+				<SettingRow label="Show notes in sidebar" description="Each folder’s notes and files sit under it in the sidebar, as in Obsidian or VS Code. A folder opens in place; the notes list shows for All Notes, Bookmarks and tags.">
+					<Switch bind:checked={s.treeNotes} aria-label="Show notes in sidebar" data-testid="settings-tree-notes" />
 				</SettingRow>
 				<SettingRow label="Show subfolder contents" description="A folder’s list also shows the notes in the folders inside it.">
 					<Switch bind:checked={s.subfolders} aria-label="Show subfolder contents" data-testid="settings-subfolders" />
@@ -107,9 +113,11 @@
 					<h2 class="pw-settings-heading" id="pw-settings-storage">Storage</h2>
 					{#if inBrowser}
 						<SettingRow label="Notes in this browser" description={keptText}>
-							<span class="pw-settings-state" data-testid="settings-storage" data-kept={storage.kept}>{storage.kept === true ? 'Kept' : storage.kept === false ? 'Not kept' : ''}</span>
+							<!-- Not kept: just the button (the description says why), so no word floats beside it. -->
 							{#if storage.kept === false}
-								<Button variant="outline" size="sm" onclick={() => void storage.request()} data-testid="settings-storage-keep">Keep</Button>
+								<Button variant="outline" size="sm" onclick={() => void storage.request()} data-testid="settings-storage-keep">Keep on This Device</Button>
+							{:else if storage.kept}
+								<span class="pw-settings-state" data-testid="settings-storage">Kept</span>
 							{/if}
 						</SettingRow>
 					{/if}
@@ -136,10 +144,41 @@
 			</section>
 		{:else if p.id === 'appearance'}
 			<AppearanceSettings {theme} {look} {oncustomize} />
+			<section class="pw-settings-section pw-settings-after" aria-labelledby="pw-settings-code">
+				<h2 class="pw-settings-heading" id="pw-settings-code">Code</h2>
+				<SettingRow label="Syntax theme" description="The colors of code in code blocks, Plain Text Mode and code files. Each has a light and a dark version that follow the app theme.">
+					<Select.Root type="single" value={s.syntaxTheme} onValueChange={(v) => v && (s.syntaxTheme = v)}>
+						<Select.Trigger size="sm" aria-label="Syntax theme" data-testid="settings-syntax-theme">{syntaxName}</Select.Trigger>
+						<Select.Content align="end">
+							<Select.Item value={MATCH_THEME} label="Match App Theme" />
+							<Select.Separator />
+							{#each SYNTAX_THEMES as t (t.id)}<Select.Item value={t.id} label={t.label} />{/each}
+						</Select.Content>
+					</Select.Root>
+				</SettingRow>
+			</section>
 		{:else if p.id === 'spelling'}
 			<SpellingSettings />
 		{:else if SECTIONS[p.id]}
 			<WritingSettings sections={SECTIONS[p.id]} />
+		{:else if p.id === 'about'}
+			<AboutSettings />
+		{:else if p.id === 'plain'}
+			<SettingRow label="Full width" description="The text fills the pane, whatever the text width is.">
+				<Switch bind:checked={s.plainFullWidth} aria-label="Full width" data-testid="settings-plain-full-width" />
+			</SettingRow>
+			<SettingRow label="Line numbers" description="Each line’s number beside it. Also in code files.">
+				<Switch bind:checked={s.plainLineNumbers} aria-label="Line numbers" data-testid="settings-plain-line-numbers" />
+			</SettingRow>
+			<SettingRow label="Minimap" description="The whole text in miniature at the right. Click or drag it to scroll. Also in code files.">
+				<Switch bind:checked={s.plainMinimap} aria-label="Minimap" data-testid="settings-plain-minimap" />
+			</SettingRow>
+			<SettingRow label="Margins" description="Room round the text, as on a page. Turn off to fill the pane edge to edge, as a code editor does. Also in code files.">
+				<Switch bind:checked={s.plainMargins} aria-label="Margins" data-testid="settings-plain-margins" />
+			</SettingRow>
+			<SettingRow label="Show title" description="The name over the text. Without it, click the name in the path bar to rename. Also in code files.">
+				<Switch bind:checked={s.plainTitle} aria-label="Show title" data-testid="settings-plain-title" />
+			</SettingRow>
 		{:else if p.id === 'timer' && timer}
 			<SettingRow label={timer.name} description={timer.description}>
 				<Switch checked={host.on(timer.id)} onCheckedChange={(v) => host.set(timer.id, v)} aria-label={timer.name} data-testid="plugin-{timer.id}" />
@@ -173,6 +212,9 @@
 		flex-direction: column;
 	}
 	.pw-settings-section + .pw-settings-section {
+		margin-top: var(--parasol-space-6);
+	}
+	.pw-settings-after {
 		margin-top: var(--parasol-space-6);
 	}
 	.pw-settings-state {

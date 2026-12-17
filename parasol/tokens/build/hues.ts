@@ -46,6 +46,14 @@ export const HUE_FILES = ['hues.css', 'hues.ts'] as const
 export const VIEWPORT_FILES = ['viewport.ts'] as const
 
 const NAME = /^[a-z][a-z0-9-]*$/
+/** The hue with no hue of its own: a one-hue theme's `neutral` gives it the theme's. */
+export const NEUTRAL = 'gray'
+
+/** What a theme can set of its hues (resolver.json, the theme's `hues`). */
+export type ThemeHues = Partial<Pick<HueScheme, 'solidLightness' | 'textLightness'>> & {
+	/** A one-hue theme's own hue, which gray takes in it (an angle and a chroma, as in hues.json). */
+	neutral?: { angle: number; chroma: number }
+}
 const LEVELS: [keyof HueScheme, string][] = [
 	['textLightness', '--parasol-hue-l-text'],
 	['solidLightness', '--parasol-hue-l-solid'],
@@ -138,17 +146,23 @@ export function emitHuesCss(doc: HuesDoc, resolver: ResolverDoc, options: BuildO
 		[`--parasol-hue-${n}-c`, String(doc.hues[n].chroma)],
 	])
 	// A theme whose page sits too close to the scheme's lightness can nudge it (resolver.json,
-	// the theme's `hues`); its block comes last, so it wins over the scheme's.
-	const given = (mod?.$extensions?.['com.parasolui']?.themes ?? {}) as Record<string, { hues?: Partial<HueScheme> } | undefined>
+	// the theme's `hues`); its block comes last, so it wins over the scheme's. A one-hue theme
+	// (Hacker) gives its own hue as `neutral`, which gray takes there: an uncolored icon tile or
+	// gray text keeps the theme's tint, as its option colors do, rather than turning plain gray.
+	const given = (mod?.$extensions?.['com.parasolui']?.themes ?? {}) as Record<string, { hues?: ThemeHues } | undefined>
 	const tuned = themes.flatMap((t) => {
 		const own = given[t]?.hues
 		if (!own) return []
-		for (const [k, v] of Object.entries(own)) {
-			if (!(k === 'solidLightness' || k === 'textLightness') || typeof v !== 'number') throw new TokenError(`resolver: theme ${t}'s hues may set solidLightness and textLightness (numbers), not ${k}`)
+		const { neutral, ...levels } = own
+		for (const [k, v] of Object.entries(levels)) {
+			if (!(k === 'solidLightness' || k === 'textLightness') || typeof v !== 'number') throw new TokenError(`resolver: theme ${t}'s hues may set solidLightness, textLightness (numbers) and neutral, not ${k}`)
 		}
+		if (neutral !== undefined && (typeof neutral?.angle !== 'number' || typeof neutral.chroma !== 'number')) throw new TokenError(`resolver: theme ${t}'s hues.neutral needs an angle and a chroma (numbers)`)
 		const scheme = info[t].scheme
-		const nudge = (own.solidLightness ?? doc.schemes[scheme].solidLightness) - doc.schemes[scheme].solidLightness
-		return [block(sel[t] ?? [], [...roles(names, { ...doc.schemes[scheme], ...own }), ...chartRoles(doc, scheme, nudge)])]
+		const nudge = (levels.solidLightness ?? doc.schemes[scheme].solidLightness) - doc.schemes[scheme].solidLightness
+		const decls: [string, string][] = Object.keys(levels).length ? [...roles(names, { ...doc.schemes[scheme], ...levels }), ...chartRoles(doc, scheme, nudge)] : []
+		if (neutral) decls.push([`--parasol-hue-${NEUTRAL}-h`, String(neutral.angle)], [`--parasol-hue-${NEUTRAL}-c`, String(neutral.chroma)])
+		return [block(sel[t] ?? [], decls)]
 	})
 	const scheme = (s: 'light' | 'dark') => (of(s).length ? [block(of(s), [...roles(names, doc.schemes[s]), ...chartRoles(doc, s)])] : [])
 	const shared = !part || part.base

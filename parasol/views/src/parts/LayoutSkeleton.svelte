@@ -15,7 +15,7 @@
 	import { holdFirstContent } from '@parasolui/ui/host'
 	import { choiceHue } from '../hue'
 	import type { ViewModel } from '../view-model.svelte'
-	import { columns, template } from '../table/layout'
+	import { BARE_GUTTER, columns, GUTTER, template } from '../table/layout'
 	import { rowHeightOf } from '../core/view'
 
 	let { vm, shown = true }: { vm: ViewModel; shown?: boolean } = $props()
@@ -26,8 +26,10 @@
 
 	// Table: the real columns at their widths, as the table lays them out.
 	let room = $state(0)
-	const cols = $derived(columns(vm.view, vm.fields, room))
-	const tpl = $derived(template(cols))
+	// The table's gutter as it will be: bare without row numbers and checkboxes.
+	const gutter = $derived(vm.rowNumbers || vm.checkboxes ? GUTTER : BARE_GUTTER)
+	const cols = $derived(columns(vm.view, vm.fields, room, gutter))
+	const tpl = $derived(template(cols, gutter))
 	const rowH = $derived(rowHeightOf(vm.view))
 
 	// List: a properties line when there's more than the title; the picture box when the view has a cover.

@@ -1,14 +1,17 @@
 <!--
   One setting: its name at the start, its control at the end, one row tall, with the name tied to
-  the control. A `description` sits under both, across the row, in muted text (so a seven-word hint
-  wraps at the row's width, not the name's). A page lists SettingRows under a PageHeader or in
+  the control. A `description` sits under the name in muted text and wraps beside the control, which
+  stays centered on the name and description together (Notion's and macOS's settings), so a long
+  one takes another line rather than squeezing the control. Only when the row is too narrow for
+  the text's least width beside the control does the control move under them. A page lists
+  SettingRows under a PageHeader or in
   SettingsDialog; a dropdown (Select) picks from options and a Switch turns a thing on or off.
   Never a segmented switcher: those switch views in place (design rules 65, 83). A control that
   needs more than a row is a section of its own.
 
     <SettingRow label="Theme" description="Applies to the whole app."><Select.Root …><Select.Trigger size="sm" …/>…</Select.Root></SettingRow>
 
-  `description`: a line under the row, in muted text, linked to it for screen readers.
+  `description`: muted text under the name, linked to the row for screen readers.
   `size="sm"`: a tighter row for a narrow panel of settings (a view's settings beside it), where a
   page's roomy rows would spread a few settings down the whole panel.
   In a Popover the rows are 32px apart whatever the size, as a menu's are.
@@ -16,11 +19,13 @@
   `disabled` greys the row and its control can't be used (it takes no hover); `reason` says why, on
   the line under it, in place of the description, and is read with the row (aria-describedby).
   `sub` is a setting that depends on the one above it: indented under it, and given `disabled`
-  while that one is off. `badge` is a short tag after the name ("New", "Beta").
+  while that one is off. `badge` is a short tag after the name ("New", "Beta"). `info` sits right
+  after the name too: an info button whose tooltip says more, for text that would crowd the row.
 
     <SettingRow label="Sync" ><Switch bind:checked={sync} /></SettingRow>
     <SettingRow label="Sync over cellular" sub disabled={!sync}><Switch bind:checked={cellular} /></SettingRow>
     <SettingRow label="Reduce motion" disabled reason="On because your system reduces motion">…</SettingRow>
+    <SettingRow label="Double opt-in">{#snippet info()}<Button size="icon-xs" variant="ghost" aria-label="About double opt-in" {@attach shellTooltip(WHY)}><ParasolIcon name="lucide:info" /></Button>{/snippet}<Switch … /></SettingRow>
 
   The row itself takes focus (tabindex -1) and lights up under the keyboard: put `settingRows()`
   (setting-keys.ts) on the element that holds a page's rows, and ↑ ↓ move between the settings and
@@ -51,11 +56,12 @@
 		badge,
 		scrub,
 		changed = false,
+		info,
 		children,
 	}: {
 		/** The setting's name, at the row's start, tied to its control. */
 		label: string
-		/** A muted line under the row, read with it by a screen reader. */
+		/** Muted text under the name, beside the control (it wraps first), read with the row by a screen reader. */
 		description?: string
 		/** 'sm': a tighter row, for a side panel's settings. */
 		size?: 'md' | 'sm'
@@ -71,6 +77,8 @@
 		scrub?: ScrubOptions
 		/** Differs from where it started: a dot before the name. */
 		changed?: boolean
+		/** Right after the name: an info button with a tooltip that says more. It stays usable while the row is disabled. */
+		info?: Snippet
 		/** The control, at the row's end: a Select, a Switch. */
 		children: Snippet
 	} = $props()
@@ -98,9 +106,11 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div class="parasol-setting" data-size={size} data-disabled={disabled || undefined} data-sub={sub || undefined} data-changed={changed || undefined} role="group" tabindex="-1" aria-labelledby={id} aria-describedby={note ? `${id}-d` : undefined} aria-disabled={disabled || undefined}>
-	<span class="parasol-setting-label"><span {id} class="parasol-setting-name" data-scrub={scrub ? '' : undefined} {@attach scrub ? dragName : undefined}>{label}</span>{#if badge}<Badge variant="secondary" class="parasol-setting-badge">{badge}</Badge>{/if}</span>
+	<div class="parasol-setting-text">
+		<span class="parasol-setting-label"><span {id} class="parasol-setting-name" data-scrub={scrub ? '' : undefined} {@attach scrub ? dragName : undefined}>{label}</span>{#if badge}<Badge variant="secondary" class="parasol-setting-badge">{badge}</Badge>{/if}{#if info}<span class="parasol-setting-info">{@render info()}</span>{/if}</span>
+		{#if note}<p class="parasol-setting-description" id="{id}-d" data-reason={disabled && reason ? '' : undefined}>{note}</p>{/if}
+	</div>
 	<div class="parasol-setting-control" inert={disabled || undefined}>{@render children()}</div>
-	{#if note}<p class="parasol-setting-description" id="{id}-d" data-reason={disabled && reason ? '' : undefined}>{note}</p>{/if}
 </div>
 
 <style>
@@ -138,12 +148,15 @@
 		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);
 		outline-offset: var(--parasol-focus-ring-offset-inset);
 	}
-	/* Survives 200% text (flourish 45): the label takes the row but wants 8em of it (104px at 13px,
-	   which a row at today's sizes always has), so where the text is too big for the name and the
-	   control side by side, the control drops under the name instead of the two running into each
-	   other. A flex row that wraps, not a grid, for that; the control keeps to the end. */
-	.parasol-setting-label {
+	/* At least 8em beside the control, so 200% text (flourish 45) drops the control under it. */
+	.parasol-setting-text {
 		flex: 1 1 8em;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: var(--parasol-space-1);
+	}
+	.parasol-setting-label {
 		min-width: 0;
 		overflow-wrap: anywhere;
 		color: var(--foreground);
@@ -194,12 +207,20 @@
 		opacity: 0.5;
 		pointer-events: none;
 	}
+	.parasol-setting-info {
+		display: inline-flex;
+		align-items: center;
+		margin-inline-start: var(--parasol-space-1);
+		vertical-align: middle;
+		/* An icon button no taller than the name's line, so the row keeps its height. */
+		margin-block: calc(var(--parasol-space-1) * -1);
+		color: var(--muted-foreground);
+	}
 	:global(.parasol-setting-badge) {
 		margin-inline-start: var(--parasol-space-2);
 		vertical-align: middle;
 	}
 	.parasol-setting-description {
-		flex: 1 0 100%;
 		margin: 0;
 		font-size: var(--parasol-type-label);
 		line-height: 1.45;

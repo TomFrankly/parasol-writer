@@ -6,7 +6,7 @@
  *
  * Every color is a token, so a theme change restyles it with no rebuild.
  */
-import { EditorState, Transaction, type Extension } from '@codemirror/state'
+import { Compartment, EditorState, Transaction, type Extension } from '@codemirror/state'
 import { EditorView, drawSelection, highlightActiveLine, keymap, placeholder as placeholderText } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { closeSearchPanel, highlightSelectionMatches, openSearchPanel, search, searchKeymap, searchPanelOpen } from '@codemirror/search'
@@ -33,6 +33,32 @@ export const sourceHighlight = HighlightStyle.define([
 ])
 
 /**
+ * A code file's colors (`language`), from the theme's code syntax tokens as a code block uses them:
+ * keywords and types, strings, numbers and constants, comments, function and class names, and
+ * properties and attributes. A language given with its own `syntaxHighlighting` is colored by that
+ * instead (this one is a fallback).
+ */
+export const codeHighlight = HighlightStyle.define([
+	{ tag: [t.keyword, t.modifier, t.controlKeyword, t.operatorKeyword, t.definitionKeyword, t.moduleKeyword, t.typeName, t.className, t.namespace, t.self, t.null, t.bool, t.atom], color: 'var(--parasol-code-syntax-keyword)' },
+	{ tag: [t.string, t.special(t.string), t.regexp, t.inserted], color: 'var(--parasol-code-syntax-string)' },
+	{ tag: [t.number, t.integer, t.float, t.unit, t.escape, t.character, t.constant(t.variableName)], color: 'var(--parasol-code-syntax-number)' },
+	{ tag: [t.comment, t.lineComment, t.blockComment, t.docComment, t.meta, t.deleted], color: 'var(--parasol-code-syntax-comment)' },
+	{ tag: t.comment, fontStyle: 'italic' },
+	{ tag: [t.function(t.variableName), t.function(t.propertyName), t.function(t.definition(t.variableName)), t.definition(t.className), t.heading, t.tagName, t.macroName], color: 'var(--parasol-code-syntax-title)' },
+	{ tag: [t.propertyName, t.attributeName, t.labelName, t.special(t.variableName)], color: 'var(--parasol-code-syntax-attr)' },
+	{ tag: [t.link, t.url], color: 'var(--parasol-code-syntax-attr)', textDecoration: 'underline' },
+	{ tag: t.strong, fontWeight: '600' },
+	{ tag: t.emphasis, fontStyle: 'italic' },
+	{ tag: t.invalid, textDecoration: 'underline wavy' },
+])
+
+/** Markdown (GitHub's flavour, raw HTML as HTML) in the Markdown colors: the language without `language`. */
+const markdownSource: Extension = [markdown({ base: markdownLanguage }), syntaxHighlighting(sourceHighlight)]
+
+/** A `language`, or Markdown without one. A language without colors of its own takes the code colors. */
+const languageOf = (language: Extension | undefined): Extension => (language === undefined ? markdownSource : [language, syntaxHighlighting(codeHighlight, { fallback: true })])
+
+/**
  * The page's look: the page's own background and text colour, the text size and line spacing the
  * app's text settings give the rich page (`--parasol-editor-scale`, `--parasol-editor-line`), and the
  * monospaced font (or the page's, `font: 'text'`). The column is the host's: the editor fills it.
@@ -51,6 +77,9 @@ export const sourceTheme = EditorView.theme({
 	'.cm-searchMatch': { backgroundColor: 'color-mix(in oklab, var(--primary) 22%, transparent)', borderRadius: '2px' },
 	'.cm-searchMatch-selected': { backgroundColor: 'color-mix(in oklab, var(--primary) 40%, transparent)' },
 	'.cm-placeholder': { color: 'var(--muted-foreground)' },
+	// An app's own gutters (`extensions`: line numbers, folding) sit on the page, numbers muted.
+	'.cm-gutters': { backgroundColor: 'transparent', color: 'var(--subtle-foreground)', border: 'none', paddingInlineEnd: 'calc(var(--spacing, 0.25rem) * 3)' },
+	'.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--muted-foreground)' },
 	// The find bar: on the page's bar line, the kit's fields and buttons.
 	'.cm-panels': { backgroundColor: 'var(--popover)', color: 'var(--popover-foreground)' },
 	'.cm-panels.cm-panels-top': { border: '1px solid var(--border)', borderRadius: 'var(--radius-md, 6px)', marginBottom: '8px' },
@@ -76,16 +105,22 @@ function spelling(on: boolean): Record<string, string> {
 	return { spellcheck: on ? 'true' : 'false', autocorrect: touch ? 'on' : 'off', autocapitalize: touch ? 'sentences' : 'off' }
 }
 
+type ExtensionOptions = Pick<MarkdownSourceOptions, 'label' | 'wrap' | 'spellcheck' | 'readOnly' | 'placeholder' | 'onchange' | 'language' | 'extensions'>
+
 /** The extensions of the source editor (without the document): exported for an app's own CodeMirror. */
-export function sourceExtensions(o: Pick<MarkdownSourceOptions, 'label' | 'wrap' | 'spellcheck' | 'readOnly' | 'placeholder' | 'onchange'>): Extension[] {
+export function sourceExtensions(o: ExtensionOptions): Extension[] {
+	return withSlots(o, languageOf(o.language), o.extensions ?? [])
+}
+
+/** The editor's extensions with the language and the app's own in the given slots (compartments, in createSourceView). */
+function withSlots(o: ExtensionOptions, language: Extension, own: Extension): Extension[] {
 	return [
 		history(),
 		drawSelection(),
 		highlightActiveLine(),
 		highlightSelectionMatches(),
 		search({ top: true }),
-		markdown({ base: markdownLanguage }),
-		syntaxHighlighting(sourceHighlight),
+		language,
 		sourceTheme,
 		o.wrap === false ? [] : EditorView.lineWrapping,
 		o.placeholder ? placeholderText(o.placeholder) : [],
@@ -99,6 +134,7 @@ export function sourceExtensions(o: Pick<MarkdownSourceOptions, 'label' | 'wrap'
 			// A change that came in from outside (`setText`, shared) isn't handed back: it's theirs.
 			if (u.transactions.some((tr) => tr.docChanged && !tr.annotation(Transaction.remote))) o.onchange?.(u.state.doc.toString())
 		}),
+		own,
 	]
 }
 
@@ -129,8 +165,18 @@ export function textChange(a: string, b: string): { from: number; to: number; in
 }
 
 /** Makes the editor in `parent` and gives back its handle and a way to take it down. */
-export function createSourceView(parent: HTMLElement, o: MarkdownSourceOptions): { view: EditorView; handle: MarkdownSourceHandle; setText(text: string): void; destroy(): void } {
-	const view = new EditorView({ parent, state: EditorState.create({ doc: o.value, extensions: sourceExtensions(o) }) })
+export function createSourceView(
+	parent: HTMLElement,
+	o: MarkdownSourceOptions,
+): { view: EditorView; handle: MarkdownSourceHandle; setText(text: string): void; setLanguage(language: Extension | undefined): void; setExtensions(extensions: Extension | undefined): void; destroy(): void } {
+	// The language and the app's own extensions each sit in a compartment: a new one swaps in
+	// without a new editor, so the text, caret, scroll and undo stay.
+	const languageSlot = new Compartment()
+	const ownSlot = new Compartment()
+	let language = o.language
+	let own = o.extensions
+	const all = () => withSlots(o, languageSlot.of(languageOf(language)), ownSlot.of(own ?? []))
+	const view = new EditorView({ parent, state: EditorState.create({ doc: o.value, extensions: all() }) })
 	const handle: MarkdownSourceHandle = {
 		get text() {
 			return view.state.doc.toString()
@@ -165,7 +211,19 @@ export function createSourceView(parent: HTMLElement, o: MarkdownSourceOptions):
 			const now = view.state.doc.toString()
 			if (now === text) return
 			if (o.shared) view.dispatch({ changes: textChange(now, text), annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(false)] })
-			else view.setState(EditorState.create({ doc: text, extensions: sourceExtensions(o) }))
+			else view.setState(EditorState.create({ doc: text, extensions: all() }))
+		},
+		/** A new language (undefined: Markdown). The same one again changes nothing. */
+		setLanguage(next) {
+			if (next === language) return
+			language = next
+			view.dispatch({ effects: languageSlot.reconfigure(languageOf(next)) })
+		},
+		/** New extensions of the app's own. The same list again changes nothing. */
+		setExtensions(next) {
+			if (next === own) return
+			own = next
+			view.dispatch({ effects: ownSlot.reconfigure(next ?? []) })
 		},
 		destroy: () => view.destroy(),
 	}

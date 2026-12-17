@@ -450,6 +450,18 @@ export class Workspace {
 		return this.move(id, join(parentOf(path), name), 'note')
 	}
 
+	/** Renames a file that isn't a note (an attachment, a code file) to the name typed, extension and all. */
+	async renameFile(id: string, typed: string): Promise<{ id: string; step: FileStep } | null> {
+		const { root, path } = splitId(id)
+		const dot = typed.trim().startsWith('.') ? '.' : ''
+		const clean = dot + safeName(typed.trim().slice(dot.length), 'Untitled')
+		const at = clean.lastIndexOf('.')
+		const [base, ext] = at > 0 ? [clean.slice(0, at), clean.slice(at)] : [clean, '']
+		if (clean === baseName(path)) return null
+		const taken = await this.taken(root, parentOf(path))
+		return this.move(id, join(parentOf(path), freeName(base, ext, (n) => n !== baseName(path).toLowerCase() && taken(n))), 'note')
+	}
+
 	async renameFolder(id: string, name: string): Promise<{ id: string; step: FileStep } | null> {
 		const { root, path } = splitId(id)
 		if (!path) return null

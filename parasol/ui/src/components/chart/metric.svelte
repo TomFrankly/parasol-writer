@@ -39,7 +39,8 @@
 		const from = untrack(() => shown)
 		const start = performance.now()
 		let frame = requestAnimationFrame(function step(now) {
-			const t = Math.min(1, (now - start) / 700)
+			// A frame's time can be a little before `start` (a background tab): never count below `from`.
+			const t = Math.min(1, Math.max(0, (now - start) / 700))
 			shown = from + (to - from) * (1 - (1 - t) ** 3)
 			if (t < 1) frame = requestAnimationFrame(step)
 		})

@@ -28,6 +28,27 @@ body {
 	color: var(--foreground);
 }
 
+/* The command palette: 200px wider than the kit's 42.5rem, so a search result's folder and its
+   preview both fit. The kit keeps it within the window. */
+:root {
+	--parasol-palette-width: calc(42.5rem + 200px);
+}
+
+/* A syntax theme (Settings › Appearance › Syntax theme, lib/code/syntax-themes.palette.ts): its four colors
+   past the kit's six, on code blocks' highlight.js classes. Match App Theme leaves the kit's. */
+html[data-pw-syntax] .pm-doc .pm-code-block :is(.hljs-type, .hljs-built_in, .hljs-title.class_) {
+	color: var(--parasol-code-syntax-type);
+}
+html[data-pw-syntax] .pm-doc .pm-code-block :is(.hljs-variable, .hljs-params, .hljs-template-variable) {
+	color: var(--parasol-code-syntax-variable);
+}
+html[data-pw-syntax] .pm-doc .pm-code-block :is(.hljs-operator, .hljs-punctuation) {
+	color: var(--parasol-code-syntax-operator);
+}
+html[data-pw-syntax] .pm-doc .pm-code-block :is(.hljs-tag, .hljs-name, .hljs-selector-tag) {
+	color: var(--parasol-code-syntax-tag);
+}
+
 /* A word the spell checker doesn't know (src/lib/spelling): a red wavy underline. */
 .pw-misspelled {
 	text-decoration: underline wavy var(--destructive-text);

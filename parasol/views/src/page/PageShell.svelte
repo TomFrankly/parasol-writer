@@ -73,7 +73,8 @@
   The title and the PageEditor under it share the keyboard (Notion's): Enter, Down and Tab go from
   the title into the page, Up and Backspace come back, Escape leaves the title, and a paste of
   several lines comes in as one. It's @parasolui/editor's TitleFlow, handed down here, so every page gets
-  it; a host's `ontitlekeydown` runs first and keeps a key by calling preventDefault.
+  it; a host's `ontitlekeydown` runs first and keeps a key by calling preventDefault. The title is
+  PageTitleField, which a page of an app's own can use on its own.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte'
@@ -85,6 +86,7 @@
 	import type { Picture } from '@parasolui/ui/picture'
 	// Its own module, not the editor's barrel: a page's shell doesn't load the editor (ItemPage loads it when a page opens).
 	import { TitleFlow, setTitleFlow } from '@parasolui/editor/title-flow'
+	import PageTitleField from './PageTitleField.svelte'
 	import { PageTableOfContents, tocSetting } from '@parasolui/ui/table-of-contents'
 	import { PaperDesk, PaperReposition, paperBackground, type PaperFocus } from '@parasolui/ui/paper'
 	import { writingSetting, columnVars, editorTextVars, styleText, type TextOptions } from '@parasolui/ui/writing'
@@ -130,6 +132,8 @@
 		focus = false,
 		focusLead,
 		barHidden = false,
+		titleHidden = false,
+		margins = true,
 		text,
 		label = 'Page',
 		focusOnMount = true,
@@ -214,6 +218,10 @@
 		focusLead?: (page: HTMLElement) => HTMLElement | null | undefined
 		/** The bar is hidden outside Focus mode too (Hide Toolbar): it slides away and comes back near the top, as in Focus mode. */
 		barHidden?: boolean
+		/** No title over the text (an editor of a file's whole text, as VS Code's): the page's `label` still names it. */
+		titleHidden?: boolean
+		/** The room round the column. False: a small inset, the text close to the pane's sides and top, as a code editor's. */
+		margins?: boolean
 		/** The page's text (width, size, font, spacing, weight): a page's own (pageText.text(id)). Default the app's, writingSetting.text. */
 		text?: TextOptions
 		/** The page's accessible name. Default: 'Page'. */
@@ -318,7 +326,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<article bind:this={article} tabindex="-1" class="dv-page" class:full class:hosted={!!after} class:focus class:paper={paperOn} class:pm-indent-guides={writingSetting.view.indentGuides} aria-label={label} {onkeydown} data-page={page} data-testid={testid}>
+<article bind:this={article} tabindex="-1" class="dv-page" class:full class:bare={!margins} class:hosted={!!after} class:focus class:paper={paperOn} class:pm-indent-guides={writingSetting.view.indentGuides} aria-label={label} {onkeydown} data-page={page} data-testid={testid}>
 	<!-- The bars over the page: Focus mode and Hide Toolbar slide them away together. -->
 	<div class="dv-bars" bind:this={barEl}>
 		<header class="dv-bar" data-testid="page-bar">{@render bar()}</header>
@@ -360,23 +368,20 @@
 					</div>
 				{/if}
 				<!-- The title is the page's heading, typed in place: its caret shows focus, as in the editor below it (data-focus-park). -->
-				{#if titleBadge}<div class="dv-title-row"><span class="dv-title-badge" data-testid="page-title-badge">{titleBadge}</span>{@render titleField()}</div>{:else}{@render titleField()}{/if}
+				{#if titleHidden}{:else if titleBadge}<div class="dv-title-row"><span class="dv-title-badge" data-testid="page-title-badge">{titleBadge}</span>{@render titleField()}</div>{:else}{@render titleField()}{/if}
 				{#snippet titleField()}
-				<textarea
-					data-focus-park
-					bind:this={titleEl}
+				<PageTitleField
+					bind:el={titleEl}
 					bind:value={title}
+					{flow}
+					size={full ? 'page' : 'h1'}
 					class="dv-title-field font-semibold"
-					rows="1"
-					placeholder="Untitled"
-					aria-label="Title"
 					readonly={titleReadonly}
 					oninput={ontitleinput}
 					onblur={ontitleblur}
-					onkeydown={(e) => (ontitlekeydown?.(e), flow.keydown(e))}
-					onpaste={(e) => flow.paste(e)}
+					onkeydown={ontitlekeydown}
 					data-testid="page-title"
-				></textarea>
+				/>
 				{/snippet}
 				{@render children?.()}
 				<!-- A body that doesn't flow is the column's last part, so it has the text's width and, in
@@ -550,7 +555,10 @@
 		}
 	}
 	/* The page's one scroll. Its height is the unit a host's body is sized in (100cqh: a pane tall). */
+	/* A page's column places what's in it (its tabs, a relation's view) on the column's own edge,
+	   not the window's bar gutter. */
 	.dv-scroll {
+		--parasol-bar-gutter: initial;
 		flex: 1;
 		min-height: 0;
 		display: flex;
@@ -592,6 +600,14 @@
 	}
 	.full .dv-inner {
 		padding-top: var(--parasol-space-10);
+	}
+	/* Without margins: a small inset round the text, top and sides. */
+	.dv-page.bare {
+		--dv-column-pad: var(--parasol-space-3);
+	}
+	.bare .dv-inner {
+		padding-top: var(--parasol-space-3);
+		padding-bottom: var(--parasol-space-8);
 	}
 	/* A cover is a band across the page, as Notion's: the same height at any width (a wider pane
 	   crops more, never grows it), taller as a whole page than beside the view. */
@@ -646,28 +662,7 @@
 	.dv-inner.iconed .dv-icon {
 		margin-top: calc(-1 * var(--parasol-space-10));
 	}
-	.dv-title-field {
-		field-sizing: content;
-		width: 100%;
-		resize: none;
-		/* It grows with its lines (field-sizing), so it never scrolls inside. */
-		overflow: hidden;
-		/* A long unbroken title (a file name, a slug) wraps rather than running out of the page. */
-		overflow-wrap: anywhere;
-		border: 0;
-		background: transparent;
-		/* A page's title is its biggest text: a Heading 1 beside the view, a step over it as a whole
-		   page (30, then 32: a Heading 1 under it reads smaller without being dwarfed, as on Notion’s page). */
-		font-size: var(--parasol-type-page-h1);
-		/* The page's font (writingSetting.text.font); unset, the app's. */
-		font-family: var(--parasol-editor-font);
-		font-weight: 700;
-		line-height: var(--parasol-leading-page-heading);
-		color: var(--foreground);
-	}
-	.full .dv-title-field {
-		font-size: var(--parasol-type-page-title);
-	}
+	/* The title's own look is PageTitleField's; `.dv-title-field` is its class here (focus-bars.ts finds it). */
 	/* A shown section's level before its heading as the title (an H-badge: 28 by 24, bold). */
 	.dv-title-row {
 		display: flex;
@@ -694,9 +689,6 @@
 		color: var(--muted-foreground);
 		/* Centered on the title's first line. */
 		margin-top: calc((var(--dv-title-line) - var(--parasol-space-6)) / 2);
-	}
-	.dv-title-field::placeholder {
-		color: var(--color-parasol-placeholder);
 	}
 	/* With a host's body that doesn't flow (a relation tab's data view), the body is the column's
 	   last part, at the text's width, a pane tall: scrolled to the end it fills the pane, and

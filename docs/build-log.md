@@ -814,3 +814,72 @@ Left as they are (low): no warning when the browser won't promise to keep the no
 ## Round 23: the list switches folders in one step
 
 - **Another folder's files flashed in the list** (Thomas, from a screen recording): the notes list switched to a folder's notes at once, but its attachments were read from disk afterwards, so for a frame or two it showed the last folder's files under the new folder's notes, and its count included them. Going the other way, the files arrived a moment after the notes. `Attachments` now keeps each folder's list under that folder (the last 30 seen), and `items` is always the shown folder's: an unseen folder shows no files until they're read, and one seen before shows what it had at once, then what it has now. An e2e test records every state the list passes through.
+
+## Round 24: Plain Text Mode settings, syntax themes, About, a wider palette
+
+- **The command palette is 200px wider** (`--parasol-palette-width: calc(42.5rem + 200px)` in `app.css`), so a search result's folder and its preview both fit.
+- **The palette's text starts in the same place on every page**: on a page (Search Notes, a gallery), the back arrow's button pushed the text 6px further right than the magnifier does. The arrow now sits where the magnifier does, 10px from the text.
+- **Plain Text Mode has its own settings page** (Settings › Writing Modes › Plain Text Mode): Full width, Line numbers and Minimap. The minimap is Writer's own (`src/lib/code/minimap.ts`). Published ones (`@replit/codemirror-minimap`) assume the editor scrolls itself; here the page scrolls, so the map follows the page's scroller, stays in view as it scrolls, and a click or drag on it scrolls the page.
+- **Syntax themes** (Settings › Appearance › Syntax theme): GitHub, One, Dracula, Solarized, Catppuccin, Gruvbox, Tokyo Night and Rosé Pine, each with a light and a dark version; Match App Theme (the default) keeps each theme's own colors. A theme sets the kit's six `--parasol-code-syntax-*` tokens on `<html>` as `light-dark(…)` values, so the browser picks the half that fits the app theme's color scheme with no script. It adds four more colors (type, variable, operator, tag) for code blocks. Code blocks are drawn with highlight.js classes, not CodeMirror, so nothing extra loads. Paper Mode keeps its own code colors on its sheet.
+- **Settings › About**: the version, a link to the source, the license, and every bundled package, font, dictionary and picture source. `npm run notices` writes the package list for About (`src/lib/about/packages.json`) along with `THIRD-PARTY-NOTICES.md`.
+- **kit bug** (`parasol/ui/src/desktop/CommandPalette.svelte`, `.parasol-palette-back`): `margin-left: -0.375rem` only. Patched in the copy to `margin-inline: -0.375rem`. Kit item 77.
+- **kit change** (`parasol/editor/src/source/{MarkdownSource.svelte,source-view.ts,types.ts}`): `MarkdownSource` takes `extensions`, the app's own CodeMirror extensions, swapped in place through a compartment. Kit item 78.
+- **Code Files** (a plugin, on by default; Settings › Plugins › Code Files): a code or text file in the folder (`.ts`, `.py`, `.json`, `.yaml`, `.html`, `.sh`, about 50 extensions, plus any typed under Additional file extensions) opens in the source editor with its language's colors, word wrap and line numbers (the minimap is off by default), and saves as you type. Each language pack loads the first time a file of its kind opens. What the editor protects (`src/lib/code/code-file.ts`):
+  - a file with a null byte in its first 8 KB, or that isn't valid UTF-8, shows as any other file does, so a save can never write back bytes it misread;
+  - a file over 1 MB opens read-only;
+  - its line endings (CRLF or LF), a byte-order mark and its last line are written back as they were.
+  An HTML file now opens as its text in the editor rather than as a preview (nothing in it runs either way); with Code Files off, it shows as before.
+- **kit change** (`parasol/editor/src/source/{MarkdownSource.svelte,source-view.ts,types.ts}`): `MarkdownSource` takes `language`, a CodeMirror extension used in place of Markdown and its colors, so code files get the same editor, find bar and colors. Kit item 80.
+
+## Round 25: kit PR 423, and the kit's attachment viewer
+
+- **Kit copy up to kit PR 423** (`kit-polish-gaps`, e2942845): a three-way sync from 895f5d96, 60 files, no conflicts.
+- **Writer shows attachments through the kit's `AttachmentViewer`**: the kit's viewer now does everything Writer's own view did (item 75: a picture in the inline viewer, `onfacts` for Note Info, `label` and `icon`, `actions="fallback"`, `error`, `keep` for PDF frames, and `shown` from `showFileUrl`). `src/panes/AttachmentView.svelte` drops from about 300 lines to about 60, the page bar around the kit's viewer. `Attachments.shown` caches `showFileUrl`'s result per attachment and revokes its URL.
+- **kit bug** (`parasol/ui/src/components/attachment-viewer/attachment-viewer.svelte`, `.parasol-attachment-frames[data-on]`): it set `visibility: visible`, which beats an ancestor's `hidden`, so a PDF kept open in a tab group (hidden while a note shows there) drew over the note. Patched in the copy to `visibility: inherit`. Kit item 81.
+- **kit change, small** (`parasol/uploads/src/kinds.ts` `formatBytes`): the viewer says "1 KB" for a 15-byte file (1024 to a KB, at least 1), while Note Info and the notes list say "15 bytes" (Finder's way, 1000 to a KB). Kit item 82.
+- The tests find the viewer's parts by its classes (`.parasol-attachment-text`, `-file`, `-viewer`, `-frame`) and its buttons by name, as the kit's viewer has no test ids.
+
+## Round 26: path bar, rename from the path bar, Plain Text Mode margins and title, a real minimap
+
+- **The palette keeps a result's name in view**: a deeply nested note's folder path pushed its name out of the row. The path now gives way first, down to half the row, and is cut with an ellipsis; the name keeps its width.
+- **kit change** (`parasol/ui/src/desktop/CommandPalette.svelte`): `.parasol-palette-label` grows and `.parasol-palette-hint` shrinks first (`flex: 0 8 auto`, `max-width: 50%`, ellipsis). Kit item 85.
+- **The path bar cuts folders before the name**, as Obsidian's does. Every folder above gives way first, down to its icon and a letter or two; the name is cut only when it's longer than what's left. The old 180px cap on each crumb is gone, so a short path shows in full.
+- **kit change** (`parasol/ui/src/desktop/Breadcrumbs.svelte`): crumbs above shrink (`flex: 0 1 auto`, min 40px); the last doesn't shrink and has a `max-width` of the row less the room each one above keeps (`--parasol-crumbs-above`). Kit item 86.
+- **Rename from the path bar**: click (or right-click) the name at the end of the path bar to rename the note or file in place; Enter keeps it, Escape cancels. Works for notes, code files and attachments, in every mode, so it's how you rename a note with its title hidden. A code file saves first.
+- **kit change** (`parasol/ui/src/desktop/Breadcrumbs.svelte`): `onrename(name)`, which makes the last crumb a button (tooltip "Rename") that turns into a text field. Kit item 87.
+- **Plain Text Mode: Margins and Show title** (Settings › Plain Text Mode), as VS Code has neither: Margins off fills the pane edge to edge, Show title off hides the name over the text. Line numbers is now on by default.
+- **Code files use Plain Text Mode's settings**: Line numbers, Minimap, Margins and Show title apply to code files too; the Code Files plugin's own Line numbers and Minimap settings are gone.
+- **kit change** (`parasol/views/src/page/PageShell.svelte`): `titleHidden` and `margins` props. Kit item 88.
+- **Line numbers** sit 1.75 characters from the text, right-aligned with tabular digits, with room for four digits.
+- **The minimap draws the real text**, in the editor's syntax colors, for any text file (it was Markdown only, as it read the Markdown tree's headings). It draws only the slice in view, each character 1px wide and each line 2px tall, from the editor's own syntax tree, and redraws only when that slice moves, so a long file costs the same as a short one. A file taller than the map scrolls the map with the page, as VS Code's does. Click to jump, drag to scroll.
+- **Setting descriptions wrap before the control**, as Notion's do: a long description no longer runs under the switch or button.
+- **kit change** (`parasol/ui/src/desktop/SettingRow.svelte`, `setting-keys.ts`): an inner `.parasol-setting-grid`; the row is a size container, and from 28rem the control sits in its own column beside the label and description. Kit item 89.
+- **About** shows Writer's keycap logo, and Built With is a kit list view grouped by type (Packages, Themes, Fonts, Media), with a link for each: each Paper Mode painting links to its museum or Commons page.
+- **kit bug, data** (`parasol/ui/src/components/paper/backgrounds.svelte.ts`): "Carl Olynch" is Carl O'Lynch of Town, and two paintings have no artist (Coastal Scene with Criccieth Castle is William Joseph King; Landscape with Sunset is a Prang print after Louis Douzette). Kit item 90.
+- **The minimap jumped as the page scrolled** (Thomas): it was moved to the top of the page's view by script after each scroll event, a frame after the browser had painted the scroll. It's `position: sticky` now (first in the editor's column, the text moved up beside it), so the browser holds it in place as it scrolls and it stops at the editor's end.
+- **About's Built With list**: no view settings (`viewSettings={false}`), only search; it's a fixed list.
+- **kit bug** (`parasol/views/src/list/List.svelte`, `.dv-list`): `overscroll-behavior: none` on a list that grows to its rows (nothing of its own to scroll) still ends the wheel there, so a wheel over a row of About's list scrolled nothing. Worked around in `AboutSettings.svelte` (`overscroll-behavior: auto` on its list). Kit item 94.
+
+## Round 27: kit main (PR 423 merged)
+
+- **Kit copy up to kit main** (230898fb, PR 423's squash merge; its packages match the PR head c7286ceb): a three-way sync from e2942845, 29 files. 24 taken as they are; 5 merged, all where Writer had patched the same lines. Writer's patches 77, 78, 80, 81 and 82 are now the kit's own, so their files match the kit again (`editor/src/source/*`, `attachment-viewer.svelte`, `kinds.ts`); `CommandPalette.svelte` keeps only item 85.
+- How the kit's versions differ from Writer's patches, and what that means here:
+  - `MarkdownSource`'s `extensions` and `language` are typed `Extension`, and `language` can change without a new editor. Writer passes the same values; nothing changed in Writer.
+  - `formatBytes` counts 1,000 to a KB, as Finder does ("15 bytes", "24 KB"), so the file viewer's size now agrees with Note Info and the notes list. The kit's upload limits are decimal too (2 GB is 2,000,000,000 bytes); Writer sets none of its own, and its 1 MB read-only limit for code files was already 1,000,000 bytes.
+- Local patches still in the copy: items 83 (SidebarSection `actions`), 85–89 (palette, path bar, settings row, PageShell), 91 and 92 (sidebar resize gap, a row's open menu). The kit is taking 83–90 in its round 5.
+
+## Round 29: the notes list's button, the one-hue themes, the Teleprompter's toolbar
+
+- **A hidden notes list opens again for a pick in the sidebar.** All Notes, Bookmarks, a tag, or a folder (when folders have a list) open the list if it was hidden, from the sidebar or the palette, so a click never seems to do nothing. With Show Notes, a folder opened in the tree has no list, so the list's button (and Show or Hide Notes List) goes away there and comes back with All Notes, Bookmarks and tags.
+- **kit bug: gray in the one-hue themes** (item 103). Hacker and Terminal Amber tint their option colors, but the hue scale's gray stays gray, so every uncolored icon tile (All Notes, Bookmarks, folders, tags, the list's header) came out gray. Patched in the copy's `tokens/generated/themes/hacker.css` and `terminalAmber.css`: gray takes the theme's hue.
+- **kit bug: the inactive window grays the one-hue themes** (item 104). DesktopShell's `[data-inactive]` puts `grayscale(1)` on the sidebar's icons; in Hacker and Terminal Amber that dropped every icon to gray while another window had focus. Patched in the copy's `DesktopShell.svelte`: those themes only fade.
+- **kit bug: overlays over the title strip drag the window** (item 105). With the Window Controls Overlay on, the title strip is a drag region, and the Teleprompter's toolbar sits over it: a click where nothing of the strip's own was under it dragged the window instead, so the icons' middles didn't click. Writer's `window-controls.css` makes the Teleprompter, dialogs, menus and lists no-drag.
+
+## Round 30: kit main (PR 424 merged)
+
+- **Kit copy up to kit main** (18b5e6a5, PR 424's squash merge, the kit's round 5): a three-way sync from 230898fb, 106 files (95 changed, 11 new: `bar-edges.ts`, `PageTitleField.svelte` and their tests, TreeList's tests). 12 conflicted, every one where Writer had patched the same lines with something the kit has now taken; the kit's version won in each. Every file of the copy now matches kit main: no local patches left (items 83–92, 94, the windowed tree 95–102, and 103–105 are the kit's own).
+- What changed in Writer for it:
+  - FolderNav drops `flat:` from its `sidebarTree` options: TreeList hands sidebarTree its rows itself.
+  - The two workarounds in Writer's own CSS go: About's credits list no longer sets `overscroll-behavior` (the kit's list stops the wheel only while it scrolls, `markScrolls`), and `window-controls.css` no longer sets no-drag on overlays (the kit's `app.css` does, for every layer it portals and the Teleprompter).
+  - `setting-keys.ts` had kept Writer's old SettingRow grid selector after item 89's patch; it's the kit's again.
+- Behavior from the kit to know: in the folder tree, Home and End now go to the sidebar's first and last row (as nested rows do), not the tree's; Page Up and Page Down scroll.

@@ -8,6 +8,10 @@ Anything else in the package is private and can move.
 
 - `BUILT_IN`
 - `DIGITS`
+- `EMPTY_ROW`
+- `type FlatMove`
+- `type FlatOptions`
+- `type FlatRow`
 - `type KindSpec`
 - `Kinds`
 - `type Loaded`
@@ -22,13 +26,23 @@ Anything else in the package is private and can move.
 - `type TreeEvent`
 - `type TreeNode`
 - `type TreeOptions`
+- `firstChild`
+- `flatIndex`
+- `flatKeyMove`
+- `flatTypeahead`
+- `flattenTree`
 - `isKey`
+- `isUnder`
 - `keyBetween`
 - `keysBetween`
 - `longestRun`
 - `numberKey`
 - `pagesService`
+- `parentIndex`
+- `pathKeys`
+- `subtreeEnd`
 - `titleMatch`
+- `treeRows`
 
 ## `@parasolui/tree/svelte`
 

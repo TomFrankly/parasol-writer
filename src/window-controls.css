@@ -30,7 +30,6 @@ html[data-wco] .parasol-desktop-shell[data-title-bar] > .parasol-titlebar {
 html[data-wco] .parasol-titlebar :is(button, a, input, [tabindex]) {
 	app-region: no-drag;
 }
-
 /*
   Installed, with the browser's title bar shown (`<html data-installed>`), in the flush layout:
   the title bar would meet the app's top edge with nothing between them, so a line marks it, as
