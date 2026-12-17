@@ -82,7 +82,9 @@ export function duration(seconds: number): string {
 }
 
 export const hidden = (name: string) => name.startsWith('.') || name === 'node_modules'
-export const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+// One collator, made once: `localeCompare` with options makes one per call, which a folder of thousands of files feels.
+const names = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+export const byName = (a: { name: string }, b: { name: string }) => names.compare(a.name, b.name)
 
 /** How many folders' attachment lists are kept. */
 const KEEP_LISTS = 30

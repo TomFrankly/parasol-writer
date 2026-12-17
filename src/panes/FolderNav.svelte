@@ -5,10 +5,13 @@
   With Show Notes on (Settings › General, or the Folders heading's ⋯ menu) each folder's notes and
   files sit under it, as Obsidian's and VS Code's file trees have them: a folder opens in place and a
   note opens from its row.
+  The folders are a TreeList: one flat list that draws only the rows near the screen, so a folder of
+  thousands of files costs what a screen of rows does. Its keys and its reveal go by the rows, not
+  the page, since most rows aren't in it.
 -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte'
-	import { SidebarItem, SidebarSection, sidebarTree, treeKeyTarget, type TreeDropZone } from '@parasolui/ui/desktop'
+	import { SidebarItem, SidebarSection, TreeList, sidebarTree, treeKeyTarget, type TreeDropZone, type TreeListRow, type TreeListRowProps } from '@parasolui/ui/desktop'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { InlineEdit } from '@parasolui/ui/inline-edit'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
@@ -104,7 +107,17 @@
 	/** Notes (and files) show in the tree, under their folders. Not in a rail. */
 	const showNotes = $derived(!!treeFiles && s.treeNotes && !rail)
 	const order = $derived({ notes: showNotes, files: s.treeFiles, sort: s.treeSort, foldersFirst: s.foldersFirst })
-	const entriesOf = (id: string): TreeEntry[] => (treeFiles && showNotes ? treeFiles.entries(id, order) : ws.foldersIn(id).map((f) => ({ kind: 'folder', id: f.id, name: f.name, folder: f })))
+	const asFolder = (f: Folder): TreeEntry => ({ kind: 'folder', id: f.id, name: f.name, folder: f })
+	const entriesOf = (id: string): TreeEntry[] => (treeFiles ? treeFiles.entries(id, order) : ws.foldersIn(id).map(asFolder))
+	const hasEntries = (id: string) => (treeFiles ? treeFiles.has(id, order) : ws.folders.some((f) => f.parent === id))
+	const rootEntries = $derived(treeFiles ? treeFiles.roots() : ws.foldersIn(null).map(asFolder))
+	/** The tree's list: its rows as they show, and its reveal. */
+	let list = $state<{ rows(): readonly TreeListRow<TreeEntry>[]; reveal(key: string, opts?: { focus?: boolean }): Promise<boolean> } | null>(null)
+	/** Focus to a row: a tree row may not be drawn (the list scrolls to it first), the others are in the page. */
+	async function focusRow(id: string | null) {
+		if (!id) return
+		if (!(await list?.reveal(id, { focus: true }))) row(id)?.focus()
+	}
 	/** The open note's folders open, so its row shows (as VS Code's tree follows the open file). */
 	// Only as the open note changes: a folder closed by hand stays closed, and the note a reload
 	// opens again leaves the folders as they were kept (tree-memory).
@@ -134,9 +147,7 @@
 		setSection('folders', true)
 		for (const f of ws.pathTo(n.folder)) ws.setOpen(f.id, true)
 		await tick()
-		const r = row(n.id)
-		r?.scrollIntoView({ block: 'nearest' })
-		r?.focus()
+		await focusRow(n.id)
 	}
 
 	let box = $state<HTMLElement | null>(null)
@@ -170,7 +181,7 @@
 		if (icon && was && sameIcon(icon, was)) return
 		const id = picking && (picking.kind === 'tag' ? `tag:${picking.id}` : picking.id)
 		picking = null
-		void tick().then(() => row(id)?.focus())
+		void tick().then(() => focusRow(id))
 	}
 	/** The picker opened from a menu: its search takes focus (not the popover's first button). */
 	function pickerFocus(e: Event) {
@@ -222,14 +233,19 @@
 
 	function keys(e: KeyboardEvent, f: Folder | null, tagId?: string) {
 		if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
-		const to = treeKeyTarget([...(box?.querySelectorAll<HTMLElement>('[data-tree-node]') ?? [])], e.currentTarget as HTMLElement, e.key)
+		const node = (e.currentTarget as HTMLElement).dataset.treeNode ?? ''
+		// A row of the folder tree: the TreeList walks its rows (most aren't in the page). Only ↑ on its
+		// first row and ↓ on its last go on to the rows around it, here.
+		const rows = list?.rows() ?? []
+		const inTree = rows.length > 0 && !node.startsWith('special:') && !tagId
+		const leaves = inTree && ((rows[0].key === node && (e.key === 'ArrowUp' || e.key === 'Home')) || (rows[rows.length - 1].key === node && (e.key === 'ArrowDown' || e.key === 'End')))
+		const to = inTree && !leaves ? null : treeKeyTarget([...(box?.querySelectorAll<HTMLElement>('[data-tree-node]') ?? [])], e.currentTarget as HTMLElement, e.key)
 		if (to) {
 			e.preventDefault()
 			to.focus()
 			to.scrollIntoView({ block: 'nearest' })
 			return
 		}
-		const node = (e.currentTarget as HTMLElement).dataset.treeNode ?? ''
 		if (node.startsWith('special:')) {
 			if (e.key === 'ArrowRight' || e.key === 'Enter') (e.preventDefault(), onspecial(node.slice(8) as 'all' | 'bookmarks'))
 			return
@@ -248,16 +264,12 @@
 			} else if (e.key === 'F2' && noteActions && ws.notes.some((n) => n.id === id) && writable(id)) {
 				e.preventDefault()
 				renamingNote = id
-			} else if (e.key === 'ArrowLeft') {
-				const up = parentOf(id)
-				if (up) (e.preventDefault(), row(up)?.focus())
 			}
 			return
 		}
-		const kids = entriesOf(f.id).length > 0
-		if (e.key === 'ArrowRight' && kids && !ws.open[f.id]) return
-		if (e.key === 'ArrowRight') (e.preventDefault(), onpick(f.id, true))
-		else if (e.key === 'ArrowLeft' && !(kids && ws.open[f.id]) && f.parent) (e.preventDefault(), row(f.parent)?.focus())
+		// → opens a closed folder and ← closes it or steps out (the row's and the list's own). → on an
+		// open or empty folder shows its notes list; with the notes in the tree it steps in.
+		if (e.key === 'ArrowRight' && !showNotes && !(hasEntries(f.id) && !ws.open[f.id])) (e.preventDefault(), onpick(f.id, true))
 		else if (e.key === 'F2' && f.parent) (e.preventDefault(), (renaming = f.id))
 	}
 
@@ -265,7 +277,7 @@
 		renaming = null
 		if (text) onrename(id, text)
 		await tick()
-		row(id)?.focus()
+		await focusRow(id)
 	}
 	/** A root folder's own row opens (its folders show) the first time it's seen. */
 	$effect(() => {
@@ -304,8 +316,7 @@
 		for (let i = 0; i < 20; i++) {
 			await tick()
 			const now = ws.notes.find((n) => n.id === id) ?? (t ? ws.notes.find((n) => n.folder === was?.folder && n.title === t) : undefined)
-			const r = now && row(now.id)
-			if (r) return r.focus()
+			if (now && (await list?.reveal(now.id, { focus: true }))) return
 			await new Promise((go) => setTimeout(go, 50))
 		}
 	}
@@ -342,9 +353,22 @@
 		{@const target = ws.folders.find((f) => f.id === folderMenuFor)}
 		{@const targetRoot = target && target.parent === null ? ws.roots.find((r) => r.id === target.root) : undefined}
 		<!-- On touch a folder drags once held; the long press opened its menu, which goes when it moves. -->
-		<div {@attach sidebarTree({ canDrop, drop, open: (id) => ws.setOpen(id, true), hold: () => () => (folderMenuOpen = false) })}>
+		<div {@attach sidebarTree({ canDrop, drop, open: (id) => ws.setOpen(id, true), hold: () => () => (folderMenuOpen = false), flat: () => list?.rows() })}>
 			<SidebarSection label="Folders" collapsible bind:open={() => sections.current.folders, (v) => setSection('folders', v)} actions={treeFiles ? foldersMenu : undefined}>
-				{#each ws.foldersIn(null) as f (f.id)}{@render tree(f)}{/each}
+				<TreeList
+					bind:this={list}
+					roots={rootEntries}
+					nodeKey={(e) => e.id}
+					childrenOf={(e) => (e.kind === 'folder' ? entriesOf(e.id) : undefined)}
+					hasChildren={(e) => e.kind === 'folder' && hasEntries(e.id)}
+					expanded={(e) => !!ws.open[e.id]}
+					onexpand={(r, open) => ws.setOpen(r.key, open)}
+					label={(e) => e.name}
+					pins={[renaming, renamingNote]}
+					{rail}
+				>
+					{#snippet row(r, tp)}{@render entry(r, tp)}{/snippet}
+				</TreeList>
 				{#if !rail && canPickFolders()}
 					<SidebarItem icon="lucide:folder-input" label="Open Folder…" class="pw-row pw-add" push={false} onclick={onopenfolder} data-testid="sidebar-open-folder" />
 				{/if}
@@ -443,24 +467,24 @@
 	</Dialog.Content>
 </Dialog.Root>
 
-{#snippet tree(f: Folder)}
+{#snippet tree(f: Folder, r: TreeListRow<TreeEntry>, tp: TreeListRowProps)}
 	{#if renaming === f.id}
-		<li>
+		<li style:margin-inline-start="calc({tp.level ?? 0} * var(--parasol-space-3))">
 			<InlineEdit editing value={f.name} label="Folder name" placeholder="New Folder" fieldClass="m-0 h-8 w-full px-2 py-0" oncommit={(text) => renamed(f.id, text)} oncancel={() => renamed(f.id, null)} data-testid="folder-rename" />
 		</li>
 	{:else}
-		{@const kids = entriesOf(f.id)}
-		{@const locked = f.parent === null && !ws.roots.find((r) => r.id === f.root)?.fs}
+		{@const locked = f.parent === null && !ws.roots.find((x) => x.id === f.root)?.fs}
 		<ContextMenu.Trigger value={f.id}>
 			{#snippet child({ props })}
 				{@const rowProps = {
+					...tp,
 					...props,
 					icon: iconOf(f),
 					label: f.name,
 					active: !showNotes && ws.folder === f.id && ws.inFolder,
 					style: tileStyle(iconOf(f)),
 					class: `pw-row${dropOn === f.id ? ' pw-drop' : ''}${f.parent === null ? ' pw-root' : ''}`,
-					onclick: (e: MouseEvent) => (locked ? onunlock(f.root) : (showNotes && kids.length && ws.setOpen(f.id, !ws.open[f.id]), onpick(f.id, e.detail === 0))),
+					onclick: (e: MouseEvent) => (locked ? onunlock(f.root) : (showNotes && r.expandable && ws.setOpen(f.id, !ws.open[f.id]), onpick(f.id, e.detail === 0))),
 					onkeydown: (e: KeyboardEvent) => (props.onkeydown(e), keys(e, f)),
 					ondragover: (e: DragEvent) => noteOver(e, f),
 					ondragleave: (): void => {
@@ -469,31 +493,24 @@
 					ondrop: (e: DragEvent) => noteDrop(e, f),
 					// On a phone a folder with its notes in the tree opens in place: no screen of its own.
 					push: !showNotes,
-					'data-tree-node': f.id,
 					'data-testid': f.parent === null ? 'root-folder' : 'folder',
 				}}
-				{#if kids.length}
-					<SidebarItem {...rowProps} bind:expanded={() => !!ws.open[f.id], (v) => ws.setOpen(f.id, v)}>
-						{#snippet menu()}<ContextMenu.Grip label="Folder menu" icon="lucide:ellipsis" value={f.id} />{/snippet}
-						{#each kids as k (k.id)}{@render entry(k)}{/each}
-					</SidebarItem>
-				{:else}
-					<SidebarItem {...rowProps}>
-						{#snippet menu()}<ContextMenu.Grip label="Folder menu" icon="lucide:ellipsis" value={f.id} />{/snippet}
-					</SidebarItem>
-				{/if}
+				<SidebarItem {...rowProps}>
+					{#snippet menu()}<ContextMenu.Grip label="Folder menu" icon="lucide:ellipsis" value={f.id} />{/snippet}
+				</SidebarItem>
 			{/snippet}
 		</ContextMenu.Trigger>
 	{/if}
 {/snippet}
 
-{#snippet entry(e: TreeEntry)}
+{#snippet entry(r: TreeListRow<TreeEntry>, tp: TreeListRowProps)}
+	{@const e = r.node}
 	{#if e.kind === 'folder'}
-		{@render tree(e.folder)}
+		{@render tree(e.folder, r, tp)}
 	{:else}
 		{@const icon = e.kind === 'file' ? KIND_ICON[e.file.kind] : 'lucide:file-text'}
 		{#if renamingNote === e.id}
-			<li>
+			<li style:margin-inline-start="calc({tp.level ?? 0} * var(--parasol-space-3))">
 				<InlineEdit editing value={e.name} label="Note title" placeholder="Untitled" fieldClass="m-0 h-8 w-full px-2 py-0" oncommit={(text) => noteRenamed(e.id, text)} oncancel={() => noteRenamed(e.id, null)} data-testid="tree-note-rename" />
 			</li>
 		{:else}
@@ -501,6 +518,7 @@
 			<ContextMenu.Trigger value={e.id}>
 				{#snippet child({ props })}
 					<SidebarItem
+						{...tp}
 						{...props}
 						{icon}
 						label={e.name}
@@ -508,7 +526,6 @@
 						class="pw-row pw-leaf{e.kind === 'file' ? ' pw-file' : ''}"
 						onclick={(ev: MouseEvent) => (e.kind === 'file' ? onopenfile?.(e.file) : onopennote?.(e.id, ev.detail === 0))}
 						onkeydown={(ev: KeyboardEvent) => (props.onkeydown(ev), keys(ev, null))}
-						data-tree-node={e.id}
 						data-testid={e.kind === 'file' ? 'tree-file' : 'tree-note'}
 					>
 						{#snippet menu()}<ContextMenu.Grip {label} icon="lucide:ellipsis" value={e.id} />{/snippet}

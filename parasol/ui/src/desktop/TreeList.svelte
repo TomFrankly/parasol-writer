@@ -219,9 +219,12 @@
 		// Untracked: the window reads and sets where the list starts as it places itself.
 		const offBody = untrack(() => win.body(el))
 		const offScroll = sc ? win.scroller(sc) : null
-		const onfocusin = (e: FocusEvent) => (focused = ours(e.target)?.key ?? null)
+		// A tick later: a focused row taken out of the page (its folder closed, a rename begun) loses
+		// focus while the page is being drawn, when state can't be set.
+		const focus = (key: string | null) => queueMicrotask(() => (focused = key))
+		const onfocusin = (e: FocusEvent) => focus(ours(e.target)?.key ?? null)
 		const onfocusout = (e: FocusEvent) => {
-			if (!ul.contains(e.relatedTarget as Node | null)) focused = null
+			if (!ul.contains(e.relatedTarget as Node | null)) focus(null)
 		}
 		const onpress = (e: PointerEvent) => {
 			const key = ours(e.target)?.key
