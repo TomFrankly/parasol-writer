@@ -94,5 +94,5 @@ test('turning Code Files off shows code as a preview; an added extension opens a
 	await page.getByRole('dialog').getByText('Plugins', { exact: true }).click()
 	await page.getByTestId('plugin-code').click()
 	await page.keyboard.press('Escape')
-	await expect(page.getByTestId('attachment-text')).toContainText('print("hi")')
+	await expect(page.locator('[data-testid="attachment-view"] .parasol-attachment-text')).toContainText('print("hi")')
 })
