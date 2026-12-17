@@ -23,6 +23,9 @@
  * pictures. An SVG data address is not, since an SVG can carry script. Alone on its line, the line
  * goes; inside a line, its alt text stays.
  *
+ * A picture alone on its line inside a link, `[![alt](src "caption"){…}](href)`, is the block
+ * picture with that `link`, when the picture node declares one; else the line is text, as below.
+ *
  * A picture anywhere else, inside a line of text or inside a link (`[![alt](src)](href)`), is the
  * inline picture (`inline_image`): read and written as the same `![alt](src "title"){…}`,
  * the link around it as its link mark. Text `!` right before a link is escaped (`\![a](b)`, in the
@@ -39,7 +42,7 @@ const PICTURE_FILE = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i;
 /** A clip's file. */
 const CLIP = /\.(mp4|m4v|webm|mov)$/i;
 
-type MediaLine = { alt: string; src: string; title?: string; width?: string; attributes?: string };
+type MediaLine = { alt: string; src: string; title?: string; width?: string; attributes?: string; link?: string };
 
 const LONE_WIDTH = /^\{width=[^\s{}]+\}$/;
 /** What a clip's attribute block may say. */
@@ -49,6 +52,13 @@ const px = (v: string | null) => (v && /^\d+$/.test(v) && Number(v) > 0 ? Number
 /** `![alt](src)` alone on a line, with an attribute block after it or nothing, or null. */
 function mediaLine(line: string): MediaLine | null {
 	const s = line.trim();
+	// A picture inside a link, the whole line: the link is the picture's own (no title of its own).
+	if (s.startsWith('[![')) {
+		const outer = linkAt(s, 0);
+		if (!outer || outer.end !== s.length || outer.title) return null;
+		const inner = mediaLine(outer.label);
+		return inner && !inner.link && inner.alt !== 'video' && !/^loop\b/.test(inner.alt) ? { ...inner, link: outer.href } : null;
+	}
 	if (!s.startsWith('![')) return null;
 	const link = linkAt(s, 1);
 	if (!link) return null;
@@ -62,9 +72,11 @@ function mediaLine(line: string): MediaLine | null {
 }
 
 /** The picture's own attrs that this schema declares (a caption, a width). */
-function pictureExtras(image: NodeType, { title, width, attributes }: MediaLine): Record<string, unknown> {
+function pictureExtras(image: NodeType, { title, width, attributes, link }: MediaLine): Record<string, unknown> {
 	const attrs = image.spec.attrs ?? {};
 	const extras: Record<string, unknown> = {};
+	const href = keptHref(link);
+	if ('link' in attrs && href) extras.link = href;
 	if ('caption' in attrs && title) extras.caption = title;
 	// A percent of the page. A bare number (pixels, from elsewhere) can't be turned into one.
 	const percent = width && /^\d+(\.\d+)?%$/.test(width) ? Math.min(100, Number(width.slice(0, -1))) : null;
@@ -127,7 +139,8 @@ function writePicture(node: Node, md: MarkdownWriter): string {
 	let block = typeof node.attrs.attributes === 'string' ? node.attrs.attributes.trim() : null;
 	if (width) block = withAttribute(block, 'width', `${width}%`, { bare: true });
 	else if (/%$/.test(attributeOf(block, 'width') ?? '')) block = withAttribute(block, 'width', null);
-	return `![${alt(node.attrs.alt)}](${md.dest(String(node.attrs.src))}${title})${block ?? ''}`;
+	const picture = `![${alt(node.attrs.alt)}](${md.dest(String(node.attrs.src))}${title})${block ?? ''}`;
+	return node.attrs.link ? `[${picture}](${md.dest(String(node.attrs.link))})` : picture;
 }
 
 /** `![alt](src "title"){…}` inside a line: the inline picture, or null (not a picture, or a schema without one). */
@@ -165,6 +178,8 @@ export const mediaMarkdown: MarkdownRules = {
 				const line = mediaLine(lines[at])!;
 				const node = mediaNode(line, md);
 				// A block the picture can't keep (a schema whose picture has no `attributes`) leaves the line text, apart from a lone width.
+				// A link only a block picture keeps: otherwise the line is text (an inline picture in a link).
+				if (line.link && !(node?.type.name === 'image' && node.attrs.link)) return null;
 				const kept = !line.attributes || (node?.type.name === 'image' && 'attributes' in node.attrs) || (node?.type.name === 'video' && 'poster' in node.attrs) || LONE_WIDTH.test(line.attributes);
 				return kept ? { node, lines: 1 } : null;
 			},

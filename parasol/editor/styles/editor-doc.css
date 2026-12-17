@@ -108,9 +108,10 @@
 /* The text under a heading belongs to it: closer than the gap above. */
 /* A heading straight after another keeps its own room. The two `:not`s weigh as two tags: it beats `.pm-doc hr` and yields to `.pm-doc .ref-media`. */
 .pm-doc > :where(.pm-after-heading):not(h1, h2):not(h3) {
-	margin-top: var(--parasol-space-1-5);
+	margin-top: var(--parasol-space-2-5);
 }
-.pm-doc > :first-child {
+.pm-doc > :first-child,
+:is(.pm-doc, .pm-toggle-content, .pm-callout-body) > :is(blockquote, .ref-picture, .ref-figure, .ref-media):first-child {
 	margin-top: 0;
 }
 .pm-doc h1 {
@@ -225,6 +226,11 @@
 /* A quote is the page's text beside a bar, as Notion's and Google Docs' are: the bar marks it, so
    its words keep the text's color and read as well on paper as anywhere. Large (the block menu's
    Quote size) is a pull quote: bigger, a touch tighter. */
+/* A quote stands a little apart from the text around it (twice the paragraph gap, above and
+   below: its margins fold into the next block's gap). */
+:is(.pm-doc, .pm-toggle-content, .pm-callout-body) > blockquote {
+	margin-block: var(--parasol-space-5);
+}
 .pm-doc blockquote {
 	padding-left: var(--parasol-space-2-5);
 	border-left: var(--parasol-space-0-5) solid var(--parasol-editor-quote-edge, var(--border));
@@ -1038,7 +1044,8 @@
 	margin: var(--parasol-space-1) 0 var(--parasol-space-2) var(--parasol-space-4);
 }
 .pm-doc .ref-media {
-	margin-block: var(--parasol-space-1-5);
+	/* A picture's room above and below (24px), less the rim. */
+	margin-block: var(--parasol-space-5);
 	/* A rim to click, so the block can be selected without starting the clip. */
 	padding: var(--parasol-space-1);
 	margin-inline: calc(-1 * var(--parasol-space-1));
@@ -1052,6 +1059,10 @@
 	border: 0;
 	border-radius: var(--parasol-radius-6);
 	background: var(--muted);
+}
+/* Its bar (ui/EmbedBar.svelte) sits in its top-right corner. */
+.pm-doc .ref-embed {
+	position: relative;
 }
 .pm-doc .ref-embed iframe {
 	aspect-ratio: 16 / 9;
@@ -1150,7 +1161,7 @@
    centred, as wide as it was made or its own size, its caption under it. */
 .pm-doc .ref-picture,
 .pm-doc .ref-figure {
-	margin-block: var(--parasol-space-1-5);
+	margin-block: var(--parasol-space-6);
 }
 .pm-doc .ref-figure {
 	margin-inline: auto;

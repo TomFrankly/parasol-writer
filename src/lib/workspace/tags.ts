@@ -133,7 +133,9 @@ export function plainLines(text: string): string[] {
 		const line = raw
 			.replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)/, '')
 			.replace(/!?\[\[([^\]|]*)(\|[^\]]*)?\]\]/g, '$1')
-			.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+			// Pictures first, so a picture inside a link (`[![alt](src)](href)`) leaves its alt text.
+			.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+			.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
 			.replace(/[*_~`]+/g, '')
 			.replace(/<[^>]+>/g, '')
 			.trim()

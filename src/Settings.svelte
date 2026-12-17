@@ -212,10 +212,10 @@
 		flex-direction: column;
 	}
 	.pw-settings-section + .pw-settings-section {
-		margin-top: var(--parasol-space-6);
+		margin-top: var(--parasol-settings-section-gap, var(--parasol-space-10));
 	}
 	.pw-settings-after {
-		margin-top: var(--parasol-space-6);
+		margin-top: var(--parasol-settings-section-gap, var(--parasol-space-10));
 	}
 	.pw-settings-state {
 		font-size: var(--parasol-type-label);

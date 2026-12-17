@@ -9,6 +9,7 @@ import { DOMSerializer, type DOMOutputSpec, type Node as PMNode, type NodeSpec }
 import type { NodeView } from 'prosemirror-view';
 import type { MediaPaths } from '../../core/services';
 import { keptAttributes } from '../../markdown/attributes';
+import { keptHref } from '../../markdown/syntax';
 import { pictureAlign, picturePixels } from './align';
 import { readWidth } from './width';
 import { embedUrl, mediaPath, mediaUrl } from './paths';
@@ -24,14 +25,15 @@ function storedSrc(el: HTMLElement): string | null {
 }
 
 /** A picture's `img` as the schema reads it: what it stores, or false for one we couldn't load later. */
-function readImg(el: HTMLElement): { src: string; alt: string } | false {
+function readImg(el: HTMLElement): { src: string; alt: string; link?: string } | false {
 	// Our own copy says what it stored (clipboard html.ts), even when it sends the picture as data.
 	const stored = storedSrc(el);
-	if (stored) return { src: stored, alt: el.getAttribute('alt') ?? '' };
+	const link = keptHref(el.getAttribute('data-link') ?? '');
+	if (stored) return { src: stored, alt: el.getAttribute('alt') ?? '', ...(link && { link }) };
 	const src = el.getAttribute('src') ?? '';
 	// A picture pasted as data, or from a page's own files, has nothing we could load later.
 	if (!/^(https?:)?\/\//i.test(src) && !src.startsWith('/api/media/')) return false;
-	return { src: mediaPath(src.startsWith('//') ? `https:${src}` : src), alt: el.getAttribute('alt') ?? '' };
+	return { src: mediaPath(src.startsWith('//') ? `https:${src}` : src), alt: el.getAttribute('alt') ?? '', ...(link && { link }) };
 }
 
 /** A width written as `data-width` (a percent), or null. */
@@ -41,6 +43,8 @@ const widthOf = (el: Element | null): number | null => readWidth(el?.getAttribut
  * A picture. `src` is a path under content/ (references/media/…) or a web address. `width` is a
  * percent of the page (null: its own size, at most the page's); `caption` the text under it (null:
  * none). Both are set in the picture's view (picture-view.ts); a picture with either is written as a `figure`.
+ * `link` is the address a click on it opens (null: none), set from its bar's Link; in Markdown the
+ * picture is inside the link, `[![alt](src)](link)`, alone on its line.
  */
 export const image: NodeSpec = {
 	group: 'block',
@@ -48,7 +52,7 @@ export const image: NodeSpec = {
 	draggable: true,
 	holdsNoText: true,
 	/** `attributes`: its Markdown attribute block as written, `{align=right width=300}` (align.ts reads it), or null. */
-	attrs: { src: {}, alt: { default: '' }, width: { default: null }, caption: { default: null }, attributes: { default: null } },
+	attrs: { src: {}, alt: { default: '' }, width: { default: null }, caption: { default: null }, attributes: { default: null }, link: { default: null } },
 	parseDOM: [
 		{
 			// 60: a figure is read whole (above the default 50), so its caption doesn't become a paragraph.
@@ -74,7 +78,7 @@ export const image: NodeSpec = {
 			},
 		},
 	],
-	toDOM: (node) => pictureDOM(node, { src: mediaUrl(node.attrs.src), alt: node.attrs.alt, class: 'ref-image', draggable: 'true' }),
+	toDOM: (node) => pictureDOM(node, { src: mediaUrl(node.attrs.src), alt: node.attrs.alt, class: 'ref-image', draggable: 'true', ...(node.attrs.link && { 'data-link': String(node.attrs.link) }) }),
 };
 
 /**

@@ -12,6 +12,7 @@ import { takeFile } from '../files/take'
 import type { NoteSession } from './note-session.svelte'
 import { embedTarget } from './obsidian-embeds'
 import { findFile, resolvePath } from './find-file'
+import { idOf, splitId } from '../workspace/workspace.svelte'
 
 export const ATTACHMENTS = 'attachments'
 
@@ -28,11 +29,20 @@ export function pictureName(fileName: string, type: string, now = new Date()): s
 	return `${base || 'image'}.${ext}`
 }
 
+/** A local link's path as written, its `%20`s read back. */
+function relOf(src: string): string {
+	try {
+		return decodeURI(src.split(/[?#]/)[0])
+	} catch {
+		return src
+	}
+}
+
 /** A link the note keeps relative to itself (not a web address, a data URL or a site path). */
 export const isLocal = (src: string) => !!src && !/^([a-z][a-z0-9+.-]*:|\/|#)/i.test(src)
 
 /** The editor's uploads and media paths for the open note. */
-export function notePictures(session: () => NoteSession | null): { uploads: Uploads; mediaPaths: MediaPaths } {
+export function notePictures(session: () => NoteSession | null, trash?: (id: string) => Promise<boolean>): { uploads: Uploads; mediaPaths: MediaPaths } {
 	// One save at a time: two pictures in the same second would both find the same free name.
 	let last: Promise<unknown> = Promise.resolve()
 	async function save(file: File): Promise<string> {
@@ -75,12 +85,7 @@ export function notePictures(session: () => NoteSession | null): { uploads: Uplo
 					})
 				}
 				if (!isLocal(src)) return null
-				let rel: string
-				try {
-					rel = decodeURI(src.split(/[?#]/)[0])
-				} catch {
-					rel = src
-				}
+				const rel = relOf(src)
 				const path = resolvePath(parentOf(s.path), rel)
 				// The raw bytes: the editor makes every object URL through showFile (@parasolui/uploads/show),
 				// typed by what the bytes really are, so an SVG is cleaned and a page never runs. A path
@@ -91,6 +96,24 @@ export function notePictures(session: () => NoteSession | null): { uploads: Uplo
 					return fs.readBytes(found)
 				})
 			},
+			// A picture's Delete: its file, found as it was loaded, goes to the Trash.
+			...(trash && {
+				async trash(src: string) {
+					const s = session()
+					if (!s) return false
+					const fs = s.files
+					const target = embedTarget(src)
+					let path: string | null
+					if (target !== null) path = await findFile(fs, target.split('#')[0], s.path)
+					else if (!isLocal(src)) return false
+					else {
+						const rel = relOf(src)
+						path = resolvePath(parentOf(s.path), rel)
+						if (!(await fs.stat(path))) path = await findFile(fs, rel, s.path)
+					}
+					return !!path && trash(idOf(splitId(s.id).root, path))
+				},
+			}),
 		},
 	}
 }
@@ -133,7 +156,8 @@ export function savePictures(uploads: Uploads): Extension {
 									})
 									if (tr.docChanged) view.dispatch(tr.setMeta('addToHistory', false))
 								})
-								.catch((e) => console.warn('[pictures] Couldn’t save a picture', e))
+								// name-ok: a console tag naming this module (pictures.ts), not UI text.
+								.catch((e) => console.warn('[pictures] Couldn’t save an image', e))
 								.finally(() => saving.delete(src))
 						}
 					}

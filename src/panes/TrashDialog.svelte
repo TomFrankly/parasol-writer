@@ -89,7 +89,7 @@
 				<ul class="pw-trash" data-testid="trash-list">
 					{#each items as t (t.root + t.stamp)}
 						<li class="pw-trash-row" data-testid="trash-row">
-							<ParasolIcon name={t.what === 'note' ? 'lucide:file-text' : 'lucide:folder'} class="size-4 shrink-0 text-muted-foreground" />
+							<ParasolIcon name={t.what === 'note' ? 'lucide:file-text' : t.what === 'file' ? 'lucide:file' : 'lucide:folder'} class="size-4 shrink-0 text-muted-foreground" />
 							<span class="flex min-w-0 flex-1 flex-col">
 								<span class="truncate">{t.name || 'Untitled'}</span>
 								<span class="text-caption truncate text-muted-foreground">{placeOf(t)}</span>
@@ -116,7 +116,7 @@
 		bind:open={asking}
 		title={doomedTitle}
 		description="This can’t be undone."
-		consequences={doomed.length > 1 ? [{ icon: 'lucide:file-text', count: doomed.filter((t) => t.what === 'note').length, label: 'notes' }, { icon: 'lucide:folder', count: doomed.filter((t) => t.what === 'folder').length, label: 'folders' }] : []}
+		consequences={doomed.length > 1 ? [{ icon: 'lucide:file-text', count: doomed.filter((t) => t.what === 'note').length, label: 'notes' }, { icon: 'lucide:folder', count: doomed.filter((t) => t.what === 'folder').length, label: 'folders' }, { icon: 'lucide:file', count: doomed.filter((t) => t.what === 'file').length, label: 'files' }] : []}
 		actionLabel="Delete Forever"
 		onconfirm={() => void purge()}
 		data-testid="trash-purge-confirm"

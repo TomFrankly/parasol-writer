@@ -70,6 +70,13 @@ export type MediaPaths = {
 	 * copy for the page. Without it, Download saves `url(src)`.
 	 */
 	original?: (src: string) => string;
+	/**
+	 * Moves a picture's file to the app's trash, where it can be put back: a picture's Delete in
+	 * its bar's ⋯ menu and its right-click menu. Resolves false when the file wasn't moved (not one
+	 * of the app's files, or the person said no). Without it, Delete only takes the picture out of
+	 * the page, as Backspace does; the file stays.
+	 */
+	trash?: (src: string) => Promise<boolean>;
 };
 
 /** One row of the `@` menu. */

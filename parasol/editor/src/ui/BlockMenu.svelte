@@ -21,6 +21,7 @@
 	import BlockColorMenu from './BlockColorMenu.svelte'
 	import { keyLabel } from './keys'
 	import { turnKinds } from './keyboard-toolbar'
+	import { servicesOf } from '../core/runtime'
 
 	let { view }: { /** The editor, once it's made. */ view: () => EditorView | undefined } = $props()
 
@@ -93,7 +94,28 @@
 		{ value: 'default', size: null, label: 'Default' },
 		{ value: 'large', size: 'large', label: 'Large' },
 	]
-	const deleteMenu = () => onBlocks((v, m) => deleteBlocks(m.blocks)(v.state, v.dispatch))
+	/**
+	 * Delete. One picture, right-clicked, whose file the app can move to its trash
+	 * (`MediaPaths.trash`): the file goes to the trash too, and the picture stays when it couldn't
+	 * be moved. Backspace on a selected picture only takes it out of the page.
+	 */
+	const deleteMenu = () => {
+		const v = view()
+		const m = blockMenu
+		const node = v && m && m.blocks.length === 1 ? v.state.doc.nodeAt(m.blocks[0]) : null
+		const trash = node?.type.name === 'image' ? servicesOf(v!.state).mediaPaths.trash : undefined
+		const src = String(node?.attrs.src ?? '')
+		if (!v || !m || !trash || !src || /^(https?:|data:|blob:)/i.test(src)) return onBlocks((v, m) => deleteBlocks(m.blocks)(v.state, v.dispatch))
+		const at = m.blocks[0]
+		close()
+		void trash(src)
+			.catch(() => false)
+			.then((moved) => {
+				// Still that picture (the page may have changed while the file moved).
+				if (moved && v.state.doc.nodeAt(at)?.attrs.src === src) deleteBlocks([at])(v.state, v.dispatch)
+				v.focus()
+			})
+	}
 	// The turned blocks stay selected when they were (only those at the first one's depth turn).
 	const turnMenu = (kind: BlockKind) => onBlocks((v, m) => turnKeepingSelection(m.blocks, kind, m.boxed)(v.state, v.dispatch))
 	/** Cut and Copy write what ⌘C would for the menu's blocks (selected first, when ⌘/ opened it on the caret's block). */

@@ -891,3 +891,30 @@ Left as they are (low): no warning when the browser won't promise to keep the no
 - **kit change: a video page written as a picture plays** (item 106). `![](https://www.youtube.com/embed/…)`, as Obsidian embeds one, read as a broken picture: the kit only played `![video](…)`. Patched in the copy's `editor/src/extensions/media/markdown.ts` and `schema.ts`: any picture whose address is a video page (and not a picture file) is the player, and the embed keeps its alt text (`alt`, default `video`), so it's written back as it was.
 - **kit change: a node writer can leave nodes to the one before it** (item 107). Writer writes `image` and `inline_image` only for its embeds; every other picture is the kit's. `MarkdownNodeWriter` gets a third argument, `before` (the earlier extension's writer for that node); patched in the copy's `editor/src/markdown/rules.ts` and `core/markdown.ts`.
 - **setup problem:** the kit's editor tests don't run in Writer's copy (no DOM library, and bits-ui's `.svelte` files fail to load in Node), so items 106 and 107 were tested through Writer's note schema (`obsidian-embeds.test.ts`) and in the app (`note-links.spec.ts`), not by the kit's own tests.
+
+## Round 32: room to breathe, and bars on pictures and videos
+
+- **More space between sections.** Linear's settings (on Mobbin) put about 40px between sections and about 16px above a sidebar group's label; Writer had 24 and 8.
+  - **kit change** (item 108): SettingsDialog's column sets `--parasol-settings-section-gap` (space-10). The Writing and Appearance pages and Writer's own pages (`Settings.svelte`, `AboutSettings.svelte`) use it.
+  - **kit change** (item 109): a SidebarSection's heading gets space-4 above it (was space-2).
+- **Editor spacing** (**kit change**, item 110, `editor-doc.css`):
+  - a paragraph under a heading starts 10px below it (was 6);
+  - quotes have 20px above and below;
+  - pictures have 24px;
+  - videos and other embeds have 20px plus their 4px rim.
+  - None of these adds space at the top of the page or of a toggle or callout.
+- **A picture's bar** (**kit change**, items 111–113): Caption, Expand (the lightbox), Add link, Copy image and Download. Its ⋯ menu lists those too (ActionBar's new `menuAll`, as Notion's picture menu does), then Alt text, Open link, Duplicate and Delete.
+  - A link is kept as Markdown's own linked picture, `[![alt](src)](href)`, alone on its line. The notes list shows its alt text.
+- **A video's bar** (**kit change**, item 114): Caption and Open in YouTube (or "Open original"). Its ⋯ menu has the same two, then Copy link, Duplicate and Delete.
+  - The caption is the video's title, `![video](href "caption")`.
+  - Typing it keeps the player loaded: the embed's view updates in place.
+- **Delete moves the picture's file to the Trash** (**kit change**, item 115; Thomas's call).
+  - The bar's ⋯ Delete and right-click Delete take the picture out of the note and move its file to Writer's Trash, with Undo in the toast. Restore is in the Trash.
+  - Backspace or Delete on a selected picture only takes it out of the note.
+  - A web picture is only taken out of the note.
+  - The Trash now holds files as well as notes and folders (`what: 'file'`).
+- Writer turns the bars on with PageEditor's `pictureBar`.
+- Tests:
+  - `e2e/media-bars.spec.ts`: the bars, linking, copying, Delete into the Trash and back, Backspace keeping the file, a video's caption and Copy link;
+  - `media-markdown.test.ts`: the Markdown round trips.
+- **setup problem:** as in round 31, the kit's own editor tests can't run in the copy, so the kit should run `picture-bar.test.ts`, `picture-view.test.ts`, `embed-view.test.ts` and `action-bar.test.ts` when it takes these.

@@ -31,7 +31,7 @@ import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { MediaPaths } from '../../core/services';
 import { pictureAlign, picturePixels, pictureSize, type PictureSize } from './align';
-import { setPictureAlt, setPictureCaption, setPicturePixels, setPictureWidth } from './attrs';
+import { duplicateBlock, removeBlock, setPictureAlt, setPictureCaption, setPictureLink, setPicturePixels, setPictureWidth } from './attrs';
 import { readWidth } from './width';
 import { Caption } from './caption';
 import { paragraphAfterSelectedNode } from './commands';
@@ -63,6 +63,10 @@ export type PictureLook = {
 	file: string;
 	/** The page can be changed (not read-only). */
 	editable: boolean;
+	/** The address a click on it opens ('' for none). */
+	link: string;
+	/** Delete can move its file to the app's trash (`MediaPaths.trash`, and the picture is a file of the app's, not a web address). */
+	trash: boolean;
 };
 
 /** What a picture's bar can do to its picture. */
@@ -74,6 +78,17 @@ export type PictureControl = {
 	setAlt(alt: string): void;
 	/** Puts the caret back in the page with the picture selected (the alt flyout closed). */
 	select(): void;
+	/** The picture's img (to open it in the lightbox, or copy it). */
+	img(): HTMLImageElement;
+	/** Stores the address a click on it opens (one undo step); null takes it away. */
+	setLink(link: string | null): void;
+	/** Puts a copy of it right after it. */
+	duplicate(): void;
+	/**
+	 * Takes it out of the page. With `trash` (and `look().trash`), its file goes to the app's trash
+	 * first, and it stays when the file couldn't be moved.
+	 */
+	remove(trash: boolean): Promise<void>;
 };
 
 /** A drawn bar. */
@@ -145,6 +160,23 @@ export class PictureView implements NodeView {
 					if (pos !== undefined && this.view.editable) setPictureAlt(this.view, pos, alt);
 				},
 				select: () => this.onLeave('select'),
+				img: () => this.img,
+				setLink: (link) => {
+					const pos = this.getPos();
+					if (pos !== undefined && this.view.editable) setPictureLink(this.view, pos, link);
+				},
+				duplicate: () => {
+					const pos = this.getPos();
+					if (pos !== undefined && this.view.editable) duplicateBlock(this.view, pos);
+				},
+				remove: async (trash) => {
+					if (!this.view.editable) return;
+					const src = String(this.node.attrs.src ?? '');
+					if (trash && this.look().trash && !(await this.paths.trash!(src).catch(() => false))) return;
+					const pos = this.getPos();
+					// Still this picture (the page may have changed while the file moved).
+					if (pos !== undefined && this.view.state.doc.nodeAt(pos)?.attrs.src === src) removeBlock(this.view, pos, 'Delete');
+				},
 			});
 			// A page that turned read-only since the last change: the bar is told when it next shows (pointed at, or focused).
 			this.frame.addEventListener('pointerenter', this.onEnter);
@@ -229,8 +261,11 @@ export class PictureView implements NodeView {
 		return {
 			alt: String(this.node.attrs.alt ?? ''),
 			caption: typeof this.node.attrs.caption === 'string' || !this.caption.dom.hidden,
-			file: src ? (this.paths.original?.(src) ?? this.paths.url(src)) : '',
+			// A picture the app keeps as a file is shown from an object URL: Copy and Download read that.
+			file: src ? (this.paths.original?.(src) ?? (/^blob:/.test(this.img.src) ? this.img.src : this.paths.url(src))) : '',
 			editable: this.view.editable,
+			link: typeof this.node.attrs.link === 'string' ? this.node.attrs.link : '',
+			trash: !!this.paths.trash && !!src && !/^(https?:|data:|blob:)/i.test(src),
 		};
 	}
 

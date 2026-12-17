@@ -30,6 +30,7 @@
 		onsection,
 		onready,
 		onrename,
+		ontrashfile,
 		onwords,
 		extensions = [],
 		menuItems,
@@ -55,6 +56,8 @@
 		onready: (editor: PageEditorHandle | null) => void
 		/** The title was changed (on leaving it, or a pause): rename the file. */
 		onrename: (title: string) => void
+		/** A picture's Delete: move the file with this id to the Trash; false when it wasn't moved. */
+		ontrashfile?: (id: string) => Promise<boolean>
 		onwords?: (count: WordCount) => void
 		/** The app's editor extensions (keys, plugins), read when the editor is made. */
 		extensions?: readonly Extension[]
@@ -131,7 +134,7 @@
 	// monospace font with it), so the first switch draws it at once, with its own line height,
 	// instead of the page's styles showing first and then jumping.
 	// Pictures pasted or dropped in are saved beside the note (lib/editor/pictures).
-	const pictures = notePictures(() => session)
+	const pictures = notePictures(() => session, (id) => ontrashfile?.(id) ?? Promise.resolve(false))
 	// …and so are pictures that come in as data (pasted HTML, a note that held them).
 	const saving = savePictures(pictures.uploads)
 	// A PDF in the note: read as its pictures are, and Open in Tab opens it as a link to it would.
@@ -262,6 +265,7 @@
 							extensions={allExtensions}
 							{menuItems}
 							tableTools
+							pictureBar
 							{services}
 							linkOpener={linked?.linkOpener}
 							{onwords}

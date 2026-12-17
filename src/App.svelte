@@ -29,6 +29,7 @@
 	import { Workspace, type FileStep, type Note, type Trashed } from './lib/workspace/workspace.svelte'
 	import { PRIVATE_WINDOW, closeRoot, openFolder, openPrivate, openSession, restoreRoots, unlockRoot } from './lib/workspace/roots'
 	import { canPickFolders } from './lib/fs/handle-fs'
+	import { baseName } from './lib/fs/types'
 	import NotePage from './NotePage.svelte'
 	import SidePane from './panes/SidePane.svelte'
 	import AttachmentView from './panes/AttachmentView.svelte'
@@ -679,7 +680,23 @@
 		if (t.what === 'note') {
 			const n = ws.notes.find((x) => x.id === id)
 			if (n) (ws.pickFolder(n.folder), (ws.note = id), void showNote())
-		} else pickFolder(id)
+		} else if (t.what === 'folder') pickFolder(id)
+	}
+	/**
+	 * A note's picture deleted from its menu: its file goes to the Trash (Undo there puts it back;
+	 * ⌘Z in the note puts the picture back in the page). False when it wasn't moved.
+	 */
+	async function trashFile(id: string): Promise<boolean> {
+		try {
+			const step = await ws.trash(id, 'file')
+			const message = `Moved ${baseName(splitId(id).path)} to the Trash`
+			const entry: Entry = history.file(message, step)
+			toaster.success(message, { action: { label: 'Undo', undo: true, onClick: () => history.undoEntry(entry) } })
+			return true
+		} catch (e) {
+			toaster.error((e as Error).message ?? String(e))
+			return false
+		}
 	}
 
 	/** A pick in the sidebar shows its notes: the list opens again if it was hidden (a phone pushes it). */
@@ -1375,6 +1392,7 @@
 		}}
 		menuItems={textItems}
 		onrename={(t) => void renameNote(v.shown, t)}
+		ontrashfile={trashFile}
 		onwords={(c) => (v.words = c)}
 		extensions={v.extensions}
 		shared={views.shared(v)}
