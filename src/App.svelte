@@ -57,6 +57,7 @@
 	import { pwa } from './lib/pwa.svelte'
 	import { idOf, splitId } from './lib/workspace/workspace.svelte'
 	import { appSettings } from './lib/app-settings.svelte'
+	import { applySyntaxTheme } from './lib/code/syntax-themes.palette'
 	import { speller } from './lib/spelling/speller.svelte'
 	import TrashConfirm, { type TrashAsk } from './panes/TrashConfirm.svelte'
 	import CloseTemporary, { type CloseAsk } from './panes/CloseTemporary.svelte'
@@ -75,6 +76,7 @@
 	import { setMotion } from '@parasolui/ui/motion'
 	import { DocGroups } from '@parasolui/ui/tab-strip'
 	import { NoteViews, type NoteView } from './lib/editor/note-views.svelte'
+	import { followListSearch } from './lib/workspace/search-marks.svelte'
 	import { deskReady } from './lib/editor/desk-ready'
 	import { NoteNav } from './lib/workspace/note-nav.svelte'
 	import { printPage } from '@parasolui/ui/print'
@@ -96,6 +98,7 @@
 		ws.subfolders = app.subfolders
 		tooltips.enabled = app.tooltips
 		setMotion(app.reduceMotion ? 'reduced' : 'full')
+		applySyntaxTheme(app.syntaxTheme)
 	})
 	let started = $state(false)
 	onMount(() => {
@@ -254,6 +257,8 @@
 		})
 		untrack(() => views.sync(want))
 	})
+	// The notes list's search marks its words in each open note.
+	followListSearch(views)
 	// Each group's last attachment stays drawn, hidden, while a note shows there: a PDF goes back to
 	// where it was at once (the browser's viewer opens a PDF at page one, then jumps).
 	let keptFile = $state<Record<string, string>>({})

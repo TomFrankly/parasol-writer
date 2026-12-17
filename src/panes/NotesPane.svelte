@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { EmptyState, ListHeader, ListPane, ListRow, ListSearch, ListToolbar, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
 	import { searchNotes } from '../lib/workspace/note-search'
+	import { listSearch, markRows } from '../lib/workspace/search-marks.svelte'
 	import { tick } from 'svelte'
 	import { InlineEdit } from '@parasolui/ui/inline-edit'
 	import { Button } from '@parasolui/ui/button'
@@ -97,6 +98,11 @@
 	let searchInput = $state<HTMLInputElement | null>(null)
 	const found = $derived(query.trim() ? searchNotes(ws.shown(), (id) => ws.linesOf(id), query, Infinity) : null)
 	const excerpts = $derived(new Map(found?.map((f) => [f.note.id, f.excerpt])))
+	// The open note marks what the list searches for (search-marks), and the rows mark it too.
+	$effect(() => {
+		listSearch.query = query
+		return () => void (listSearch.query = '')
+	})
 	// Each folder's (and tag's) own sort, set with the views' Sort panel.
 	const sorter = new NoteSort()
 	$effect.pre(() => sorter.show(ws.special ? ws.special : ws.tag ? `tag:${ws.tag}` : ws.folder))
@@ -476,7 +482,7 @@
 	{/if}
 	<ContextMenu.Root bind:value={menuFor} bind:open={menuOpen}>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="flex min-h-0 flex-1 flex-col" {@attach holdsTouch} onpointerdown={touchPress} ondragover={overList} ondragleave={leaveList} ondrop={dropOnList} onkeydowncapture={enterKey} onkeydown={keys} onclickcapture={newTabClick} onauxclick={middleClick} onmousedown={(e) => e.button === 1 && rowOf(e) && e.preventDefault()} onpointerdowncapture={(e) => ((pressType = e.pointerType), (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action')))}>
+		<div class="flex min-h-0 flex-1 flex-col" {@attach holdsTouch} {@attach markRows(() => query)} onpointerdown={touchPress} ondragover={overList} ondragleave={leaveList} ondrop={dropOnList} onkeydowncapture={enterKey} onkeydown={keys} onclickcapture={newTabClick} onauxclick={middleClick} onmousedown={(e) => e.button === 1 && rowOf(e) && e.preventDefault()} onpointerdowncapture={(e) => ((pressType = e.pointerType), (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action')))}>
 			{#if look.layout === 'gallery'}
 				{#await loadGallery() then { default: NotesGallery }}<NotesGallery bind:this={other} {notes} {files} {shownFiles} {tags} look={look.gallery} selected={selectedKey} {excerpts} {placeOf} showPlace={!!(tag || special)} autoselect={autoselect && selectedKey === null} loading={!ws.ready} onselect={select} onopen={(id) => onopen(id, entering)} onmenu={(at) => (menuAt = at)} ondragstart={dragStart} ondragend={endDrag} empty={noNotes} />{/await}
 			{:else if look.layout === 'table'}
@@ -616,6 +622,10 @@
 </Dialog.Root>
 
 <style>
+	/* The typed words in the rows while searching: the editor's find highlight (search-marks). */
+	:global(::highlight(pw-search)) {
+		background-color: color-mix(in oklab, var(--parasol-hue-yellow) 30%, transparent);
+	}
 	/* The list sits closer to the pane's sides than the kit's default inset: the rule under the
 	   header (and the side pane's under its tabs) marks the top, so the sides need less room to set
 	   the rows off, and the header's start comes nearer the gap above it. */
