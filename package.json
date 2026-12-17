@@ -14,6 +14,7 @@
 		"check:design": "parasol-check .",
 		"test": "vitest run",
 		"test:e2e": "playwright test",
+		"notices": "node build/notices.mjs",
 		"deploy": "vite build && wrangler deploy"
 	},
 	"dependencies": {
