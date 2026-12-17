@@ -78,6 +78,23 @@ test('a code file’s minimap draws its text, in its colors, and renames from th
 			}),
 		)
 		.toBeGreaterThan(2)
+	// The map stays put as the page scrolls, in the same frame (sticky, not moved after each scroll),
+	// and stops at the editor's end.
+	const map = code.locator('.pw-minimap')
+	const tops = await map.evaluate(async (m) => {
+		let n = m.parentElement!
+		while (!/(auto|scroll)/.test(getComputedStyle(n).overflowY)) n = n.parentElement!
+		const out: number[] = []
+		for (const top of [3000, 9000, 15000]) {
+			n.scrollTop = top
+			out.push(Math.round(m.getBoundingClientRect().top - n.getBoundingClientRect().top))
+		}
+		n.scrollTop = n.scrollHeight
+		await new Promise((r) => requestAnimationFrame(r))
+		out.push(Math.round(m.getBoundingClientRect().bottom - m.parentElement!.getBoundingClientRect().bottom))
+		return out
+	})
+	expect(tops).toEqual([12, 12, 12, 0])
 	await page.getByTestId('crumbs-item').filter({ hasText: 'long.ts' }).click()
 	await page.getByTestId('crumbs-rename').fill('short.ts')
 	await page.keyboard.press('Enter')

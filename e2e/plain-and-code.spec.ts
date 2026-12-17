@@ -116,6 +116,15 @@ test('About lists the version, the source and everything it’s built with, grou
 	await expect(marine).toHaveAttribute('href', /^https:\/\/commons\.wikimedia\.org\//)
 	// No author's email address shows.
 	expect(await credits.innerText()).not.toMatch(/@\w+\.\w+/)
+	// It's a fixed list: search, no view settings.
+	await expect(credits.getByRole('button', { name: 'Settings' })).toHaveCount(0)
+	// The wheel over a row scrolls Settings' page (the list has nothing of its own to scroll).
+	const body = page.locator('.parasol-settings-body')
+	await body.evaluate((b) => (b.scrollTop = 0))
+	const row = (await credits.getByText('SCOWL').first().boundingBox())!
+	await page.mouse.move(row.x + 10, row.y + 5)
+	await page.mouse.wheel(0, 400)
+	await expect.poll(() => body.evaluate((b) => b.scrollTop)).toBeGreaterThan(300)
 })
 
 test('Plain Text Mode without margins or title fills the pane, and the path bar renames the note', async ({ page }) => {

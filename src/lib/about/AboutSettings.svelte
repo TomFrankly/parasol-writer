@@ -52,7 +52,7 @@
 	<h2 class="pw-about-heading" id="pw-about-made">Built With</h2>
 	<p class="pw-about-line">The packages whose code is in the app, its themes and fonts, and its images and sounds. Each keeps its own license.</p>
 	<div class="pw-about-credits" data-testid="about-credits">
-		<ViewHost {source} {view} readOnly open={false} toolbar="compact" tabs={false} searchPlaceholder="Find" strayKeys={false} paneId="" />
+		<ViewHost {source} {view} readOnly open={false} viewSettings={false} toolbar="compact" tabs={false} searchPlaceholder="Find" strayKeys={false} paneId="" />
 	</div>
 </section>
 
@@ -93,5 +93,11 @@
 	}
 	.pw-about-credits {
 		margin-top: var(--parasol-space-3);
+	}
+	/* The list grows to its rows here, so Settings' page scrolls it. The kit's list stops the wheel
+	   at its ends (overscroll-behavior: none) even when it has nothing to scroll, so a wheel over a
+	   row scrolled nothing. Kit item 94. */
+	.pw-about-credits :global(.dv-list) {
+		overscroll-behavior: auto;
 	}
 </style>

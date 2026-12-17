@@ -3,8 +3,8 @@
  * syntax colors, as VS Code's, with the part in view shaded. Click or drag it to scroll there.
  *
  * Writer's editors don't scroll themselves: the page does (the title scrolls away with the text).
- * So the map is kept in view as the page scrolls (moved down the editor's right edge, as `sticky`
- * would, which CodeMirror's own scroller would stop), and it reads and sets the page's scroller.
+ * So the map is `position: sticky` in the editor (the page's scroller holds it in view, with no
+ * script on each scroll, so it never lags a frame behind), and it reads and sets the page's scroller.
  */
 import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view'
 import { EditorView as View } from '@codemirror/view'
@@ -211,9 +211,10 @@ class Minimap {
 			this.drawnAt = this.offset
 			this.draw(height)
 		}
-		const box = this.scroller.getBoundingClientRect()
-		const editor = view.dom.getBoundingClientRect()
-		this.dom.style.transform = `translateY(${Math.max(0, Math.min(box.top + 12 - editor.top, editor.height - height))}px)`
+		// Sticky holds it in place. It keeps its height in the editor's column (so it stops at the
+		// editor's end), and the text moves up over that room beside it.
+		this.dom.style.height = `${height}px`
+		view.scrollDOM.style.marginTop = `${-height}px`
 		const show = w.height > 0
 		this.shade.style.display = show ? '' : 'none'
 		if (!show) return
@@ -258,6 +259,7 @@ class Minimap {
 		cancelAnimationFrame(this.frame)
 		this.scroller.removeEventListener('scroll', this.onScroll)
 		this.resize.disconnect()
+		this.view.scrollDOM.style.marginTop = ''
 		this.dom.remove()
 	}
 }
@@ -266,10 +268,13 @@ const minimapTheme = View.theme({
 	// The map sits beside the text, so the editor keeps nothing that would hold it in place.
 	// Room for the map beside the text.
 	'.cm-scroller': { paddingInlineEnd: `${WIDTH + 16}px` },
+	// First in the editor's column, at its right, held 12px below the page's top as the page scrolls.
 	'.pw-minimap': {
-		position: 'absolute',
-		top: '0',
-		insetInlineEnd: '0',
+		position: 'sticky',
+		top: '12px',
+		order: '-1',
+		alignSelf: 'flex-end',
+		flex: 'none',
 		zIndex: '1',
 		width: `${WIDTH}px`,
 		overflow: 'hidden',
