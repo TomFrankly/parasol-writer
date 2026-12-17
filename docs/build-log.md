@@ -824,3 +824,9 @@ Left as they are (low): no warning when the browser won't promise to keep the no
 - **Settings › About**: the version, a link to the source, the license, and every bundled package, font, dictionary and picture source. `npm run notices` writes the package list for About (`src/lib/about/packages.json`) along with `THIRD-PARTY-NOTICES.md`.
 - **kit bug** (`parasol/ui/src/desktop/CommandPalette.svelte`, `.parasol-palette-back`): `margin-left: -0.375rem` only. Patched in the copy to `margin-inline: -0.375rem`. Kit item 77.
 - **kit change** (`parasol/editor/src/source/{MarkdownSource.svelte,source-view.ts,types.ts}`): `MarkdownSource` takes `extensions`, the app's own CodeMirror extensions, swapped in place through a compartment. Kit item 78.
+- **Code Files** (a plugin, on by default; Settings › Plugins › Code Files): a code or text file in the folder (`.ts`, `.py`, `.json`, `.yaml`, `.html`, `.sh`, about 50 extensions, plus any typed under Additional file extensions) opens in the source editor with its language's colors, word wrap and line numbers (the minimap is off by default), and saves as you type. Each language pack loads the first time a file of its kind opens. What the editor protects (`src/lib/code/code-file.ts`):
+  - a file with a null byte in its first 8 KB, or that isn't valid UTF-8, shows as any other file does, so a save can never write back bytes it misread;
+  - a file over 1 MB opens read-only;
+  - its line endings (CRLF or LF), a byte-order mark and its last line are written back as they were.
+  An HTML file now opens as its text in the editor rather than as a preview (nothing in it runs either way); with Code Files off, it shows as before.
+- **kit change** (`parasol/editor/src/source/{MarkdownSource.svelte,source-view.ts,types.ts}`): `MarkdownSource` takes `language`, a CodeMirror extension used in place of Markdown and its colors, so code files get the same editor, find bar and colors. Kit item 80.

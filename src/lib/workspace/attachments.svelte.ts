@@ -274,6 +274,11 @@ export class Attachments {
 		return read.finally(() => this.reading.delete(key))
 	}
 
+	/** The storage an attachment is in, or null while its folder needs access. */
+	fsOf(a: Attachment) {
+		return this.ws.rootOf(a.id)?.fs ?? null
+	}
+
 	/** Lets go of the URLs of attachments no longer shown or open. */
 	private prune() {
 		const keep = new Set([...this.items.map((a) => a.id), ...Object.keys(this.opened)])

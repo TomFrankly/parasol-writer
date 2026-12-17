@@ -59,6 +59,8 @@ async function openFile(page: Page, name: string) {
 }
 
 test('an HTML file shows as its source, and opened in a new tab is text that runs nothing', async ({ page, context }) => {
+	// With Code Files off: on, it opens in the code editor (e2e/code-files.spec.ts).
+	await page.addInitScript(() => localStorage.setItem('parasol-writer:plugins', JSON.stringify({ code: false })))
 	const { errors } = await start(page)
 	await put(page, { 'Invoice.html': PAGE })
 	await openFile(page, 'Invoice.html')

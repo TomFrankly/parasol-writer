@@ -40,6 +40,7 @@
 		font = 'mono',
 		shared = false,
 		extensions,
+		language,
 		class: className = '',
 		...rest
 	}: {
@@ -65,6 +66,8 @@
 		shared?: boolean
 		/** The app's own CodeMirror extensions (line numbers, a minimap): a new list swaps in, keeping the text, caret and undo. */
 		extensions?: readonly unknown[]
+		/** Another language in place of Markdown (a CodeMirror extension: the language and its highlight style), read when the editor is made. */
+		language?: unknown
 		/** Classes added to the root element. */
 		class?: string
 		[attr: `data-${string}`]: unknown
@@ -101,6 +104,9 @@
 		},
 		get extensions() {
 			return extensions
+		},
+		get language() {
+			return language
 		},
 		onchange: (text: string) => onchange?.(text),
 	}

@@ -77,15 +77,14 @@ function spelling(on: boolean): Record<string, string> {
 }
 
 /** The extensions of the source editor (without the document): exported for an app's own CodeMirror. */
-export function sourceExtensions(o: Pick<MarkdownSourceOptions, 'label' | 'wrap' | 'spellcheck' | 'readOnly' | 'placeholder' | 'onchange'>, own: Extension = []): Extension[] {
+export function sourceExtensions(o: Pick<MarkdownSourceOptions, 'label' | 'wrap' | 'spellcheck' | 'readOnly' | 'placeholder' | 'onchange' | 'language'>, own: Extension = []): Extension[] {
 	return [
 		history(),
 		drawSelection(),
 		highlightActiveLine(),
 		highlightSelectionMatches(),
 		search({ top: true }),
-		markdown({ base: markdownLanguage }),
-		syntaxHighlighting(sourceHighlight),
+		o.language ? (o.language as Extension) : [markdown({ base: markdownLanguage }), syntaxHighlighting(sourceHighlight)],
 		sourceTheme,
 		o.wrap === false ? [] : EditorView.lineWrapping,
 		o.placeholder ? placeholderText(o.placeholder) : [],

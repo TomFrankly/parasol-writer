@@ -32,6 +32,9 @@
 	import NotePage from './NotePage.svelte'
 	import SidePane from './panes/SidePane.svelte'
 	import AttachmentView from './panes/AttachmentView.svelte'
+	import CodeFileView from './panes/CodeFileView.svelte'
+	import { isCodeFile, parseExtensions } from './lib/code/code-file'
+	import { codeSettings } from './plugins/code/settings'
 	import { fullScreen } from './lib/fullscreen.svelte'
 	import { Attachments, KIND_ICON, type Attachment, type ListItem } from './lib/workspace/attachments.svelte'
 	import { FloatingTimer, FocusExitButton, TextMenu, pageDesk, pageText, PaperMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
@@ -1009,6 +1012,10 @@
 	)
 	const plugins = new PluginHost(BUILT_IN, commands, pluginApp)
 	const timerOn = $derived(plugins.on('timer'))
+	/** Code Files: which open files show in the code editor. */
+	const codeOn = $derived(plugins.on('code'))
+	const codeExtra = $derived(parseExtensions(codeSettings.current.extra))
+	const asCode = (a: Attachment | null) => !!a && codeOn && a.kind === 'other' && isCodeFile(a.name, codeExtra)
 	function tip(id: string): ShellTip {
 		const key = commands.get(id)?.keys?.[0]
 		return { text: commands.labelOf(id), keys: key ? bindingKeys(key, mac) : undefined }
@@ -1185,7 +1192,7 @@
 							{#if files.current}
 								{@const a = files.current}
 								{#snippet bar()}{@render fileBar(tabs.layout.activeId, a)}{/snippet}
-								<AttachmentView {files} file={a} {bar} />
+								{#if asCode(a)}<CodeFileView {files} file={a} {bar} />{:else}<AttachmentView {files} file={a} {bar} />{/if}
 							{:else if view}
 								{@render pane(view)}
 							{:else}
@@ -1212,7 +1219,7 @@
 								{@const a = files.get(fileId)}
 								{@const on = t?.kind === 'file'}
 								{#snippet bar()}{@render fileBar(group.id, a)}{/snippet}
-								<div class={on ? 'contents' : 'pw-kept-file'} inert={!on} aria-hidden={!on || undefined}><AttachmentView {files} file={a} {bar} /></div>
+								<div class={on ? 'contents' : 'pw-kept-file'} inert={!on} aria-hidden={!on || undefined}>{#if asCode(a)}<CodeFileView {files} file={a} {bar} />{:else}<AttachmentView {files} file={a} {bar} />{/if}</div>
 							{/if}
 							{#if t?.kind !== 'file' && v}{@render pane(v)}{/if}
 						{/snippet}

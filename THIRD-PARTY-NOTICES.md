@@ -40,13 +40,25 @@ These packages are bundled into the app. Each is listed with its license and its
 | --- | --- | --- | --- |
 | [@codemirror/autocomplete](https://code.haverbeke.berlin/codemirror/autocomplete) | 6.20.4 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/commands](https://code.haverbeke.berlin/codemirror/commands) | 6.11.2 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@codemirror/lang-cpp](https://github.com/codemirror/lang-cpp) | 6.0.3 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/lang-css](https://github.com/codemirror/lang-css) | 6.3.1 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@codemirror/lang-go](https://github.com/codemirror/lang-go) | 6.0.1 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/lang-html](https://code.haverbeke.berlin/codemirror/lang-html) | 6.4.12 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@codemirror/lang-java](https://code.haverbeke.berlin/codemirror/lang-java) | 6.0.3 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/lang-javascript](https://github.com/codemirror/lang-javascript) | 6.2.5 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@codemirror/lang-json](https://github.com/codemirror/lang-json) | 6.0.2 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/lang-markdown](https://code.haverbeke.berlin/codemirror/lang-markdown) | 6.5.3 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@codemirror/lang-php](https://github.com/codemirror/lang-php) | 6.0.2 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@codemirror/lang-python](https://github.com/codemirror/lang-python) | 6.2.1 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@codemirror/lang-rust](https://github.com/codemirror/lang-rust) | 6.0.2 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@codemirror/lang-sql](https://github.com/codemirror/lang-sql) | 6.10.0 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@codemirror/lang-xml](https://github.com/codemirror/lang-xml) | 6.1.0 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@codemirror/lang-yaml](https://code.haverbeke.berlin/codemirror/lang-yaml) | 6.1.4 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/language](https://code.haverbeke.berlin/codemirror/language) | 6.13.1 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@codemirror/legacy-modes](https://code.haverbeke.berlin/codemirror/legacy-modes) | 6.5.5 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/search](https://code.haverbeke.berlin/codemirror/search) | 6.7.3 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/state](https://code.haverbeke.berlin/codemirror/state) | 6.7.6 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@codemirror/streamparser](https://code.haverbeke.berlin/codemirror/streamparser) | 6.0.0 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/view](https://code.haverbeke.berlin/codemirror/view) | 6.44.2 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@floating-ui/core](https://floating-ui.com) | 1.8.0 | MIT | Copyright (c) 2021-present Floating UI contributors |
 | [@floating-ui/dom](https://floating-ui.com) | 1.8.0 | MIT | Copyright (c) 2021-present Floating UI contributors |
@@ -55,12 +67,21 @@ These packages are bundled into the app. Each is listed with its license and its
 | [@iconify/svelte](https://github.com/iconify/iconify) | 4.2.0 | MIT | Copyright (c) 2020-PRESENT Vjacheslav Trushkin |
 | [@internationalized/date](https://github.com/adobe/react-spectrum/tree/main/packages/@internationalized/date) | 3.12.4 | Apache-2.0 | Copyright 2020 Adobe. All rights reserved. |
 | [@lezer/common](https://code.haverbeke.berlin/lezer/common) | 1.5.7 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@lezer/cpp](https://code.haverbeke.berlin/lezer/cpp) | 1.1.6 | MIT | Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@lezer/css](https://code.haverbeke.berlin/lezer/css) | 1.3.9 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@lezer/go](https://code.haverbeke.berlin/lezer/go) | 1.0.3 | MIT | Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@lezer/highlight](https://code.haverbeke.berlin/lezer/highlight) | 1.2.5 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@lezer/html](https://code.haverbeke.berlin/lezer/html) | 1.3.14 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@lezer/java](https://code.haverbeke.berlin/lezer/java) | 1.2.4 | MIT | Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@lezer/javascript](https://code.haverbeke.berlin/lezer/javascript) | 1.5.8 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@lezer/json](https://github.com/lezer-parser/json) | 1.0.3 | MIT | Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin>, Arun Srinivasan <rulfzid@gmail.com>, and others |
 | [@lezer/lr](https://code.haverbeke.berlin/lezer/lr) | 1.4.14 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@lezer/markdown](https://code.haverbeke.berlin/lezer/markdown) | 1.8.3 | MIT | Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@lezer/php](https://code.haverbeke.berlin/lezer/php) | 1.0.6 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@lezer/python](https://code.haverbeke.berlin/lezer/python) | 1.1.22 | MIT | Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@lezer/rust](https://code.haverbeke.berlin/lezer/rust) | 1.0.3 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@lezer/xml](https://code.haverbeke.berlin/lezer/xml) | 1.0.7 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [@lezer/yaml](https://code.haverbeke.berlin/lezer/yaml) | 1.1.0 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijnh@gmail.com> and others |
 | [@marijn/find-cluster-break](https://code.haverbeke.berlin/marijn/find-cluster-break) | 1.0.4 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> |
 | [bits-ui](https://github.com/huntabyte/bits-ui) | 2.19.5 | MIT | Copyright (c) 2023 Hunter Johnston |
 | [chrono-node](http://github.com/wanasit/chrono) | 2.10.2 | MIT | Copyright (c) 2014, Wanasit Tanakitrungruang |
@@ -374,7 +395,7 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 
 ### MIT
 
-@codemirror/autocomplete, @codemirror/commands, @codemirror/lang-css, @codemirror/lang-html, @codemirror/lang-javascript, @codemirror/lang-markdown, @codemirror/language, @codemirror/search, @codemirror/state, @codemirror/view, @floating-ui/core, @floating-ui/dom, @floating-ui/utils, @iconify/svelte, @lezer/common, @lezer/css, @lezer/highlight, @lezer/html, @lezer/javascript, @lezer/lr, @lezer/markdown, @marijn/find-cluster-break, bits-ui, chrono-node, clsx, crelt, inline-style-parser, lowlight, orderedmap, prosemirror-commands, prosemirror-dropcursor, prosemirror-gapcursor, prosemirror-history, prosemirror-inputrules, prosemirror-keymap, prosemirror-model, prosemirror-state, prosemirror-tables, prosemirror-transform, prosemirror-view, rope-sequence, runed, style-mod, style-to-object, svelte, svelte-toolbelt, tabbable, tailwind-merge, tailwind-variants, tailwindcss, tw-animate-css, w3c-keyname.
+@codemirror/autocomplete, @codemirror/commands, @codemirror/lang-cpp, @codemirror/lang-css, @codemirror/lang-go, @codemirror/lang-html, @codemirror/lang-java, @codemirror/lang-javascript, @codemirror/lang-json, @codemirror/lang-markdown, @codemirror/lang-php, @codemirror/lang-python, @codemirror/lang-rust, @codemirror/lang-sql, @codemirror/lang-xml, @codemirror/lang-yaml, @codemirror/language, @codemirror/legacy-modes, @codemirror/search, @codemirror/state, @codemirror/streamparser, @codemirror/view, @floating-ui/core, @floating-ui/dom, @floating-ui/utils, @iconify/svelte, @lezer/common, @lezer/cpp, @lezer/css, @lezer/go, @lezer/highlight, @lezer/html, @lezer/java, @lezer/javascript, @lezer/json, @lezer/lr, @lezer/markdown, @lezer/php, @lezer/python, @lezer/rust, @lezer/xml, @lezer/yaml, @marijn/find-cluster-break, bits-ui, chrono-node, clsx, crelt, inline-style-parser, lowlight, orderedmap, prosemirror-commands, prosemirror-dropcursor, prosemirror-gapcursor, prosemirror-history, prosemirror-inputrules, prosemirror-keymap, prosemirror-model, prosemirror-state, prosemirror-tables, prosemirror-transform, prosemirror-view, rope-sequence, runed, style-mod, style-to-object, svelte, svelte-toolbelt, tabbable, tailwind-merge, tailwind-variants, tailwindcss, tw-animate-css, w3c-keyname.
 
 ```text
 MIT License

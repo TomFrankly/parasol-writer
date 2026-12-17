@@ -22,6 +22,11 @@ export type MarkdownSourceOptions = {
 	 */
 	extensions?: readonly unknown[]
 	/**
+	 * Another language in place of Markdown: a CodeMirror extension with the language and its
+	 * highlight style (a code file). Read when the editor is made.
+	 */
+	language?: unknown
+	/**
 	 * The text is edited elsewhere too (the same page in another pane): a new value comes in as just
 	 * the change it is, so the caret, the selection, the scroll and this editor's undo stay, and undo
 	 * here undoes only what was typed here. Off, a new value replaces the text and its undo.
