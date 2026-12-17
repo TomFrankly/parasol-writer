@@ -385,7 +385,8 @@
 		flex: 1 1 auto;
 		min-height: 0;
 		width: 100%;
-		visibility: visible;
+		/* inherit, not visible: a viewer an app keeps laid out but hidden stays hidden. */
+		visibility: inherit;
 		pointer-events: auto;
 	}
 	.parasol-attachment-frames .parasol-attachment-frame {

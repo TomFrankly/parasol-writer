@@ -811,3 +811,11 @@ Left as they are (low): no warning when the browser won't promise to keep the no
 - **The editor makes its object URLs through `showFile` itself**, so `pictures.ts` hands it the raw bytes rather than running `showFile` a second time.
 - **Writer keeps its own attachment view**: the kit's `AttachmentViewer` does less here (no zoom viewer for pictures, no kept PDF frames, no way to learn a clip's size and length for Note Info, a generic label and icon for other files, Download and Open in New Tab under every kind). Kit item 75.
 - The main script grew 2 KB (2,205 → 2,207 KB): the kit's sniffer now loads with it rather than on first use.
+
+## Round 25: kit PR 423, and the kit's attachment viewer
+
+- **Kit copy up to kit PR 423** (`kit-polish-gaps`, e2942845): a three-way sync from 895f5d96, 60 files, no conflicts.
+- **Writer shows attachments through the kit's `AttachmentViewer`**: the kit's viewer now does everything Writer's own view did (item 75: a picture in the inline viewer, `onfacts` for Note Info, `label` and `icon`, `actions="fallback"`, `error`, `keep` for PDF frames, and `shown` from `showFileUrl`). `src/panes/AttachmentView.svelte` drops from about 300 lines to about 60, the page bar around the kit's viewer. `Attachments.shown` caches `showFileUrl`'s result per attachment and revokes its URL.
+- **kit bug** (`parasol/ui/src/components/attachment-viewer/attachment-viewer.svelte`, `.parasol-attachment-frames[data-on]`): it set `visibility: visible`, which beats an ancestor's `hidden`, so a PDF kept open in a tab group (hidden while a note shows there) drew over the note. Patched in the copy to `visibility: inherit`. Kit item 81.
+- **kit change, small** (`parasol/uploads/src/kinds.ts` `formatBytes`): the viewer says "1 KB" for a 15-byte file (1024 to a KB, at least 1), while Note Info and the notes list say "15 bytes" (Finder's way, 1000 to a KB). Kit item 82.
+- The tests find the viewer's parts by its classes (`.parasol-attachment-text`, `-file`, `-viewer`, `-frame`) and its buttons by name, as the kit's viewer has no test ids.
