@@ -34,9 +34,11 @@
 		value,
 		format = 'number',
 		delta,
+		deltaLabel,
 		better = 'up',
 		legend,
 		table = true,
+		rowHeader,
 		follow = true,
 		loading = false,
 		loadingHeight = 220,
@@ -55,12 +57,16 @@
 		format?: ChartFormat
 		/** Change in percent beside the number. */
 		delta?: number
+		/** What `delta` compares against, read after it by screen readers as a KpiRow tile's sub line is ("+8.4% vs. previous 30 days"). Default: 'vs previous period'. */
+		deltaLabel?: string
 		/** Which way `delta` is good: `down` for a measure where less is better (errors, churn), so a fall shows green. Default: 'up'. */
 		better?: 'up' | 'down'
 		/** Series keys, named as the series are; pass them for any chart with two or more series. */
 		legend?: { name: string; color?: string }[]
 		/** The button that shows the chart's numbers as a table (default on, when the chart gives its numbers). */
 		table?: boolean
+		/** The heading of the table's first column, over the rows' names ("Month", "Page"). Default: the chart's own ('Name' for a DonutChart or BarList, 'Point' for a ScatterChart), else 'Label'. */
+		rowHeader?: string
 		/** The headline and the sub line show the focused mark's value and name while one is focused. Off, they stay fixed and the mark shows only in the chart's tooltip. Default: true. */
 		follow?: boolean
 		/** The numbers are on their way: skeletons stand in for the headline, the legend and the chart, at their heights, so the card doesn't move when the data lands. Give the chart's `height` as `loadingHeight` if it isn't 220. */
@@ -113,7 +119,7 @@
 	{:else if value != null}
 		<div class="parasol-chart-card-num">
 			<Metric {value} {format} {follow} />
-			{#if delta != null}<Delta value={delta} {better} />{/if}
+			{#if delta != null}<Delta value={delta} {better} label={deltaLabel} />{/if}
 		</div>
 	{/if}
 	{#if legend?.length}<Legend items={legend} />{/if}
@@ -128,7 +134,7 @@
 			<table>
 				<thead>
 					<tr>
-						{#each focus.table.head as h, i (i)}<th scope="col">{h}</th>{/each}
+						{#each focus.table.head as h, i (i)}<th scope="col">{i === 0 ? (rowHeader ?? (h || 'Label')) : h}</th>{/each}
 					</tr>
 				</thead>
 				<tbody>

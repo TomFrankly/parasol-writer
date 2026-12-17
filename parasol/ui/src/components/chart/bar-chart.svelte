@@ -4,7 +4,10 @@
   top end rounded. Pointing at a column, or ← → with the chart focused, dims the others and shows
   a tooltip; a ChartCard's number follows. Values below 0 hang down from a zero line on the same
 scale (a diverging chart: sign-ups up, cancellations down), with the axis labeled below 0, at 0
-and above; stacked, the parts below 0 stack down and the tooltip's Total is the net. Search words:
+and above; stacked, the parts below 0 stack down and the tooltip's Total is the net (`total`
+names it, and adds it to a ChartCard's table). `titles` gives each column a full name ("Week of
+Dec 1, 2026") for the tooltip, the table and screen readers, while `labels` stay short on the
+axis. Search words:
 bar chart, column chart, histogram, stacked bars, grouped bars, counts, diverging bars, negative
 values, gains and losses.
 
@@ -13,24 +16,30 @@ values, gains and losses.
   For a ranked list with names (top pages, countries) use BarList.
 -->
 <script lang="ts">
-	import { axisRange, barDown, barUp, chartFocus, formatValue, seriesTable, shareTable, shownSeries, STYLE, tickValue, type ChartFormat, type ChartSeries } from './chart-scale.svelte.js'
+	import { axisRange, barDown, barUp, chartFocus, formatValue, markText, seriesTable, shareTable, shownSeries, STYLE, tickValue, type ChartFormat, type ChartSeries, type ChartTooltipRow } from './chart-scale.svelte.js'
 	import ChartTooltip from './chart-tooltip.svelte'
 	import './chart.css'
 
 	let {
 		labels,
+		titles,
 		series,
 		stacked = false,
+		total,
 		format = 'number',
 		height = 220,
 		label,
 	}: {
 		/** The labels along the x axis, one per column. */
 		labels: string[]
+		/** Each column's full name, in the order of `labels` ("Dec 2026", "Week of Dec 1, 2026"): the tooltip's title, the table's row and what a screen reader hears. Default: the labels. */
+		titles?: string[]
 		/** The series: each a `name`, one value per label and an optional `color`. Two or more stand side by side, or stack with `stacked`. A value below 0 draws down from the zero line. */
 		series: ChartSeries[]
 		/** Stack the series in one column; otherwise they stand side by side. */
 		stacked?: boolean
+		/** The name of each column's sum ("Net"): the tooltip's total row and, inside a ChartCard, a last column of the table. Without it, a stacked chart's tooltip still totals as "Total" and the table has no total. */
+		total?: string
 		/** How values read: 'number', 'compact' (1.2K), 'currency', 'percent', 'duration' (seconds as 3m 12s) or your own function. Default: 'number'. */
 		format?: ChartFormat
 		/** The chart's height in px. Default: 220. */
@@ -46,7 +55,8 @@ values, gains and losses.
 	const n = $derived(labels.length)
 	// What a ChartCard's Legend left showing; the columns and the axis are only these.
 	const shown = $derived(shownSeries(series, focus))
-	shareTable(focus, () => seriesTable('', labels, shown, format))
+	shareTable(focus, () => seriesTable('Label', labels, shown, format, titles, total))
+	const titleOf = (i: number) => titles?.[i] ?? labels[i]
 	const sum = (i: number) => shown.reduce((t, s) => t + (s.values[i] ?? 0), 0)
 	/** What column i reaches above 0 and below it: stacked, the parts of each sign added up. */
 	const reach = (i: number) => {
@@ -99,8 +109,23 @@ values, gains and losses.
 
 	function show(i: number | null) {
 		at = i
-		focus?.set(i == null ? null : sum(i), i == null ? null : labels[i])
+		focus?.set(i == null ? null : sum(i), i == null ? null : titleOf(i))
 	}
+	/**
+	 * The tooltip's rows for column i: top of the stack first, as drawn. In a chart with any value
+	 * below 0 they go in the legend's order on every column, the series above 0 first, so the list
+	 * reads the same from one column to the next. Then the total, when there is one.
+	 */
+	const diverging = $derived(shown.some((s) => s.values.some((v) => v < 0)))
+	function rowsAt(i: number): ChartTooltipRow[] {
+		const row = (s: (typeof shown)[number]) => ({ name: s.name, color: s.color, value: formatValue(s.values[i] ?? 0, format) })
+		const below = shown.filter((s) => (s.values[i] ?? 0) < 0)
+		const rows = diverging ? [...shown.filter((s) => !below.includes(s)), ...below].map(row) : shown.map(row).reverse()
+		const totalRow = (stacked || total) && shown.length > 1 ? [{ name: total ?? 'Total', value: formatValue(sum(i), format) }] : []
+		return [...rows, ...totalRow]
+	}
+	// What a screen reader hears when ← → steps to a column.
+	let said = $state('')
 	function move(e: PointerEvent) {
 		const r = (e.currentTarget as SVGElement).getBoundingClientRect()
 		const i = Math.floor((e.clientX - r.left - pl) / slot)
@@ -111,6 +136,7 @@ values, gains and losses.
 		e.preventDefault()
 		const d = e.key === 'ArrowLeft' ? -1 : 1
 		show(Math.max(0, Math.min(n - 1, (at ?? (d < 0 ? n : -1)) + d)))
+		said = markText(titleOf(at!), rowsAt(at!))
 	}
 </script>
 
@@ -127,7 +153,10 @@ values, gains and losses.
 			onpointermove={move}
 			onpointerleave={() => show(null)}
 			onkeydown={key}
-			onblur={() => show(null)}
+			onblur={() => {
+				show(null)
+				said = ''
+			}}
 		>
 			{#each scale.ticks as t, k (t)}
 				<!-- 0 and the top, and the bottom when a value is below 0. -->
@@ -150,12 +179,10 @@ values, gains and losses.
 				x={pl + at * slot + slot / 2}
 				y={base - h(reach(at)[0])}
 				{width}
-				title={labels[at]}
-				rows={[
-					...shown.map((s) => ({ name: s.name, color: s.color, value: formatValue(s.values[at!] ?? 0, format) })).reverse(),
-					...(stacked && shown.length > 1 ? [{ name: 'Total', value: formatValue(sum(at), format) }] : []),
-				]}
+				title={titleOf(at)}
+				rows={rowsAt(at)}
 			/>
 		{/if}
 	{/if}
+	<span class="sr-only" aria-live="polite">{said}</span>
 </div>

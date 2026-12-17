@@ -83,7 +83,7 @@ describe('AttachmentViewer', () => {
 		const { container } = render(AttachmentViewer, { file: new Blob(['MZ\u0090\u0000\u0003']), name: 'Setup.exe' })
 		await waitFor(() => expect(viewer(container).dataset.show).toBe('file'))
 		expect(screen.queryByRole('button', { name: 'Open in New Tab' })).toBeNull()
-		expect(screen.getByText('EXE file · 1 KB')).toBeInTheDocument()
+		expect(screen.getByText('EXE file · 6 bytes')).toBeInTheDocument()
 		await fireEvent.click(screen.getByRole('button', { name: 'Download' }))
 		const a = click.mock.instances[0] as unknown as HTMLAnchorElement
 		expect(a.download).toBe('Setup.exe')

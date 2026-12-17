@@ -2,13 +2,13 @@
   A ranked list: a name and a value per row, with a tinted bar behind the row as long as its value.
   For top pages, referrers, countries: anything with names too long for a column chart's axis.
   Rows can be links or buttons (`href`, `onselect`). Search words: bar list, top list, ranking,
-  leaderboard, breakdown, horizontal bars.
+  leaderboard, breakdown, horizontal bars. Inside a ChartCard its rows are the card's table.
 
     <BarList items={[{ name: '/pricing', value: 4210 }, { name: '/docs', value: 3120 }]} />
 -->
 <script lang="ts">
 	import { appHref } from '../value/fit.js'
-	import { axisMax, formatValue, seriesColor, type ChartFormat, type BarListItem } from './chart-scale.svelte.js'
+	import { axisMax, chartFocus, formatValue, seriesColor, shareTable, type ChartFormat, type BarListItem } from './chart-scale.svelte.js'
 
 	let {
 		items,
@@ -17,6 +17,7 @@
 		max,
 		onselect,
 		label = 'Ranked list',
+		valueHeader = 'Value',
 	}: {
 		/** The rows, in the order shown: each a `name`, a `value`, and an optional `href` (a link) and `color`. */
 		items: BarListItem[]
@@ -30,9 +31,12 @@
 		onselect?: (item: BarListItem) => void
 		/** The list's name, for screen readers. Default: 'Ranked list'. */
 		label?: string
+		/** The heading of the numbers' column in a ChartCard's table ("Clicks", "Sign-ups"). Default: 'Value'. */
+		valueHeader?: string
 	} = $props()
 
 	const top = $derived(max ?? axisMax(items.map((i) => i.value)))
+	shareTable(chartFocus(), () => ({ head: ['Name', valueHeader], rows: items.map((it) => [it.name, formatValue(it.value, format)]) }))
 </script>
 
 <ul class="parasol-bar-list" aria-label={label}>

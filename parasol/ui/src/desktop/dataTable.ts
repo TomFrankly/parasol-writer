@@ -35,6 +35,12 @@ export type TableColumn<T> = {
 	compare?: (a: T, b: T) => number
 	/** The header keeps its label for screen readers but shows nothing (an icon or actions column). */
 	hideLabel?: boolean
+	/**
+	 * What the column means, shown as a tooltip when the header is hovered or focused, and read as
+	 * the header's description. The way to explain a column: DataTable's `header` snippet is for a
+	 * real control in the header.
+	 */
+	tip?: string
 }
 
 /** A click on a column's header: ascending, then descending, then back to the given order. */

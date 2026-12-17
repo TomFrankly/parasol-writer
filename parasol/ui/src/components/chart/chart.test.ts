@@ -225,7 +225,7 @@ describe('charts', () => {
 		// ChartCard wraps a LineChart in the fixture.
 		render(ChartCardHarness)
 		expect(screen.getByRole('region', { name: 'Visitors' })).toHaveTextContent('Nov 1 – Nov 5')
-		await step(screen.getByRole('img'))
+		await step(screen.getByRole('img', { name: /Line chart/ }))
 		expect(screen.getByRole('region', { name: 'Visitors' })).toHaveTextContent('Mon')
 	})
 })
@@ -265,12 +265,12 @@ describe('ChartCard legend and table', () => {
 		await fireEvent.click(button)
 		expect(button).toHaveAttribute('aria-pressed', 'true')
 		const table = within(card).getByRole('table')
-		expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['', 'Small', 'Big'])
+		expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Label', 'Small', 'Big'])
 		expect(within(table).getByRole('row', { name: /Tue/ })).toHaveTextContent('Tue2200')
 		expect(card.querySelector('.parasol-chart-card-body')).toHaveAttribute('hidden')
 		// A hidden series leaves the table too.
 		await fireEvent.click(screen.getByRole('button', { name: 'Small' }))
-		expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['', 'Big'])
+		expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Label', 'Big'])
 		await fireEvent.click(button)
 		expect(within(card).queryByRole('table')).toBeNull()
 	})
@@ -401,14 +401,14 @@ describe('ChartCard keeps its size', () => {
 
 	it('with follow on, the sub line names the focused mark in its one line', async () => {
 		render(ChartCardHarness)
-		await step(screen.getByRole('img'))
+		await step(screen.getByRole('img', { name: /Line chart/ }))
 		expect(sub()).toHaveTextContent('Mon')
 	})
 	it('with follow off, the headline and sub line stay put; the tooltip has the mark', async () => {
 		// Reduced motion: the headline shows its value at once, not counting up.
 		vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
 		render(ChartCardHarness, { follow: false })
-		await step(screen.getByRole('img'))
+		await step(screen.getByRole('img', { name: /Line chart/ }))
 		expect(sub()).toHaveTextContent('Nov 1 – Nov 5')
 		expect(document.querySelector('.parasol-metric')).toHaveTextContent('18')
 		expect(document.querySelector('[data-slot="chart-tooltip"]')).toHaveTextContent('Mon')
@@ -416,14 +416,14 @@ describe('ChartCard keeps its size', () => {
 	it('a card with no description never grows a sub line on hover', async () => {
 		render(ChartCardHarness, { description: '' })
 		expect(sub()).toBeNull()
-		await step(screen.getByRole('img'))
+		await step(screen.getByRole('img', { name: /Line chart/ }))
 		expect(sub()).toBeNull()
 	})
 	it('loading stands skeletons in for the number and the chart, at the chart’s height', () => {
 		render(ChartCardHarness, { loading: true })
 		const card = screen.getByRole('region', { name: 'Visitors' })
 		expect(card).toHaveAttribute('aria-busy', 'true')
-		expect(screen.queryByRole('img')).toBeNull()
+		expect(screen.queryByRole('img', { name: /Line chart/ })).toBeNull()
 		expect(document.querySelector('.parasol-metric')).toBeNull()
 		const bars = card.querySelectorAll('[data-slot="skeleton"]')
 		expect(bars).toHaveLength(2)
@@ -464,5 +464,133 @@ describe('KpiRow sub lines, tips and loading', () => {
 		expect(screen.queryByRole('link')).toBeNull()
 		// Number, sub line and sparkline, in both tiles.
 		expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(6)
+	})
+})
+
+describe('chart titles, totals and table headers', () => {
+	const step = (img: HTMLElement) => fireEvent.keyDown(img, { key: 'ArrowRight' })
+	const tip = () => document.querySelector('[data-slot="chart-tooltip"]')!
+	const tipNames = () => [...tip().querySelectorAll('.parasol-chart-tip-row')].map((r) => r.children[1]?.textContent)
+	const showTable = async () => {
+		await fireEvent.click(screen.getByRole('button', { name: 'Show as table' }))
+		return screen.getByRole('table')
+	}
+	const titles = ['Week of Dec 1, 2025', 'Week of Dec 8, 2025', 'Week of Dec 15, 2025']
+
+	it.each(['line', 'bar', 'area'] as const)('a %s chart titles each point in full in the tooltip, the sub line, the table and what a screen reader hears; the axis keeps the short label', async (kind) => {
+		render(ChartCardSeries, { kind, titles })
+		const img = screen.getByRole('img', { name: /chart/ })
+		await step(img)
+		expect(tip().firstElementChild).toHaveTextContent('Week of Dec 1, 2025')
+		expect(document.querySelector('.parasol-chart [aria-live="polite"]')).toHaveTextContent(/^Week of Dec 1, 2025, .*Small 1/)
+		expect([...img.querySelectorAll('.parasol-chart-tick')].map((t) => t.textContent)).toContain('Mon')
+		const table = await showTable()
+		expect(within(table).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(titles)
+	})
+	it('without titles a point is named by its label', async () => {
+		render(BarChart, { labels: days, series: [{ name: 'Sign-ups', values: [3, 5, 2, 8, 4] }] })
+		await step(screen.getByRole('img'))
+		expect(tip().firstElementChild).toHaveTextContent('Mon')
+		expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent('Mon, Sign-ups 3')
+	})
+	it('the table’s first column has a heading: the card’s rowHeader, else the chart’s own, else Label', async () => {
+		render(ChartCardSeries, { kind: 'bar', rowHeader: 'Week' })
+		expect(within(await showTable()).getAllByRole('columnheader')[0]).toHaveTextContent('Week')
+		cleanup()
+		render(ChartCardSeries, { kind: 'line' })
+		expect(within(await showTable()).getAllByRole('columnheader')[0]).toHaveTextContent('Label')
+		cleanup()
+		render(ChartCardSeries, { kind: 'donut' })
+		expect(within(await showTable()).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Name', 'Value', 'Share'])
+	})
+	it('a BarList in a ChartCard gives it a table of its rows', async () => {
+		render(ChartCardSeries, { kind: 'barlist' })
+		const table = await showTable()
+		expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Name', 'Value'])
+		expect(within(table).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['/pricing4,210', '/docs3,120'])
+	})
+	it('a chart with a value below 0 lists its tooltip in the legend’s order on a column that has none', async () => {
+		const series = [
+			{ name: 'New', values: [12, 9, 4] },
+			{ name: 'Canceled', values: [0, -2, -6] },
+		]
+		render(ChartCardSeries, { kind: 'bar', series, stacked: true, total: 'Net' })
+		await step(screen.getByRole('img', { name: /Bar chart/ }))
+		expect(tipNames()).toEqual(['New', 'Canceled', 'Net'])
+	})
+	it('a stacked BarChart’s total takes the app’s name in the tooltip and adds a column to the table', async () => {
+		const series = [
+			{ name: 'New', values: [12, 9, 4] },
+			{ name: 'Canceled', values: [-4, -2, -6] },
+		]
+		render(ChartCardSeries, { kind: 'bar', series, stacked: true, total: 'Net' })
+		await step(screen.getByRole('img', { name: /Bar chart/ }))
+		expect(tipNames()).toEqual(['New', 'Canceled', 'Net'])
+		expect(screen.getByText('Net', { selector: '[data-slot="chart-tooltip"] *' }).nextElementSibling).toHaveTextContent('8')
+		const table = await showTable()
+		expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Label', 'New', 'Canceled', 'Net'])
+		expect(within(table).getByRole('row', { name: /Wed/ })).toHaveTextContent('Wed4−6−2')
+	})
+	it('without a total name a stacked tooltip says Total and the table has no total', async () => {
+		render(ChartCardSeries, { kind: 'bar', stacked: true })
+		await step(screen.getByRole('img', { name: /Bar chart/ }))
+		expect(tipNames()).toEqual(['Big', 'Small', 'Total'])
+		expect(within(await showTable()).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Label', 'Small', 'Big'])
+	})
+	it('a tooltip with a part below 0 lists the series in the legend’s order, those above 0 first', async () => {
+		render(BarChart, {
+			labels: ['Mon'],
+			series: [
+				{ name: 'Refunds', values: [-3] },
+				{ name: 'New', values: [12] },
+				{ name: 'Upgrades', values: [5] },
+				{ name: 'Canceled', values: [-4] },
+			],
+			stacked: true,
+		})
+		await step(screen.getByRole('img'))
+		expect(tipNames()).toEqual(['New', 'Upgrades', 'Refunds', 'Canceled', 'Total'])
+	})
+	it('ChartCard’s headline Delta is read with what it compares against, as a KpiRow tile’s is', () => {
+		render(ChartCardHarness)
+		expect(screen.getByRole('img', { name: '+4.2% vs previous period' })).toHaveTextContent('4.2%')
+		cleanup()
+		render(ChartCardHarness, { deltaLabel: 'vs. previous 30 days' })
+		expect(screen.getByRole('img', { name: '+4.2% vs. previous 30 days' })).toBeInTheDocument()
+		cleanup()
+		render(KpiRow, { items: [{ label: 'Visitors', value: 10, delta: 4.2, sub: 'vs. previous 30 days' }] })
+		expect(screen.getByRole('img', { name: '+4.2% vs. previous 30 days' })).toBeInTheDocument()
+		// The sub line is in the Delta's name, so it isn't read a second time.
+		expect(document.querySelector('.parasol-kpi-sub')).toHaveAttribute('aria-hidden', 'true')
+	})
+})
+
+describe('-0 reads as 0', () => {
+	it('in every formatter, with no sign on a value that rounds to 0', () => {
+		for (const f of ['number', 'compact', 'currency', 'percent'] as const) {
+			expect(formatValue(-0, f)).toBe(formatValue(0, f))
+			expect(tickValue(-0, f)).toBe(tickValue(0, f))
+			expect(exactValue(-0, f)).toBe(exactValue(0, f))
+		}
+		expect(formatValue(-0)).toBe('0')
+		expect(formatValue(-0.004)).toBe('0')
+		expect(formatValue(-0.001, 'percent')).toBe('0%')
+		expect(exactValue(-0.001, 'currency')).toBe('$0.00')
+		expect(formatValue(-0, (v) => String(v))).toBe('0')
+		expect(formatValue(-0.4)).toBe('0')
+		expect(formatValue(-0.6)).toBe('−1')
+	})
+	it('a Delta of −0.04 is no change: 0%, no arrow, no sign', () => {
+		render(Delta, { value: -0.04 })
+		const d = screen.getByRole('img', { name: '0% vs previous period' })
+		expect(d.querySelector('.parasol-delta-arrow')).toBeNull()
+		expect(d).not.toHaveAttribute('data-good')
+	})
+	it('a BarChart value of -0 draws no bar below the line and reads 0', async () => {
+		render(BarChart, { labels: ['Mon', 'Tue'], series: [{ name: 'Net', values: [-0, 3] }] })
+		expect([...document.querySelectorAll('svg[role="img"] .parasol-chart-tick')].map((t) => t.textContent)).not.toContain('−0')
+		expect(document.querySelector('.parasol-chart-mark path')!.getAttribute('d')).toBe('')
+		await fireEvent.keyDown(screen.getByRole('img'), { key: 'ArrowRight' })
+		expect(document.querySelector('[data-slot="chart-tooltip"]')).toHaveTextContent(/Net\s*0$/)
 	})
 })

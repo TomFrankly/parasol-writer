@@ -56,7 +56,8 @@
 			<Metric value={it.value} format={it.format} size="sm" follow={false} />
 			{#if it.delta != null}<Delta value={it.delta} better={it.better} label={it.sub} />{:else}<span class="parasol-kpi-ghost" aria-hidden="true"><Delta value={1} /></span>{/if}
 		</span>
-		{#if anySub}<span class="parasol-kpi-sub">{it.sub ?? ''}</span>{/if}
+		<!-- A Delta reads the sub line as what it compares against, so a screen reader doesn't hear it twice. -->
+		{#if anySub}<span class="parasol-kpi-sub" aria-hidden={it.delta != null && !!it.sub ? 'true' : undefined}>{it.sub ?? ''}</span>{/if}
 		{#if anySpark}<span class="parasol-kpi-spark">{#if it.values?.length}<Sparkline values={it.values} color={it.color} height={28} />{/if}</span>{/if}
 	{/if}
 {/snippet}

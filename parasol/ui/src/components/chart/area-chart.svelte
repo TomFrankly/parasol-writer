@@ -4,7 +4,8 @@
   with it focused, shows a crosshair and a tooltip with every part and the total; a ChartCard's
   number follows the total. A `reference` draws a threshold or goal for the total as a dashed line
 named at its right end; `zero={false}` (or a `min`) starts the axis near the totals instead of at
-0, with a middle tick. Search words: stacked area, area graph, composition over time, share,
+0, with a middle tick. `titles` gives each point a full name ("Dec 2026") for the tooltip, the
+table and screen readers, while `labels` stay short on the axis. Search words: stacked area, area graph, composition over time, share,
 threshold, reference line, goal line.
 
     <AreaChart labels={months} series={[{ name: 'Organic', values: a }, { name: 'Paid', values: b }]} />
@@ -12,12 +13,13 @@ threshold, reference line, goal line.
   For one or two lines to compare use LineChart; for exact counts per bucket, BarChart.
 -->
 <script lang="ts">
-	import { axisRange, chartFocus, chartId, formatValue, linePath, seriesTable, shareTable, shownSeries, STYLE, tickValue, type ChartFormat, type ChartSeries } from './chart-scale.svelte.js'
+	import { axisRange, chartFocus, chartId, formatValue, linePath, seriesTable, shareTable, shownSeries, STYLE, tickValue, markText, type ChartFormat, type ChartSeries, type ChartTooltipRow } from './chart-scale.svelte.js'
 	import ChartTooltip from './chart-tooltip.svelte'
 	import './chart.css'
 
 	let {
 		labels,
+		titles,
 		series,
 		format = 'number',
 		height = 220,
@@ -28,6 +30,8 @@ threshold, reference line, goal line.
 	}: {
 		/** The labels along the x axis, one per value (days, months). */
 		labels: string[]
+		/** Each point's full name, in the order of `labels` ("Dec 2026", "Week of Dec 1, 2026"): the tooltip's title, the table's row and what a screen reader hears. Default: the labels. */
+		titles?: string[]
 		/** The parts, stacked in order: each a `name`, one value per label and an optional `color`. */
 		series: ChartSeries[]
 		/** How values read: 'number', 'compact' (1.2K), 'currency', 'percent', 'duration' (seconds as 3m 12s) or your own function. Default: 'number'. */
@@ -52,7 +56,8 @@ threshold, reference line, goal line.
 	const n = $derived(labels.length)
 	// What a ChartCard's Legend left showing; the stack and the axis are only these.
 	const shown = $derived(shownSeries(series, focus))
-	shareTable(focus, () => seriesTable('', labels, shown, format))
+	shareTable(focus, () => seriesTable('Label', labels, shown, format, titles))
+	const titleOf = (i: number) => titles?.[i] ?? labels[i]
 	/** Running totals: stack[s][i] is the top of series s at label i. */
 	const stack = $derived.by(() => {
 		const out: number[][] = []
@@ -79,8 +84,15 @@ threshold, reference line, goal line.
 	}
 	function show(i: number | null) {
 		at = i
-		focus?.set(i == null ? null : totals[i], i == null ? null : labels[i])
+		focus?.set(i == null ? null : totals[i], i == null ? null : titleOf(i))
 	}
+	/** The tooltip's rows at point i: the top band first, as drawn, then the total. */
+	const rowsAt = (i: number): ChartTooltipRow[] => [
+		...shown.map((s) => ({ name: s.name, color: s.color, value: formatValue(s.values[i] ?? 0, format) })).reverse(),
+		{ name: 'Total', value: formatValue(totals[i], format) },
+	]
+	// What a screen reader hears when ← → steps to a point.
+	let said = $state('')
 	function move(e: PointerEvent) {
 		const r = (e.currentTarget as SVGElement).getBoundingClientRect()
 		show(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left - pl) / iw) * (n - 1)))))
@@ -90,6 +102,7 @@ threshold, reference line, goal line.
 		e.preventDefault()
 		const d = e.key === 'ArrowLeft' ? -1 : 1
 		show(Math.max(0, Math.min(n - 1, (at ?? (d < 0 ? n : -1)) + d)))
+		said = markText(titleOf(at!), rowsAt(at!))
 	}
 </script>
 
@@ -105,7 +118,10 @@ threshold, reference line, goal line.
 			onpointermove={move}
 			onpointerleave={() => show(null)}
 			onkeydown={key}
-			onblur={() => show(null)}
+			onblur={() => {
+				show(null)
+				said = ''
+			}}
 		>
 			<defs>
 				{#each shown as s (s.index)}
@@ -145,12 +161,10 @@ threshold, reference line, goal line.
 				x={x(at)}
 				y={y(totals[at])}
 				{width}
-				title={labels[at]}
-				rows={[
-					...shown.map((s) => ({ name: s.name, color: s.color, value: formatValue(s.values[at!] ?? 0, format) })).reverse(),
-					{ name: 'Total', value: formatValue(totals[at], format) },
-				]}
+				title={titleOf(at)}
+				rows={rowsAt(at)}
 			/>
 		{/if}
 	{/if}
+	<span class="sr-only" aria-live="polite">{said}</span>
 </div>

@@ -107,7 +107,8 @@ const decimalsOf = (v: number) => {
 export function tickValue(v: number, format: ChartFormat = 'number'): string {
 	if (typeof format === 'function' || format === 'duration') return formatValue(v, format, true)
 	// A value below 0 reads with a minus sign (−5), not a hyphen.
-	if (v < 0) return `−${tickValue(-v, format)}`
+	if (v < 0) return minus(tickValue(-v, format))
+	v = unsigned(v)
 	const d = decimalsOf(v)
 	if (d === 0 || Math.abs(v) >= 1e3) return formatValue(v, format, true)
 	const fixed = v.toLocaleString('en-US', { maximumFractionDigits: d })
@@ -124,11 +125,17 @@ const compact = (v: number) => {
 	return String(+v.toFixed(1))
 }
 
+/** -0 as 0, so it never reads as "-0". */
+const unsigned = (v: number) => (v === 0 ? 0 : v)
+/** A minus sign before `text`, unless it reads as zero (−0.004 shown as 0), which has no sign. */
+const minus = (text: string) => (/[1-9]/.test(text) ? `−${text}` : text)
+
 /** `v` as text in `format`. `short` makes a long number compact (axis labels). */
 export function formatValue(v: number, format: ChartFormat = 'number', short = false): string {
-	if (typeof format === 'function') return format(v)
+	if (typeof format === 'function') return format(unsigned(v))
 	// A value below 0 reads with a minus sign (−5), not a hyphen, as the axis ticks do.
-	if (v < 0) return `−${formatValue(-v, format, short)}`
+	if (v < 0) return minus(formatValue(-v, format, short))
+	v = unsigned(v)
 	switch (format) {
 		case 'compact':
 			return compact(v)
@@ -152,7 +159,8 @@ export function formatValue(v: number, format: ChartFormat = 'number', short = f
  */
 export function exactValue(v: number, format: ChartFormat = 'number'): string {
 	if (typeof format === 'function' || format === 'duration') return formatValue(v, format)
-	if (v < 0) return `−${exactValue(-v, format)}`
+	if (v < 0) return minus(exactValue(-v, format))
+	v = unsigned(v)
 	const full = (d: number) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: 2 })
 	if (format === 'currency') return `$${full(Number.isInteger(v) ? 0 : 2)}`
 	if (format === 'percent') return `${full(0)}%`
@@ -237,13 +245,23 @@ export function shareTable(focus: ChartFocus | undefined, table: () => ChartTabl
 /** A parts-of-a-whole table: a row per part with its value and share. */
 export function partsTable(parts: { name: string; value: number }[], format: ChartFormat): ChartTable {
 	const total = parts.reduce((t, p) => t + p.value, 0)
-	return { head: ['', 'Value', 'Share'], rows: parts.map((p) => [p.name, formatValue(p.value, format), `${total ? Math.round((p.value / total) * 100) : 0}%`]) }
+	return { head: ['Name', 'Value', 'Share'], rows: parts.map((p) => [p.name, formatValue(p.value, format), `${total ? Math.round((p.value / total) * 100) : 0}%`]) }
 }
 
-/** A labels × series table: a row per label, a column per series. */
-export function seriesTable(first: string, labels: string[], series: ChartSeries[], format: ChartFormat): ChartTable {
-	return { head: [first, ...series.map((s) => s.name)], rows: labels.map((l, i) => [l, ...series.map((s) => formatValue(s.values[i] ?? 0, format))]) }
+/**
+ * A labels × series table: a row per label (its full title when there is one), a column per
+ * series, and a last column of each row's sum when `total` names it ("Net").
+ */
+export function seriesTable(first: string, labels: string[], series: ChartSeries[], format: ChartFormat, titles?: string[], total?: string): ChartTable {
+	const sum = (i: number) => series.reduce((t, s) => t + (s.values[i] ?? 0), 0)
+	return {
+		head: [first, ...series.map((s) => s.name), ...(total ? [total] : [])],
+		rows: labels.map((l, i) => [titles?.[i] ?? l, ...series.map((s) => formatValue(s.values[i] ?? 0, format)), ...(total ? [formatValue(sum(i), format)] : [])]),
+	}
 }
+
+/** What a screen reader hears for a focused mark: its title, then each row's name and value. */
+export const markText = (title: string, rows: ChartTooltipRow[]) => [title, ...rows.map((r) => `${r.name} ${r.value}`)].join(', ')
 const KEY = Symbol('parasol-chart-focus')
 /**
  * Gives the charts inside a component a ChartFocus to report to: a frame of your own in place of

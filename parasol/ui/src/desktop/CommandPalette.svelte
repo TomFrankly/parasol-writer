@@ -1198,8 +1198,8 @@
 		flex: none;
 		width: 1.75rem;
 		height: 1.75rem;
-		/* Out to both sides by the button's padding: its arrow sits where the magnifier does, and the
-		   text starts at the same place on every page. */
+		/* Out to both sides by the button's padding: its arrow sits where the magnifier does, and a
+		   page's text starts where the commands' does. */
 		margin-inline: -0.375rem;
 		border: 0;
 		border-radius: var(--parasol-radius-6);

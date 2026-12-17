@@ -2,7 +2,8 @@
   A change, "↑ 5.2%", in the up or down colour with an arrow for its direction, so colour is never
   the only signal (design rule 40). `better="down"` for a measure where less is good (errors,
   churn): a fall is then green. Sits beside a Metric in a ChartCard or a KpiRow. Search words:
-  change, trend, badge delta, percent change, versus, up arrow, down arrow.
+  change, trend, badge delta, percent change, versus, up arrow, down arrow. A screen reader hears it
+  as one phrase: the change with its sign, then `label` ("+5.2% vs previous period").
 
     <Delta value={5.2} />  <Delta value={-1.4} better="down" />
 -->
@@ -22,14 +23,17 @@
 		label?: string
 	} = $props()
 
-	const good = $derived(value === 0 ? null : (value > 0) === (better === 'up'))
-	const amount = $derived(`${Math.abs(+value.toFixed(1))}%`)
+	// The change as shown, to one decimal: −0.04 shows as 0% and is no change, with no arrow or sign.
+	const shown = $derived(+value.toFixed(1) || 0)
+	const good = $derived(shown === 0 ? null : (shown > 0) === (better === 'up'))
+	const amount = $derived(`${Math.abs(shown)}%`)
 	// The arrow stands for the sign on screen; screen readers still hear "+5.2%" / "−5.2%".
-	const sign = $derived(value > 0 ? '+' : value < 0 ? '−' : '')
+	const sign = $derived(shown > 0 ? '+' : shown < 0 ? '−' : '')
 </script>
 
-<span class="parasol-delta" data-good={good} aria-label="{sign}{amount} {label}">
-	{#if value !== 0}<span class="parasol-delta-arrow" aria-hidden="true"><ParasolIcon name={value > 0 ? 'lucide:arrow-up' : 'lucide:arrow-down'} /></span>{/if}{amount}
+<!-- role="img": a plain span's aria-label isn't read, and its text alone would lose the sign and what it compares against. -->
+<span class="parasol-delta" data-good={good} role="img" aria-label="{sign}{amount} {label}">
+	{#if shown !== 0}<span class="parasol-delta-arrow" aria-hidden="true"><ParasolIcon name={shown > 0 ? 'lucide:arrow-up' : 'lucide:arrow-down'} /></span>{/if}{amount}
 </span>
 
 <style>

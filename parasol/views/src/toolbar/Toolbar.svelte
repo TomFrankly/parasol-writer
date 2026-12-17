@@ -193,7 +193,7 @@
 		vm.tell(`Exported ${allRows(vm.result).length} rows`, null)
 	}
 	/** A CSV to import, checked by @parasolui/uploads. */
-	const CSV: UploadRule = { kinds: [{ id: 'csv', label: 'CSV files', types: ['text/plain'], extensions: ['csv', 'tsv', 'txt'], maxBytes: 50 * 1024 * 1024, accept: ['.csv', 'text/csv'] }], maxFiles: 1 }
+	const CSV: UploadRule = { kinds: [{ id: 'csv', label: 'CSV files', types: ['text/plain'], extensions: ['csv', 'tsv', 'txt'], maxBytes: 50_000_000, accept: ['.csv', 'text/csv'] }], maxFiles: 1 }
 	async function picked() {
 		const chosen = file?.files?.[0]
 		// Cleared now, so picking the same file again is a new pick.

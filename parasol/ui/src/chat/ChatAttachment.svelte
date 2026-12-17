@@ -21,6 +21,7 @@
 	import type { IconName } from '../icons'
 	import { shellTooltip } from '../desktop/shellTooltip.svelte'
 	import { lightbox } from '../lightbox/attach'
+	import { formatBytes } from '@parasolui/uploads/kinds'
 
 	let {
 		name,
@@ -59,11 +60,6 @@
 		icon ?? (excerpt !== undefined ? 'lucide:text-quote' : /^(png|jpe?g|gif|webp|svg|avif|heic)$/.test(ext) ? 'lucide:image' : 'lucide:file-text'),
 	)
 
-	function bytes(n: number): string {
-		if (n < 1024) return `${n} B`
-		if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`
-		return `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`
-	}
 </script>
 
 {#if variant === 'tile'}
@@ -143,7 +139,7 @@
 		{:else}
 			<span class="chat-file-name"><span class="chat-file-stem">{stem}</span>{#if ext}<span>.{ext}</span>{/if}</span>
 		{/if}
-		{#if size !== undefined}<span class="chat-file-size">{bytes(size)}</span>{/if}
+		{#if size !== undefined}<span class="chat-file-size">{formatBytes(size)}</span>{/if}
 		{#if onremove}
 			<Button
 				variant="ghost"

@@ -1,4 +1,5 @@
 /** The options MarkdownSource takes and the handle its `onready` gives. */
+import type { Extension } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 
 /** What MarkdownSource makes its editor with. */
@@ -17,15 +18,17 @@ export type MarkdownSourceOptions = {
 	/** The whole text after each change. */
 	onchange?: (text: string) => void
 	/**
-	 * The app's own CodeMirror extensions, added after the editor's (line numbers, a minimap). A new
-	 * list replaces the last one in place: the text, caret, scroll and undo stay.
+	 * The language in place of Markdown, to edit a code file: a CodeMirror language (`javascript()`),
+	 * or `[]` for plain text. It is colored with the theme's code syntax tokens (`codeHighlight`)
+	 * unless it brings its own `syntaxHighlighting`. A new one swaps in place: the text, caret,
+	 * scroll and undo stay. Without it: Markdown, in the Markdown colors.
 	 */
-	extensions?: readonly unknown[]
+	language?: Extension
 	/**
-	 * Another language in place of Markdown: a CodeMirror extension with the language and its
-	 * highlight style (a code file). Read when the editor is made.
+	 * The app's own CodeMirror extensions, after the editor's (line numbers, a minimap, a linter).
+	 * A new list swaps in place: the text, caret, scroll and undo stay.
 	 */
-	language?: unknown
+	extensions?: Extension
 	/**
 	 * The text is edited elsewhere too (the same page in another pane): a new value comes in as just
 	 * the change it is, so the caret, the selection, the scroll and this editor's undo stay, and undo

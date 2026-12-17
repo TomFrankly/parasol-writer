@@ -859,3 +859,11 @@ Left as they are (low): no warning when the browser won't promise to keep the no
 - **The minimap jumped as the page scrolled** (Thomas): it was moved to the top of the page's view by script after each scroll event, a frame after the browser had painted the scroll. It's `position: sticky` now (first in the editor's column, the text moved up beside it), so the browser holds it in place as it scrolls and it stops at the editor's end.
 - **About's Built With list**: no view settings (`viewSettings={false}`), only search; it's a fixed list.
 - **kit bug** (`parasol/views/src/list/List.svelte`, `.dv-list`): `overscroll-behavior: none` on a list that grows to its rows (nothing of its own to scroll) still ends the wheel there, so a wheel over a row of About's list scrolled nothing. Worked around in `AboutSettings.svelte` (`overscroll-behavior: auto` on its list). Kit item 94.
+
+## Round 27: kit main (PR 423 merged)
+
+- **Kit copy up to kit main** (230898fb, PR 423's squash merge; its packages match the PR head c7286ceb): a three-way sync from e2942845, 29 files. 24 taken as they are; 5 merged, all where Writer had patched the same lines. Writer's patches 77, 78, 80, 81 and 82 are now the kit's own, so their files match the kit again (`editor/src/source/*`, `attachment-viewer.svelte`, `kinds.ts`); `CommandPalette.svelte` keeps only item 85.
+- How the kit's versions differ from Writer's patches, and what that means here:
+  - `MarkdownSource`'s `extensions` and `language` are typed `Extension`, and `language` can change without a new editor. Writer passes the same values; nothing changed in Writer.
+  - `formatBytes` counts 1,000 to a KB, as Finder does ("15 bytes", "24 KB"), so the file viewer's size now agrees with Note Info and the notes list. The kit's upload limits are decimal too (2 GB is 2,000,000,000 bytes); Writer sets none of its own, and its 1 MB read-only limit for code files was already 1,000,000 bytes.
+- Local patches still in the copy: items 83 (SidebarSection `actions`), 85–89 (palette, path bar, settings row, PageShell), 91 and 92 (sidebar resize gap, a row's open menu). The kit is taking 83–90 in its round 5.

@@ -38,9 +38,8 @@ export type UploadRule = {
 	others?: 'keep' | 'refuse';
 };
 
-const MB = 1024 * 1024;
-/** The largest file `others: 'keep'` keeps: 2 GB. */
-export const OTHERS_MAX_BYTES = 2048 * MB;
+/** The largest file `others: 'keep'` keeps: 2 GB (2,000,000,000 bytes, as formatBytes and Finder count). */
+export const OTHERS_MAX_BYTES = 2 * 1000 * 1000 * 1000;
 
 /**
  * Extensions that say what a file is, and the types its bytes may then be: a `.png` must be a

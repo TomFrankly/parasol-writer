@@ -7,7 +7,8 @@
 right end ("Pause at 5%"), and the axis always reaches it. `zero={false}` (or a `min`) starts the
 axis near the data instead of at 0, with a middle tick, so a total moving from 2,050 to 2,094
 reads as a rise. Search words: line graph, trend, time series, over time, comparison, threshold,
-reference line, goal line, target line.
+reference line, goal line, target line. `titles` gives each point a full name ("Dec 2026") for
+the tooltip, the table and screen readers, while `labels` stay short on the axis.
 
     <LineChart labels={days} series={[{ name: 'This period', values }, { name: 'Previous', values: prev }]} compare />
     <LineChart labels={days} series={[{ name: 'Bounce rate', values }]} format="percent" reference={{ value: 5, label: 'Pause at 5%' }} />
@@ -15,12 +16,13 @@ reference line, goal line, target line.
   For parts of a whole over time use AreaChart; for counts per bucket, BarChart.
 -->
 <script lang="ts">
-	import { axisRange, chartFocus, chartId, formatValue, linePath, seriesColor, seriesTable, shareTable, shownSeries, STYLE, tickValue, type ChartFormat, type ChartSeries } from './chart-scale.svelte.js'
+	import { axisRange, chartFocus, chartId, formatValue, linePath, seriesColor, seriesTable, shareTable, shownSeries, STYLE, tickValue, markText, type ChartFormat, type ChartSeries, type ChartTooltipRow } from './chart-scale.svelte.js'
 	import ChartTooltip from './chart-tooltip.svelte'
 	import './chart.css'
 
 	let {
 		labels,
+		titles,
 		series,
 		compare = false,
 		fill = true,
@@ -33,6 +35,8 @@ reference line, goal line, target line.
 	}: {
 		/** The labels along the x axis, one per value (days, months). */
 		labels: string[]
+		/** Each point's full name, in the order of `labels` ("Dec 2026", "Week of Dec 1, 2026"): the tooltip's title, the table's row and what a screen reader hears. Default: the labels. */
+		titles?: string[]
 		/** The lines: each a `name`, one value per label and an optional `color`. */
 		series: ChartSeries[]
 		/** The last series is a comparison (a previous period): dashed, in ink. */
@@ -63,7 +67,8 @@ reference line, goal line, target line.
 	// What a ChartCard's Legend left showing; the axis fits only these.
 	const shown = $derived(shownSeries(series, focus, colorOf))
 	const scale = $derived(axisRange(shown.flatMap((s) => s.values), { reference: reference?.value, zero, min }))
-	shareTable(focus, () => seriesTable('', labels, shown, format))
+	shareTable(focus, () => seriesTable('Label', labels, shown, format, titles))
+	const titleOf = (i: number) => titles?.[i] ?? labels[i]
 	const pl = $derived(Math.max(...scale.ticks.map((t) => tickValue(t, format).length)) * 7.2 + 10)
 	const pt = 8
 	const pb = 22
@@ -78,8 +83,12 @@ reference line, goal line, target line.
 
 	function show(i: number | null) {
 		at = i
-		focus?.set(i == null ? null : shown[0].values[i], i == null ? null : labels[i])
+		focus?.set(i == null ? null : shown[0].values[i], i == null ? null : titleOf(i))
 	}
+	/** The tooltip's rows at point i: a value per line. */
+	const rowsAt = (i: number): ChartTooltipRow[] => shown.map((s) => ({ name: s.name, color: s.color, value: formatValue(s.values[i], format) }))
+	// What a screen reader hears when ← → steps to a point.
+	let said = $state('')
 	function move(e: PointerEvent) {
 		const r = (e.currentTarget as SVGElement).getBoundingClientRect()
 		const i = Math.round(((e.clientX - r.left - pl) / iw) * (n - 1))
@@ -89,6 +98,7 @@ reference line, goal line, target line.
 		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
 		e.preventDefault()
 		show(Math.max(0, Math.min(n - 1, (at ?? (e.key === 'ArrowLeft' ? n : -1)) + (e.key === 'ArrowLeft' ? -1 : 1))))
+		said = markText(titleOf(at!), rowsAt(at!))
 	}
 </script>
 
@@ -104,7 +114,10 @@ reference line, goal line, target line.
 			onpointermove={move}
 			onpointerleave={() => show(null)}
 			onkeydown={key}
-			onblur={() => show(null)}
+			onblur={() => {
+				show(null)
+				said = ''
+			}}
 		>
 			<defs>
 				<linearGradient {id} x1="0" y1="0" x2="0" y2="1">
@@ -152,9 +165,10 @@ reference line, goal line, target line.
 				x={x(at)}
 				y={Math.min(...shown.map((s) => y(s.values[at!])))}
 				{width}
-				title={labels[at]}
-				rows={shown.map((s) => ({ name: s.name, color: s.color, value: formatValue(s.values[at!], format) }))}
+				title={titleOf(at)}
+				rows={rowsAt(at)}
 			/>
 		{/if}
 	{/if}
+	<span class="sr-only" aria-live="polite">{said}</span>
 </div>
