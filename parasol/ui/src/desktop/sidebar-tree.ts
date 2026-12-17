@@ -14,12 +14,17 @@
  * Pure DOM: the rows' order and nesting are read from the page, so it costs nothing per row and
  * nothing until a key or a press. The app moves what `drop` names.
  *
+ * A flat tree (TreeList, which draws only the rows near the screen) has no nesting in the page:
+ * give `flat` its rows (`flat: () => list.rows`) and what's under what comes from them. Its keys
+ * are TreeList's own; ↑ on its first row and ↓ on its last go on to the rows around it, as here.
+ *
  *   <div {@attach sidebarTree({ drop: (id, to, zone) => move(id, to, zone) })}>
  *     <SidebarItem data-tree-node="a" … />
  */
 import type { Attachment } from 'svelte/attachments'
 import { dragFrom, holdsTouch, type DragOptions } from '../drag/drag'
 import { dropLine, liftGhost, LIFTED } from '../drag/ghost'
+import { firstChild, flatIndex, isUnder } from '@parasolui/tree'
 
 export type TreeDropZone = 'before' | 'inside' | 'after'
 
@@ -38,6 +43,12 @@ export type SidebarTreeOptions = {
 	 * long press opened) to undo it when the held finger moves on to drag.
 	 */
 	hold?: DragOptions['hold']
+	/**
+	 * A flat tree's rows as they show, in order (TreeList's `rows`, @parasolui/tree's flat rows): which
+	 * rows are under which is read from them, since a flat tree's rows aren't nested in the page.
+	 * Rows not in the list (other rows of the sidebar) are read from the page as before.
+	 */
+	flat?: () => readonly { key: string; depth: number; empty?: true }[] | null | undefined
 }
 
 const ROW = '[data-tree-node]'
@@ -52,7 +63,8 @@ const under = (row: HTMLElement, other: HTMLElement) => {
 	return !!li && li !== other.closest('li') && li.contains(other)
 }
 
-function scrollerOf(el: HTMLElement): HTMLElement | null {
+/** The nearest element above `el` that scrolls up and down. */
+export function scrollerOf(el: HTMLElement): HTMLElement | null {
 	for (let p = el.parentElement; p; p = p.parentElement) {
 		const o = getComputedStyle(p).overflowY
 		if (o === 'auto' || o === 'scroll') return p
@@ -85,6 +97,14 @@ export function treeDropSpot(rows: { id: string; top: number; bottom: number; op
 export function sidebarTree(opts: SidebarTreeOptions): Attachment<HTMLElement> {
 	return (box) => {
 		const rows = () => [...box.querySelectorAll<HTMLElement>(ROW)].filter(shown)
+		// The flat rows and where each is, kept while the list is the same one.
+		let model: { rows: NonNullable<ReturnType<NonNullable<SidebarTreeOptions['flat']>>>; at: Map<string, number> } | null = null
+		const flat = () => {
+			const list = opts.flat?.()
+			if (!list) return (model = null)
+			if (model?.rows !== list) model = { rows: list, at: flatIndex(list) }
+			return model
+		}
 
 		const onkey = (e: KeyboardEvent) => {
 			if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
@@ -133,12 +153,20 @@ export function sidebarTree(opts: SidebarTreeOptions): Attachment<HTMLElement> {
 				},
 				move: (ev) => {
 					ghost?.move(ev)
-					// Not itself, nor anything under it.
-					const els = rows().filter((r) => r !== el && !under(el, r))
+					// Not itself, nor anything under it: by the flat rows when both are in them, else by the page's nesting.
+					const m = flat()
+					const mine = m?.at.get(id)
+					const below = (r: HTMLElement) => {
+						const other = mine === undefined ? undefined : m!.at.get(idOf(r))
+						return other === undefined ? under(el, r) : isUnder(m!.rows, mine!, other)
+					}
+					const els = rows().filter((r) => r !== el && !below(r))
 					const boxes = els.map((r) => {
 						const b = r.getBoundingClientRect()
-						const sub = r.getAttribute('aria-expanded') === 'true' ? r.closest('li')?.querySelector<HTMLElement>(`:scope > ul ${ROW}`) : null
-						return { id: idOf(r), top: b.top, bottom: b.bottom, open: !!sub, first: sub ? idOf(sub) : undefined, el: r, box: b }
+						const open = r.getAttribute('aria-expanded') === 'true'
+						const i = m?.at.get(idOf(r))
+						const first = !open ? undefined : i === undefined ? r.closest('li')?.querySelector<HTMLElement>(`:scope > ul ${ROW}`)?.dataset.treeNode : firstChild(m!.rows, i)?.key
+						return { id: idOf(r), top: b.top, bottom: b.bottom, open: first !== undefined, first, el: r, box: b }
 					})
 					const s = treeDropSpot(boxes, ev.clientY)
 					spot = s && s.to !== id && (!opts.canDrop || opts.canDrop(id, s.to, s.zone)) ? s : null
