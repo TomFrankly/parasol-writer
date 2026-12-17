@@ -435,6 +435,9 @@
 		flex: 1;
 		min-width: 0;
 		min-height: 0;
+		/* The bars at the top of a page (a Notice bar, PageHeader, PageTabs, a data view's toolbar) pad
+		   by this and line up on it, first glyph and last control alike (barEdges). */
+		--parasol-bar-gutter: var(--parasol-gutter);
 	}
 	/* The whole window on a phone or tablet that draws under its notch, status bar and home indicator
 	   (the app's viewport-fit=cover): each region keeps its content inside the safe area, and its own
@@ -612,17 +615,14 @@
 		color: var(--foreground-strong);
 		transition: color var(--parasol-duration-fast) var(--parasol-ease-standard);
 	}
-	/* Another window has focus: the bar's text and the sidebar's icons go grey, as macOS dims them. */
+	/* Another window has focus: the bar's text and the sidebar's icons go grey, as macOS dims them.
+	   A one-hue theme (Hacker) sets the filter to none: its icons keep their hue and only fade. */
 	.parasol-desktop-shell[data-inactive] .parasol-titlebar-content {
 		color: var(--muted-foreground);
 	}
 	.parasol-desktop-shell[data-inactive] > :global(.parasol-sidebar svg) {
-		filter: grayscale(1);
+		filter: var(--parasol-inactive-icon-filter, grayscale(1));
 		opacity: 0.7;
-	}
-	/* Writer's patch (item 104): the one-hue themes keep their hue, as their text does; the icons only fade. */
-	:global(:root:is(.parasol-hacker, .parasol-terminalAmber)) .parasol-desktop-shell[data-inactive] > :global(.parasol-sidebar svg) {
-		filter: none;
 	}
 	/* A strip at the window's start edge, over the main area, for the hidden sidebar's parasol-out. */
 	.parasol-sidebar-edge {

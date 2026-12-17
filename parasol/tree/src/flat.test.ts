@@ -5,13 +5,7 @@ import { Tree } from './tree'
 
 type N = { id: string; kids?: N[] }
 const n = (id: string, ...kids: N[]): N => ({ id, kids: kids.length ? kids : undefined })
-// a
-//   a1
-//     a1x
-//   a2
-// b
-// c
-//   c1
+/** The tree: a (a1 (a1x), a2), b, c (c1). */
 const roots = [n('a', n('a1', n('a1x')), n('a2')), n('b'), n('c', n('c1'))]
 const flat = (open: string[], extra: Partial<Parameters<typeof flattenTree<N>>[1]> = {}) =>
 	flattenTree(roots, { key: (x) => x.id, children: (x) => x.kids, expanded: (x) => open.includes(x.id), ...extra })
@@ -176,7 +170,7 @@ describe('flatKeyMove', () => {
 })
 
 describe('flatTypeahead', () => {
-	const rows = ['Apple', 'banana', 'Avocado', 'Berry'].map((label) => ({ label }))
+	const rows = ['Apple', 'banana', 'Avocado', 'Berry'].map((label): { label: string; empty?: true } => ({ label }))
 	const find = (from: number, text: string) => flatTypeahead(rows, from, text, (r) => r.label)
 	it('goes to the next row that starts with the letter, wrapping round', () => {
 		expect([find(0, 'b'), find(1, 'b'), find(3, 'b'), find(0, 'a'), find(2, 'A')]).toEqual([1, 3, 1, 2, 0])

@@ -276,4 +276,58 @@ describe('a view over a paged source', () => {
 		expect(vm.result.groups).toBe(null)
 		expect(vm.paged).toBe(true)
 	})
+
+	describe('initial rows', () => {
+		const first = (data: MemorySource, n: number, query = q()) => answerPage(data, { ...query, offset: 0, limit: n }).rows
+
+		it('draws the rows it had before at once, then asks again quietly and takes the answer in their place', async () => {
+			const data = server(300)
+			const { asked, fetch } = controlled(data)
+			const kept = first(data, 50).map((r, i) => (i === 0 ? { ...r, values: { ...r.values, url: 'old' } } : r))
+			const s = new PagedSource(structuredClone(FIELDS), fetch, { pageSize: 50, initial: { total: 290, rows: kept, query: q() } })
+			// The first frame: the total and the rows, no stand-ins, nothing asked yet.
+			expect(s.total).toBe(290)
+			expect(s.rows.length).toBe(50)
+			expect(s.cell('l0', 'url').value).toBe('old')
+			expect(s.stale).toBe(false)
+			s.setQuery(q())
+			s.want(0, 30)
+			// Asked again quietly: the rows stay while it's on its way.
+			expect(asked.map((a) => a.req.offset)).toEqual([0, 50])
+			expect(s.rows.length).toBe(50)
+			expect(s.cell('l0', 'url').value).toBe('old')
+			asked[0].answer()
+			await settle()
+			expect(s.total).toBe(300)
+			expect(s.cell('l0', 'url').value).toBe(data.cell('l0', 'url').value)
+			expect(all(s).slice(0, 50)).toEqual(first(data, 50).map((r) => r.id))
+		})
+
+		it('are dropped for another query: the view starts over, as without them', async () => {
+			const data = server(300)
+			const { asked, fetch } = controlled(data)
+			const s = new PagedSource(structuredClone(FIELDS), fetch, { pageSize: 50, initial: { total: 300, rows: first(data, 50), query: q() } })
+			s.setQuery(q({ search: '7' }))
+			expect(s.rows).toEqual([])
+			expect(asked.length).toBeGreaterThan(0)
+			expect(asked.every((a) => a.req.search === '7')).toBe(true)
+		})
+
+		it('without a query, are the first query’s, whatever it is; from an offset, start at its page', async () => {
+			const data = server(300)
+			const { asked, fetch } = controlled(data)
+			const sorted = q({ sorts: [{ field: 'hits', dir: 'desc' }] })
+			const rows = answerPage(data, { ...sorted, offset: 100, limit: 60 }).rows
+			const s = new PagedSource(structuredClone(FIELDS), fetch, { pageSize: 50, initial: { total: 300, rows, offset: 100 } })
+			expect(s.held).toEqual([2])
+			expect(s.positionOf(rows[0].id)).toBe(100)
+			s.want(100, 130)
+			// It waits a moment for the view's query before asking.
+			expect(asked.length).toBe(0)
+			s.setQuery(sorted)
+			expect(s.held).toEqual([2])
+			expect(asked.map((a) => a.req.offset).sort()).toEqual([100, 150])
+			expect(asked[0].req.sorts).toEqual(sorted.sorts)
+		})
+	})
 })

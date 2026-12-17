@@ -674,6 +674,20 @@ html.reader-sepia,
 	--parasol-delta-down-tint: color-mix(in oklab, var(--destructive-text) 14%, var(--background));
 }
 
+:root.parasol-hacker,
+.hacker-mode,
+.ui-lab-hacker {
+	--parasol-hue-gray-h: 148;
+	--parasol-hue-gray-c: 0.2;
+}
+
+:root.parasol-terminalAmber,
+.terminalAmber-mode,
+.ui-lab-terminalAmber {
+	--parasol-hue-gray-h: 75;
+	--parasol-hue-gray-c: 0.16;
+}
+
 :root.parasol-lofiLight,
 .lofiLight-mode,
 .ui-lab-lofiLight {

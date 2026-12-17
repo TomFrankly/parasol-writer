@@ -18,7 +18,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
 	import * as Popover from '@parasolui/ui/popover'
-	import { SegmentedControl, shellTooltip } from '@parasolui/ui/desktop'
+	import { markScrolls, SegmentedControl, shellTooltip } from '@parasolui/ui/desktop'
 	import { dragFrom, LIFTED } from '@parasolui/ui/drag'
 	import { fitBar } from '@parasolui/ui/toolbar'
 	import { addDays, dayDate, daysBetween, formatTime, todayKey } from '@parasolui/ui/date-picker'
@@ -359,7 +359,7 @@
 	{:else}
 		<div class="dv-cal-body">
 		{#if cal.sidebar}
-			<nav class="dv-cal-side parasol-scroll-inset" aria-label="Rows by day" data-testid="calendar-sidebar" {@attach atToday}>
+			<nav class="dv-cal-side parasol-scroll-inset" aria-label="Rows by day" data-testid="calendar-sidebar" {@attach atToday} {@attach markScrolls()}>
 				{#each listed as g (g.day)}
 					<section class="dv-cal-side-day" class:shown={shown.has(g.day)} data-list-today={g.day >= today && !listed.some((o) => o.day >= today && o.day < g.day) ? '' : undefined}>
 						<h3 class="dv-cal-side-head" class:today={g.day === today}>{dayName(g.day)}</h3>
@@ -387,7 +387,7 @@
 				{#if !listed.length && !undated.length}<p class="dv-cal-side-none">No rows</p>{/if}
 			</nav>
 		{/if}
-		<div class="dv-cal-scroll parasol-scroll-inset">
+		<div class="dv-cal-scroll parasol-scroll-inset" {@attach markScrolls()}>
 			{#if hours}
 				<div role="grid" aria-label="{title}, by {cal.field.name}" aria-readonly={!editable} aria-multiselectable="true">
 					<TimeGrid {vm} days={weeks[0]} {events} {dated} {editable} {canAdd} resizable={!!cal.end} {bar} {tone} pick={pickTimed} onmove={moveTime} onresize={resize} onadd={addOn} dropDays={inDrop} />
@@ -491,7 +491,6 @@
 		flex: none;
 		width: calc(var(--parasol-space-12) * 5);
 		overflow-y: auto;
-		overscroll-behavior-y: none;
 		padding: 0 var(--parasol-space-2) var(--parasol-space-3) var(--parasol-space-3);
 		border-inline-end: 1px solid var(--border);
 	}
@@ -557,8 +556,16 @@
 		min-width: 0;
 		min-height: 0;
 		overflow: auto;
-		overscroll-behavior: none;
 		padding: 0 var(--parasol-space-4) var(--parasol-space-3);
+	}
+	/* No rubber band, only on an axis it scrolls (markScrolls): grown to fit inside a page that
+	   scrolls, the calendar must not end the wheel there. */
+	.dv-cal-side:global([data-scrolls-y]),
+	.dv-cal-scroll:global([data-scrolls-y]) {
+		overscroll-behavior-y: none;
+	}
+	.dv-cal-scroll:global([data-scrolls-x]) {
+		overscroll-behavior-x: none;
 	}
 	/* The scrollbar's room is kept while it's away (scrollbars.css), so nothing moves sideways when
 	   it comes and goes; the end padding gives the gutter back, so with no scrollbar it looks the same. */

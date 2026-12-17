@@ -28,6 +28,9 @@ describe('paper backgrounds', () => {
 		}
 		expect(first.backgrounds.map((b) => b.label)).toContain('Starry Night')
 		expect(paperBackground('painting-starry-night')?.credit).toBe('Jean-François Millet')
+		expect(paperBackground('painting-karwendelgebiet')?.credit).toBe("Carl O'Lynch of Town")
+		expect(paperBackground('painting-criccieth-castle')?.credit).toBe('William Joseph King')
+		expect(paperBackground('painting-jessups-landing')?.credit).toBe('John Hill, after William Guy Wall')
 	})
 
 	it("adds an app's groups after Paintings, in the order they first appear", () => {

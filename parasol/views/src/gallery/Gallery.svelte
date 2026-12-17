@@ -24,6 +24,7 @@
 	import { masonryOrder } from '../parts/item-drag'
 	import { layoutMotion } from '../parts/reorder.svelte'
 	import { holdsTouch } from '@parasolui/ui/drag'
+	import { markScrolls } from '@parasolui/ui/desktop'
 	import { tick, untrack } from 'svelte'
 
 	let { vm }: { vm: ViewModel } = $props()
@@ -215,7 +216,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div bind:this={root} class="dv-gallery parasol-scroll-inset" style:--dv-laid={pinned} data-pinned={pinned ? '' : undefined} role="grid" aria-label="Gallery" aria-multiselectable="true" aria-rowcount={masonry ? -1 : flat.items.length + (vm.empty || !vm.result.rows.length ? 1 : 0) + newRows} tabindex="0" data-focus-park onkeydown={(e) => (quickLook(e) || itemKey(e, vm)) && e.preventDefault()} oncopy={(e) => itemCopy(e, vm)} data-testid="gallery" {@attach marquee(vm)} {@attach holdsTouch} {@attach fit} {@attach win.scroller} {@attach keepInPlace(hold)} {@attach listFade(edgeFadeOptions(vm.edgeFade))}>
+<div bind:this={root} class="dv-gallery parasol-scroll-inset" style:--dv-laid={pinned} data-pinned={pinned ? '' : undefined} role="grid" aria-label="Gallery" aria-multiselectable="true" aria-rowcount={masonry ? -1 : flat.items.length + (vm.empty || !vm.result.rows.length ? 1 : 0) + newRows} tabindex="0" data-focus-park onkeydown={(e) => (quickLook(e) || itemKey(e, vm)) && e.preventDefault()} oncopy={(e) => itemCopy(e, vm)} data-testid="gallery" {@attach markScrolls()} {@attach marquee(vm)} {@attach holdsTouch} {@attach fit} {@attach win.scroller} {@attach keepInPlace(hold)} {@attach listFade(edgeFadeOptions(vm.edgeFade))}>
 	<div {@attach win.body}></div>
 	{#if vm.result.groups}
 		{#each vm.result.groups as g (g.key)}
@@ -257,12 +258,19 @@
 		padding-block: var(--parasol-space-2);
 	}
 	/* The gallery holds the focus for its keys (data-focus-park: no ring); the selected cards show where they are. */
+	/* No rubber band, only on an axis it scrolls (markScrolls): grown to fit inside a page that
+	   scrolls, it must not end the wheel there. */
+	.dv-gallery:global([data-scrolls-y]) {
+		overscroll-behavior-y: none;
+	}
+	.dv-gallery:global([data-scrolls-x]) {
+		overscroll-behavior-x: none;
+	}
 	.dv-gallery {
 		/* Holds the copies of items that leave as they fade (motion/reorder). */
 		position: relative;
 		height: 100%;
 		overflow: auto;
-		overscroll-behavior: none;
 		padding: var(--parasol-space-4);
 	}
 	/* The scrollbar's room is kept while it's away (scrollbars.css), so nothing moves sideways when

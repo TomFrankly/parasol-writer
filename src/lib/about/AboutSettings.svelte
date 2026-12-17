@@ -94,10 +94,4 @@
 	.pw-about-credits {
 		margin-top: var(--parasol-space-3);
 	}
-	/* The list grows to its rows here, so Settings' page scrolls it. The kit's list stops the wheel
-	   at its ends (overscroll-behavior: none) even when it has nothing to scroll, so a wheel over a
-	   row scrolled nothing. Kit item 94. */
-	.pw-about-credits :global(.dv-list) {
-		overscroll-behavior: auto;
-	}
 </style>

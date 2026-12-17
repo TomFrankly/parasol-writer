@@ -1318,6 +1318,9 @@ Anything else in the package is private and can move.
 - `Tile`
 - `TipList`
 - `type TreeDropZone`
+- `TreeList`
+- `type TreeListRow`
+- `type TreeListRowProps`
 - `barStep`
 - `clampSize`
 - `confirmShellTip`
@@ -1327,10 +1330,12 @@ Anything else in the package is private and can move.
 - `edgeBar`
 - `focusSettingRow`
 - `fuzzyMatch`
+- `getSidebarMode`
 - `initialsMatch`
 - `jobsSummary`
 - `keySize`
 - `markRuns`
+- `markScrolls`
 - `maxSize`
 - `mostUsedIds`
 - `moveSelection`
@@ -1730,6 +1735,8 @@ Anything else in the package is private and can move.
 
 - `type FitBar`
 - `type RovingToolbarOptions`
+- `barEdges`
+- `barInk`
 - `fitBar`
 - `refitBar`
 - `rovingToolbar`

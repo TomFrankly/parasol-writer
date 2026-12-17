@@ -4,7 +4,7 @@
   Nested SidebarItems draw every open row; use this where a tree can get long (a file tree, a
   workspace's pages). It goes where the rows would, inside a SidebarSection (or any list).
 
-    <div {@attach sidebarTree({ drop, flat: () => list?.rows() })}>
+    <div {@attach sidebarTree({ drop })}>
       <SidebarSection label="Pages">
         <TreeList bind:this={list} roots={tree.children(null)} nodeKey={(n) => n.id}
           childrenOf={(n) => tree.children(n.id)} hasChildren={(n) => tree.hasChildren(n.id)}
@@ -20,23 +20,28 @@
   each with its depth and its place. `childrenOf` is read only for open nodes, so lazy children load
   as rows open. The `row` snippet draws one row and spreads `props` on its SidebarItem: its indent
   and ARIA place (`level`, `posinset`, `setsize`, since most rows aren't in the page), its chevron
-  (`expandable`, `expanded`, `ontoggle`) and `data-tree-node` (its key, which sidebarTree drags by).
+  (`expandable`, `expanded`, `ontoggle`) and `data-tree-node` (its key, which sidebarTree drags by;
+  TreeList hands sidebarTree its rows, so a row never drops into its own rows, drawn or not).
   A row wrapped in a ContextMenu.Trigger spreads both.
 
-  Keys, by the rows and not the page, so they reach rows that aren't drawn: ↑ ↓, Home, End, Page Up
-  and Page Down, → opens a row or steps into it, ← closes it or steps out to its parent, and with
-  `label`, typed letters go to the next row that starts with them. ↑ on the first row and ↓ on the
-  last are left alone, so a sidebarTree around the list carries on to the rows outside it.
+  Keys, by the rows and not the page, so they reach rows that aren't drawn: ↑ ↓, → opens a row or
+  steps into it, ← closes it or steps out to its parent, and with `label`, typed letters go to the
+  next row that starts with them (the same letter again, the next one). ↑ on the first row and ↓ on
+  the last are left alone, so a sidebarTree around the list carries on to the rows outside it, and
+  Home and End are that walk's (the sidebar's first and last row, as with nested rows); with no
+  sidebarTree around, they go to the list's own first and last. Page Up and Page Down scroll, as they
+  do over nested rows.
 
-  The row with focus, the row being pressed or dragged, `pins` (a row being renamed) and the first
-  and last rows stay drawn wherever the list scrolls. `reveal(key)` scrolls a row into view and can
-  focus it (open its parents first: `pathKeys`); `rows()` is the flat list, for sidebarTree's `flat`.
+  The row with focus (kept after focus leaves the list, so Tab or a closing menu comes back to it),
+  the row being pressed or dragged, `pins` (a row being renamed) and the first and last rows stay
+  drawn wherever the list scrolls. `reveal(key)` scrolls a row into view and can focus it (open its
+  parents first: `pathKeys`); `rows()` is the flat list.
 
   It finds what scrolls from where it sits (the sidebar's body). Where nothing scrolls it draws
   every row. Rows are one height (the sidebar's row height); `measured` for rows of their own
-  heights. Under `threshold` rows (150) everything draws, as plain as nested rows. In a rail the
-  rows nest as SidebarItem's do (a parent's rows open in a menu beside it), unwindowed: a rail shows
-  only the top level.
+  heights. Under `threshold` rows (150) everything draws, the same rows, keys and indents as nested
+  SidebarItems. In a rail the rows nest as SidebarItem's do (a parent's rows open in a menu beside
+  it), unwindowed: a rail shows only the top level.
 
   `expandable` marks nodes that open with nothing inside; open, `empty` says so under them
   ("No pages inside").
@@ -67,7 +72,7 @@
 	import { flatIndex, flatKeyMove, flatTypeahead, flattenTree } from '@parasolui/tree'
 	import { RowWindow, type Part } from '../row-window.svelte'
 	import { getSidebarMode } from './sidebar'
-	import { scrollerOf } from './sidebar-tree'
+	import { flatRowsOf, scrollerOf } from './sidebar-tree'
 
 	let {
 		roots,
@@ -186,13 +191,18 @@
 
 	/** Letters typed in quick succession, and when the last one was. */
 	let typed = { text: '', when: 0 }
+	/** The keys the list takes from the rows: Home and End only with no sidebarTree around (its walk has them). */
+	const KEYS = new Set(['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'])
 	function onkey(e: KeyboardEvent) {
 		if (nested || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey) return
 		const from = ours(e.target)
 		// On the row itself, not a field or a button beside it.
 		if (!from || from.el !== e.target) return
 		const i = at.get(from.key)!
-		const move = e.shiftKey ? null : flatKeyMove(flat, i, e.key, { page: Math.max(1, Math.floor(win.viewH / (rowH + rowGap)) - 1), rtl: !!list && getComputedStyle(list).direction === 'rtl' })
+		// A key on a row means it has focus, whatever focus events the page did or didn't get.
+		if (focused !== from.key) focused = from.key
+		const walked = (e.key === 'Home' || e.key === 'End') && !!list?.closest('[data-sidebar-tree]')
+		const move = e.shiftKey || walked || !KEYS.has(e.key) ? null : flatKeyMove(flat, i, e.key)
 		if (move) {
 			e.preventDefault()
 			if ('focus' in move) void reveal(flat[move.focus].key, { focus: true })
@@ -219,12 +229,19 @@
 		// Untracked: the window reads and sets where the list starts as it places itself.
 		const offBody = untrack(() => win.body(el))
 		const offScroll = sc ? win.scroller(sc) : null
-		// A tick later: a focused row taken out of the page (its folder closed, a rename begun) loses
-		// focus while the page is being drawn, when state can't be set.
-		const focus = (key: string | null) => queueMicrotask(() => (focused = key))
-		const onfocusin = (e: FocusEvent) => focus(ours(e.target)?.key ?? null)
-		const onfocusout = (e: FocusEvent) => {
-			if (!ul.contains(e.relatedTarget as Node | null)) focus(null)
+		const offFlat = flatRowsOf(ul, () => (nested ? undefined : flat))
+		/** The row a focused element belongs to (the row, or its ⋯ or chevron beside it). */
+		const rowOf = (t: EventTarget | null) => {
+			let li = (t as HTMLElement | null)?.closest?.('li') ?? null
+			while (li && li.parentElement !== ul) li = li.parentElement?.closest('li') ?? null
+			const key = li?.querySelector<HTMLElement>('[data-tree-node]')?.dataset.treeNode
+			return key !== undefined && at.has(key) ? key : null
+		}
+		// A tick later: a row focused while the page is being drawn (reveal's) can't set state then.
+		// Kept when focus leaves the list (a menu, the page): Tab back and a closing menu find the row.
+		const onfocusin = (e: FocusEvent) => {
+			const key = rowOf(e.target)
+			if (key !== null) queueMicrotask(() => (focused = key))
 		}
 		const onpress = (e: PointerEvent) => {
 			const key = ours(e.target)?.key
@@ -240,13 +257,12 @@
 		}
 		ul.addEventListener('keydown', onkey)
 		ul.addEventListener('focusin', onfocusin)
-		ul.addEventListener('focusout', onfocusout)
 		ul.addEventListener('pointerdown', onpress)
 		return () => {
 			ul.removeEventListener('keydown', onkey)
 			ul.removeEventListener('focusin', onfocusin)
-			ul.removeEventListener('focusout', onfocusout)
 			ul.removeEventListener('pointerdown', onpress)
+			offFlat()
 			offScroll?.()
 			offBody()
 			if (list === ul) list = null

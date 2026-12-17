@@ -243,6 +243,7 @@
 							"icon": "lucide:terminal",
 							"channel": "insider",
 							"monochrome": true,
+							"hues": { "neutral": { "angle": 148, "chroma": 0.2 } },
 							"effects": {
 								"offers": ["glow", "crt", "phosphor", "terminal-font", "editor-terminal-font", "line-bubbles", "monochrome-media"],
 								"default": "subtle",
@@ -260,6 +261,7 @@
 							"icon": "lucide:square-terminal",
 							"channel": "insider",
 							"monochrome": true,
+							"hues": { "neutral": { "angle": 75, "chroma": 0.16 } },
 							"effects": {
 								"offers": ["glow", "crt", "phosphor", "terminal-font", "editor-terminal-font", "line-bubbles", "monochrome-media"],
 								"default": "subtle",

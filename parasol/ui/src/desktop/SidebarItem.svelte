@@ -136,8 +136,9 @@
 		push?: boolean
 		/** In a flat tree (TreeList): the row's depth, 0 at the top. Its rows are the rows after it, not nested in it. */
 		level?: number
-		/** In a flat tree: its place among its siblings, from 1, and how many there are (only some rows are in the page). */
+		/** In a flat tree: its place among its siblings, from 1 (only some rows are in the page). */
 		posinset?: number
+		/** In a flat tree: how many siblings it has, itself included. */
 		setsize?: number
 		/** In a flat tree: the row has rows under it (or may), so it shows a chevron and opens. */
 		expandable?: boolean

@@ -371,7 +371,7 @@
 	/* A setting's name takes the room it needs, not a fixed 8em, so a long value ("Number with
 	   commas") stays on the name's line in a popover this narrow; a name and value too wide for one
 	   line still put the value under it. */
-	.dvpe :global(.parasol-setting-label) {
+	.dvpe :global(.parasol-setting-text) {
 		flex-basis: auto;
 	}
 	/* Sections (the name and type, Description, Options, a type's own settings, the actions) are

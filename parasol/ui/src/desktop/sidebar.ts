@@ -21,7 +21,11 @@ export function setSidebarMode(mode: () => SidebarMode) {
 	setContext(KEY, mode)
 }
 
-/** The nearest Sidebar's mode; 'open' outside one. */
+/**
+ * How the nearest Sidebar draws now, for an app's own parts inside it (a folder tree that drops its
+ * labels in a rail): 'open', 'rail' or 'hidden'. Not the same as the Sidebar's `mode`: as a narrow
+ * shell's home screen (DesktopShell `stack`) it draws open whatever `mode` says. 'open' outside one.
+ */
 export function getSidebarMode(): () => SidebarMode {
 	return getContext<(() => SidebarMode) | undefined>(KEY) ?? (() => 'open')
 }

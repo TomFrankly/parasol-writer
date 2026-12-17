@@ -25,6 +25,18 @@ describe('SettingRow', () => {
 		expect(row.querySelector('.parasol-setting-name')).toHaveTextContent('Double opt-in')
 	})
 
+	it('a description sits under the name, beside the control, so it wraps before the control is squeezed', () => {
+		render(Fixture)
+		const row = rowOf('Sync over cellular')
+		const text = row.querySelector('.parasol-setting-text')!
+		expect(text.parentElement).toBe(row)
+		expect(text.querySelector('.parasol-setting-label')).toHaveTextContent('Sync over cellular')
+		expect(text.querySelector('.parasol-setting-description')).toHaveTextContent('Uses your data plan.')
+		// The control is the row's own child (setting-keys reads it so) and comes after the text.
+		const control = row.querySelector(':scope > .parasol-setting-control')!
+		expect(text.nextElementSibling).toBe(control)
+	})
+
 	it('a sub-row is indented and works while its parent is on', () => {
 		render(Fixture)
 		const row = rowOf('Sync over cellular')

@@ -353,7 +353,7 @@
 		{@const target = ws.folders.find((f) => f.id === folderMenuFor)}
 		{@const targetRoot = target && target.parent === null ? ws.roots.find((r) => r.id === target.root) : undefined}
 		<!-- On touch a folder drags once held; the long press opened its menu, which goes when it moves. -->
-		<div {@attach sidebarTree({ canDrop, drop, open: (id) => ws.setOpen(id, true), hold: () => () => (folderMenuOpen = false), flat: () => list?.rows() })}>
+		<div {@attach sidebarTree({ canDrop, drop, open: (id) => ws.setOpen(id, true), hold: () => () => (folderMenuOpen = false) })}>
 			<SidebarSection label="Folders" collapsible bind:open={() => sections.current.folders, (v) => setSection('folders', v)} actions={treeFiles ? foldersMenu : undefined}>
 				<TreeList
 					bind:this={list}

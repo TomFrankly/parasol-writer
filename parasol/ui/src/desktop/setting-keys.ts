@@ -22,7 +22,7 @@ import { revealRow } from '../list-fade'
 import { focusOnEntry } from '../initial-focus'
 
 export const SETTING_ROW = '.parasol-setting'
-const CONTROL = ':scope > .parasol-setting-grid > .parasol-setting-control :is(button, [role="combobox"], [role="switch"], [role="checkbox"], [role="slider"], a[href], input, textarea, select, [tabindex="0"]):not(:disabled, [aria-disabled="true"])'
+const CONTROL = ':scope > .parasol-setting-control :is(button, [role="combobox"], [role="switch"], [role="checkbox"], [role="slider"], a[href], input, textarea, select, [tabindex="0"]):not(:disabled, [aria-disabled="true"])'
 const OWN_ARROWS =
 	'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable=""], [contenteditable="true"], [role="slider"], [role="spinbutton"], [role="radio"], [role="radiogroup"], [role="tab"], [role="tablist"], [role="listbox"], [role="menu"], [role="grid"]'
 const TYPEAHEAD_MS = 500

@@ -63,7 +63,8 @@ export type SavedViews = {
 	/**
 	 * A number after a view's name, in its tab and wherever the tabs fold into a menu (the rows
 	 * still to deal with, "Open 2"): read as the tabs draw, so it follows the app's own state.
-	 * Null or undefined for none. Left out: no counts.
+	 * `null` while it isn't known yet: the tab keeps a count's room with a placeholder, so the tabs
+	 * don't widen and shift when it arrives. `undefined` for no count. Left out: no counts.
 	 */
 	count?: (view: ViewConfig) => number | null | undefined
 }

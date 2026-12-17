@@ -4,10 +4,12 @@
   `collapsible` makes the label a button that folds the section away, as Notion's and Finder's
   sidebar sections do: a chevron right after the label shows on hover (and while folded, so a
   folded section says so). Bind `open` to keep it across visits. `actions` go at the heading's end
-  (a ⋯ menu of the section's options, as Notion's and Obsidian's sidebar headings have), shown while
-  the heading is pointed at, holds focus or its menu is open.
+  (a ⋯ menu of the section's options, as Notion's and Obsidian's sidebar headings have): they show
+  while the heading is pointed at, holds focus or has its menu open, and always on a touch screen.
+  A rail has no heading, so it has no actions.
 
     <SidebarSection label="Folders" collapsible bind:open={foldersOpen}>…</SidebarSection>
+    <SidebarSection label="Folders">{#snippet actions()}<DropdownMenu.Root>…</DropdownMenu.Root>{/snippet}…</SidebarSection>
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte'
@@ -24,7 +26,7 @@
 		collapsible?: boolean
 		/** Whether a collapsible section's rows show. */
 		open?: boolean
-		/** Buttons at the heading's end (a ⋯ menu): shown on hover and focus, and while a menu of theirs is open. Open sidebar only. */
+		/** Buttons at the heading's end (a ⋯ menu, icon-xs): shown on hover, on focus and while their menu is open; always on a touch screen. Not in a rail. */
 		actions?: Snippet
 		/** The section's SidebarItems. */
 		children?: Snippet
@@ -47,7 +49,7 @@
 			{:else}
 				<div class="parasol-sidebar-label" {id}>{label}</div>
 			{/if}
-			{#if actions}<div class="parasol-sidebar-section-actions">{@render actions()}</div>{/if}
+			{#if actions}<div class="parasol-sidebar-section-actions" data-testid="sidebar-section-actions">{@render actions()}</div>{/if}
 		</div>
 	{/if}
 	{#if open || !collapsible || mode() === 'rail'}
@@ -68,8 +70,18 @@
 	   caption line, lighter than the rows (subtle, where they're muted), starting where their text
 	   does (the row's own 0.5rem). The space sits above it, setting the section off from the last
 	   row of the one before; under it, only a little, so it belongs to its own rows. */
-	.parasol-sidebar-label {
+	.parasol-sidebar-section-head {
+		display: flex;
+		align-items: center;
+		gap: var(--parasol-space-1);
+		min-width: 0;
 		margin-top: var(--parasol-space-2);
+		> .parasol-sidebar-label {
+			flex: 1;
+			min-width: 0;
+		}
+	}
+	.parasol-sidebar-label {
 		padding: var(--parasol-space-1) var(--parasol-space-2);
 		font-size: var(--parasol-type-caption);
 		line-height: var(--parasol-leading-caption);
@@ -79,33 +91,24 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	/* The heading and its actions on one line; the actions show on hover and focus (and while their menu is open). */
-	.parasol-sidebar-section-head {
-		display: flex;
-		align-items: center;
-		min-width: 0;
-		> .parasol-sidebar-label {
-			flex: 1;
-			min-width: 0;
-		}
-	}
+	/* The heading's actions: hidden until the heading is pointed at, holds focus or has a menu open. */
 	.parasol-sidebar-section-actions {
 		display: flex;
 		flex: none;
 		align-items: center;
-		margin-top: var(--parasol-space-2);
+		gap: 1px;
 		opacity: 0;
 		transition: opacity var(--parasol-duration-fast);
 	}
-	/* A touch screen has no hover: the actions always show. */
+	.parasol-sidebar-section-head:is(:hover, :focus-within) > .parasol-sidebar-section-actions,
+	.parasol-sidebar-section-actions:has(:global([aria-expanded='true'])) {
+		opacity: 1;
+	}
+	/* A touch screen has no hover: they always show. */
 	@media (hover: none) {
 		.parasol-sidebar-section-actions {
 			opacity: 1;
 		}
-	}
-	.parasol-sidebar-section-head:is(:hover, :focus-within) > .parasol-sidebar-section-actions,
-	.parasol-sidebar-section-actions:has(:global([data-state='open'])) {
-		opacity: 1;
 	}
 	/* A label that folds its section: the label's look, a button's behavior, the chevron just after the words. */
 	.parasol-sidebar-fold {
@@ -137,7 +140,7 @@
 		rotate: -90deg;
 	}
 	/* The first section has nothing above it to set off from. */
-	:global(.parasol-sidebar-body) > .parasol-sidebar-section:first-child > .parasol-sidebar-section-head > :is(.parasol-sidebar-label, .parasol-sidebar-section-actions) {
+	:global(.parasol-sidebar-body) > .parasol-sidebar-section:first-child > .parasol-sidebar-section-head {
 		margin-top: 0;
 	}
 	/* A rail's divider: the body's gap sits above it, so the same space goes below (the section's own

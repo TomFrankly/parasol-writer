@@ -1,14 +1,17 @@
 <!--
   One setting: its name at the start, its control at the end, one row tall, with the name tied to
-  the control. A `description` sits under both, across the row, in muted text (so a seven-word hint
-  wraps at the row's width, not the name's). A page lists SettingRows under a PageHeader or in
+  the control. A `description` sits under the name in muted text and wraps beside the control, which
+  stays centered on the name and description together (Notion's and macOS's settings), so a long
+  one takes another line rather than squeezing the control. Only when the row is too narrow for
+  the text's least width beside the control does the control move under them. A page lists
+  SettingRows under a PageHeader or in
   SettingsDialog; a dropdown (Select) picks from options and a Switch turns a thing on or off.
   Never a segmented switcher: those switch views in place (design rules 65, 83). A control that
   needs more than a row is a section of its own.
 
     <SettingRow label="Theme" description="Applies to the whole app."><Select.Root …><Select.Trigger size="sm" …/>…</Select.Root></SettingRow>
 
-  `description`: a line under the row, in muted text, linked to it for screen readers.
+  `description`: muted text under the name, linked to the row for screen readers.
   `size="sm"`: a tighter row for a narrow panel of settings (a view's settings beside it), where a
   page's roomy rows would spread a few settings down the whole panel.
   In a Popover the rows are 32px apart whatever the size, as a menu's are.
@@ -58,7 +61,7 @@
 	}: {
 		/** The setting's name, at the row's start, tied to its control. */
 		label: string
-		/** A muted line under the row, read with it by a screen reader. */
+		/** Muted text under the name, beside the control (it wraps first), read with the row by a screen reader. */
 		description?: string
 		/** 'sm': a tighter row, for a side panel's settings. */
 		size?: 'md' | 'sm'
@@ -103,9 +106,11 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div class="parasol-setting" data-size={size} data-disabled={disabled || undefined} data-sub={sub || undefined} data-changed={changed || undefined} role="group" tabindex="-1" aria-labelledby={id} aria-describedby={note ? `${id}-d` : undefined} aria-disabled={disabled || undefined}>
-	<div class="parasol-setting-grid"><span class="parasol-setting-label"><span {id} class="parasol-setting-name" data-scrub={scrub ? '' : undefined} {@attach scrub ? dragName : undefined}>{label}</span>{#if badge}<Badge variant="secondary" class="parasol-setting-badge">{badge}</Badge>{/if}{#if info}<span class="parasol-setting-info">{@render info()}</span>{/if}</span>
+	<div class="parasol-setting-text">
+		<span class="parasol-setting-label"><span {id} class="parasol-setting-name" data-scrub={scrub ? '' : undefined} {@attach scrub ? dragName : undefined}>{label}</span>{#if badge}<Badge variant="secondary" class="parasol-setting-badge">{badge}</Badge>{/if}{#if info}<span class="parasol-setting-info">{@render info()}</span>{/if}</span>
+		{#if note}<p class="parasol-setting-description" id="{id}-d" data-reason={disabled && reason ? '' : undefined}>{note}</p>{/if}
+	</div>
 	<div class="parasol-setting-control" inert={disabled || undefined}>{@render children()}</div>
-	{#if note}<p class="parasol-setting-description" id="{id}-d" data-reason={disabled && reason ? '' : undefined}>{note}</p>{/if}</div>
 </div>
 
 <style>
@@ -119,44 +124,11 @@
 		padding: var(--parasol-space-2);
 		border-radius: var(--parasol-radius-6);
 		display: flex;
-		align-items: center;
-		min-height: calc(var(--parasol-control-h-md) + var(--parasol-inset));
-		container-type: inline-size;
-	}
-	/* A popover sizes to what's in it, so its rows can't be measured containers. */
-	:global([data-slot='popover-content']) .parasol-setting {
-		container-type: normal;
-	}
-	.parasol-setting-grid {
-		flex: 1;
-		min-width: 0;
-		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		column-gap: var(--parasol-gap);
 		row-gap: var(--parasol-space-1);
-	}
-	/* With room for it, the name and its description make one column and the control sits beside
-	   both, centered (Notion's settings): a long description wraps to another line before it reaches
-	   the control, instead of running under it. A narrow row keeps the wrapping row below. */
-	@container (min-width: 28rem) {
-		.parasol-setting-grid {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) auto;
-			column-gap: var(--parasol-space-8);
-			row-gap: var(--parasol-space-1);
-			align-items: center;
-			& > .parasol-setting-label {
-				grid-column: 1;
-			}
-			& > .parasol-setting-control {
-				grid-column: 2;
-				grid-row: 1 / span 2;
-			}
-			& > .parasol-setting-description {
-				grid-column: 1;
-			}
-		}
+		min-height: calc(var(--parasol-control-h-md) + var(--parasol-inset));
 	}
 	/* A small control with room above and below it, so a column of rows doesn't read as cramped. */
 	.parasol-setting[data-size='sm'] {
@@ -176,12 +148,15 @@
 		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);
 		outline-offset: var(--parasol-focus-ring-offset-inset);
 	}
-	/* Survives 200% text (flourish 45): the label takes the row but wants 8em of it (104px at 13px,
-	   which a row at today's sizes always has), so where the text is too big for the name and the
-	   control side by side, the control drops under the name instead of the two running into each
-	   other. A flex row that wraps, not a grid, for that; the control keeps to the end. */
-	.parasol-setting-label {
+	/* At least 8em beside the control, so 200% text (flourish 45) drops the control under it. */
+	.parasol-setting-text {
 		flex: 1 1 8em;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: var(--parasol-space-1);
+	}
+	.parasol-setting-label {
 		min-width: 0;
 		overflow-wrap: anywhere;
 		color: var(--foreground);
@@ -246,7 +221,6 @@
 		vertical-align: middle;
 	}
 	.parasol-setting-description {
-		flex: 1 0 100%;
 		margin: 0;
 		font-size: var(--parasol-type-label);
 		line-height: 1.45;

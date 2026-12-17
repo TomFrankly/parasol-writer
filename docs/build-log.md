@@ -874,3 +874,12 @@ Left as they are (low): no warning when the browser won't promise to keep the no
 - **kit bug: gray in the one-hue themes** (item 103). Hacker and Terminal Amber tint their option colors, but the hue scale's gray stays gray, so every uncolored icon tile (All Notes, Bookmarks, folders, tags, the list's header) came out gray. Patched in the copy's `tokens/generated/themes/hacker.css` and `terminalAmber.css`: gray takes the theme's hue.
 - **kit bug: the inactive window grays the one-hue themes** (item 104). DesktopShell's `[data-inactive]` puts `grayscale(1)` on the sidebar's icons; in Hacker and Terminal Amber that dropped every icon to gray while another window had focus. Patched in the copy's `DesktopShell.svelte`: those themes only fade.
 - **kit bug: overlays over the title strip drag the window** (item 105). With the Window Controls Overlay on, the title strip is a drag region, and the Teleprompter's toolbar sits over it: a click where nothing of the strip's own was under it dragged the window instead, so the icons' middles didn't click. Writer's `window-controls.css` makes the Teleprompter, dialogs, menus and lists no-drag.
+
+## Round 30: kit main (PR 424 merged)
+
+- **Kit copy up to kit main** (18b5e6a5, PR 424's squash merge, the kit's round 5): a three-way sync from 230898fb, 106 files (95 changed, 11 new: `bar-edges.ts`, `PageTitleField.svelte` and their tests, TreeList's tests). 12 conflicted, every one where Writer had patched the same lines with something the kit has now taken; the kit's version won in each. Every file of the copy now matches kit main: no local patches left (items 83–92, 94, the windowed tree 95–102, and 103–105 are the kit's own).
+- What changed in Writer for it:
+  - FolderNav drops `flat:` from its `sidebarTree` options: TreeList hands sidebarTree its rows itself.
+  - The two workarounds in Writer's own CSS go: About's credits list no longer sets `overscroll-behavior` (the kit's list stops the wheel only while it scrolls, `markScrolls`), and `window-controls.css` no longer sets no-drag on overlays (the kit's `app.css` does, for every layer it portals and the Teleprompter).
+  - `setting-keys.ts` had kept Writer's old SettingRow grid selector after item 89's patch; it's the kit's again.
+- Behavior from the kit to know: in the folder tree, Home and End now go to the sidebar's first and last row (as nested rows do), not the tree's; Page Up and Page Down scroll.

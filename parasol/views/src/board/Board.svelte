@@ -12,7 +12,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
 	import { Tag } from '@parasolui/ui/tag'
-	import { shellTooltip } from '@parasolui/ui/desktop'
+	import { markScrolls, shellTooltip } from '@parasolui/ui/desktop'
 	import { choiceHue } from '../hue'
 	import { tick } from 'svelte'
 	import type { ViewModel } from '../view-model.svelte'
@@ -205,7 +205,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div bind:this={root} class="dv-board parasol-scroll-inset" role="grid" aria-label="Board" aria-multiselectable="true" aria-rowcount={rowTotal} tabindex="0" data-focus-park onkeydown={(e) => itemKey(e, vm) && e.preventDefault()} oncopy={(e) => itemCopy(e, vm)} data-testid="board" {@attach marquee(vm)} {@attach holdsTouch}>
+<div bind:this={root} class="dv-board parasol-scroll-inset" role="grid" aria-label="Board" aria-multiselectable="true" aria-rowcount={rowTotal} tabindex="0" data-focus-park onkeydown={(e) => itemKey(e, vm) && e.preventDefault()} oncopy={(e) => itemCopy(e, vm)} data-testid="board" {@attach markScrolls()} {@attach marquee(vm)} {@attach holdsTouch}>
 	{#if subgroups}<Subgroups {vm} {root} {reveals} {groups} {subgroups} {width} />{/if}
 	{#each columns as g (g.key)}
 		{#if g.collapsed}
@@ -275,6 +275,14 @@
 
 <style>
 	/* The board holds the focus for its keys (data-focus-park: no ring); the selected cards show where they are. */
+	/* No rubber band, only on an axis it scrolls (markScrolls): grown to fit inside a page that
+	   scrolls, it must not end the wheel there. */
+	.dv-board:global([data-scrolls-y]) {
+		overscroll-behavior-y: none;
+	}
+	.dv-board:global([data-scrolls-x]) {
+		overscroll-behavior-x: none;
+	}
 	.dv-board {
 		/* Holds the copies of items that leave as they fade (motion/reorder). */
 		position: relative;
@@ -283,7 +291,6 @@
 		gap: var(--parasol-space-3);
 		height: 100%;
 		overflow: auto;
-		overscroll-behavior: none;
 		padding: var(--parasol-space-3) var(--parasol-space-4);
 	}
 	.dv-column {

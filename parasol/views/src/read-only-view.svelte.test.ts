@@ -139,11 +139,27 @@ describe('view tabs', () => {
 		return { s, v, all }
 	}
 	it('show each view\'s count after its name', async () => {
-		const { s, v, all } = views((view) => (view.id === 'drafts' ? 2 : null))
+		const { s, v, all } = views((view) => (view.id === 'drafts' ? 2 : undefined))
 		render(ViewHost, { source: s, view: all[0], views: v })
 		await tick()
 		const counts = [...document.querySelectorAll('[data-testid="view-tabs"] [data-testid="view-count"]')].map((e) => e.textContent)
 		expect(counts).toEqual(['2'])
+		// Named with its count, so the name holds what the tab shows, in order (axe's label-content-name-mismatch).
+		const names = [...document.querySelectorAll('[data-testid="view-tabs"] [role="tab"]')].map((e) => e.getAttribute('aria-label'))
+		expect(names).toEqual(['Inbox', 'Drafts, 2'])
+	})
+	it('hold a count\'s room with a placeholder while it is null (not known yet), and show nothing for undefined', async () => {
+		const { s, v, all } = views((view) => (view.id === 'drafts' ? null : undefined))
+		render(ViewHost, { source: s, view: all[0], views: v })
+		await tick()
+		const counts = [...document.querySelectorAll<HTMLElement>('[data-testid="view-tabs"] [data-testid="view-count"]')]
+		expect(counts.length).toBe(1)
+		expect(counts[0].closest('[role="tab"]')?.textContent).toContain('Drafts')
+		expect(counts[0].dataset.wait).toBe('')
+		expect(counts[0].querySelector('[data-slot="skeleton"]')?.getAttribute('aria-hidden')).toBe('true')
+		expect(counts[0].textContent).toBe('')
+		// Loading, the tab is named by its name alone.
+		expect(counts[0].closest('[role="tab"]')?.getAttribute('aria-label')).toBe('Drafts')
 	})
 	it('show in the compact toolbar only when asked for', async () => {
 		const { s, v, all } = views()

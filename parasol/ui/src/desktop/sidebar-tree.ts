@@ -4,7 +4,8 @@
  * (spread on the SidebarItem, which passes it to its button).
  *
  * - ↑ and ↓ walk the rows that show, Home and End go to the first and last; → and ← open and close
- *   a row (SidebarItem's own).
+ *   a row (SidebarItem's own), and on an open row → steps to its first row, on a closed one (or a
+ *   row with nothing under it) ← steps out to its parent (the WAI-ARIA tree pattern).
  * - A row drags: dropped on the middle of another row it goes inside it (`inside`, the row ringed),
  *   on its top or bottom edge it goes before or after it (a line shows where). Dropping after an
  *   open row with rows under it puts it first among them. A closed row held over for a moment
@@ -15,8 +16,10 @@
  * nothing until a key or a press. The app moves what `drop` names.
  *
  * A flat tree (TreeList, which draws only the rows near the screen) has no nesting in the page:
- * give `flat` its rows (`flat: () => list.rows`) and what's under what comes from them. Its keys
- * are TreeList's own; ↑ on its first row and ↓ on its last go on to the rows around it, as here.
+ * what's under what comes from its rows, which TreeList hands over itself (`flat` gives them for a
+ * flat list of your own). Its ↑ ↓ → ← are TreeList's own, so they reach rows that aren't drawn; ↑ on
+ * its first row and ↓ on its last go on to the rows around it, and Home and End are the walk's,
+ * as here (TreeList keeps its first and last rows drawn).
  *
  *   <div {@attach sidebarTree({ drop: (id, to, zone) => move(id, to, zone) })}>
  *     <SidebarItem data-tree-node="a" … />
@@ -44,14 +47,39 @@ export type SidebarTreeOptions = {
 	 */
 	hold?: DragOptions['hold']
 	/**
-	 * A flat tree's rows as they show, in order (TreeList's `rows`, @parasolui/tree's flat rows): which
-	 * rows are under which is read from them, since a flat tree's rows aren't nested in the page.
-	 * Rows not in the list (other rows of the sidebar) are read from the page as before.
+	 * A flat tree's rows as they show, in order (@parasolui/tree's flat rows): which rows are under
+	 * which is read from them, since a flat tree's rows aren't nested in the page. A TreeList hands
+	 * over its own, so this is only for a flat list of your own. Rows not in the list (other rows
+	 * of the sidebar) are read from the page as before.
 	 */
 	flat?: () => readonly { key: string; depth: number; empty?: true }[] | null | undefined
 }
 
 const ROW = '[data-tree-node]'
+
+type FlatKeyed = readonly { key: string; depth: number; empty?: true }[]
+/** Flat lists in the page (TreeList's), by the element that holds their rows. */
+const flatLists = new WeakMap<Element, () => FlatKeyed | undefined>()
+/**
+ * Hands sidebarTree a flat list's rows (TreeList does this on the list its rows go in), so a drag
+ * from one of them reads what's under what from them (undefined while its rows nest, in a rail).
+ * Returns the undo.
+ */
+export function flatRowsOf(list: Element, rows: () => FlatKeyed | undefined): () => void {
+	flatLists.set(list, rows)
+	return () => {
+		if (flatLists.get(list) === rows) flatLists.delete(list)
+	}
+}
+/** The flat list a row is drawn in, if it's in one. */
+const flatListOf = (row: Element) => {
+	const list = row.closest('li')?.parentElement
+	return list ? flatLists.get(list)?.() : undefined
+}
+/** The row a nested row sits under, if any: the row of the list item around its own. */
+const parentRow = (row: HTMLElement) => row.closest('li')?.parentElement?.closest('li')?.querySelector<HTMLElement>(`:scope > ${ROW}`) ?? null
+/** An open nested row's first row. */
+const firstRow = (row: HTMLElement) => row.closest('li')?.querySelector<HTMLElement>(`:scope > ul ${ROW}`) ?? null
 /** How long a drag rests over a closed row before it opens, ms. */
 const OPEN_AFTER = 650
 
@@ -99,8 +127,8 @@ export function sidebarTree(opts: SidebarTreeOptions): Attachment<HTMLElement> {
 		const rows = () => [...box.querySelectorAll<HTMLElement>(ROW)].filter(shown)
 		// The flat rows and where each is, kept while the list is the same one.
 		let model: { rows: NonNullable<ReturnType<NonNullable<SidebarTreeOptions['flat']>>>; at: Map<string, number> } | null = null
-		const flat = () => {
-			const list = opts.flat?.()
+		const flat = (row: Element) => {
+			const list = opts.flat?.() ?? flatListOf(row)
 			if (!list) return (model = null)
 			if (model?.rows !== list) model = { rows: list, at: flatIndex(list) }
 			return model
@@ -110,8 +138,13 @@ export function sidebarTree(opts: SidebarTreeOptions): Attachment<HTMLElement> {
 			if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
 			const from = (e.target as HTMLElement).closest<HTMLElement>(ROW)
 			if (!from || !box.contains(from)) return
-			const to = treeKeyTarget(rows(), from, e.key)
-			if (!to) return
+			// → and ← step in and out of nested rows (a flat list's own are TreeList's, and SidebarItem's open and close first).
+			const nested = !flatListOf(from)
+			const to =
+				e.key === 'ArrowRight' ? (nested && from.getAttribute('aria-expanded') === 'true' ? firstRow(from) : null)
+				: e.key === 'ArrowLeft' ? (nested && from.getAttribute('aria-expanded') !== 'true' ? parentRow(from) : null)
+				: treeKeyTarget(rows(), from, e.key)
+			if (!to || !box.contains(to)) return
 			e.preventDefault()
 			to.focus()
 			to.scrollIntoView({ block: 'nearest' })
@@ -154,7 +187,7 @@ export function sidebarTree(opts: SidebarTreeOptions): Attachment<HTMLElement> {
 				move: (ev) => {
 					ghost?.move(ev)
 					// Not itself, nor anything under it: by the flat rows when both are in them, else by the page's nesting.
-					const m = flat()
+					const m = flat(el)
 					const mine = m?.at.get(id)
 					const below = (r: HTMLElement) => {
 						const other = mine === undefined ? undefined : m!.at.get(idOf(r))
@@ -190,11 +223,14 @@ export function sidebarTree(opts: SidebarTreeOptions): Attachment<HTMLElement> {
 
 		box.addEventListener('keydown', onkey)
 		box.addEventListener('pointerdown', onpress)
+		// A TreeList inside leaves Home and End to this walk.
+		box.setAttribute('data-sidebar-tree', '')
 		// A held touch keeps the sidebar from scrolling while it drags.
 		const unhold = opts.draggable === false ? null : holdsTouch(box)
 		return () => {
 			box.removeEventListener('keydown', onkey)
 			box.removeEventListener('pointerdown', onpress)
+			box.removeAttribute('data-sidebar-tree')
 			unhold?.()
 		}
 	}

@@ -10,7 +10,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
 	import { SegmentedControl, shellTooltip } from '@parasolui/ui/desktop'
-	import { fitBar } from '@parasolui/ui/toolbar'
+	import { barEdges, fitBar } from '@parasolui/ui/toolbar'
 	import { Icon } from '@parasolui/ui/icon-picker'
 	import type { Snippet } from 'svelte'
 	import type { ShownTab } from './layout'
@@ -54,7 +54,7 @@
 	const byId = $derived(new Map(tabs.map((t) => [t.id, t])))
 </script>
 
-<div class="dv-page-tabs" data-testid="page-tabs" {@attach fitBar({ steps: toFold + 2, step: () => fit, set: (n) => (fit = n) })}>
+<div class="dv-page-tabs" data-testid="page-tabs" {@attach barEdges()} {@attach fitBar({ steps: toFold + 2, step: () => fit, set: (n) => (fit = n) })}>
 	<SegmentedControl kind="tabs" label="Page tabs" {value} {options} labels={step >= 1 ? 'hide' : 'show'} {collapsed} fit={false} onchange={(id) => onchange(id)}>
 		{#snippet item(o)}
 			{@const n = count?.(byId.get(o.value)!)}
@@ -80,7 +80,11 @@
 
 <style>
 	/* fitBar measures what each form needs, so nothing in the bar shrinks or wraps. */
+	/* In a page's column (PageShell) it has no padding of its own: the column places it. Stacked
+	   under a PageHeader in a DesktopShell page, it pads by the bar gutter, less what its first
+	   tab's padding hangs out (barEdges), so its first icon lines up with the header's glyphs. */
 	.dv-page-tabs {
+		padding-inline: calc(var(--parasol-bar-gutter, 0px) - var(--parasol-bar-hang-start, 0px)) calc(var(--parasol-bar-gutter, 0px) - var(--parasol-bar-hang-end, 0px));
 		display: flex;
 		align-items: center;
 		gap: var(--parasol-space-0-5);

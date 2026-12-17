@@ -1093,6 +1093,15 @@
 	}
 }
 
+/* An inactive window's icons: grey, but a one-hue theme's keep their hue (DesktopShell). */
+:root,
+:where(.light-mode),
+:root:where(.dark, .dark-mode),
+:root.parasol-dark,
+.ui-lab-dark {
+	--parasol-inactive-icon-filter: grayscale(1);
+}
+
 /* Springs: the bezier above is the fallback where linear() isn't supported. */
 @supports (transition-timing-function: linear(0, 1)) {
 	:root {

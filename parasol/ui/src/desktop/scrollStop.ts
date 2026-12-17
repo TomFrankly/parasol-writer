@@ -26,6 +26,26 @@ export function needsStop(el: HTMLElement): boolean {
 	return scrolls(el) && !el.querySelector(FOCUSABLE)
 }
 
+/** Calls `check` whenever the element or its content may have changed how far it scrolls. */
+function watchScroll(el: HTMLElement, check: () => void): () => void {
+	check()
+	const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(check)
+	const watchChildren = () => {
+		for (const child of el.children) sized?.observe(child)
+	}
+	sized?.observe(el)
+	watchChildren()
+	const changed = new MutationObserver(() => {
+		watchChildren()
+		check()
+	})
+	changed.observe(el, { childList: true, subtree: true })
+	return () => {
+		sized?.disconnect()
+		changed.disconnect()
+	}
+}
+
 /** Without `set`, it puts tabindex="0" on the region while it needs one and takes it off after. */
 export function scrollStop(set?: (on: boolean) => void) {
 	return (el: HTMLElement) => {
@@ -36,26 +56,38 @@ export function scrollStop(set?: (on: boolean) => void) {
 				if (on) el.setAttribute('tabindex', '0')
 				else el.removeAttribute('tabindex')
 			})
-		const check = () => {
+		return watchScroll(el, () => {
 			const on = needsStop(el)
 			if (on === last) return
 			last = on
 			apply(on)
-		}
-		const sized = new ResizeObserver(check)
-		sized.observe(el)
-		const watchChildren = () => {
-			for (const child of el.children) sized.observe(child)
-		}
-		watchChildren()
-		const changed = new MutationObserver(() => {
-			watchChildren()
-			check()
 		})
-		changed.observe(el, { childList: true, subtree: true })
+	}
+}
+
+/**
+ * Marks the axes a scroller scrolls on now, `data-scrolls-x` and `data-scrolls-y`, kept current as
+ * its size and content change. For `overscroll-behavior: none` only where it scrolls: on a box that
+ * has nothing to scroll (a view grown to fit its rows inside a page that scrolls) it would still
+ * end the wheel there, and the page wouldn't scroll under the pointer.
+ *
+ *   <div class="body" {@attach markScrolls()}>…</div>
+ *   .body:global([data-scrolls-y]) { overscroll-behavior-y: none }
+ *
+ * (`:global`, in a component's own style: Svelte drops a selector for an attribute the markup doesn't write.)
+ */
+export function markScrolls() {
+	return (el: HTMLElement) => {
+		const check = () => {
+			const style = getComputedStyle(el)
+			el.toggleAttribute('data-scrolls-x', /auto|scroll/.test(style.overflowX) && el.scrollWidth > el.clientWidth + 1)
+			el.toggleAttribute('data-scrolls-y', /auto|scroll/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1)
+		}
+		const stop = watchScroll(el, check)
 		return () => {
-			sized.disconnect()
-			changed.disconnect()
+			stop()
+			el.removeAttribute('data-scrolls-x')
+			el.removeAttribute('data-scrolls-y')
 		}
 	}
 }

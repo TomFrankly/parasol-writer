@@ -37,8 +37,12 @@
 	import { Button } from '../components/button'
 	import { BAR_STEP, barStep } from './barStep'
 
-	/** `short`: the label at a fitting bar's short step (the full one shows as the tooltip). */
-	type Option = { value: T; label: string; short?: string; icon?: IconName; title?: string; disabled?: boolean }
+	/**
+	 * `short`: the label at a fitting bar's short step (the full one shows as the tooltip).
+	 * `name`: the accessible name, where the option shows more than its label (a view tab's count:
+	 * "Open, 2"); it holds the visible text in order.
+	 */
+	type Option = { value: T; label: string; short?: string; name?: string; icon?: IconName; title?: string; disabled?: boolean }
 
 	let {
 		value = $bindable(),
@@ -57,7 +61,7 @@
 	}: {
 		/** The chosen option's value. Bindable. */
 		value: T
-		/** The options, in order: each with a value, a label, and optionally a `short` label, an icon, a tooltip `title` and `disabled`. */
+		/** The options, in order: each with a value, a label, and optionally a `short` label, an accessible `name` that says more than the label, an icon, a tooltip `title` and `disabled`. */
 		options: Option[]
 		/** The group's accessible name. */
 		label: string
@@ -191,7 +195,7 @@
 			role={kind === 'tabs' ? 'tab' : 'radio'}
 			aria-selected={kind === 'tabs' ? on : undefined}
 			aria-checked={kind === 'tabs' ? undefined : on}
-			aria-label={o.label}
+			aria-label={o.name ?? o.label}
 			tabindex={on ? 0 : -1}
 			{@attach shellTooltip(o.title ?? (hide || shortOf(o) !== o.label ? o.label : undefined))}
 			disabled={o.disabled}

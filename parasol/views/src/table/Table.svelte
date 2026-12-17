@@ -16,7 +16,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { openLightbox } from '@parasolui/ui/lightbox'
 	import { Button } from '@parasolui/ui/button'
-	import { Skeleton, shellTooltip } from '@parasolui/ui/desktop'
+	import { Skeleton, shellTooltip, markScrolls } from '@parasolui/ui/desktop'
 	import SyncMark from '../parts/SyncMark.svelte'
 	import { isOverride, type Field } from '../core/model'
 	import { copyValueText, writable } from '../core/commands'
@@ -927,7 +927,7 @@
 >
 	<!-- Pointer only: which cell is under the pointer, for its copy button (the focused cell has its own). -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="dv-scroll parasol-scroll-inset" class:scrolledx={scrolledX} bind:this={scroller} onpointerover={pointerOver} onpointerleave={() => hover(null)} {@attach win.scroller} onscroll={() => ((scrolledX = (scroller?.scrollLeft ?? 0) > 0), holdGroup())} style:scroll-padding-left="{frozenWidth}px" style:--rowh="{rowH}px" style:--grouph="{GROUP_H}px" style:--moreh="{MORE_H}px">
+	<div class="dv-scroll parasol-scroll-inset" class:scrolledx={scrolledX} bind:this={scroller} onpointerover={pointerOver} onpointerleave={() => hover(null)} {@attach win.scroller} {@attach markScrolls()} onscroll={() => ((scrolledX = (scroller?.scrollLeft ?? 0) > 0), holdGroup())} style:scroll-padding-left="{frozenWidth}px" style:--rowh="{rowH}px" style:--grouph="{GROUP_H}px" style:--moreh="{MORE_H}px">
 		<div class="dv-inner" style:width="{Math.max(width, room)}px" style:--dv-cols={tpl}>
 			<!-- svelte-ignore a11y_interactive_supports_focus -->
 			<div class="dv-row dv-headrow" role="row" aria-rowindex="1" style:grid-template-columns={tpl} bind:this={headRow}>
@@ -1061,10 +1061,17 @@
 		   this, and a fraction of a pixel per row puts the rules below off the pixel grid, drawn faint. */
 		line-height: var(--parasol-leading-body);
 	}
+	/* No rubber band, only on an axis it scrolls (markScrolls): a table grown to its rows inside a
+	   page that scrolls must not end the wheel there. */
+	.dv-scroll:global([data-scrolls-y]) {
+		overscroll-behavior-y: none;
+	}
+	.dv-scroll:global([data-scrolls-x]) {
+		overscroll-behavior-x: none;
+	}
 	.dv-scroll {
 		height: 100%;
 		overflow: auto;
-		overscroll-behavior: none;
 		/* Clear of the sticky header and summary rows, and at the end a little room for an editor's shadow. */
 		scroll-padding-top: var(--parasol-space-9);
 		scroll-padding-bottom: var(--parasol-space-9);

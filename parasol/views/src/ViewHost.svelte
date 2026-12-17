@@ -342,7 +342,7 @@
 	import { rowIntent } from './parts/row-intent'
 	import SlowLine from './parts/SlowLine.svelte'
 	import ErrorLine from './parts/ErrorLine.svelte'
-	import { EmptyState, MenuButton, DockPane } from '@parasolui/ui/desktop'
+	import { EmptyState, MenuButton, DockPane, markScrolls } from '@parasolui/ui/desktop'
 	import { viewport } from '@parasolui/ui/viewport'
 	import { BUSY_MIN_VISIBLE_MS, useDelayedBusy } from '@parasolui/ui/delayed-busy'
 	import { Button } from '@parasolui/ui/button'
@@ -1312,12 +1312,12 @@
 		<div class="dv-view" class:away={covered} inert={covered} {@attach searchMarks(() => vm.view.search)}>
 			{#if header}<div class="dv-header" data-testid="view-header">{@render header()}</div>{/if}
 			<ViewBody {vm} {views} lead={(onmenu && viewport.phone) || lead ? start : undefined} {end} onnew={newHandler} {newLabel} {searchPlaceholder} {toolbar} {tabs} {busy} {settingsDocked}>
-				{#if failed && !vm.source.rows.length}<div class="dv-empty-state" data-testid="view-error">
+				{#if failed && !vm.source.rows.length}<div class="dv-empty-state" data-testid="view-error" {@attach markScrolls()}>
 						<EmptyState icon="lucide:cloud-off" title="Couldn't load these rows" description={failed}>
 							{#snippet actions()}{#if retry}<Button variant="outline" size="sm" onclick={retry} data-testid="view-retry">Retry</Button>{/if}{/snippet}
 						</EmptyState>
 					</div>
-				{:else if firstLoad || skeleton.current}<LayoutSkeleton {vm} shown={skeleton.current} />{:else if empty && !vm.source.rows.length && !vm.empty}<div class="dv-empty-state" data-testid="view-empty">{@render empty()}</div>{:else}{#key vm}<div class="dv-layouts" class:listed tabindex="-1" bind:this={layouts} bind:clientWidth={areaWidth}>
+				{:else if firstLoad || skeleton.current}<LayoutSkeleton {vm} shown={skeleton.current} />{:else if empty && !vm.source.rows.length && !vm.empty}<div class="dv-empty-state" data-testid="view-empty" {@attach markScrolls()}>{@render empty()}</div>{:else}{#key vm}<div class="dv-layouts" class:listed tabindex="-1" bind:this={layouts} bind:clientWidth={areaWidth}>
 						<div class="dv-own" class:behind={listed} bind:this={own} style:width={frozen === null ? undefined : `${frozen}px`} inert={listed} aria-hidden={listed || undefined} bind:clientWidth={ownWidth}><Layout {vm} /></div>
 						{#if listed}<Listed {vm} />{/if}
 					</div>{/key}{/if}
@@ -1444,6 +1444,9 @@
 		flex-direction: column;
 		height: 100%;
 		overflow: auto;
-		overscroll-behavior: none;
+	}
+	/* No rubber band, only while it scrolls (markScrolls), as the layouts do. */
+	.dv-empty-state:global([data-scrolls-y]) {
+		overscroll-behavior-y: none;
 	}
 </style>

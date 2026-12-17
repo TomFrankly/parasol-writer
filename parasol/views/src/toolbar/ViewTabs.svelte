@@ -34,6 +34,7 @@
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
+	import { Skeleton } from '@parasolui/ui/skeleton'
 	import { SegmentedControl, shellTooltip } from '@parasolui/ui/desktop'
 	import { tick, untrack } from 'svelte'
 	import type { ViewConfig, ViewKind } from '../core/view'
@@ -64,16 +65,22 @@
 	const list = $derived(views?.all.length ? views.all : [vm.view])
 	const nameOf = (v: { name: string; kind: ViewKind }) => v.name || layoutOf(v.kind).label
 	const iconOf = (v: { kind: ViewKind; icon?: string }): IconName => (v.icon as IconName | undefined) || layoutOf(v.kind).icon
-	/** The view's count (SavedViews' `count`), or null for none. */
-	const countOf = (v: ViewConfig): number | null => {
+	/** The view's count (SavedViews' `count`): a number, `wait` while it isn't known yet (null), or null for none. */
+	const countOf = (v: ViewConfig): number | 'wait' | null => {
 		const n = views?.count?.(v)
+		if (n === null) return 'wait'
 		return typeof n === 'number' && Number.isFinite(n) ? n : null
 	}
 	const counted = $derived(!!views?.count)
+	/** The name with its count, as it's read ("Open, 2"): it holds the tab's visible text in order. Loading, only the name. */
+	const spokenOf = (v: ViewConfig) => {
+		const n = countOf(v)
+		return typeof n === 'number' ? `${nameOf(v)}, ${n}` : nameOf(v)
+	}
 	const optionOf = (v: ViewConfig) => {
 		const n = countOf(v)
 		// With the labels hidden the count goes with the name in the tooltip.
-		return { value: v.id, label: nameOf(v), icon: iconOf(v), title: n != null && labels === 'hide' ? `${nameOf(v)} (${n})` : undefined, count: n }
+		return { value: v.id, label: nameOf(v), name: spokenOf(v), icon: iconOf(v), title: typeof n === 'number' && labels === 'hide' ? `${nameOf(v)} (${n})` : undefined, count: n }
 	}
 
 	/**
@@ -206,11 +213,17 @@
 	}
 </script>
 
-<!-- A tab with its count after the name (SavedViews' `count`): muted, as a page's tabs count. -->
-{#snippet tabItem(o: { value: string; label: string; icon?: IconName; count?: number | null })}
+<!-- A view's count: the number, or while it isn't known a placeholder as wide as two figures, so
+     the tab is its width before the number arrives. Muted, in tabular figures, as a page's tabs count. -->
+{#snippet countMark(n: number | 'wait' | null)}
+	{#if n === 'wait'}<span class="dv-view-count" data-testid="view-count" data-wait><Skeleton class="dv-view-count-wait" /></span>{:else if n != null}<span class="dv-view-count" data-testid="view-count">{n}</span>{/if}
+{/snippet}
+
+<!-- A tab with its count after the name (SavedViews' `count`). -->
+{#snippet tabItem(o: { value: string; label: string; icon?: IconName; count?: number | 'wait' | null })}
 	{#if o.icon}<ParasolIcon name={o.icon} class="parasol-seg-icon size-(--parasol-icon-md)" />{/if}
 	<span class="parasol-seg-label">{o.label}</span>
-	{#if o.count != null}<span class="dv-view-count" data-testid="view-count">{o.count}</span>{/if}
+	{@render countMark(o.count ?? null)}
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -240,7 +253,7 @@
 				<DropdownMenu.RadioGroup value={vm.view.id} onValueChange={(id) => id !== vm.view.id && views?.select(id)}>
 					{#each list as v (v.id)}
 						{@const n = countOf(v)}
-						<DropdownMenu.RadioItem value={v.id} data-value={v.id}><ParasolIcon name={iconOf(v)} /><DropdownMenu.ItemText text={nameOf(v)} />{#if n != null}<DropdownMenu.Shortcut data-testid="view-count">{n}</DropdownMenu.Shortcut>{/if}</DropdownMenu.RadioItem>
+						<DropdownMenu.RadioItem value={v.id} data-value={v.id}><ParasolIcon name={iconOf(v)} /><DropdownMenu.ItemText text={nameOf(v)} />{#if typeof n === 'number'}<DropdownMenu.Shortcut data-testid="view-count">{n}</DropdownMenu.Shortcut>{:else if n === 'wait'}<DropdownMenu.Shortcut data-testid="view-count" data-wait><Skeleton class="dv-view-count-wait" /></DropdownMenu.Shortcut>{/if}</DropdownMenu.RadioItem>
 					{/each}
 				</DropdownMenu.RadioGroup>
 			</DropdownMenu.Content>
@@ -259,7 +272,7 @@
 			<DropdownMenu.Content align="start" class="min-w-56">
 				{#each hidden as v (v.id)}
 					{@const n = countOf(v)}
-					<DropdownMenu.Item onSelect={() => pickHidden(v.id)}><ParasolIcon name={iconOf(v)} /><DropdownMenu.ItemText text={nameOf(v)} />{#if n != null}<DropdownMenu.Shortcut data-testid="view-count">{n}</DropdownMenu.Shortcut>{/if}</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={() => pickHidden(v.id)}><ParasolIcon name={iconOf(v)} /><DropdownMenu.ItemText text={nameOf(v)} />{#if typeof n === 'number'}<DropdownMenu.Shortcut data-testid="view-count">{n}</DropdownMenu.Shortcut>{:else if n === 'wait'}<DropdownMenu.Shortcut data-testid="view-count" data-wait><Skeleton class="dv-view-count-wait" /></DropdownMenu.Shortcut>{/if}</DropdownMenu.Item>
 				{/each}
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
@@ -273,7 +286,7 @@
 					<!-- The narrowest bar: the tabs are one menu of views, so the view's own menu has this button. -->
 					<Button {...props} variant="ghost" size="icon-sm" class={quietIcon} aria-label="{nameOf(vm.view)} options" data-view-menu data-testid="view-options" {@attach shellTooltip({ text: `Options for “${nameOf(vm.view)}”` })}><ParasolIcon name="lucide:chevron-down" class="size-4" /></Button>
 				{:else}
-					<Button {...props} variant="ghost" size="sm" class={[quiet, 'dv-view-title']} aria-label="{nameOf(vm.view)} options" data-view-menu data-testid="view-options" {@attach shellTooltip({ text: `Options for “${nameOf(vm.view)}”` })}><ParasolIcon name={iconOf(vm.view)} class="size-4" /><span class="dv-view-name" data-testid="view-title">{nameOf(vm.view)}</span>{#if countOf(vm.view) != null}<span class="dv-view-count" data-testid="view-count">{countOf(vm.view)}</span>{/if}<ParasolIcon name="lucide:chevron-down" class="size-3 opacity-60" /></Button>
+					<Button {...props} variant="ghost" size="sm" class={[quiet, 'dv-view-title']} aria-label={typeof countOf(vm.view) === 'number' ? `${spokenOf(vm.view)}, options` : `${nameOf(vm.view)} options`} data-view-menu data-testid="view-options" {@attach shellTooltip({ text: `Options for “${nameOf(vm.view)}”` })}><ParasolIcon name={iconOf(vm.view)} class="size-4" /><span class="dv-view-name" data-testid="view-title">{nameOf(vm.view)}</span>{@render countMark(countOf(vm.view))}<ParasolIcon name="lucide:chevron-down" class="size-3 opacity-60" /></Button>
 				{/if}
 			{/snippet}
 		</DropdownMenu.Trigger>
@@ -333,10 +346,25 @@
 		min-width: 0;
 	}
 	/* A view's count: after its name, muted, its digits one width (PageTabs' counts). Hidden with the labels. */
+	/* At least the placeholder's two figures wide, figures at the start: a one- or two-figure count
+	   arriving changes no tab's width (three or more may grow it). */
 	.dv-view-count {
+		display: inline-block;
+		min-width: 2ch;
+		text-align: start;
 		color: var(--muted-foreground);
 		font-variant-numeric: tabular-nums;
 		font-weight: 400;
+	}
+	/* Two figures' room, at the figures' height, so the tab doesn't move when a one- or two-figure count arrives. */
+	.dv-view-count[data-wait],
+	:global([data-wait]:has(> .dv-view-count-wait)) {
+		display: inline-flex;
+		align-items: center;
+	}
+	:global(.dv-view-count-wait) {
+		width: 2ch;
+		height: 0.75em;
 	}
 	.dv-view-tabs :global([data-labels='hide'] .dv-view-count) {
 		display: none;

@@ -69,3 +69,26 @@ describe('sidebarTree on a touch screen', () => {
 		window.dispatchEvent(touch('pointerup', 40))
 	})
 })
+
+describe('sidebarTree → and ← on nested rows', () => {
+	afterEach(() => document.body.replaceChildren())
+	const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+	it('→ on an open row steps to its first row, ← on a row inside steps out to its parent', () => {
+		const box = document.body.appendChild(document.createElement('ul'))
+		box.innerHTML =
+			'<li><button data-tree-node="a" aria-expanded="true">A</button><ul><li><button data-tree-node="a1" aria-expanded="false">A1</button></li></ul></li>' +
+			'<li><button data-tree-node="b" aria-expanded="false">B</button></li>'
+		sidebarTree({ drop: () => {} })(box)
+		const [a, a1, b] = ['a', 'a1', 'b'].map((k) => box.querySelector<HTMLElement>(`[data-tree-node="${k}"]`)!)
+		a.focus()
+		key(a, 'ArrowRight')
+		expect(document.activeElement).toBe(a1)
+		key(a1, 'ArrowLeft')
+		expect(document.activeElement).toBe(a)
+		// A closed row at the top level: nowhere to step.
+		b.focus()
+		key(b, 'ArrowRight')
+		key(b, 'ArrowLeft')
+		expect(document.activeElement).toBe(b)
+	})
+})

@@ -131,7 +131,8 @@ export interface ThemeInfo {
 	/**
 	 * A one-colour theme (Hacker): every icon is drawn on its text ramp, from the page to its
 	 * brightest text (the app's tint script), and Monochrome images tints pictures the
-	 * same way instead of greying them.
+	 * same way instead of greying them. It sets `--parasol-inactive-icon-filter: none` (an
+	 * inactive window's icons keep the hue), and its `hues.neutral` gives gray its hue.
 	 */
 	monochrome?: true
 	/**

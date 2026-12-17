@@ -50,15 +50,7 @@ export const PAPER_PAINTINGS = 'Paintings'
 
 // `new URL(…, import.meta.url)` with a literal path: Vite copies the file and rewrites the URL in
 // an app that builds the package's source, and vitest resolves it to a file: URL.
-/*
- * Titles and artists, from the files' names. Sure: Millet's Starry Night
- * (c. 1850–65, Yale), Douzette's Landscape with Sunset, and Frank Short's mezzotint of Turner's
- * Little Devil's Bridge (Liber Studiorum). Uncertain:
- * - Inness: the file says "A Marine Date"; read as "A Marine" (the "date" is likely a catalogue field).
- * - Im Karwendelgebiet: the file names "Carl Olynch"; no painter of that name could be confirmed.
- * - Coastal Scene with Criccieth Castle and View near Jessup's Landing: the files name no artist, so
- *   they have no credit until one is found.
- */
+// Credits as each picture's source page gives them (the museum's, or its Wikimedia Commons file).
 const PAINTINGS: PaperBackground[] = [
 	{
 		id: 'painting-a-marine',
@@ -72,7 +64,7 @@ const PAINTINGS: PaperBackground[] = [
 	{
 		id: 'painting-karwendelgebiet',
 		label: 'Im Karwendelgebiet',
-		credit: 'Carl Olynch',
+		credit: "Carl O'Lynch of Town",
 		width: 1920,
 		height: 1420,
 		src: new URL('../../../assets/paper/carl-olynch-karwendelgebiet.webp', import.meta.url).href,
@@ -81,6 +73,7 @@ const PAINTINGS: PaperBackground[] = [
 	{
 		id: 'painting-criccieth-castle',
 		label: 'Coastal Scene with Criccieth Castle',
+		credit: 'William Joseph King',
 		width: 1920,
 		height: 1130,
 		src: new URL('../../../assets/paper/coastal-scene-criccieth-castle.webp', import.meta.url).href,
@@ -116,6 +109,7 @@ const PAINTINGS: PaperBackground[] = [
 	{
 		id: 'painting-jessups-landing',
 		label: "View near Jessup's Landing",
+		credit: 'John Hill, after William Guy Wall',
 		width: 1920,
 		height: 1255,
 		src: new URL('../../../assets/paper/view-near-jessups-landing.webp', import.meta.url).href,

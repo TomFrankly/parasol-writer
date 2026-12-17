@@ -28,7 +28,7 @@
 	import { Button } from '@parasolui/ui/button'
 	import { SearchField, SidebarToggle, shellTooltip } from '@parasolui/ui/desktop'
 	import { onMount, tick, untrack, type Snippet } from 'svelte'
-	import { fitBar, refitBar, rovingToolbar } from '@parasolui/ui/toolbar'
+	import { barEdges, fitBar, refitBar, rovingToolbar } from '@parasolui/ui/toolbar'
 	import { addAdvancedFilter, addFilter, filterCount, type ViewKind } from '../core/view'
 	import { viewport } from '@parasolui/ui/viewport'
 	import { moreGroups } from './more-items'
@@ -323,7 +323,7 @@
 {/snippet}
 
 <!-- One Tab stop for the buttons (rule 30, rovingToolbar): ← → move between them; the views' tabs and the search field keep their own stops and keys. -->
-<div class="dv-toolbar" role="toolbar" aria-label="View" bind:this={bar} {@attach measure} {@attach rovingToolbar()} data-step={step} data-fold={fold || undefined} data-bulk={bulk || undefined} data-compact={compact || undefined} data-testid="toolbar" {@attach fitBar({ get steps() { return 4 + tabsToFold }, step: () => fit, set: (n) => (fit = n) })}>
+<div class="dv-toolbar" role="toolbar" aria-label="View" bind:this={bar} {@attach measure} {@attach rovingToolbar()} data-step={step} data-fold={fold || undefined} data-bulk={bulk || undefined} data-compact={compact || undefined} data-testid="toolbar" {@attach barEdges()} {@attach fitBar({ get steps() { return 4 + tabsToFold }, step: () => fit, set: (n) => (fit = n) })}>
 	<!-- A hidden sidebar's button (only while it's hidden, in a DesktopShell). -->
 	<SidebarToggle />
 	{#if lead}<div class="dv-lead">{@render lead()}</div>{/if}
@@ -443,7 +443,10 @@
 		height: calc(var(--parasol-control-h-md) + var(--parasol-inset));
 		/* Every control in the bar is one height, the icon buttons' (rule 101): tabs, search, menus. */
 		--parasol-bar-control-h: var(--parasol-space-7); /* the icon buttons' size-7 */
-		padding: 0 var(--parasol-space-3);
+		/* The bar gutter where one is set (a DesktopShell page), less what its first and last controls'
+		   padding hangs out (barEdges), so its glyphs line up with the page's other bars. */
+		padding-block: 0;
+		padding-inline: calc(var(--parasol-bar-gutter, var(--parasol-space-3)) - var(--parasol-bar-hang-start, 0px)) calc(var(--parasol-bar-gutter, var(--parasol-space-3)) - var(--parasol-bar-hang-end, 0px));
 		border-bottom: 1px solid var(--border-subtle);
 		min-width: 0;
 		overflow: hidden;
@@ -501,7 +504,7 @@
 		align-items: center;
 		gap: var(--parasol-space-1);
 		--parasol-bar-control-h: var(--parasol-space-7);
-		padding: var(--parasol-space-1-5) var(--parasol-space-3);
+		padding: var(--parasol-space-1-5) var(--parasol-bar-gutter, var(--parasol-space-3));
 		border-bottom: 1px solid var(--border-subtle);
 		min-width: 0;
 		& > :global(.parasol-search) {
