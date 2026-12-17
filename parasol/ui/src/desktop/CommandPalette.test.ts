@@ -92,6 +92,29 @@ describe('CommandPalette ranking', () => {
 	})
 })
 
+describe('CommandPalette suggested', () => {
+	const KEY = 'test:palette'
+	afterEach(() => localStorage.clear())
+	it('leads under Suggested with nothing typed, before Recent, which leaves them out', async () => {
+		localStorage.setItem(KEY, JSON.stringify(['view.history', 'flow.move']))
+		render(CommandPalette, { open: true, actions: registry(), remember: KEY, suggested: ['flow.move', 'view.captions'] })
+		await tick()
+		expect(screen.getByText('Suggested')).toBeTruthy()
+		const labels = screen.getAllByRole('option').map((o) => o.querySelector('.parasol-palette-label')?.textContent)
+		expect(labels.slice(0, 3)).toEqual(['Move to flow', 'Hide captions', 'Show history'])
+		// Under Suggested and in the list of every command, not under Recent as well.
+		expect(labels.filter((l) => l === 'Move to flow')).toHaveLength(2)
+	})
+	it('comes first in a search among rows that match as well', async () => {
+		localStorage.setItem(`${KEY}:uses`, JSON.stringify({ 'view.history': 9 }))
+		render(CommandPalette, { open: true, actions: registry(), remember: KEY, suggested: ['view.captions'] })
+		await tick()
+		await type('h')
+		const labels = screen.getAllByRole('option').map((o) => o.querySelector('.parasol-palette-label')?.textContent)
+		expect(labels.indexOf('Hide captions')).toBeLessThan(labels.indexOf('Show history'))
+	})
+})
+
 describe('CommandPalette loading row', () => {
 	it('says Searching… while a slow search page answers, not "Nothing matches"', async () => {
 		vi.useFakeTimers()

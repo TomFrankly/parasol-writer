@@ -7,8 +7,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./commons": "./src/sources/commons.ts",
-		"./cleveland": "./src/sources/cleveland.ts",
-		"./chicago": "./src/sources/chicago.ts"
+		"./cleveland": "./src/sources/cleveland.ts"
 	},
 	"license": "MIT",
 	"repository": {

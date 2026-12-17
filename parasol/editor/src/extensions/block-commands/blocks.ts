@@ -250,11 +250,30 @@ export const TURN_INTO = [
 ] as const;
 export type BlockKind = (typeof TURN_INTO)[number]['id'];
 
-/** The kinds that need a node of their own (a toggle), by that node's name. */
-const KIND_NODE: Partial<Record<BlockKind, string>> = { toggle: 'toggle' };
+/** The node each kind is made of, by that node's name. */
+const KIND_NODE: Record<BlockKind, string> = {
+	text: 'paragraph',
+	h1: 'heading',
+	h2: 'heading',
+	h3: 'heading',
+	bullet: 'flat_list_item',
+	ordered: 'flat_list_item',
+	todo: 'flat_list_item',
+	toggle: 'toggle',
+	quote: 'blockquote',
+	code: 'code_block',
+};
 
-/** TURN_INTO's rows this schema can make (no Toggle without toggles). */
-export const turnIntoFor = (schema: Schema) => TURN_INTO.filter((t) => !KIND_NODE[t.id] || !!schema.nodes[KIND_NODE[t.id]!]);
+/**
+ * TURN_INTO's rows this editor can make: the schema has the kind's node (no Toggle without
+ * toggles, no Code block without code blocks), and, given the `/` menu's row ids, the `/` menu
+ * offers it too (an editor that leaves To-do list out of its `/` menu, its list node shared with
+ * bullets, leaves it out of Turn into). An empty `/` menu filters nothing.
+ */
+export const turnIntoFor = (schema: Schema, slashIds?: Iterable<string>) => {
+	const offered = slashIds ? new Set(slashIds) : null;
+	return TURN_INTO.filter((t) => !!schema.nodes[KIND_NODE[t.id]] && (!offered?.size || offered.has(t.id)));
+};
 
 /** What a block is now, in TURN_INTO's ids; null for a picture, a clip, a divider. */
 export function blockKind(node: PMNode): BlockKind | null {
@@ -341,7 +360,7 @@ export const turnBlocksInto =
 		const set = all.filter((i) => rowOf(c.node.child(i)).depth === depth);
 		const starts = blockStarts(c);
 		// A kind this schema has no node for (a toggle without the toggle extension) changes nothing.
-		if (KIND_NODE[kind] && !nodes[KIND_NODE[kind]!]) return false;
+		if (!nodes[KIND_NODE[kind]]) return false;
 		const tr = state.tr;
 		let changed = false;
 		for (const i of [...set].reverse()) {

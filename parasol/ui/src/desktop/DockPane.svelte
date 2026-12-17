@@ -27,6 +27,8 @@
     the others' minimums leave no room, a `float` pane floats; any other stays shut, the kit
     announces it, and `onrefuse` lets the app show a toast.
   - `id` remembers its width and whether it's open across visits (not in an `embedded` DesktopShell).
+    A saved value is used only where the prop starts `undefined`: `bind:open` to a variable that
+    starts `true` (or `bind:size` to a number) keeps that, never what was saved.
   - `onclosed` runs once the pane has finished shutting (its width has eased to 0), so an app can
     unmount what it drew there for the closing ease (ViewHost lets go of a closed row's page).
   - Opening, closing and resetting ease the width while the content keeps its own width, so

@@ -212,3 +212,35 @@ describe('Icon', () => {
 		void container
 	})
 })
+
+describe('IconPicker backgrounds', () => {
+	const emoji: IconSource = { ...faces, id: 'emoji', name: 'Emoji' }
+	const background = () => document.querySelector<HTMLElement>('[data-testid=icon-picker-background]')
+
+	it('offers Background on the Emoji source only, and only with `backgrounds`', async () => {
+		open({ sources: [shapes, emoji] })
+		await fireEvent.click(screen.getByRole('tab', { name: 'Emoji' }))
+		expect(background()).toBeNull()
+		cleanup()
+		open({ sources: [shapes, emoji], backgrounds: true })
+		await fireEvent.click(screen.getByRole('tab', { name: 'Shapes' }))
+		await waitFor(() => expect(tiles()).toHaveLength(4))
+		expect(background()).toBeNull()
+		await fireEvent.click(screen.getByRole('tab', { name: 'Emoji' }))
+		await waitFor(() => expect(background()).not.toBeNull())
+	})
+
+	it('a hue goes on the emoji in use and on the next one picked; None takes it off', async () => {
+		const onpick = open({ sources: [emoji], backgrounds: true, value: { type: 'emoji', emoji: '😀' } })
+		await waitFor(() => expect(background()).not.toBeNull())
+		await fireEvent.click(background()!)
+		await fireEvent.click(await screen.findByRole('radio', { name: /blue/i }))
+		expect(onpick).toHaveBeenLastCalledWith({ type: 'emoji', emoji: '😀', background: 'blue' })
+		await waitFor(() => expect(tiles()).toEqual(['Grinning face']))
+		await fireEvent.keyDown(field(), { key: 'Enter' })
+		expect(onpick).toHaveBeenLastCalledWith({ type: 'emoji', emoji: '😀', label: 'Grinning face', background: 'blue' })
+		await fireEvent.click(background()!)
+		await fireEvent.click(await screen.findByTestId('icon-picker-background-none'))
+		expect(onpick).toHaveBeenLastCalledWith({ type: 'emoji', emoji: '😀' })
+	})
+})

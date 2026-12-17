@@ -113,7 +113,7 @@ export function browsePictures(source: Source): PictureBrowseSource {
 
 /**
  * A searched picture ready to use, once a person picks it: full size where the results were
- * previews (Gradients), and its source told where its terms ask (Unsplash). It's the picture as it
+ * previews (Gradients), and its source told where its terms ask. It's the picture as it
  * was when the source has nothing to add or can't be reached.
  */
 export async function usePicture(picture: Picture, signal?: AbortSignal): Promise<Picture> {

@@ -137,3 +137,28 @@ describe('a clip with a poster', () => {
 		expect(fromMarkdown('![video](media/a.mp4){align=right}\n', schema).firstChild!.type.name).toBe('paragraph');
 	});
 });
+
+describe('a clip the app keeps as a file', () => {
+	it('plays from the file (paths.blob), as a picture does, and lets the URL go when it leaves', async () => {
+		const made: string[] = [];
+		const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+		vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+			made.push(`blob:clip/${made.length + 1}`);
+			return made.at(-1)!;
+		});
+		vi.useFakeTimers();
+		const kept = { ...paths, blob: (src: string) => (src.startsWith('attachments/') ? Promise.resolve(new Blob(['x'])) : null) };
+		const view = new VideoView(schema.nodes.video.create({ src: 'attachments/clip.mp4', poster: 'attachments/clip.jpg' }) as Node, kept);
+		const img = view.dom.querySelector('img')!;
+		view.load(false);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(img.getAttribute('src')).toMatch(/^blob:clip\//);
+		expect(view.video!.getAttribute('src')).toMatch(/^blob:clip\//);
+		expect(view.video!.getAttribute('poster')).toBe(img.getAttribute('src'));
+		view.destroy();
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(revoke).toHaveBeenCalledTimes(2);
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
+});

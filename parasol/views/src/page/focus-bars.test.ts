@@ -139,6 +139,38 @@ describe('FocusBars', () => {
 	})
 })
 
+describe('FocusBars with a lead bar', () => {
+	it('lifts the bar above the page with it, slides both by their room, and puts it back', async () => {
+		const pane = document.createElement('div')
+		const lead = document.createElement('nav')
+		const page = document.createElement('article')
+		const bar = document.createElement('header')
+		const scroll = document.createElement('div')
+		page.append(bar, scroll)
+		pane.append(lead, page)
+		document.body.append(pane)
+		// jsdom lays nothing out: the bars' heights.
+		Object.defineProperty(lead, 'offsetHeight', { value: 36 })
+		Object.defineProperty(bar, 'offsetHeight', { value: 46 })
+		const bars = new FocusBars({ page, bar, scroll, lead: () => lead })
+		bars.set(true)
+		expect(page.style.getPropertyValue('--dv-focus-lead')).toBe('36px')
+		expect(page.style.getPropertyValue('--dv-focus-room')).toBe('82px')
+		expect(lead.style.marginBottom).toBe('-36px')
+		expect(pane.style.overflow).toBe('clip')
+		await frames()
+		expect(page.hasAttribute('data-focus-hidden')).toBe(true)
+		expect(lead.style.transform).toBe('translateY(-82px)')
+		bars.set(false)
+		expect(lead.style.transform).toBe('')
+		await new Promise((r) => setTimeout(r, 400))
+		expect(lead.style.marginBottom).toBe('')
+		expect(pane.style.overflow).toBe('')
+		expect(page.style.getPropertyValue('--dv-focus-lead')).toBe('')
+		bars.destroy()
+	})
+})
+
 describe('FocusBars on touch', () => {
 	const touch = (y: number) => document.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { clientY: y }), { pointerType: 'touch' }))
 	const scrollTo = (el: HTMLElement, top: number) => {

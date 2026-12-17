@@ -25,11 +25,13 @@
 		ondone,
 		'data-testid': testid = 'paper-reposition',
 	}: {
+		/** The desk's picture being repositioned. */
 		image: PaperBackground
 		/** The draft, while it's open: the desk draws it. */
 		focus?: PaperFocus
 		/** Saved or canceled. */
 		ondone: (saved: boolean) => void
+		/** Test id on its root; its parts get it with a suffix (`-save`). Default: 'paper-reposition'. */
 		'data-testid'?: string
 	} = $props()
 
@@ -110,7 +112,7 @@
 	function keys(e: KeyboardEvent) {
 		const step = snaps(e) ? 0.1 : fine(e) ? 0.005 : 0.02
 		const nudge = (dx: number, dy: number) => {
-				draft = [unit(draft[0] + dx), unit(draft[1] + dy)]
+			draft = [unit(draft[0] + dx), unit(draft[1] + dy)]
 		}
 		const handled = {
 			Enter: save,

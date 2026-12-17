@@ -75,11 +75,11 @@
 		return out
 	})
 	// Read on a touch screen only: the visible area isn't needed (or read) with a mouse.
-	const visible = docked ? visibleArea() : null
+	const visible = visibleArea(() => docked)
 	const GAP = 8
 	/** With `docked`: the list's top in window pixels, and the most it may be tall. */
 	const dock = $derived.by(() => {
-		if (!visible) return null
+		if (!docked) return null
 		const a = visible.current
 		const room = Math.max(120, Math.round((a.height - above) * 0.45))
 		return { a, room, top: a.top + a.height - above - GAP - Math.min(menuHeight, room) }

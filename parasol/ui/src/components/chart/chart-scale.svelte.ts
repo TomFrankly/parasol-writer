@@ -42,6 +42,36 @@ export function ticks(max: number, steps = 4): { top: number; ticks: number[] } 
 	return { top, ticks: Array.from({ length: steps + 1 }, (_, i) => +((top / steps) * i).toPrecision(12)) }
 }
 
+/**
+ * The largest of `values` for an axis or a bar's full length: values under 1 (rates, 0.02) keep
+ * their own scale instead of a floor of 1; no positive value gives 1, so an empty chart still has an axis.
+ */
+export const axisMax = (values: Iterable<number>): number => {
+	let max = 0
+	for (const v of values) if (v > max) max = v
+	return max > 0 ? max : 1
+}
+
+/** Decimals `v` needs to read exactly (0.025 → 3), up to 6. */
+const decimalsOf = (v: number) => {
+	for (let d = 0; d < 6; d++) if (Math.abs(+v.toFixed(d) - v) < 1e-9) return d
+	return 6
+}
+
+/**
+ * An axis tick as text: `formatValue`'s short form, with the decimals a tick under 1,000 needs,
+ * so a small step (0.025, 0.05%) never rounds to 0 and two ticks never read the same.
+ */
+export function tickValue(v: number, format: ChartFormat = 'number'): string {
+	if (typeof format === 'function' || format === 'duration') return formatValue(v, format, true)
+	const d = decimalsOf(v)
+	if (d === 0 || Math.abs(v) >= 1e3) return formatValue(v, format, true)
+	const fixed = v.toLocaleString('en-US', { maximumFractionDigits: d })
+	if (format === 'percent') return `${fixed}%`
+	if (format === 'currency') return `$${fixed}`
+	return fixed
+}
+
 const compact = (v: number) => {
 	const a = Math.abs(v)
 	if (a >= 1e9) return `${+(v / 1e9).toFixed(1)}B`
@@ -59,7 +89,8 @@ export function formatValue(v: number, format: ChartFormat = 'number', short = f
 		case 'currency':
 			return short || Math.abs(v) >= 1e5 ? `$${compact(v)}` : `$${Math.round(v).toLocaleString('en-US')}`
 		case 'percent':
-			return `${+v.toFixed(1)}%`
+			// Two decimals under 1%, so a rate of 0.02% doesn't read as 0%.
+			return `${+v.toFixed(Math.abs(v) < 1 ? 2 : 1)}%`
 		case 'duration': {
 			const s = Math.round(v)
 			return s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`

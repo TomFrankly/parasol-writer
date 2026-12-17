@@ -10,7 +10,7 @@
   For a ranked list with names (top pages, countries) use BarList.
 -->
 <script lang="ts">
-	import { barUp, chartFocus, formatValue, seriesTable, shareTable, shownSeries, STYLE, ticks, type ChartFormat, type ChartSeries } from './chart-scale.svelte.js'
+	import { axisMax, barUp, chartFocus, formatValue, seriesTable, shareTable, shownSeries, STYLE, ticks, tickValue, type ChartFormat, type ChartSeries } from './chart-scale.svelte.js'
 	import ChartTooltip from './chart-tooltip.svelte'
 	import './chart.css'
 
@@ -45,9 +45,9 @@
 	const shown = $derived(shownSeries(series, focus))
 	shareTable(focus, () => seriesTable('', labels, shown, format))
 	const sum = (i: number) => shown.reduce((t, s) => t + (s.values[i] ?? 0), 0)
-	const max = $derived(Math.max(1, ...labels.map((_, i) => (stacked ? sum(i) : Math.max(...shown.map((s) => s.values[i] ?? 0))))))
+	const max = $derived(axisMax(labels.map((_, i) => (stacked ? sum(i) : Math.max(...shown.map((s) => s.values[i] ?? 0))))))
 	const scale = $derived(ticks(max, 2))
-	const pl = $derived(Math.max(...scale.ticks.map((t) => formatValue(t, format, true).length)) * 7.2 + 10)
+	const pl = $derived(Math.max(...scale.ticks.map((t) => tickValue(t, format).length)) * 7.2 + 10)
 	const pt = 8
 	const pb = 22
 	const iw = $derived(Math.max(1, width - pl - 6))
@@ -107,8 +107,8 @@
 			onkeydown={key}
 			onblur={() => show(null)}
 		>
-			<text class="parasol-chart-tick" x={pl - 8} y={base + 3.5} text-anchor="end">{formatValue(0, format, true)}</text>
-			<text class="parasol-chart-tick" x={pl - 8} y={pt + 3.5} text-anchor="end">{formatValue(scale.top, format, true)}</text>
+			<text class="parasol-chart-tick" x={pl - 8} y={base + 3.5} text-anchor="end">{tickValue(0, format)}</text>
+			<text class="parasol-chart-tick" x={pl - 8} y={pt + 3.5} text-anchor="end">{tickValue(scale.top, format)}</text>
 			{#each labels as l, i (i)}
 				<g class="parasol-chart-mark" class:on={at === i}>
 					{#each parts(i) as p (p.k)}

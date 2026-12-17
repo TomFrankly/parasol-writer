@@ -8,7 +8,9 @@ import * as cmds from './index'
 import { stepTargetOf } from './index'
 import { blockPos } from '../../model/blocks'
 import { selectBlocks, selectedBlocks } from '../box-select'
-import { createEditor } from '../../presets/page-editor'
+import { createEditor, pageEditorExtensions } from '../../presets/page-editor'
+import type { Extension } from '../../core/extension'
+import { turnKinds } from '../../ui/keyboard-toolbar'
 import { docFrom } from '../../presets/page'
 import { schema } from '../../presets/page'
 
@@ -183,5 +185,35 @@ describe('moving box-selected blocks with ⌥⇧↑ ⌥⇧↓', () => {
 		expect(selectedBlocks(v.state).map((pos) => v.state.doc.nodeAt(pos)?.textContent)).toEqual(['b', 'c'])
 		v.destroy()
 		view = undefined
+	})
+})
+
+describe('Turn into offers what this editor can make', () => {
+	const ids = (kinds: readonly { id: string }[]) => kinds.map((k) => k.id)
+	const options = { doc: doc(p('a')), placeholder: '', onchange: () => {}, onmenus: () => {}, onslashkey: () => false, onerror: () => {} }
+
+	it('every kind on the page preset', () => {
+		const view = createEditor(document.createElement('div'), options)
+		expect(ids(turnKinds(view.state))).toEqual(ids(cmds.TURN_INTO))
+		view.destroy()
+	})
+
+	it('no Code block without code blocks, and no To-do list when the `/` menu leaves it out', () => {
+		const extensions = pageEditorExtensions
+			.filter((e) => e.name !== 'code' && e.name !== 'code-views')
+			.map((e) => (e.name === 'list' ? { ...e, slashItems: (ctx: Parameters<NonNullable<Extension['slashItems']>>[0]) => e.slashItems!(ctx).filter((s) => s.id !== 'todo') } : e))
+		const view = createEditor(document.createElement('div'), { ...options, extensions })
+		expect(view.state.schema.nodes.code_block).toBeUndefined()
+		const offered = ids(turnKinds(view.state))
+		expect(offered).not.toContain('code')
+		expect(offered).not.toContain('todo')
+		expect(offered).toContain('bullet')
+		view.destroy()
+	})
+
+	it('without `/` menu ids, the schema alone decides', () => {
+		expect(ids(cmds.turnIntoFor(schema))).toEqual(ids(cmds.TURN_INTO))
+		expect(ids(cmds.turnIntoFor(schema, ['text', 'h1', 'quote']))).toEqual(['text', 'h1', 'quote'])
+		expect(ids(cmds.turnIntoFor(schema, []))).toEqual(ids(cmds.TURN_INTO))
 	})
 })

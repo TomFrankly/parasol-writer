@@ -12,6 +12,10 @@ describe('base icons', () => {
 		expect(icons[name]).toMatchObject({ width: 24, height: 24 })
 		expect(icons[name].body).toContain('stroke="currentColor"')
 	})
+	// Without a size Iconify draws an icon in a 16×16 box, which crops a 24px Lucide icon.
+	it('gives every icon its size', () => {
+		expect(Object.keys(icons).filter((n) => !icons[n].width || !icons[n].height)).toEqual([])
+	})
 })
 
 // What the kit itself draws (every package's `lucide:` names, the views' VIEW_ICONS,

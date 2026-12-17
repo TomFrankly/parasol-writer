@@ -46,7 +46,7 @@ describe('a block copy', () => {
 			'<h2 class="font-semibold">Title</h2><p><strong>bold</strong> and <a href="https://example.com/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">&lt;here&gt;</a></p><ul><li>x<ul><li>y</li></ul></li></ul><hr>',
 		);
 		// The rows nest under the paragraph above them, so the Markdown keeps them indented under it.
-		expect(out.text).toBe('## Title\n\n**bold** and [\\<here>](https://example.com/?a=1&b=2)\n\n  - x\n    - y\n\n---');
+		expect(out.text).toBe('## Title\n\n**bold** and [<here>](https://example.com/?a=1&b=2)\n\n  - x\n    - y\n\n---');
 	});
 	it('keeps a picture’s address, and code as it is', () => {
 		const out = blocksToClipboard([nodes.image.create({ src: 'https://example.com/a.webp', alt: 'A "cat"' }), nodes.code_block.create(null, schema.text('a < b'))]);

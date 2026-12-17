@@ -156,6 +156,28 @@ describe('Open in new tab (linkOpener)', () => {
 		expect(openButton()).toBeNull()
 	})
 
+	it('the address opens one of the app’s pages in the app (⌘ in its new tab), not a second window', async () => {
+		const opener = ownPages()
+		await shownWith('/wasting-time/', opener)
+		const address = () => document.querySelector<HTMLElement>('[data-testid=link-hover-address]')!
+		const click = (init: MouseEventInit = {}) => {
+			const e = new MouseEvent('click', { bubbles: true, cancelable: true, ...init })
+			address().dispatchEvent(e)
+			return e
+		}
+		expect(click().defaultPrevented).toBe(true)
+		expect(opener.open).toHaveBeenLastCalledWith('/wasting-time/', { newTab: false })
+		cleanup()
+		await shownWith('/wasting-time/', opener)
+		expect(click({ metaKey: true }).defaultPrevented).toBe(true)
+		expect(opener.open).toHaveBeenLastCalledWith('/wasting-time/', { newTab: true })
+		cleanup()
+		// Another address is left to the browser's new tab.
+		await shownWith('https://example.org/a', opener)
+		expect(click().defaultPrevented).toBe(false)
+		expect(opener.open).toHaveBeenCalledTimes(2)
+	})
+
 	it('waits for an opener that answers later', async () => {
 		let answer!: (yes: boolean) => void
 		const opener = { canOpen: () => new Promise<boolean>((r) => (answer = r)), open: vi.fn() }

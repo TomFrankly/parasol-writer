@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
 	import { appHref } from '../value/fit.js'
-	import { formatValue, seriesColor, type ChartFormat, type BarListItem } from './chart-scale.svelte.js'
+	import { axisMax, formatValue, seriesColor, type ChartFormat, type BarListItem } from './chart-scale.svelte.js'
 
 	let {
 		items,
@@ -32,7 +32,7 @@
 		label?: string
 	} = $props()
 
-	const top = $derived(max ?? Math.max(1, ...items.map((i) => i.value)))
+	const top = $derived(max ?? axisMax(items.map((i) => i.value)))
 </script>
 
 <ul class="parasol-bar-list" aria-label={label}>

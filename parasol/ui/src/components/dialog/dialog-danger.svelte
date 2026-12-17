@@ -62,7 +62,7 @@
 		actionLabel?: string
 		/** The cancel button's text. Default: 'Cancel'. */
 		cancelLabel?: string
-		/** Called when the action is confirmed. */
+		/** Called when the action is confirmed, before the dialog closes (and before `onOpenChange(false)`). */
 		onconfirm?: () => void
 		/** Called with the new state when the dialog opens or closes. */
 		onOpenChange?: (open: boolean) => void
@@ -89,11 +89,13 @@
 		if (open) typed = ''
 	})
 
+	// Confirm runs before the dialog closes, so a page that clears its target on close still has
+	// it when onconfirm reads it.
 	function confirm() {
 		if (!armed) return
+		onconfirm?.()
 		open = false
 		onOpenChange?.(false)
-		onconfirm?.()
 	}
 </script>
 

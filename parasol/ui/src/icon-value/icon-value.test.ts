@@ -24,6 +24,13 @@ describe('iconOf', () => {
 		expect(iconOf({ type: 'icon', name: 'tabler:home', color: 'chartreuse' })).toEqual({ type: 'icon', name: 'tabler:home' })
 	})
 
+	it('keeps an emoji’s background hue, drops an unknown one, and keys it as the same emoji', () => {
+		expect(iconOf({ type: 'emoji', emoji: '🚀', background: 'blue' })).toEqual({ type: 'emoji', emoji: '🚀', background: 'blue' })
+		expect(iconOf({ type: 'emoji', emoji: '🚀', label: 'Rocket', background: 'chartreuse' })).toEqual({ type: 'emoji', emoji: '🚀', label: 'Rocket' })
+		expect(iconKey({ type: 'emoji', emoji: '🚀', background: 'blue' })).toBe(iconKey({ type: 'emoji', emoji: '🚀' }))
+		expect(iconText({ type: 'emoji', emoji: '🚀', background: 'blue' })).toBe('🚀')
+	})
+
 	it('writes one back as text, and keys it apart from its color', () => {
 		expect(iconText({ type: 'icon', name: 'lucide:house', color: 'red' })).toBe('lucide:house')
 		expect(sameIcon({ type: 'icon', name: 'lucide:house', color: 'red' }, { type: 'icon', name: 'lucide:house' })).toBe(true)

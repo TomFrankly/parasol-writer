@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ViewModel } from '../view-model.svelte'
 import { holdsTouch, LONG_PRESS_MS, setDropLook } from '@parasolui/ui/drag'
-import { dragItems } from './item-drag'
+import { dragItems, dropSpot } from './item-drag'
 import { pressItem } from './items'
 
 function pointer(type: string, clientX = 0, clientY = 0) {
@@ -368,5 +368,16 @@ describe('dragItems: nesting sub-items', () => {
 		expect(root.querySelector('[data-row-id="2"]')!.classList.contains('parasol-lifted')).toBe(true)
 		window.dispatchEvent(pointer('pointerup', 20, 190))
 		expect(vm2.moveRowsBefore).toHaveBeenCalledWith(['1'], '3', undefined, undefined, { parent: null })
+	})
+})
+
+describe('dropSpot', () => {
+	it("gives a host's own drag the same spot and line dragItems would use", () => {
+		const { root, b } = board()
+		document.elementFromPoint = () => b
+		const spot = dropSpot(root, 400, 200, 'y', ['1'])
+		expect(spot).toMatchObject({ group: 'b', before: null, stay: false })
+		// The same line as the drag test above: the card's inset and width, 3px above where it lands.
+		expect(spot!.line).toMatchObject({ x: 308, w: 244, y: 37 })
 	})
 })

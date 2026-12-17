@@ -3,6 +3,9 @@
  * per schema and kept on it. Block rules in priority order, inline rules by the character they
  * start at, and the node and mark writers by name.
  *
+ * A later extension's writer for a node or mark replaces an earlier one's, and an inline rule of a
+ * higher priority reads first, so an app can give a node its own Markdown with an extension of its
+ * own after the kit's: a mention written and read as `[[Target]]` in place of `[@Name](mention:id)`.
  */
 import type { Node, Schema } from 'prosemirror-model';
 import type { MarkdownBlockRule, MarkdownInlineRule, MarkdownMarkWriter, MarkdownNodeWriter, MarkdownRules, MarkdownWriter } from '../core/markdown';

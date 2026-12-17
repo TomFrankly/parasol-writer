@@ -28,11 +28,13 @@ const read = (): Area => {
 /**
  * The visible area, kept up to date while a component that reads it is mounted. Read on first use,
  * not as it's made: reading the visual viewport while a page mounts forces its first layout
- * early.
+ * early. With `active`, it follows the window only while `active()` is true (a menu docked on a
+ * touch screen only), so a prop can turn it on and off.
  */
-export function visibleArea() {
+export function visibleArea(active: () => boolean = () => true) {
 	let area = $state<Area | null>(null);
 	$effect(() => {
+		if (!active()) return;
 		const vv = window.visualViewport;
 		const update = () => (area = read());
 		vv?.addEventListener('resize', update);

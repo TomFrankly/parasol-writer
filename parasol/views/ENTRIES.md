@@ -24,6 +24,7 @@ Anything else in the package is private and can move.
 - `type FieldKind`
 - `type FieldMenuItem`
 - `type FillStretch`
+- `type Flow`
 - `type FollowOptions`
 - `type FormulaEditorFor`
 - `HeadingPathBar`
@@ -138,6 +139,7 @@ Anything else in the package is private and can move.
 - `draftOf`
 - `dropOf`
 - `dropProperty`
+- `dropSpot`
 - `editTab`
 - `encodeViewClip`
 - `fieldIcon`

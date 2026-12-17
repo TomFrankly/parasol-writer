@@ -7,7 +7,7 @@
     <ScatterChart xLabel="Sessions" yLabel="Conversion" series={[{ name: 'Pages', points }]} />
 -->
 <script lang="ts">
-	import { chartFocus, shareTable, formatValue, seriesColor, ticks, type ChartFormat, type ChartPoint } from './chart-scale.svelte.js'
+	import { axisMax, chartFocus, shareTable, formatValue, seriesColor, ticks, tickValue, type ChartFormat, type ChartPoint } from './chart-scale.svelte.js'
 	import ChartTooltip from './chart-tooltip.svelte'
 	import './chart.css'
 
@@ -50,9 +50,9 @@
 		head: ['Point', xLabel, yLabel],
 		rows: series.flatMap((s, k) => (on[k] ? s.points.map((p) => [p.label ?? s.name, formatValue(p.x, xFormat), formatValue(p.y, yFormat)]) : [])),
 	}))
-	const xs = $derived(ticks(Math.max(1, ...all.map((p) => p.x)), 2))
-	const ys = $derived(ticks(Math.max(1, ...all.map((p) => p.y)), 2))
-	const pl = $derived(Math.max(...ys.ticks.map((t) => formatValue(t, yFormat, true).length)) * 7.2 + 10)
+	const xs = $derived(ticks(axisMax(all.map((p) => p.x)), 2))
+	const ys = $derived(ticks(axisMax(all.map((p) => p.y)), 2))
+	const pl = $derived(Math.max(...ys.ticks.map((t) => tickValue(t, yFormat).length)) * 7.2 + 10)
 	const pt = 10
 	const pb = 22
 	const iw = $derived(Math.max(1, width - pl - 10))
@@ -89,11 +89,11 @@
 			onkeydown={key}
 			onblur={() => show(null)}
 		>
-			<text class="parasol-chart-tick" x={pl - 8} y={y(0) + 3.5} text-anchor="end">{formatValue(0, yFormat, true)}</text>
-			<text class="parasol-chart-tick" x={pl - 8} y={y(ys.top) + 3.5} text-anchor="end">{formatValue(ys.top, yFormat, true)}</text>
-			<text class="parasol-chart-tick" x={pl} y={height - 6}>{formatValue(0, xFormat, true)}</text>
+			<text class="parasol-chart-tick" x={pl - 8} y={y(0) + 3.5} text-anchor="end">{tickValue(0, yFormat)}</text>
+			<text class="parasol-chart-tick" x={pl - 8} y={y(ys.top) + 3.5} text-anchor="end">{tickValue(ys.top, yFormat)}</text>
+			<text class="parasol-chart-tick" x={pl} y={height - 6}>{tickValue(0, xFormat)}</text>
 			<text class="parasol-chart-tick" x={pl + iw / 2} y={height - 6} text-anchor="middle">{xLabel}</text>
-			<text class="parasol-chart-tick" x={pl + iw} y={height - 6} text-anchor="end">{formatValue(xs.top, xFormat, true)}</text>
+			<text class="parasol-chart-tick" x={pl + iw} y={height - 6} text-anchor="end">{tickValue(xs.top, xFormat)}</text>
 			<line class="parasol-chart-base" x1={pl} x2={pl + iw} y1={pt + ih + 0.5} y2={pt + ih + 0.5} />
 			{#each series as s, k (k)}
 				{#if on[k]}

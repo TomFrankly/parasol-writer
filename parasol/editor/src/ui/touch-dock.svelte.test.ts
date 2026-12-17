@@ -35,4 +35,22 @@ describe('visibleArea', () => {
 		expect(area!.current.height).toBe(500)
 		stop()
 	})
+
+	it('follows the window only while `active` says so, and starts when it turns on', () => {
+		const vv = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, width: 400, height: 800 })
+		const added: string[] = []
+		const add = vv.addEventListener.bind(vv)
+		vv.addEventListener = (type: string, ...rest: [EventListenerOrEventListenerObject | null, (boolean | AddEventListenerOptions)?]) => (added.push(type), add(type, ...rest))
+		Object.defineProperty(window, 'visualViewport', { configurable: true, value: vv })
+		let docked = $state(false)
+		const stop = $effect.root(() => {
+			visibleArea(() => docked)
+		})
+		flushSync()
+		expect(added).toEqual([])
+		docked = true
+		flushSync()
+		expect(added).toEqual(['resize', 'scroll'])
+		stop()
+	})
 })

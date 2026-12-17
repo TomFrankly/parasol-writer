@@ -27,7 +27,7 @@ import {
 } from './index'
 import ChartCardHarness from './chart-card.test.svelte'
 import ChartCardSeries from './chart-card-series.test.svelte'
-import { exactValue } from './chart-scale.svelte.js'
+import { axisMax, exactValue, tickValue } from './chart-scale.svelte.js'
 import { shellTipOf } from '../../desktop/shellTooltip.svelte'
 
 afterEach(cleanup)
@@ -52,6 +52,25 @@ describe('chart maths', () => {
 		expect(formatChartValue(119.6, 'duration')).toBe('2m 00s')
 		expect(formatChartValue(48200, 'number', true)).toBe('48.2K')
 		expect(formatChartValue(3, (v) => `${v} pts`)).toBe('3 pts')
+	})
+	it('a percent under 1% keeps two decimals', () => {
+		expect(formatChartValue(0.02, 'percent')).toBe('0.02%')
+		expect(formatChartValue(0, 'percent')).toBe('0%')
+		expect(formatChartValue(1.25, 'percent')).toBe('1.3%')
+	})
+	it('values under 1 get an axis of their own, not 0 to 1', () => {
+		expect(axisMax([0.012, 0.03, 0.02])).toBe(0.03)
+		expect(axisMax([])).toBe(1)
+		expect(axisMax([0, -2])).toBe(1)
+		expect(ticks(axisMax([0.012, 0.03]), 2)).toEqual({ top: 0.03, ticks: [0, 0.015, 0.03] })
+	})
+	it('axis ticks keep the decimals a small step needs', () => {
+		expect([0, 0.015, 0.03].map((t) => tickValue(t, 'percent'))).toEqual(['0%', '0.015%', '0.03%'])
+		expect([0, 0.25, 0.5].map((t) => tickValue(t))).toEqual(['0', '0.25', '0.5'])
+		expect(tickValue(2.5, 'currency')).toBe('$2.5')
+		expect(tickValue(48200)).toBe('48.2K')
+		expect(tickValue(50, 'percent')).toBe('50%')
+		expect(tickValue(3, (v) => `${v} pts`)).toBe('3 pts')
 	})
 	it('colors series in order and never cycles', () => {
 		expect(seriesColor(0)).toBe('var(--parasol-chart-1)')
@@ -153,6 +172,12 @@ describe('charts', () => {
 		expect(document.querySelector('[data-slot="chart-tooltip"]')).toHaveTextContent('Mon')
 		await step(img)
 		expect(document.querySelector('[data-slot="chart-tooltip"]')).toHaveTextContent('Tue')
+	})
+	it('LineChart labels a small rate’s axis by its own top, not 0 to 1', () => {
+		render(LineChart, { labels: days, series: [{ name: 'Rate', values: [0.01, 0.02, 0.03, 0.02, 0.01] }], format: 'percent' })
+		const tickTexts = [...document.querySelectorAll('.parasol-chart-tick')].map((t) => t.textContent)
+		expect(tickTexts).toContain('0.03%')
+		expect(tickTexts).not.toContain('1%')
 	})
 	it('AreaChart totals the stack in its tooltip', async () => {
 		render(AreaChart, { labels: days, series: [{ name: 'A', values: [1, 1, 1, 1, 1] }, { name: 'B', values: [2, 2, 2, 2, 2] }] })

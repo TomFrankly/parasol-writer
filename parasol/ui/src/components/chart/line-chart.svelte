@@ -10,7 +10,7 @@
   For parts of a whole over time use AreaChart; for counts per bucket, BarChart.
 -->
 <script lang="ts">
-	import { chartFocus, chartId, formatValue, linePath, seriesColor, seriesTable, shareTable, shownSeries, STYLE, ticks, type ChartFormat, type ChartSeries } from './chart-scale.svelte.js'
+	import { axisMax, chartFocus, chartId, formatValue, linePath, seriesColor, seriesTable, shareTable, shownSeries, STYLE, ticks, tickValue, type ChartFormat, type ChartSeries } from './chart-scale.svelte.js'
 	import ChartTooltip from './chart-tooltip.svelte'
 	import './chart.css'
 
@@ -48,9 +48,9 @@
 	const colorOf = (i: number) => (isCompare(i) ? 'var(--parasol-chart-compare)' : seriesColor(i, series[i].color))
 	// What a ChartCard's Legend left showing; the axis fits only these.
 	const shown = $derived(shownSeries(series, focus, colorOf))
-	const scale = $derived(ticks(Math.max(1, ...shown.flatMap((s) => s.values)), 2))
+	const scale = $derived(ticks(axisMax(shown.flatMap((s) => s.values)), 2))
 	shareTable(focus, () => seriesTable('', labels, shown, format))
-	const pl = $derived(Math.max(...scale.ticks.map((t) => formatValue(t, format, true).length)) * 7.2 + 10)
+	const pl = $derived(Math.max(...scale.ticks.map((t) => tickValue(t, format).length)) * 7.2 + 10)
 	const pt = 8
 	const pb = 22
 	const iw = $derived(Math.max(1, width - pl - 6))
@@ -98,7 +98,7 @@
 			</defs>
 			{#each scale.ticks as t, k (t)}
 				{#if k === 0 || k === scale.ticks.length - 1}
-					<text class="parasol-chart-tick" x={pl - 8} y={y(t) + 3.5} text-anchor="end">{formatValue(t, format, true)}</text>
+					<text class="parasol-chart-tick" x={pl - 8} y={y(t) + 3.5} text-anchor="end">{tickValue(t, format)}</text>
 				{/if}
 			{/each}
 			<line class="parasol-chart-base" x1={pl} x2={pl + iw} y1={pt + ih + 0.5} y2={pt + ih + 0.5} />

@@ -17,6 +17,8 @@ export { default as RadarChart } from './radar-chart.svelte'
 export {
 	formatValue as formatChartValue,
 	exactValue as exactChartValue,
+	tickValue as chartTickValue,
+	axisMax as chartAxisMax,
 	seriesColor,
 	ticks,
 	ChartFocus,

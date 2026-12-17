@@ -257,6 +257,29 @@ describe('Dialog.Danger', () => {
 		expect(content.querySelector('[data-danger-action]')?.getAttribute('data-dialog-confirm')).toBe('mod-enter')
 	})
 
+	it('confirm runs before the dialog closes, so a target cleared on close is still there', async () => {
+		let target: string | null = 'draft'
+		const seen: (string | null)[] = []
+		const calls: string[] = []
+		render(DangerFixture, {
+			level: 'confirm',
+			onconfirm: () => {
+				calls.push('confirm')
+				seen.push(target)
+			},
+			onOpenChange: (o: boolean) => {
+				calls.push(`open:${o}`)
+				if (!o) target = null
+			},
+		})
+		await settle()
+		await press(screen.getByTestId('danger').querySelector<HTMLElement>('[data-danger-action]')!)
+		expect(seen).toEqual(['draft'])
+		expect(calls[0]).toBe('confirm')
+		expect(calls).toContain('open:false')
+		expect(target).toBeNull()
+	})
+
 	it('a count leads its label in one left-aligned line ("38 flows"), not a column of its own', async () => {
 		render(DangerFixture, { level: 'confirm' })
 		await settle()

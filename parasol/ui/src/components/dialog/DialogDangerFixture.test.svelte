@@ -1,7 +1,11 @@
 <script lang="ts">
 	import * as Dialog from './index'
 
-	let { level = 'type', onconfirm }: { level?: 'confirm' | 'type'; onconfirm?: () => void } = $props()
+	let {
+		level = 'type',
+		onconfirm,
+		onOpenChange,
+	}: { level?: 'confirm' | 'type'; onconfirm?: () => void; onOpenChange?: (open: boolean) => void } = $props()
 	let open = $state(true)
 </script>
 
@@ -18,4 +22,5 @@
 	name="Tom’s Library"
 	actionLabel="Delete workspace"
 	{onconfirm}
+	{onOpenChange}
 	data-testid="danger" />

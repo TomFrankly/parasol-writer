@@ -158,7 +158,7 @@ export type Source = {
 	shown?: string[]
 	/**
 	 * Where its results' credits must show: 'cards' puts each credit under its card wherever the
-	 * results are shown, as Unsplash's terms ask (the photographer and Unsplash, linked). Default:
+	 * results are shown, as some sources' terms ask (the photographer and the source, linked). Default:
 	 * credits are in each result's menu and, once it's chosen, its Info.
 	 */
 	credits?: 'cards'
@@ -174,7 +174,7 @@ export type Source = {
 	/**
 	 * The item ready to use, once a person picks it: a source whose results are previews makes the
 	 * full thing here (Gradients paints full size), and one whose terms ask to be told a result was
-	 * used hears it here (Unsplash counts downloads).
+	 * used hears it here (a source that counts downloads).
 	 */
 	use?(item: SourceItem, signal?: AbortSignal): Promise<SourceItem>
 	list?: { hint: string; about?: string; find(text: string, signal?: AbortSignal): Promise<ListResult> }

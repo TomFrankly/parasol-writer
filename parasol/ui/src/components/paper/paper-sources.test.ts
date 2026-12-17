@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { PAPER_DESK_COLORS, paperBackgrounds, paperUploader, setPaperUploader } from './backgrounds.svelte'
-import { chosenOf, deskOf, paperColors, paperPaintings, swatch } from './paper-sources'
+import { PAPER_DESK_COLORS, addPaperBackgrounds, paperBackgrounds, paperUploader, setPaperUploader } from './backgrounds.svelte'
+import { chosenOf, deskOf, hasPaperUploads, paperColors, paperPaintings, paperUploads, swatch } from './paper-sources'
 
 const painting = paperBackgrounds()[0].backgrounds[0]
 const pic = (src: string) => ({ src }) as Parameters<typeof deskOf>[0]
@@ -26,6 +26,18 @@ describe('paper desks in the picture picker', () => {
 		expect(all.items.length).toBe(paperBackgrounds().flatMap((g) => g.backgrounds).length)
 		const found = await paperPaintings.search({ text: painting.label.toLowerCase() } as never, 0)
 		expect(found.items.map((i) => i.key)).toContain(painting.id)
+	})
+})
+
+describe('uploaded backgrounds', () => {
+	it('are listed under Uploads, not Paintings', async () => {
+		expect(hasPaperUploads()).toBe(false)
+		const remove = addPaperBackgrounds([{ id: 'up-1', label: 'My photo', group: 'Uploads', src: 'blob:x', thumb: 'blob:x', uploaded: true }])
+		expect(hasPaperUploads()).toBe(true)
+		expect((await paperUploads.search({ text: '' } as never, 0)).items.map((i) => i.key)).toEqual(['up-1'])
+		expect((await paperPaintings.search({ text: '' } as never, 0)).items.map((i) => i.key)).not.toContain('up-1')
+		remove()
+		expect(hasPaperUploads()).toBe(false)
 	})
 })
 

@@ -1,4 +1,4 @@
-/** Text colour and highlight written to Markdown and read back (./markdown.ts). */
+/** Text color and highlight written to Markdown and read back (./markdown.ts). */
 import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 import { fromMarkdown as read, writeMarkdown } from '../../markdown';
@@ -18,18 +18,18 @@ function roundTrip(md: string) {
 	return d;
 }
 
-describe('colour in Markdown', () => {
+describe('color in Markdown', () => {
 	it('writes the yellow highlight as ==text==', () => {
 		expect(colorsOf(roundTrip('A ==bright== word.\n'))).toEqual([['highlight', 'yellow:bright']]);
 	});
-	it('writes other highlights and text colours as inline HTML', () => {
+	it('writes other highlights and text colors as inline HTML', () => {
 		const d = roundTrip('<mark style="background-color: blue">sky</mark> and <span style="color: red">fire</span>.\n');
 		expect(colorsOf(d)).toEqual([
 			['highlight', 'blue:sky'],
 			['textColor', 'red:fire'],
 		]);
 	});
-	it('keeps bold inside a colour, and a colour round a highlight', () => {
+	it('keeps bold inside a color, and a color round a highlight', () => {
 		const d = roundTrip('<span style="color: green">a **b** ==c==</span>\n');
 		expect(colorsOf(d)).toEqual([
 			['textColor', 'green:a '],
@@ -46,7 +46,7 @@ describe('colour in Markdown', () => {
 			['textColor', 'gray:z'],
 		]);
 	});
-	it('leaves a colour it doesn’t know as text', () => {
+	it('leaves a color it doesn’t know as text', () => {
 		const d = fromMarkdown('<span style="color: #123456">x</span>\n');
 		expect(colorsOf(d)).toEqual([]);
 	});

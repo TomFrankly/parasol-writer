@@ -351,6 +351,12 @@ describe('the lints any repo gets', () => {
 		expect(ids('src/A.svelte', text)).toEqual([])
 		expect(new Set(ids('src/A.svelte', text, { kit: true }))).toEqual(new Set(['text-roles', 'type-scale', 'shortcut-keys', 'app-raw-value']))
 	})
+
+	it("leave an @font-face's font-weight alone: it names the file's weight", () => {
+		const face = "@font-face { font-family: 'Serif'; font-weight: 400 700; src: url(s.woff2); }"
+		expect(ids('src/fonts.css', face, { kit: true })).toEqual([])
+		expect(ids('src/fonts.css', `${face}\n.b { font-weight: 600; }`, { kit: true })).toEqual(['app-raw-value'])
+	})
 })
 
 describe('colour maths', () => {

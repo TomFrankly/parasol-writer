@@ -7,7 +7,7 @@
   sidebar closes, and shows the sidebar again. `toolbar` sits under the header and doesn't scroll
   (a search field); a rail hides it. `buttons` sit in the header beside its own button, in its
   look (a Search button beside a workspace switcher, as in Notion); a rail hides them, and so
-  does a sidebar dragged narrow (its header under 10rem inside), to keep room for the title.
+  does a sidebar dragged narrow (under 11.5rem), to keep room for the title.
 
   Hidden, it flies out over the page while the pointer is on the window's start edge or the
   header's button (`flyout`, on by default, as in Notion and Arc), and goes again a beat after the
@@ -21,7 +21,7 @@
 
   Open, its end edge resizes it (`resizable`, on by default): drag it, or focus it and use ← →
   (Shift: 48px), Home / End; a double-click resets to 13rem. `id` remembers the width across
-  visits (not in an `embedded` DesktopShell). Inside a DockPane or SplitPane the pane sets the width, so the sidebar has no edge of its own.
+  visits (not in an `embedded` DesktopShell), not its `mode`: an app that keeps that binds `mode` and saves it. Inside a DockPane or SplitPane the pane sets the width, so the sidebar has no edge of its own.
 
     <Sidebar title="Links" bind:mode>
       <SidebarSection label="Library">
@@ -437,6 +437,9 @@
 		flex-direction: column;
 		flex: none;
 		width: var(--parasol-sidebar-w, 13rem);
+		/* Measured by its header's buttons (below): the sidebar's own width, not the header's, so room an
+		   app keeps at the header's start (an installed app's window buttons) doesn't hide them. */
+		container: parasol-sidebar / inline-size;
 		min-height: 0;
 		background: var(--sidebar);
 		color: var(--sidebar-foreground);
@@ -535,8 +538,6 @@
 		display: flex;
 		align-items: center;
 		gap: 0.25rem;
-		/* Its `buttons` give way to the title when the sidebar is dragged narrow (below). */
-		container: parasol-sidebar-head / inline-size;
 		min-height: calc(var(--parasol-control-h-md) + var(--parasol-inset));
 		padding: 0 var(--parasol-sidebar-pad) 0 calc(var(--parasol-sidebar-pad) + 0.5rem);
 	}
@@ -584,7 +585,7 @@
 	}
 	/* A narrow sidebar keeps room for the header's title (a workspace's name): its extra buttons go;
 	   their commands keep their shortcuts and the command bar. */
-	@container parasol-sidebar-head (width < 10rem) {
+	@container parasol-sidebar (width < 11.5rem) {
 		.parasol-sidebar-extra {
 			display: none;
 		}

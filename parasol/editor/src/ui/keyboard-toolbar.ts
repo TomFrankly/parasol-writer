@@ -9,7 +9,7 @@
  */
 import { TextSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { commandsOf } from '../core/runtime';
+import { commandsOf, slashItemsOf } from '../core/runtime';
 import { blockKind, blockPosAt, turnBlocksInto, turnIntoFor, type BlockKind } from '../extensions/block-commands';
 import { toggle, type MarkName } from '../extensions/marks';
 
@@ -35,7 +35,7 @@ export function markActive(state: EditorState, name: MarkName): boolean {
 export const toggleMark = (view: EditorView, name: MarkName) => toggle(name)(view.state, view.dispatch, view);
 
 /** The block kinds Turn into offers on this page. */
-export const turnKinds = (state: EditorState) => turnIntoFor(state.schema);
+export const turnKinds = (state: EditorState) => turnIntoFor(state.schema, slashItemsOf(state).map((item) => item.id));
 
 /** What the caret's block is now, in Turn into's ids (null for a picture or a divider). */
 export function caretKind(state: EditorState): BlockKind | null {

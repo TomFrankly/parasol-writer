@@ -9,8 +9,10 @@ export type SidebarMode = 'open' | 'rail' | 'hidden'
 /** What a Sidebar's button collapses it to: a rail of icons, or hidden. */
 export type SidebarCollapse = 'rail' | 'hidden'
 
-/** An icon button in a Sidebar's header (its `buttons`): its name is its tooltip, with `keys` (`Mod+Shift+F`). */
-/** An icon button in the sidebar's header. `disabled` greys it out while its command can't run (New Note with no folder open). */
+/**
+ * An icon button in a Sidebar's header (its `buttons`): its name is its tooltip, with `keys`
+ * (`Mod+Shift+F`). `disabled` dims it while its command can't run (New Note with no folder open).
+ */
 export type SidebarButton = { icon: IconName; label: string; keys?: string; onclick: () => void; testid?: string; disabled?: boolean }
 
 const KEY = Symbol('parasol-desktop-sidebar')

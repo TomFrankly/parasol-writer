@@ -28,6 +28,8 @@
   title, properties and tabs keep the text's width (PageTabsBody's rule); Paper mode keeps it on
   the sheet.
   `empty` stands in for the page when there's none to show (the bar stays).
+  Paper mode is off while `empty` shows, desk and all, so an app switching pages should keep the
+  old page until the next one has loaded rather than pass `empty` in between, or the desk blinks.
 
   Once drawn, the page takes focus when nothing else has it (focus fell to the document), so
   Escape and the page's keys work at once. A page embedded in a larger page (a demo in a frame on

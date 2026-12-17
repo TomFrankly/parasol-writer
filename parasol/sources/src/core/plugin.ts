@@ -44,7 +44,7 @@ export type SourcePlugin = Omit<Source, 'key' | 'collections' | 'search' | 'get'
 	collections?(ctx: SourceContext): Promise<Collection[]>
 	search(query: Query, page: number, ctx: SourceContext): Promise<SearchPage>
 	get?(key: string, ctx: SourceContext): Promise<SourceItem | null>
-	/** A person picked `item`: return it ready to use (or nothing to keep it as it is), and tell the API when its terms ask (Unsplash counts downloads). */
+	/** A person picked `item`: return it ready to use (or nothing to keep it as it is), and tell the API when its terms ask (some count downloads). */
 	use?(item: SourceItem, ctx: SourceContext): Promise<SourceItem | void>
 	list?: { hint: string; about?: string; find(text: string, ctx: SourceContext): Promise<ListResult> }
 	/** Its API's error reply in plain words, or nothing for the usual ones. Never put the request's address in it. */

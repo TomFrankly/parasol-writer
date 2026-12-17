@@ -6,9 +6,9 @@
  *
  * ⌘⇧H sets the last colour picked again (Notion's key).
  *
- * Text colour and highlight are written in Markdown as other editors read them (`==text==`, and
+ * Text color and highlight are written in Markdown as other editors read them (`==text==`, and
  * `<span style="color: red">` / `<mark style="background-color: blue">`; ./markdown.ts). A block's
- * colour has no Markdown and is written without it.
+ * color has no Markdown and is written without it.
  */
 import type { Extension } from '../../core/extension';
 import { both } from '../../core/keys';

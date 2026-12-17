@@ -9,7 +9,7 @@
   For one or two lines to compare use LineChart; for exact counts per bucket, BarChart.
 -->
 <script lang="ts">
-	import { chartFocus, chartId, formatValue, linePath, seriesTable, shareTable, shownSeries, STYLE, ticks, type ChartFormat, type ChartSeries } from './chart-scale.svelte.js'
+	import { axisMax, chartFocus, chartId, formatValue, linePath, seriesTable, shareTable, shownSeries, STYLE, ticks, tickValue, type ChartFormat, type ChartSeries } from './chart-scale.svelte.js'
 	import ChartTooltip from './chart-tooltip.svelte'
 	import './chart.css'
 
@@ -48,8 +48,8 @@
 		return out
 	})
 	const totals = $derived(stack[stack.length - 1] ?? [])
-	const scale = $derived(ticks(Math.max(1, ...totals), 2))
-	const pl = $derived(Math.max(...scale.ticks.map((t) => formatValue(t, format, true).length)) * 7.2 + 10)
+	const scale = $derived(ticks(axisMax(totals), 2))
+	const pl = $derived(Math.max(...scale.ticks.map((t) => tickValue(t, format).length)) * 7.2 + 10)
 	const pt = 8
 	const pb = 22
 	const iw = $derived(Math.max(1, width - pl - 6))
@@ -101,8 +101,8 @@
 					</linearGradient>
 				{/each}
 			</defs>
-			<text class="parasol-chart-tick" x={pl - 8} y={y(0) + 3.5} text-anchor="end">{formatValue(0, format, true)}</text>
-			<text class="parasol-chart-tick" x={pl - 8} y={y(scale.top) + 3.5} text-anchor="end">{formatValue(scale.top, format, true)}</text>
+			<text class="parasol-chart-tick" x={pl - 8} y={y(0) + 3.5} text-anchor="end">{tickValue(0, format)}</text>
+			<text class="parasol-chart-tick" x={pl - 8} y={y(scale.top) + 3.5} text-anchor="end">{tickValue(scale.top, format)}</text>
 			{#each labels as l, i (i)}
 				{#if i % every === 0}<text class="parasol-chart-tick" x={x(i)} y={height - 6} text-anchor={i === 0 ? 'start' : 'middle'}>{l}</text>{/if}
 			{/each}

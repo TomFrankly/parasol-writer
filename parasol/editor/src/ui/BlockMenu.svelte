@@ -10,7 +10,7 @@
 	import { nodesAt } from '../model/blocks'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
-	import { blockKind, deleteBlocks, duplicateBlocks, insertParagraph, moveBlocks, stepTargetAt, turnIntoFor, withGroupsAt, type BlockKind, type MoveDirection } from '../extensions/block-commands'
+	import { blockKind, deleteBlocks, duplicateBlocks, insertParagraph, moveBlocks, stepTargetAt, withGroupsAt, type BlockKind, type MoveDirection } from '../extensions/block-commands'
 	import { keepBoxed, releaseBlockMenu } from '../extensions/block-handles'
 	import { turnKeepingSelection } from '../extensions/block-select'
 	import { copySelection } from '../extensions/clipboard'
@@ -20,6 +20,7 @@
 	import { quoteSizeOf, setQuoteSize, type QuoteSize } from '../extensions/quote'
 	import BlockColorMenu from './BlockColorMenu.svelte'
 	import { keyLabel } from './keys'
+	import { turnKinds } from './keyboard-toolbar'
 
 	let { view }: { /** The editor, once it's made. */ view: () => EditorView | undefined } = $props()
 
@@ -125,7 +126,7 @@
 				<ContextMenu.SubContent class="min-w-60" data-testid="block-turn-into-menu">
 					<!-- One kind of block from a list: the kit's radio rows, so a pick closes the whole menu. -->
 					<ContextMenu.RadioGroup value={m.kind}>
-						{#each turnIntoFor(view()!.state.schema) as t (t.id)}
+						{#each turnKinds(view()!.state) as t (t.id)}
 							<ContextMenu.RadioItem value={t.id} indicator="none" onSelect={() => turnMenu(t.id)} data-testid="block-to-{t.id}">
 								{#snippet children({ checked })}
 									<ParasolIcon name={t.icon} />{t.label}

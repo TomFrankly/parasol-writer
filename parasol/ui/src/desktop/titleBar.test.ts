@@ -1,7 +1,7 @@
 // A native title bar (flourish 92): DesktopShell's titleBar draws a strip that drags the window,
 // keeps room for the traffic lights, and dims while the window doesn't have focus.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render } from '@testing-library/svelte'
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte'
 import { createRawSnippet, flushSync } from 'svelte'
 import DesktopShell from './DesktopShell.svelte'
 import css from './DesktopShell.svelte?raw'
@@ -25,7 +25,7 @@ describe('DesktopShell title bar', () => {
 	it('draws the bar with its middle, and room for the traffic lights', () => {
 		render(DesktopShell, { titleBar: text('Untitled'), children: text('page') })
 		const bar = document.querySelector<HTMLElement>('.parasol-titlebar')!
-		expect(bar.textContent).toBe('Untitled')
+		expect(bar.textContent?.trim()).toBe('Untitled')
 		expect(bar.hasAttribute('data-traffic-lights')).toBe(true)
 		cleanup()
 		render(DesktopShell, { titleBar: true, trafficLights: false, children: text('page') })
@@ -46,6 +46,21 @@ describe('DesktopShell title bar', () => {
 		window.dispatchEvent(new Event('focus'))
 		flushSync()
 		expect(shell().hasAttribute('data-inactive')).toBe(false)
+	})
+
+	it('runs over every pane with titleBarOver="all", and holds a search field with onsearch', async () => {
+		const onsearch = vi.fn()
+		render(DesktopShell, { titleBar: true, titleBarOver: 'all', onsearch, searchLabel: 'Search notes', searchKeys: 'Mod+K', children: text('page') })
+		expect(shell().getAttribute('data-title-bar')).toBe('all')
+		const field = screen.getByTestId('titlebar-search')
+		expect(field.textContent).toContain('Search notes')
+		expect(field.querySelector('.parasol-titlebar-search-keys')).not.toBeNull()
+		await fireEvent.click(field)
+		expect(onsearch).toHaveBeenCalledOnce()
+		cleanup()
+		render(DesktopShell, { titleBar: true, children: text('page') })
+		expect(shell().getAttribute('data-title-bar')).toBe('main')
+		expect(screen.queryByTestId('titlebar-search')).toBeNull()
 	})
 
 	it('drags the window from the bar, but not from what’s in it', () => {

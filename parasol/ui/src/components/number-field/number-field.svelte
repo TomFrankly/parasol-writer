@@ -4,10 +4,17 @@
   in design apps (Shift for round values, Cmd/Ctrl for a quarter of the speed), or double-click the
   unit to go back to `reset`. The value sits at the start, so values in a column of rows line up
   whatever their units. A typed value out of range is clamped when you leave the field; Escape
-  drops what was typed. Search words: spin box, scrub, drag number, numeric input.
+  drops what was typed. Out of editing the value reads through `format`, digits grouped by
+  default (4,000); while it has focus it's the plain number, and a typed "4,000" reads as 4000.
+  Search words: spin box, scrub, drag number, numeric input.
 
     <SettingRow label="Spawn delay"><NumberField bind:value min={0} max={10} step={0.1} unit="s" label="Spawn delay" reset={1} /></SettingRow>
 -->
+<script lang="ts" module>
+	/** Digits grouped as the kit's charts write them: 4,000; 12,480.5. */
+	const grouped = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 10 })
+</script>
+
 <script lang="ts">
 	import { clamp, fine as fineHeld, fineStep, onStep, scrub } from '../../scrub.js'
 	import { cn } from '../../utils.js'
@@ -22,6 +29,7 @@
 		disabled = false,
 		reset,
 		log = false,
+		format = grouped,
 		class: className,
 		onchange,
 	}: {
@@ -43,6 +51,8 @@
 		reset?: number
 		/** Dragging the unit moves the value by ratio, not by amount (a log-scale setting; needs `min` above 0). */
 		log?: boolean
+		/** How the value reads while the field isn't being edited. Default: digits grouped (4,000); `String` for none (a year). */
+		format?: (value: number) => string
 		/** Classes added to the field. */
 		class?: string
 		/** Called with each new value, typed, stepped or dragged. */
@@ -50,6 +60,7 @@
 	} = $props()
 
 	let draft = $state<string | null>(null)
+	let editing = $state(false)
 
 	const set = (n: number) => {
 		if (n === value) return
@@ -58,18 +69,21 @@
 	}
 	const fit = (n: number, by = step) => clamp(onStep(n, by), min, max)
 
-	// Room for the longest value (sign, whole digits, point and decimals) and the unit.
+	// Room for the longest value (sign, whole digits and their separators, point and decimals) and the unit.
 	const width = $derived.by(() => {
 		const decimals = (String(step).split('.')[1] ?? '').length
 		const ends = [min, max].filter(Number.isFinite)
 		const digits = Math.max(3, ...ends.map((n) => String(Math.trunc(Math.abs(n))).length))
-		const chars = digits + (decimals ? decimals + 1 : 0) + (min < 0 ? 1 : 0)
+		const chars = digits + Math.floor((digits - 1) / 3) + (decimals ? decimals + 1 : 0) + (min < 0 ? 1 : 0)
 		return `calc(${chars}ch + ${unit.length}ch + 1.5rem)`
 	})
 
+	const stepped = $derived(onStep(value, step))
+	const shown = $derived(format(stepped))
+
 	function commit() {
 		if (draft === null) return
-		const n = Number.parseFloat(draft)
+		const n = Number.parseFloat(draft.replace(/,/g, ''))
 		if (Number.isFinite(n)) set(fit(n))
 		draft = null
 	}
@@ -108,11 +122,15 @@
 		aria-valuenow={value}
 		aria-valuemin={Number.isFinite(min) ? min : undefined}
 		aria-valuemax={Number.isFinite(max) ? max : undefined}
-		aria-valuetext={unit ? `${onStep(value, step)} ${unit}` : undefined}
+		aria-valuetext={unit ? `${shown} ${unit}` : shown === String(stepped) ? undefined : shown}
 		{disabled}
-		value={draft ?? String(onStep(value, step))}
+		value={draft ?? (editing ? String(stepped) : shown)}
 		oninput={(e) => (draft = e.currentTarget.value)}
-		onblur={commit}
+		onfocus={() => (editing = true)}
+		onblur={() => {
+			commit()
+			editing = false
+		}}
 		onkeydown={keys}
 	/>
 	{#if unit}

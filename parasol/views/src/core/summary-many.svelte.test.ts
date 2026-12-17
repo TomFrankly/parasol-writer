@@ -9,7 +9,10 @@ const source = (vals: (number | null)[]) =>
 	new MemorySource([{ id: 'name', name: 'Name', type: 'text', primary: true }, F], vals.map((n, i) => ({ id: String(i), values: n === null ? {} : { n } })), { raw: true })
 
 describe('min and max', () => {
-	it('take 300,000 values', () => {
+	// More values than a spread into Math.min can take (it overflows the stack). Building a source of
+	// 300,000 rows takes about a second here and has passed 5 s on a busy CI runner: a longer
+	// timeout for this one test, the count it proves unchanged.
+	it('take 300,000 values', { timeout: 30_000 }, () => {
 		const vals = Array.from({ length: 300_000 }, (_, i) => (i * 7919) % 300_001)
 		const s = source(vals)
 		expect(summaryValue(s, s.rows, F, 'min')).toBe(0)

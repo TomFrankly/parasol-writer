@@ -22,8 +22,7 @@
   `version` changes for a new list (a new search, another source), not for a page added to it: the
   grid then starts over at the top, on the chosen tile when it's in the list.
 
-  `caption` draws a line under each tile (a credit a source's terms ask to show with each result,
-  Unsplash's), or two in a narrow tile, where the caption's parts (its children) stack. It sits outside the tile, since the listbox holds only options: it's hidden from
+  `caption` draws a line under each tile (a credit a source's terms ask to show with each result), or two in a narrow tile, where the caption's parts (its children) stack. It sits outside the tile, since the listbox holds only options: it's hidden from
   screen readers, which hear it as the tile's description instead, and its links are for the
   pointer (the tile's menu has the same credit, for the keyboard).
 -->

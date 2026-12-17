@@ -9,7 +9,7 @@
   `values[r][c]` is row r, column c.
 -->
 <script lang="ts">
-	import { chartFocus, formatValue, seriesColor, shareTable, type ChartFormat } from './chart-scale.svelte.js'
+	import { axisMax, chartFocus, formatValue, seriesColor, shareTable, type ChartFormat } from './chart-scale.svelte.js'
 	import ChartTooltip from './chart-tooltip.svelte'
 	import './chart.css'
 
@@ -50,7 +50,7 @@
 	const nc = $derived(columns.length)
 	const size = $derived(cell || Math.max(6, Math.min(28, (width - pl - gap * (nc - 1)) / Math.max(1, nc))))
 	const height = $derived(rows.length * (size + gap) + 18)
-	const max = $derived(Math.max(1, ...values.flat()))
+	const max = $derived(axisMax(values.flat()))
 	const level = (v: number) => (v <= 0 ? 0 : Math.max(1, Math.ceil((v / max) * steps)))
 	const shade = (l: number) => (l === 0 ? 'var(--parasol-chart-track)' : `color-mix(in oklab, ${seriesColor(0, color)} ${Math.round(12 + (l / steps) * 88)}%, var(--card, var(--background)))`)
 	const cx = (c: number) => pl + c * (size + gap)

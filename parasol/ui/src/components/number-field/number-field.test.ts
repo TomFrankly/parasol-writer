@@ -77,6 +77,29 @@ describe('NumberField', () => {
 	})
 })
 
+describe('NumberField format', () => {
+	it('groups digits out of editing, shows the plain number while focused, and reads a typed "4,500"', async () => {
+		const onchange = vi.fn()
+		render(NumberField, { value: 4000, min: 0, max: 100000, step: 100, label: 'Sends per hour', onchange })
+		const input = field('Sends per hour')
+		expect(input.value).toBe('4,000')
+		expect(input).toHaveAttribute('aria-valuenow', '4000')
+		expect(input).toHaveAttribute('aria-valuetext', '4,000')
+		await fireEvent.focus(input)
+		expect(input.value).toBe('4000')
+		await fireEvent.input(input, { target: { value: '4,500' } })
+		await fireEvent.blur(input)
+		expect(onchange).toHaveBeenLastCalledWith(4500)
+		expect(input.value).toBe('4,500')
+	})
+
+	it('takes a format of its own', () => {
+		render(NumberField, { value: 2026, min: 1900, max: 2100, label: 'Year', format: String })
+		expect(field('Year').value).toBe('2026')
+		expect(field('Year')).not.toHaveAttribute('aria-valuetext')
+	})
+})
+
 describe('NumberRange', () => {
 	function open() {
 		const onchange = vi.fn()

@@ -5,10 +5,10 @@
   rail shows icons only, named in tooltips. A source is searched in the gallery beside the rail.
   Sources are plugins from
   @parasolui/sources: the app's sources that give pictures (`setSources` at its root), else Gradients and
-  Wikimedia Commons. A source that needs a key it doesn't have (Unsplash) shows how to get one and a
+  Wikimedia Commons. A source that needs a key it doesn't have shows how to get one and a
   field for it; the key is tested, then kept by the app's key store (on the device). Picking a card
-  hands it to its source's `use` first (`usePicture`): Gradients paints the full size, Unsplash
-  counts the download.
+  hands it to its source's `use` first (`usePicture`): Gradients paints the full size, and a
+  source that counts downloads counts one.
 
   Built on SourceBrowser (@parasolui/ui/source-browser): the pictures are in `columns` columns (default 2), pictures only (their
   names are read out and live in each card's menu), drawn only while in view, and the next page
@@ -17,8 +17,8 @@
   URL, Copy attribution (its credit and licence, with links), Download, Open image in new tab, and
   Open on its source. Credits and licences aren't on the cards; the picture keeps them, and its
   Info menu shows them once it's chosen (Cover's ⋯ → Info). A source whose terms ask for a credit
-  wherever its pictures show (`credits: 'cards'`, Unsplash) gets a line under each card instead:
-  the photographer and the source, linked ("Name on Unsplash"); screen readers hear it as the
+  wherever its pictures show (`credits: 'cards'`) gets a line under each card instead:
+  the photographer and the source, linked ("Name on Source"); screen readers hear it as the
   card's description.
 
   Content only: put it in a host with a height (a Popover, as Cover does).
@@ -230,7 +230,7 @@
 	{@const who = p.credit?.text !== current?.name ? p.credit?.text : undefined}
 	{@const whoHref = webHref(p.credit?.url)}
 	{@const home = current?.home && webHref(current.home)}
-	<!-- The name is cut short when it's long; "on Unsplash" always shows (under it in a narrow card). -->
+	<!-- The name is cut short when it's long; "on Source" always shows (under it in a narrow card). -->
 	{#if who}<span class="parasol-picture-credit-who">{#if whoHref}<a href={whoHref} target="_blank" rel="noopener noreferrer" tabindex="-1">{who}</a>{:else}{who}{/if}{' '}</span>{/if}<span class="parasol-picture-credit-source" class:on={!!who}>{#if who}{'on '}{/if}{#if home}<a href={home} target="_blank" rel="noopener noreferrer" tabindex="-1">{current?.name}</a>{:else}{current?.name}{/if}</span>
 {/snippet}
 

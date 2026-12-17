@@ -1,15 +1,15 @@
 /**
- * Text colour and highlight in Markdown. Markdown has no colour, so they're written the way other
+ * Text color and highlight in Markdown. Markdown has no color, so they're written the way other
  * Markdown editors read them:
  *
  * - The yellow highlight (the usual one) as `==text==`, as Obsidian, Typora and iA Writer write it.
  * - Another highlight as `<mark style="background-color: blue">text</mark>`.
- * - A text colour as `<span style="color: red">text</span>`.
+ * - A text color as `<span style="color: red">text</span>`.
  *
- * The nine names are CSS's own colour words, so an app that draws inline HTML shows the colour
+ * The nine names are CSS's own color words, so an app that draws inline HTML shows the color
  * (its own red, not the theme's); one that doesn't shows the text. Reading takes the kit's own
  * `data-text-color` / `data-highlight` attributes too (what a paste from the page carries), and an
- * `<mark>` with no colour is yellow. A colour that isn't one of the nine leaves the tag as text.
+ * `<mark>` with no color is yellow. A color that isn't one of the nine leaves the tag as text.
  */
 import type { Mark } from 'prosemirror-model';
 import type { MarkdownInlineReader, MarkdownInlineRule, MarkdownRules } from '../../core/markdown';
@@ -34,7 +34,7 @@ function closeTag(s: string, from: number, name: string): number {
 	return -1;
 }
 
-/** The colour an attribute list names: `data-<attr>="red"`, or `<property>: red` in its style. */
+/** The color an attribute list names: `data-<attr>="red"`, or `<property>: red` in its style. */
 function colorIn(attrs: string, data: string, property: RegExp): ColorName | null | undefined {
 	const named = new RegExp(`${data}\\s*=\\s*["']?([a-z]+)`, 'i').exec(attrs)?.[1]?.toLowerCase();
 	if (named !== undefined) return isColor(named) ? named : null;
@@ -86,7 +86,7 @@ const yellow = (m: Mark) => m.attrs.color === 'yellow';
 export const colorMarkdown: MarkdownRules = {
 	inline: [html, equals],
 	marks: {
-		// Outside the other marks (a link is 0): a colour runs across bold and plain alike.
+		// Outside the other marks (a link is 0): a color runs across bold and plain alike.
 		textColor: { open: (m) => `<span style="color: ${m.attrs.color}">`, close: '</span>', rank: 4, flanked: true },
 		highlight: { open: (m) => (yellow(m) ? '==' : `<mark style="background-color: ${m.attrs.color}">`), close: (m) => (yellow(m) ? '==' : '</mark>'), rank: 6, flanked: true },
 	},
