@@ -17,6 +17,11 @@ export type MarkdownSourceOptions = {
 	/** The whole text after each change. */
 	onchange?: (text: string) => void
 	/**
+	 * The app's own CodeMirror extensions, added after the editor's (line numbers, a minimap). A new
+	 * list replaces the last one in place: the text, caret, scroll and undo stay.
+	 */
+	extensions?: readonly unknown[]
+	/**
 	 * The text is edited elsewhere too (the same page in another pane): a new value comes in as just
 	 * the change it is, so the caret, the selection, the scroll and this editor's undo stay, and undo
 	 * here undoes only what was typed here. Off, a new value replaces the text and its undo.

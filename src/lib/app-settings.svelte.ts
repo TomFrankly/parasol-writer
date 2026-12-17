@@ -18,6 +18,14 @@ export type AppSettings = {
 	spellcheck: boolean
 	/** The spelling dictionary's language. */
 	dictionary: string
+	/** Plain Text Mode fills the pane instead of keeping to the text width. */
+	plainFullWidth: boolean
+	/** Plain Text Mode numbers its lines. */
+	plainLineNumbers: boolean
+	/** Plain Text Mode shows a minimap of the whole note along its right edge. */
+	plainMinimap: boolean
+	/** Code's colors (code blocks, Plain Text Mode, code files): a SYNTAX_THEMES id, or 'theme' for the app theme's own. */
+	syntaxTheme: string
 }
 
 export const APP_SETTINGS_DEFAULTS: AppSettings = {
@@ -27,6 +35,10 @@ export const APP_SETTINGS_DEFAULTS: AppSettings = {
 	reduceMotion: false,
 	spellcheck: true,
 	dictionary: 'en_US',
+	plainFullWidth: false,
+	plainLineNumbers: false,
+	plainMinimap: false,
+	syntaxTheme: 'theme',
 }
 
 export const appSettings = persisted(`${APP_KEY}:settings`, APP_SETTINGS_DEFAULTS, { store: 'changes', sync: true })

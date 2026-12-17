@@ -6,7 +6,7 @@
  *
  * Every color is a token, so a theme change restyles it with no rebuild.
  */
-import { EditorState, Transaction, type Extension } from '@codemirror/state'
+import { Compartment, EditorState, Transaction, type Extension } from '@codemirror/state'
 import { EditorView, drawSelection, highlightActiveLine, keymap, placeholder as placeholderText } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { closeSearchPanel, highlightSelectionMatches, openSearchPanel, search, searchKeymap, searchPanelOpen } from '@codemirror/search'
@@ -77,7 +77,7 @@ function spelling(on: boolean): Record<string, string> {
 }
 
 /** The extensions of the source editor (without the document): exported for an app's own CodeMirror. */
-export function sourceExtensions(o: Pick<MarkdownSourceOptions, 'label' | 'wrap' | 'spellcheck' | 'readOnly' | 'placeholder' | 'onchange'>): Extension[] {
+export function sourceExtensions(o: Pick<MarkdownSourceOptions, 'label' | 'wrap' | 'spellcheck' | 'readOnly' | 'placeholder' | 'onchange'>, own: Extension = []): Extension[] {
 	return [
 		history(),
 		drawSelection(),
@@ -99,6 +99,7 @@ export function sourceExtensions(o: Pick<MarkdownSourceOptions, 'label' | 'wrap'
 			// A change that came in from outside (`setText`, shared) isn't handed back: it's theirs.
 			if (u.transactions.some((tr) => tr.docChanged && !tr.annotation(Transaction.remote))) o.onchange?.(u.state.doc.toString())
 		}),
+		own,
 	]
 }
 
@@ -129,8 +130,11 @@ export function textChange(a: string, b: string): { from: number; to: number; in
 }
 
 /** Makes the editor in `parent` and gives back its handle and a way to take it down. */
-export function createSourceView(parent: HTMLElement, o: MarkdownSourceOptions): { view: EditorView; handle: MarkdownSourceHandle; setText(text: string): void; destroy(): void } {
-	const view = new EditorView({ parent, state: EditorState.create({ doc: o.value, extensions: sourceExtensions(o) }) })
+export function createSourceView(parent: HTMLElement, o: MarkdownSourceOptions): { view: EditorView; handle: MarkdownSourceHandle; setText(text: string): void; setExtensions(extensions: readonly unknown[] | undefined): void; destroy(): void } {
+	// The app's own extensions, in a compartment: a new list swaps in without a new editor.
+	const own = new Compartment()
+	const all = () => sourceExtensions(o, own.of((o.extensions ?? []) as Extension[]))
+	const view = new EditorView({ parent, state: EditorState.create({ doc: o.value, extensions: all() }) })
 	const handle: MarkdownSourceHandle = {
 		get text() {
 			return view.state.doc.toString()
@@ -165,8 +169,9 @@ export function createSourceView(parent: HTMLElement, o: MarkdownSourceOptions):
 			const now = view.state.doc.toString()
 			if (now === text) return
 			if (o.shared) view.dispatch({ changes: textChange(now, text), annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(false)] })
-			else view.setState(EditorState.create({ doc: text, extensions: sourceExtensions(o) }))
+			else view.setState(EditorState.create({ doc: text, extensions: all() }))
 		},
+		setExtensions: (extensions) => view.dispatch({ effects: own.reconfigure((extensions ?? []) as Extension[]) }),
 		destroy: () => view.destroy(),
 	}
 }

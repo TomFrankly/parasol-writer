@@ -1,16 +1,18 @@
 // Writes the npm part of THIRD-PARTY-NOTICES.md: every package whose code ends up in the built app,
-// with its license and copyright lines, then the full text of each license once.
+// with its license and copyright lines, then the full text of each license once. Settings › About
+// lists the same packages, from src/lib/about/packages.json, which this writes too.
 //
 //   npm run notices
 //
 // What ends up in the app is read from a build's source maps, so a package used only to build or
 // test is left out. The fonts, dictionaries and sounds are written by hand above the marked part.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 const FILE = 'THIRD-PARTY-NOTICES.md'
+const LIST = 'src/lib/about/packages.json'
 const START = '<!-- npm packages: written by `npm run notices` -->'
 const END = '<!-- end of npm packages -->'
 /** Packages that ship no license file, or whose file names no copyright holder: what their projects say. */
@@ -103,5 +105,8 @@ function write(pkgs) {
 	const end = doc.indexOf(END)
 	const next = at >= 0 && end > at ? doc.slice(0, at) + md + doc.slice(end + END.length) : `${doc.trimEnd()}\n\n${md}\n`
 	writeFileSync(FILE, next)
+	const list = pkgs.map(({ name, version, license, link, copyright }) => ({ name, version, license, link, copyright: copyright.join(' ') }))
+	mkdirSync(dirname(LIST), { recursive: true })
+	writeFileSync(LIST, JSON.stringify(list, null, '\t') + '\n')
 	console.log(`${FILE}: ${pkgs.length} npm packages`)
 }

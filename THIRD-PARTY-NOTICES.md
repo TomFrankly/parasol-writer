@@ -6,6 +6,10 @@ Parasol Writer is MIT-licensed (see [LICENSE](LICENSE)). It bundles the work of 
 
 The interface is built on Parasol UI, by Thomas Frank, under the MIT License. A copy of its packages is in `parasol/`. Some of its color themes start from other people's palettes (Synthwave '84, Everforest, Catppuccin, Nord, Gruvbox, Rosé Pine, Tokyo Night, Vesper); their credits and licenses are in [`parasol/tokens/tokens/themes/CREDITS.md`](parasol/tokens/tokens/themes/CREDITS.md).
 
+## Syntax themes
+
+Settings › Appearance › Syntax theme offers code colors taken from these palettes, each under the MIT License. Only color values are used, no code: GitHub's Primer (GitHub Inc.), One Light and One Dark (Atom, GitHub Inc.), Dracula and Alucard (Dracula Theme), Solarized (Ethan Schoonover), Catppuccin (Catppuccin), Gruvbox (Pavel Pertsev), Tokyo Night (enkia) and Rosé Pine (Rosé Pine). They are listed in `src/lib/code/syntax-themes.palette.ts`.
+
 ## Fonts
 
 All three are under the [SIL Open Font License 1.1](https://openfontlicense.org). Each font's folder keeps its full license (`OFL.txt`).

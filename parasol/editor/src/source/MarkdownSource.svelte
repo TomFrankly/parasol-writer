@@ -39,6 +39,7 @@
 		placeholder,
 		font = 'mono',
 		shared = false,
+		extensions,
 		class: className = '',
 		...rest
 	}: {
@@ -62,13 +63,15 @@
 		font?: 'mono' | 'text'
 		/** The text is edited in another editor too: a new value merges in, keeping this one's caret, scroll and undo. */
 		shared?: boolean
+		/** The app's own CodeMirror extensions (line numbers, a minimap): a new list swaps in, keeping the text, caret and undo. */
+		extensions?: readonly unknown[]
 		/** Classes added to the root element. */
 		class?: string
 		[attr: `data-${string}`]: unknown
 	} = $props()
 
 	let host = $state<HTMLDivElement>()
-	let made: { setText(text: string): void; destroy(): void } | null = null
+	let made: { setText(text: string): void; setExtensions(extensions: readonly unknown[] | undefined): void; destroy(): void } | null = null
 	let failed = $state(false)
 	let ready = $state(false)
 	let gone = false
@@ -96,6 +99,9 @@
 		get shared() {
 			return shared
 		},
+		get extensions() {
+			return extensions
+		},
 		onchange: (text: string) => onchange?.(text),
 	}
 
@@ -122,6 +128,12 @@
 	$effect(() => {
 		const text = value
 		if (ready) untrack(() => made?.setText(text))
+	})
+
+	// New extensions from the app swap in place.
+	$effect(() => {
+		const list = extensions
+		if (ready) untrack(() => made?.setExtensions(list))
 	})
 
 	onDestroy(() => {

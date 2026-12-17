@@ -20,6 +20,7 @@
 	import { readNote } from './lib/markdown/note-file'
 	import type { noteLinks } from './lib/editor/note-links'
 	import { pdfViews } from './lib/editor/pdf-embeds.svelte'
+	import { appSettings } from './lib/app-settings.svelte'
 
 	let {
 		session,
@@ -150,6 +151,22 @@
 	$effect(() => {
 		if (plain) loadSource()
 	})
+	// Plain Text Mode's own settings (Settings › Writing Modes › Plain Text Mode): line numbers and
+	// the minimap are CodeMirror extensions, loaded with the editor; full width is the column's.
+	const prefs = appSettings.current
+	let plainExtras = $state<readonly unknown[]>([])
+	$effect(() => {
+		const o = { lineNumbers: prefs.plainLineNumbers, minimap: prefs.plainMinimap }
+		if (!plain) return
+		let gone = false
+		void import('./lib/code/editor-extras').then((m) => m.editorExtras(o)).then((list) => !gone && (plainExtras = list))
+		return () => void (gone = true)
+	})
+	/** The note's text settings, at the pane's full width in Plain Text Mode when that's set. */
+	const textOf = (id: string) => {
+		const t = pageText.text(id)
+		return plain && prefs.plainFullWidth ? { ...t, width: 'full' as const } : t
+	}
 	$effect(() => {
 		const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 1500))
 		const cancel = window.cancelIdleCallback ?? window.clearTimeout
@@ -200,7 +217,7 @@
 		empty={session?.file ? undefined : none}
 		subbar={session?.state === 'conflict' ? conflict : section.length ? path : undefined}
 		{bar}
-		text={session ? pageText.text(session.id) : undefined}
+		text={session ? textOf(session.id) : undefined}
 		{paper}
 		bind:deskRepositioning
 		desk={session ? pageDesk.desk(session.id) : undefined}
@@ -220,7 +237,7 @@
 				<div data-toc-content class="pw-plain">
 					{#if MarkdownSource}
 						{#key plainKey}
-							<MarkdownSource value={s.markdown} {shared} label="{title || 'Untitled'} note, Markdown" placeholder="Write in Markdown" onchange={(text: string) => s.typed(text)} data-testid="plain-text" />
+							<MarkdownSource value={s.markdown} {shared} extensions={plainExtras} label="{title || 'Untitled'} note, Markdown" placeholder="Write in Markdown" onchange={(text: string) => s.typed(text)} data-testid="plain-text" />
 						{/key}
 					{:else}
 						<pre class="pw-plain-wait" aria-busy="true">{s.markdown}</pre>

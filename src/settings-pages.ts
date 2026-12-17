@@ -12,9 +12,11 @@ export const SETTINGS_PAGES: SettingsPage[] = [
 	{ id: 'editor', label: 'Editor', icon: 'lucide:pen-line', keywords: ['Text width', 'Full width', 'Text size', 'Font size', 'Font', 'Typeface', 'Line spacing', 'Line height', 'Weight', 'Toolbar', 'Status bar', 'Indent guides', 'Paper Mode on new notes'] },
 	{ id: 'spelling', label: 'Spelling', icon: 'lucide:spell-check', keywords: ['Spell check', 'Spelling', 'Dictionary', 'Language', 'English', 'Custom words', 'Ignore'] },
 	{ id: 'plugins', label: 'Plugins', icon: 'lucide:plug', keywords: ['Extensions', 'Side pane', 'Tabs', 'Headings', 'Note Info', 'Edit History'] },
+	{ id: 'about', label: 'About', icon: 'lucide:info', keywords: ['Version', 'GitHub', 'Source code', 'License', 'Open source', 'Third-party', 'Credits', 'Fonts', 'Packages'] },
 	{ ...WRITING_SECTION_PAGES.focus, group: MODES },
 	{ ...WRITING_SECTION_PAGES.hemingway, group: MODES },
 	{ ...WRITING_SECTION_PAGES.paper, group: MODES },
 	{ ...WRITING_SECTION_PAGES.teleprompter, group: MODES },
+	{ id: 'plain', label: 'Plain Text Mode', icon: 'lucide:code', group: MODES, keywords: ['Markdown', 'Source', 'Full width', 'Line numbers', 'Minimap', 'Code'] },
 	{ id: 'timer', label: 'Writing Timer', icon: 'lucide:timer', group: MODES, keywords: ['Timer', 'Sounds', 'Status bar', 'Pause', 'Stop', 'Close', 'Reload'] },
 ]
