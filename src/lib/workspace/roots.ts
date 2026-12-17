@@ -25,11 +25,27 @@ const handles = new Map<string, FileSystemDirectoryHandle>()
 
 const newId = () => Math.random().toString(36).slice(2, 10)
 
+/**
+ * A saved root opened again. Each kind has its branch: a new backend adds its kind to SavedRoot and
+ * a case here (docs/storage-backends.md), and TypeScript points here until it has. A kind this
+ * version doesn't know (saved by a newer one) fails plainly instead of being taken for a folder.
+ */
 async function rootFrom(saved: SavedRoot, ask = false): Promise<Root> {
-	if (saved.kind === 'private') return { id: saved.id, name: saved.name, kind: 'private', fs: new HandleFS(await privateRoot()) }
-	handles.set(saved.id, saved.handle!)
-	const ok = await permitted(saved.handle!, ask)
-	return { id: saved.id, name: saved.name, kind: 'folder', fs: ok ? new HandleFS(saved.handle!) : null }
+	const kind = saved.kind
+	switch (kind) {
+		case 'private':
+			return { id: saved.id, name: saved.name, kind, fs: new HandleFS(await privateRoot()) }
+		case 'folder': {
+			if (!saved.handle) throw new Error(`“${saved.name}” was saved without its folder`)
+			handles.set(saved.id, saved.handle)
+			const ok = await permitted(saved.handle, ask)
+			return { id: saved.id, name: saved.name, kind, fs: ok ? new HandleFS(saved.handle) : null }
+		}
+		default: {
+			const unknown: never = kind
+			throw new Error(`“${saved.name}” is stored in a way this version can’t open (${String(unknown)})`)
+		}
+	}
 }
 
 /** Opens the roots used before. Picked folders the browser hasn't let us write yet come back locked. */

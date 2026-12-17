@@ -8,6 +8,9 @@ export type EntryKind = 'file' | 'directory'
 /** `modified`: a file's last-modified time, when `list` was asked for times (`{ times: true }`). */
 export type Entry = { name: string; kind: EntryKind; modified?: number }
 
+/** One entry of a `snapshot`: its whole path under the root, and what `stat` would say of it. */
+export type SnapshotEntry = { path: string } & FileInfo
+
 export type FileInfo = {
 	/** Last-modified time, ms since 1970. Directories report 0. */
 	modified: number
@@ -42,6 +45,19 @@ export interface RootFS {
 	remove(path: string, opts?: { recursive?: boolean }): Promise<void>
 	/** null when nothing is at `path`. */
 	stat(path: string): Promise<FileInfo | null>
+	/**
+	 * Optional, for a backend where each call is a round trip (a server, a database): every file and
+	 * folder under `path` ("" for the whole root), at any depth, in one call, in any order. Hidden
+	 * folders (".parasol") may be left out. With it, a rescan is one call however many folders there
+	 * are, and changed notes are found from these times without a stat each. Leave it out when a
+	 * walk of `list` costs the same (a disk).
+	 */
+	snapshot?(path: string): Promise<SnapshotEntry[]>
+	/**
+	 * Optional, as `snapshot`: many notes' text in one call. A path that can't be read is left out of
+	 * the map rather than failing the rest.
+	 */
+	readMany?(paths: string[]): Promise<Map<string, { text: string; modified: number }>>
 	/** The path of a file handle inside this root (a note opened from Finder), or null when it's elsewhere. */
 	resolve?(file: FileSystemFileHandle): Promise<string | null>
 }

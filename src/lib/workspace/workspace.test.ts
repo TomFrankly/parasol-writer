@@ -3,8 +3,8 @@ import { MemoryFS } from '../fs/memory-fs'
 import { Workspace, idOf, splitId, trashStamp } from './workspace.svelte'
 import { CREATED_FILE, frontCreated, parseDate } from './created'
 
-async function make(files: Record<string, string>) {
-	const fs = new MemoryFS(files)
+async function make(files: Record<string, string>, { batch = true }: { batch?: boolean } = {}) {
+	const fs = new MemoryFS(files, { batch })
 	const ws = new Workspace()
 	ws.addRoot({ id: 'r', name: 'Notes', kind: 'private', fs })
 	await ws.refresh()
@@ -179,30 +179,55 @@ describe('Created', () => {
 	})
 })
 
-describe('Reading the disk', () => {
+describe.each([
+	['a backend with batch calls (snapshot, readMany)', true],
+	['a disk (list folder by folder, read one by one)', false],
+])('Reading the disk: %s', (_, batch) => {
 	const settle = () => new Promise((r) => setTimeout(r, 20))
-	/** The storage calls a file action makes, with `count` notes in 10 folders. */
-	async function callsForNewNote(count: number) {
+	const make2 = (files: Record<string, string>) => make(files, { batch })
+	/** The storage calls a file action and a return to the window make, with `count` notes in 10 folders. */
+	async function calls(count: number) {
 		const files: Record<string, string> = {}
 		for (let i = 0; i < count; i++) files[`F${i % 10}/n${i}.md`] = `note ${i}`
-		const { fs, ws } = await make(files)
+		const { fs, ws } = await make2(files)
 		await settle()
-		const calls = { stat: 0, read: 0 }
-		const { stat, read } = fs
-		fs.stat = (p) => (calls.stat++, stat.call(fs, p))
-		fs.read = (p) => (calls.read++, read.call(fs, p))
+		const n = { list: 0, stat: 0, read: 0, snapshot: 0, readMany: 0 }
+		const spy = <K extends keyof typeof n>(k: K) => {
+			const f = fs[k] as ((...a: unknown[]) => Promise<unknown>) | undefined
+			if (f) (fs as unknown as Record<K, unknown>)[k] = (...a: unknown[]) => (n[k]++, f.apply(fs, a))
+		}
+		for (const k of Object.keys(n) as (keyof typeof n)[]) spy(k)
 		await ws.newNote(idOf('r', 'F1'))
 		await settle()
-		return calls
+		const action = { ...n }
+		for (const k of Object.keys(n) as (keyof typeof n)[]) n[k] = 0
+		fs.files.set('F3/n3.md', { text: 'changed elsewhere', modified: 10_000 })
+		await ws.refresh(undefined, { outside: true })
+		await settle()
+		expect(ws.notes.find((x) => x.id === 'r:F3/n3.md')?.snippet).toBe('changed elsewhere')
+		return { action, back: { ...n } }
 	}
-	it('reads only the new note after a file action, however many notes there are', async () => {
-		const few = await callsForNewNote(20)
-		const many = await callsForNewNote(400)
-		expect(many).toEqual(few)
-		expect(many.read).toBe(1)
+	it('reads only what changed after a file action or a return to the window, however many notes there are', async () => {
+		const few = await calls(20)
+		const many = await calls(400)
+		expect(many.action.stat + many.action.read + many.action.readMany).toBe(few.action.stat + few.action.read + few.action.readMany)
+		expect(many.action.read + many.action.readMany).toBe(1)
+		expect(many.back.read + many.back.readMany).toBe(1)
+		if (batch) {
+			// One call lists the whole root, and nothing is stat'ed note by note (the one list is
+			// New Note looking for a free name in its folder).
+			expect(many.action).toEqual(few.action)
+			expect(many.action).toMatchObject({ snapshot: 1, list: 1, stat: 0 })
+			expect(many.back).toEqual({ list: 0, stat: 0, read: 0, snapshot: 1, readMany: 1 })
+		}
+	})
+	it('finds every folder and note', async () => {
+		const { ws } = await make2({ 'a.md': '#x', 'Work/b.md': '', 'Work/Deep/Deeper/c.markdown': '', '.parasol/trash/x.md': '', 'img.png': '', 'Empty/': '' })
+		expect(ws.folders.map((f) => f.path)).toEqual(['', 'Empty', 'Work', 'Work/Deep', 'Work/Deep/Deeper'])
+		expect(ws.notes.map((n) => n.path).sort()).toEqual(['Work/Deep/Deeper/c.markdown', 'Work/b.md', 'a.md'])
 	})
 	it('picks up a change from another app when the window comes back', async () => {
-		const { fs, ws } = await make({ 'a.md': 'first' })
+		const { fs, ws } = await make2({ 'a.md': 'first' })
 		await settle()
 		expect(ws.notes[0].snippet).toBe('first')
 		fs.files.set('a.md', { text: 'changed elsewhere', modified: 999 })
@@ -211,7 +236,7 @@ describe('Reading the disk', () => {
 		expect(ws.notes[0].snippet).toBe('changed elsewhere')
 	})
 	it('reads a note put back at its path again (Undo after Delete)', async () => {
-		const { fs, ws } = await make({ 'a.md': 'old', 'b.md': '' })
+		const { fs, ws } = await make2({ 'a.md': 'old', 'b.md': '' })
 		await settle()
 		await ws.trash('r:a.md', 'note')
 		await fs.write('a.md', 'new text')

@@ -9,7 +9,7 @@
  */
 import { moveRevisions } from '../history/revisions'
 import { freeName, safeName } from '../fs/names'
-import { baseName, isNote, join, parentOf, stem, type RootFS } from '../fs/types'
+import { baseName, isNote, join, parentOf, stem, type Entry, type RootFS } from '../fs/types'
 import { plainLines, snippetOf, tagsOf } from './tags'
 import { CreatedIndex, frontCreated } from './created'
 
@@ -61,6 +61,29 @@ export const trashedAt = (name: string) => Date.parse(name.replace(/\.json$/, ''
 
 const SKIP = new Set(['node_modules'])
 const hidden = (name: string) => name.startsWith('.') || SKIP.has(name)
+/**
+ * How a rescan lists a root's folders: the backend's `snapshot` when it has one (one call for the
+ * whole root, its files' times included), else `list` folder by folder, with times only after the
+ * window came back (`outside`).
+ */
+async function lister(fs: RootFS, outside: boolean): Promise<(path: string) => Promise<Entry[]>> {
+	const walk = (path: string) => fs.list(path, outside ? { times: true } : undefined)
+	if (!fs.snapshot) return walk
+	let all
+	try {
+		all = await fs.snapshot('')
+	} catch {
+		return walk
+	}
+	const under = new Map<string, Entry[]>([['', []]])
+	for (const e of all) {
+		const dir = parentOf(e.path)
+		const name = baseName(e.path)
+		under.set(dir, [...(under.get(dir) ?? []), e.kind === 'file' ? { name, kind: 'file', modified: e.modified } : { name, kind: 'directory' }])
+		if (e.kind === 'directory' && !under.has(e.path)) under.set(e.path, [])
+	}
+	return async (path) => under.get(path) ?? []
+}
 export const idOf = (root: string, path: string) => `${root}:${path}`
 export function splitId(id: string): { root: string; path: string } {
 	const i = id.indexOf(':')
@@ -225,7 +248,9 @@ export class Workspace {
 		const gen = ++this.gen
 		const folders: Folder[] = only ? this.folders.filter((f) => f.root !== only) : []
 		const notes: Note[] = only ? this.notes.filter((n) => n.root !== only) : []
-		const times = outside ? new Map<string, number>() : null
+		// Every note's modified time this pass learned: from the listings after the window came back,
+		// and always from a backend's snapshot (where it costs nothing extra).
+		const times = new Map<string, number>()
 		// What's still there keeps its object, and a list that comes back the same isn't set again,
 		// so the folder tree and the notes list only redraw what changed.
 		const was = { folders: new Map(this.folders.map((f) => [f.id, f])), notes: new Map(this.notes.map((n) => [n.id, n])) }
@@ -235,7 +260,7 @@ export class Workspace {
 				folders.push(same(was.folders, { id: idOf(root.id, ''), root: root.id, path: '', name: root.name, parent: null }))
 				continue
 			}
-			await this.walk(root, '', null, folders, notes, times, was)
+			await this.walk(root, await lister(root.fs, outside), '', null, folders, notes, times, was)
 		}
 		// A rename, a move or a later read changed things while this one read the disk: its list is stale.
 		if (gen !== this.gen) return
@@ -251,33 +276,34 @@ export class Workspace {
 		if (!this.folder && folders.length) this.folder = folders[0].id
 		this.ready = true
 		this.reads++
-		void this.index(times)
+		void this.index(times, outside)
 	}
 
 	private async walk(
 		root: Root,
+		list: (path: string) => Promise<Entry[]>,
 		path: string,
 		parent: string | null,
 		folders: Folder[],
 		notes: Note[],
-		times: Map<string, number> | null,
+		times: Map<string, number>,
 		was: { folders: Map<string, Folder>; notes: Map<string, Note> },
 	) {
 		const id = idOf(root.id, path)
 		folders.push(same(was.folders, { id, root: root.id, path, name: path ? baseName(path) : root.name, parent }))
 		let entries
 		try {
-			entries = await root.fs!.list(path, { times: !!times })
+			entries = await list(path)
 		} catch {
 			return
 		}
 		for (const e of entries.sort(byName)) {
 			if (hidden(e.name)) continue
 			const p = join(path, e.name)
-			if (e.kind === 'directory') await this.walk(root, p, id, folders, notes, times, was)
+			if (e.kind === 'directory') await this.walk(root, list, p, id, folders, notes, times, was)
 			else if (isNote(e.name)) {
 				const nid = idOf(root.id, p)
-				if (times && e.modified !== undefined) times.set(nid, e.modified)
+				if (e.modified !== undefined) times.set(nid, e.modified)
 				const old = was.notes.get(nid)
 				const title = stem(e.name)
 				// A note still there, in the same folder under the same name, keeps its object (a move
@@ -293,37 +319,51 @@ export class Workspace {
 	 * Asked for again while a pass ran: the pass runs once more, over the notes as they are now
 	 * (checking every note's time if any of the asks wanted that: `null` when none did).
 	 */
-	private again: { times: Map<string, number> | null } | null = null
+	private again: { times: Map<string, number>; outside: boolean } | null = null
 	/**
-	 * Reads the notes it hasn't read yet, and with `times` (the folder listings' modified times, after
-	 * the window came back) each whose file changed since: its time, snippet, tags and Created. A note
-	 * it has read is otherwise left alone, so a file action costs the same however many notes there are.
+	 * Reads the notes it hasn't read yet, and each whose file changed since it was read, going by
+	 * `times` (the modified times the rescan learned). Without a time for a note, `outside` (the window
+	 * came back: another app may have changed it) asks the backend; otherwise a note it has read is
+	 * left alone, so a file action costs the same however many notes there are. Changed notes are read
+	 * in one call where the backend can (`readMany`).
 	 */
-	private async index(times: Map<string, number> | null = null): Promise<void> {
+	private async index(times: Map<string, number> = new Map(), outside = false): Promise<void> {
 		if (this.indexing) {
-			this.again = { times: times ?? this.again?.times ?? null }
+			this.again = { times: new Map([...(this.again?.times ?? []), ...times]), outside: outside || !!this.again?.outside }
 			return
 		}
 		this.indexing = true
 		try {
 			let changed = false
 			const touched = new Set<CreatedIndex>()
+			// First every note's time, then the changed ones read, by root, then what the list shows.
+			const now = new Map<string, number>()
+			const stale = new Map<RootFS, Note[]>()
 			for (const n of this.notes) {
 				const fs = this.rootOf(n.id)?.fs
 				if (!fs) continue
-				let hit = this.cache.get(n.id)
-				let modified = hit && !times ? hit.modified : times?.get(n.id)
+				const hit = this.cache.get(n.id)
+				let modified = times.get(n.id) ?? (hit && !outside ? hit.modified : undefined)
 				if (modified === undefined) {
 					const info = await fs.stat(n.path).catch((): null => null)
 					if (!info) continue
 					modified = info.modified
 				}
-				if (!hit || hit.modified !== modified) {
-					const { text } = await fs.read(n.path).catch(() => ({ text: '' }))
-					hit = { modified, snippet: snippetOf(text), tags: tagsOf(text), front: frontCreated(text) }
-					this.cache.set(n.id, hit)
+				now.set(n.id, modified)
+				if (!hit || hit.modified !== modified) stale.set(fs, [...(stale.get(fs) ?? []), n])
+			}
+			for (const [fs, due] of stale) {
+				const texts = fs.readMany ? await fs.readMany(due.map((n) => n.path)).catch(() => new Map<string, { text: string }>()) : null
+				for (const n of due) {
+					const text = texts ? (texts.get(n.path)?.text ?? '') : (await fs.read(n.path).catch(() => ({ text: '' }))).text
+					this.cache.set(n.id, { modified: now.get(n.id)!, snippet: snippetOf(text), tags: tagsOf(text), front: frontCreated(text) })
 					this.lines.set(n.id, plainLines(text))
 				}
+			}
+			for (const n of this.notes) {
+				const hit = this.cache.get(n.id)
+				const modified = now.get(n.id)
+				if (!hit || modified === undefined) continue
 				// Created: the front matter's, else the index's; a note seen for the first time is put down at its modified time.
 				const born = await this.bornOf(n.root)
 				if (born.get(n.path) === undefined) {
@@ -342,9 +382,9 @@ export class Workspace {
 			this.indexing = false
 		}
 		if (this.again) {
-			const { times: next } = this.again
+			const { times: next, outside: wide } = this.again
 			this.again = null
-			await this.index(next)
+			await this.index(next, wide)
 		}
 	}
 

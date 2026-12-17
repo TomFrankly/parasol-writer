@@ -1,5 +1,9 @@
-/** A RootFS in memory: for tests, and a private window's notes (gone when the window closes). */
-import { baseName, parentOf, type Entry, type FileInfo, type RootFS } from './types'
+/**
+ * A RootFS in memory: for tests, and a private window's notes (gone when the window closes). It has
+ * the optional batch calls (`snapshot`, `readMany`); `{ batch: false }` leaves them out, to test
+ * the walk a disk backend takes.
+ */
+import { baseName, parentOf, type Entry, type FileInfo, type RootFS, type SnapshotEntry } from './types'
 
 export class MemoryFS implements RootFS {
 	files = new Map<string, { text: string; modified: number }>()
@@ -8,8 +12,12 @@ export class MemoryFS implements RootFS {
 	private now: (() => number) | undefined
 
 	/** `now`: the clock files are stamped with (a counter by default, for tests; Date.now for real notes). */
-	constructor(files: Record<string, string> = {}, { now }: { now?: () => number } = {}) {
+	constructor(files: Record<string, string> = {}, { now, batch = true }: { now?: () => number; batch?: boolean } = {}) {
 		this.now = now
+		if (!batch) {
+			this.snapshot = undefined
+			this.readMany = undefined
+		}
 		for (const [p, t] of Object.entries(files)) this.put(p, t)
 	}
 
@@ -25,6 +33,22 @@ export class MemoryFS implements RootFS {
 		const under = (p: string) => parentOf(p) === path
 		for (const d of this.dirs) if (d && under(d)) out.push({ name: baseName(d), kind: 'directory' })
 		for (const [f, { modified }] of this.files) if (under(f)) out.push({ name: baseName(f), kind: 'file', modified })
+		return out
+	}
+	snapshot?: (path: string) => Promise<SnapshotEntry[]> = async (path) => {
+		if (!this.dirs.has(path)) throw new Error(`no folder ${path}`)
+		const under = (p: string) => p !== path && (!path || p.startsWith(`${path}/`))
+		const out: SnapshotEntry[] = []
+		for (const d of this.dirs) if (under(d)) out.push({ path: d, kind: 'directory', modified: 0, size: 0 })
+		for (const [f, { text, modified }] of this.files) if (under(f)) out.push({ path: f, kind: 'file', modified, size: text.length })
+		return out
+	}
+	readMany?: (paths: string[]) => Promise<Map<string, { text: string; modified: number }>> = async (paths) => {
+		const out = new Map<string, { text: string; modified: number }>()
+		for (const p of paths) {
+			const f = this.files.get(p)
+			if (f) out.set(p, { ...f })
+		}
 		return out
 	}
 	async read(path: string) {
