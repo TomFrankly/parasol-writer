@@ -8,7 +8,9 @@
   `size="sm"` is for a narrow panel beside the app (ThemePicker's Look page, where each change shows
   on the app at once): the rows alone, with no notes or descriptions; a choice a theme can't hold
   is still off in its list.
-  AppearanceSettings puts the roomy size on a Settings page.
+  AppearanceSettings puts the roomy size on a Settings page. `descriptions={false}` keeps the
+  roomy rows but leaves out their descriptions and the note above them; a row that's off (Sidebar
+  under Floating, Strength in a theme that can't show it) and the High contrast note still say why.
 
     <LookSettings {theme} {look} size="sm" />
 -->
@@ -24,21 +26,28 @@
 	import { LOOK_LEVELS, LOOK_PRESETS, lookColours, matchingPreset, presetLook, shownStrength, sidebarFills, strengthCap, toneAvailable, type Effect, type Look, type LookState } from '../../look.svelte'
 	import type { Tone } from '../../look-contrast'
 
-	let { theme, look, size = 'md' }: {
+	let { theme, look, size = 'md', descriptions = true }: {
 		/** The app's theme (createTheme); the rows show the look in its colors. */
 		theme: ThemeState
 		/** The app's look (createLook) that the rows read and set. */
 		look: LookState
 		/** `sm` for a narrow panel: the rows without their descriptions. Default: 'md'. */
 		size?: 'md' | 'sm'
+		/** The rows' descriptions on a page. `false` leaves them out; a row that's off still says why. Default: true. */
+		descriptions?: boolean
 	} = $props()
 
 	type Opt = { value: string; label: string; disabled?: boolean }
 	type Level = Exclude<keyof Look, 'grain'>
 	const opts = (k: Level): Opt[] => LOOK_LEVELS[k].map(([value, label]) => ({ value, label }))
 	const brief = $derived(size === 'sm')
-	/** The row's description: on a page only. A narrow panel shows the rows alone (off choices stay off). */
-	const say = (always: string, why = '') => (brief ? undefined : (always + why).trim())
+	/** The rows without their lines: a narrow panel, or a page that asked for none. */
+	const quiet = $derived(brief || !descriptions)
+	/**
+	 * The row's description: on a page only. A narrow panel shows the rows alone (off choices stay
+	 * off); a page without descriptions keeps only `why`, the part that says a choice is off.
+	 */
+	const say = (always: string, why = '') => (brief ? undefined : (descriptions ? always + why : why).trim() || undefined)
 
 	const shown = $derived(look.theme ?? theme.shown)
 	const colours = $derived(lookColours(shown))
@@ -102,7 +111,7 @@
 		<!-- A narrow panel shows the rows alone. -->
 	{:else if !colours}
 		<p class="parasol-look-note">High contrast themes keep their own colors, so tones, patterns, backdrop and see-through panels are off here.</p>
-	{:else if !brief}
+	{:else if !quiet}
 		<p class="parasol-look-note">The look applies to every theme. A theme that can’t keep text readable with a setting turns that setting down.</p>
 	{/if}
 	<SettingRow label="Preset" description={say('A starting point. Change any setting below and it becomes Custom.')} {size}>

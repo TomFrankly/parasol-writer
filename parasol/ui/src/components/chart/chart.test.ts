@@ -2,7 +2,7 @@
 // tooltip on ← →, and (inside a ChartCard) the headline following the focused mark.
 // The jest-dom matchers' types (the setup file loads them at run time).
 import '@testing-library/jest-dom/vitest'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte'
 import {
 	AreaChart,
@@ -27,7 +27,7 @@ import {
 } from './index'
 import ChartCardHarness from './chart-card.test.svelte'
 import ChartCardSeries from './chart-card-series.test.svelte'
-import { axisMax, exactValue, tickValue } from './chart-scale.svelte.js'
+import { axisMax, axisRange, barDown, exactValue, formatValue, tickValue } from './chart-scale.svelte.js'
 import { shellTipOf } from '../../desktop/shellTooltip.svelte'
 
 afterEach(cleanup)
@@ -104,6 +104,13 @@ describe('small parts', () => {
 		cleanup()
 		render(Delta, { value: 0 })
 		expect(screen.getByLabelText('0% vs previous period').querySelector('.parasol-delta-arrow')).toBeNull()
+	})
+	it('writes a value below 0 with the minus sign the axis uses, not a hyphen', () => {
+		expect(formatValue(-1200, 'currency')).toBe('−$1,200')
+		expect(formatValue(-2)).toBe('−2')
+		expect(formatValue(-0.5, 'percent')).toBe('−0.5%')
+		expect(exactValue(-1284000, 'compact')).toBe('−1,284,000')
+		expect(formatValue(-2)).toBe(tickValue(-2))
 	})
 	it('exactValue spells out what a format shortened', () => {
 		expect(exactValue(1284000, 'compact')).toBe('1,284,000')
@@ -270,5 +277,192 @@ describe('ChartCard legend and table', () => {
 	it('a plain Legend outside a ChartCard is a list, not buttons', () => {
 		render(Legend, { items: [{ name: 'A' }, { name: 'B' }] })
 		expect(screen.queryByRole('button')).toBeNull()
+	})
+})
+
+describe('value axes', () => {
+	it('runs from 0 to a round top by default, as ticks does', () => {
+		expect(axisRange([3, 7])).toEqual({ min: 0, max: 8, ticks: [0, 4, 8] })
+		expect(axisRange([87])).toEqual({ min: 0, ...{ max: ticks(87, 2).top, ticks: ticks(87, 2).ticks } })
+		expect(axisRange([]).max).toBeGreaterThan(0)
+	})
+	it('reaches a reference line, with room above it', () => {
+		expect(axisRange([0.8, 1.2], { reference: 5 }).max).toBe(6)
+		expect(axisRange([90], { reference: 100 }).max).toBe(120)
+	})
+	it('hugs the data off zero, in two round steps', () => {
+		expect(axisRange([2050, 2094], { zero: false })).toEqual({ min: 2050, max: 2100, ticks: [2050, 2075, 2100] })
+		const r = axisRange([96.2, 97.8, 99.1], { zero: false })
+		expect(r.min).toBeLessThanOrEqual(96.2)
+		expect(r.max).toBeGreaterThanOrEqual(99.1)
+		expect(r.ticks[1] - r.ticks[0]).toBeCloseTo(r.ticks[2] - r.ticks[1])
+		// A value at or below 0 keeps the axis at 0.
+		expect(axisRange([0, 5], { zero: false }).min).toBe(0)
+	})
+	it('starts at a given min, or lower for a value under it', () => {
+		expect(axisRange([2050, 2094], { min: 2000 })).toEqual({ min: 2000, max: 2100, ticks: [2000, 2050, 2100] })
+		expect(axisRange([1990, 2094], { min: 2000 }).min).toBe(1990)
+	})
+	it('gives values below 0 a round bottom and a tick at 0', () => {
+		expect(axisRange([12, 20, 7, -1, -3])).toEqual({ min: -5, max: 20, ticks: [-5, 0, 20] })
+		expect(axisRange([-3, -8])).toEqual({ min: -8, max: 0, ticks: [-8, 0] })
+	})
+	it('labels a tick below 0 with a minus sign', () => {
+		expect(tickValue(-5)).toBe('−5')
+		expect(tickValue(-2.5, 'percent')).toBe('−2.5%')
+		expect(tickValue(-12000)).toBe('−12K')
+	})
+	it('a bar below the zero line hangs from it', () => {
+		const d = barDown(10, 50, 20, 30)
+		expect(d.startsWith('M10,50V')).toBe(true)
+		expect(Number(d.match(/V([\d.]+)/)![1])).toBeGreaterThan(50)
+		expect(barDown(10, 50, 20, 0)).toBe('')
+	})
+})
+
+describe('reference lines and axes off zero', () => {
+	const tickTexts = () => [...document.querySelectorAll('svg[role="img"] .parasol-chart-tick')].map((t) => t.textContent)
+	const step = (img: HTMLElement) => fireEvent.keyDown(img, { key: 'ArrowRight' })
+
+	it.each([LineChart, AreaChart])('%o draws a named, dashed reference line the axis reaches', (Chart) => {
+		render(Chart, { labels: days, series: [{ name: 'Bounce rate', values: [1, 1.2, 0.8, 1.1, 0.9] }], format: 'percent', reference: { value: 5, label: 'Pause at 5%' } })
+		expect(document.querySelector('.parasol-chart-reference')).not.toBeNull()
+		expect(document.querySelector('.parasol-chart-reference-label')).toHaveTextContent('Pause at 5%')
+		expect(screen.getByRole('img').getAttribute('aria-label')).toContain('Pause at 5%')
+		expect(tickTexts()).toContain('6%')
+	})
+	it.each([LineChart, AreaChart])('%o starts its axis near the data with zero={false}, with a middle tick', (Chart) => {
+		render(Chart, { labels: days, series: [{ name: 'Subscribers', values: [2050, 2061, 2070, 2085, 2094] }], zero: false })
+		expect(tickTexts()).toEqual(expect.arrayContaining(['2,050', '2,075', '2,100']))
+		expect(tickTexts()).not.toContain('0')
+	})
+	it('LineChart starts its axis at a given min', async () => {
+		render(LineChart, { labels: days, series: [{ name: 'Subscribers', values: [2050, 2061, 2070, 2085, 2094] }], min: 2000 })
+		expect(tickTexts()).toEqual(expect.arrayContaining(['2,000', '2,050', '2,100']))
+		// Still steps with the keys.
+		await step(screen.getByRole('img'))
+		expect(document.querySelector('[data-slot="chart-tooltip"]')).toHaveTextContent('2,050')
+	})
+	it('LineChart keeps its axis at 0 by default', () => {
+		render(LineChart, { labels: days, series: [{ name: 'Subscribers', values: [2050, 2061, 2070, 2085, 2094] }] })
+		expect(tickTexts()).toContain('0')
+		expect(document.querySelector('.parasol-chart-reference')).toBeNull()
+	})
+})
+
+describe('BarChart below zero', () => {
+	const tickTexts = () => [...document.querySelectorAll('svg[role="img"] .parasol-chart-tick')].map((t) => t.textContent)
+	const step = (img: HTMLElement) => fireEvent.keyDown(img, { key: 'ArrowRight' })
+
+	it('labels the axis below 0, at 0 and above', () => {
+		render(BarChart, { labels: ['Mon', 'Tue', 'Wed'], series: [{ name: 'Net', values: [3, -2, 5] }] })
+		expect(tickTexts()).toEqual(expect.arrayContaining(['−2', '0', '5']))
+	})
+	it('hangs a value below 0 from the zero line, and steps to it', async () => {
+		render(BarChart, { labels: ['Mon', 'Tue', 'Wed'], series: [{ name: 'Net', values: [3, -2, 5] }] })
+		const base = Number(document.querySelector('.parasol-chart-base')!.getAttribute('y1')) - 0.5
+		const tue = document.querySelectorAll('.parasol-chart-mark')[1].querySelector('path')!.getAttribute('d')!
+		const [, top, end] = tue.match(/^M[\d.]+,([\d.]+)V([\d.]+)/)!.map(Number)
+		expect(Math.abs(top - base)).toBeLessThan(1)
+		expect(end).toBeGreaterThan(base)
+		const img = screen.getByRole('img')
+		await step(img)
+		await step(img)
+		expect(document.querySelector('[data-slot="chart-tooltip"]')).toHaveTextContent('Tue')
+		expect(document.querySelector('[data-slot="chart-tooltip"]')).toHaveTextContent('−2')
+	})
+	it('stacks parts below 0 downward and totals the net', async () => {
+		render(BarChart, {
+			labels: ['Mon'],
+			series: [
+				{ name: 'New', values: [12] },
+				{ name: 'Canceled', values: [-4] },
+			],
+			stacked: true,
+		})
+		expect(tickTexts()).toEqual(expect.arrayContaining(['−4', '0', '12']))
+		await step(screen.getByRole('img'))
+		const tip = document.querySelector('[data-slot="chart-tooltip"]')!
+		expect(tip).toHaveTextContent('Total')
+		expect(tip).toHaveTextContent('8')
+	})
+	it('keeps its plain look with no value below 0', () => {
+		render(BarChart, { labels: ['Mon', 'Tue'], series: [{ name: 'Visits', values: [3, 7] }] })
+		expect(tickTexts().filter((t) => /\d/.test(t ?? ''))).toEqual(['0', '8'])
+	})
+})
+
+describe('ChartCard keeps its size', () => {
+	const sub = () => document.querySelector('.parasol-chart-card-sub')
+	const step = (img: HTMLElement) => fireEvent.keyDown(img, { key: 'ArrowRight' })
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
+	it('with follow on, the sub line names the focused mark in its one line', async () => {
+		render(ChartCardHarness)
+		await step(screen.getByRole('img'))
+		expect(sub()).toHaveTextContent('Mon')
+	})
+	it('with follow off, the headline and sub line stay put; the tooltip has the mark', async () => {
+		// Reduced motion: the headline shows its value at once, not counting up.
+		vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
+		render(ChartCardHarness, { follow: false })
+		await step(screen.getByRole('img'))
+		expect(sub()).toHaveTextContent('Nov 1 – Nov 5')
+		expect(document.querySelector('.parasol-metric')).toHaveTextContent('18')
+		expect(document.querySelector('[data-slot="chart-tooltip"]')).toHaveTextContent('Mon')
+	})
+	it('a card with no description never grows a sub line on hover', async () => {
+		render(ChartCardHarness, { description: '' })
+		expect(sub()).toBeNull()
+		await step(screen.getByRole('img'))
+		expect(sub()).toBeNull()
+	})
+	it('loading stands skeletons in for the number and the chart, at the chart’s height', () => {
+		render(ChartCardHarness, { loading: true })
+		const card = screen.getByRole('region', { name: 'Visitors' })
+		expect(card).toHaveAttribute('aria-busy', 'true')
+		expect(screen.queryByRole('img')).toBeNull()
+		expect(document.querySelector('.parasol-metric')).toBeNull()
+		const bars = card.querySelectorAll('[data-slot="skeleton"]')
+		expect(bars).toHaveLength(2)
+		expect((bars[1] as HTMLElement).style.height).toBe('160px')
+		// The table button stays, disabled, so the header keeps its height.
+		expect(screen.getByRole('button', { name: 'Show as table' })).toBeDisabled()
+		expect(sub()).toHaveTextContent('Nov 1 – Nov 5')
+	})
+})
+
+describe('KpiRow sub lines, tips and loading', () => {
+	it('shows each tile’s sub line, and keeps the line for a tile without one', () => {
+		render(KpiRow, { items: [{ label: 'New', value: 12, delta: 4, sub: 'vs. previous 30 days' }, { label: 'Total', value: 2094 }] })
+		const subs = document.querySelectorAll('.parasol-kpi-sub')
+		expect(subs).toHaveLength(2)
+		expect(subs[0]).toHaveTextContent('vs. previous 30 days')
+		expect(subs[1]).toHaveTextContent('')
+	})
+	it('a tip is an info button beside the tile, with its text in a tooltip', () => {
+		render(KpiRow, { items: [{ label: 'Open rate', value: 46.5, format: 'percent', tip: 'Approximate: some mail apps load images for privacy.', href: '#opens' }] })
+		const tip = screen.getByRole('button', { name: /About Open rate/ })
+		expect(shellTipOf(tip)?.text).toBe('Approximate: some mail apps load images for privacy.')
+		// Not inside the link: a link can't hold a button.
+		expect(screen.getByRole('link').contains(tip)).toBe(false)
+	})
+	it('a row without tips has no info buttons', () => {
+		render(KpiRow, { items: [{ label: 'Visitors', value: 10 }] })
+		expect(screen.queryByRole('button')).toBeNull()
+	})
+	it('loading keeps the labels and draws skeletons at each row’s height', () => {
+		render(KpiRow, { items: [{ label: 'New', value: 0, sub: 'vs. previous 30 days', values: [], href: '#new' }, { label: 'Total', value: 0 }], loading: true })
+		const row = screen.getByRole('list', { name: 'Key numbers' })
+		expect(row).toHaveAttribute('aria-busy', 'true')
+		expect(screen.getByText('New')).toBeInTheDocument()
+		// No number shows: only an invisible one holding the line's height.
+		expect(document.querySelector('.parasol-kpi-num > .parasol-metric')).toBeNull()
+		expect(row.querySelector('.parasol-kpi-ghost')).toHaveAttribute('aria-hidden', 'true')
+		expect(screen.queryByRole('link')).toBeNull()
+		// Number, sub line and sparkline, in both tiles.
+		expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(6)
 	})
 })

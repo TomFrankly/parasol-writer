@@ -60,4 +60,10 @@ export type SavedViews = {
 	menu?: (view: ViewConfig) => SavedViewItem[]
 	/** Puts the unsaved changes in a new view after this one (made current) and takes this one back to how it was saved. */
 	saveAsNew?: (view: ViewConfig) => void
+	/**
+	 * A number after a view's name, in its tab and wherever the tabs fold into a menu (the rows
+	 * still to deal with, "Open 2"): read as the tabs draw, so it follows the app's own state.
+	 * Null or undefined for none. Left out: no counts.
+	 */
+	count?: (view: ViewConfig) => number | null | undefined
 }

@@ -14,4 +14,11 @@ describe('row heights', () => {
 		for (const h of ROW_HEIGHTS) expect(rowHeightOf({ density: h.value })).toBe(h.px)
 		expect(rowHeightOf({ density: 'tall' as Density })).toBe(ROW_HEIGHTS[0].px)
 	})
+
+	// The core imports nothing outside itself, so it keeps its own list; DataTable's `density` reads
+	// the kit's. Both must give the same heights, so a plain table sits level with a view beside it.
+	it("matches the kit's DataTable row heights", async () => {
+		const ui = await import('@parasolui/ui/desktop')
+		expect(ROW_HEIGHTS).toEqual(ui.ROW_HEIGHTS)
+	})
 })

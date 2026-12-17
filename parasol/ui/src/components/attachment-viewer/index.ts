@@ -1,1 +1,2 @@
-export { default as AttachmentViewer } from './attachment-viewer.svelte'
+export { default as AttachmentViewer, type MediaFacts } from './attachment-viewer.svelte'
+export { showFileUrl, isShownFile, type ShownFile } from './shown'

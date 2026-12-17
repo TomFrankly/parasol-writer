@@ -10,6 +10,16 @@
   (@parasolui/ui/list, rule 86), with a spacer above and below: every row is --parasol-row-h
   tall, measured once. The grid keeps aria-rowcount and each row its aria-rowindex, so a screen
   reader still hears where it is.
+
+  `density` sets the row height by name (Compact 34px, Normal 40px, Roomy 48px: `ROW_HEIGHTS`, the
+  same heights as a data view's Row height), so a short table in a card matches the views beside
+  it. Without it rows are --parasol-row-h tall. `header` adds to a column's header after its label,
+  an info button with a tooltip say; it sits outside the sort button, and a number column's goes
+  before its label so the label still ends on the digits' edge.
+
+    <DataTable {columns} {rows} key={(r) => r.id} density="roomy">
+      {#snippet header(column)}{#if column.key === 'open'}<Button size="icon-xs" variant="ghost" aria-label="About open rates" {@attach shellTooltip(OPENS)}><ParasolIcon name="lucide:info" /></Button>{/if}{/snippet}
+    </DataTable>
   `rows` is the whole list, held in memory (sorting copies it). Rows from a source that filters,
   searches, groups or pages from a server (`PagedSource`) go in a ViewHost (@parasolui/views).
 
@@ -23,7 +33,7 @@
 	import ParasolIcon from '../icon.svelte'
 	import { pointerIntent } from '../pointer-intent'
 	import Skeleton from './Skeleton.svelte'
-	import { gridTracks, moveSelection, nextSort, sortRows, type TableColumn, type TableSort } from './dataTable'
+	import { gridTracks, moveSelection, nextSort, rowHeightPx, sortRows, type TableColumn, type TableDensity, type TableSort } from './dataTable'
 
 	let {
 		columns,
@@ -38,6 +48,8 @@
 		label = 'Table',
 		onopen,
 		rowProps,
+		density,
+		header,
 	}: {
 		/** The columns, in order: each one's key, header and sorting. */
 		columns: TableColumn<T>[]
@@ -63,6 +75,10 @@
 		onopen?: (row: T) => void
 		/** More attributes for a row (`data-*`, `draggable` and its handlers, `oncontextmenu`); the table's own role, selection and click win. */
 		rowProps?: (row: T) => Record<string, unknown>
+		/** The row height by name: 'compact' (34px), 'normal' (40px) or 'roomy' (48px), as a data view's Row height. Default: --parasol-row-h. */
+		density?: TableDensity
+		/** More in a column's header, after its label (before it in a number column): an info button with a tooltip, say. Outside the sort button. */
+		header?: Snippet<[TableColumn<T>]>
 	} = $props()
 
 	const id = `parasol-table-${Math.random().toString(36).slice(2, 8)}`
@@ -94,6 +110,8 @@
 	}
 
 	function keydown(event: KeyboardEvent) {
+		// A control in a header (an info button) keeps its own keys.
+		if (event.target instanceof Element && event.target.closest('.parasol-table-th-more')) return
 		if (event.key === 'Enter' && selected !== null) {
 			const row = shown[keys.indexOf(selected)]
 			if (row !== undefined) {
@@ -125,6 +143,8 @@
 	bind:clientHeight={viewport}
 	{@attach pointerIntent()}
 	style:--parasol-table-tracks={tracks}
+	style:--parasol-row-h={density ? `${rowHeightPx(density)}px` : undefined}
+	data-density={density}
 	bind:this={body}
 >
 	<div class="parasol-table-probe" aria-hidden="true" bind:clientHeight={probe}></div>
@@ -143,6 +163,7 @@
 				{:else}
 					<span class:sr-only={c.hideLabel}>{c.label}</span>
 				{/if}
+				{#if header}<span class="parasol-table-th-more">{@render header(c)}</span>{/if}
 			</div>
 		{/each}
 	</div>
@@ -235,6 +256,19 @@
 		font-weight: 500;
 		color: var(--muted-foreground);
 		white-space: nowrap;
+	}
+	.parasol-table-th-more {
+		display: inline-flex;
+		align-items: center;
+		margin-inline-start: var(--parasol-space-1);
+		&:empty {
+			display: none;
+		}
+	}
+	/* A number column's label ends on its digits' edge: what's added goes before it. */
+	[data-align='end'] .parasol-table-th-more {
+		order: -1;
+		margin-inline: 0 var(--parasol-space-1);
 	}
 	.parasol-table-th:first-child,
 	.parasol-table-td:first-child {

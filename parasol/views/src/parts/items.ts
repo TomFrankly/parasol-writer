@@ -29,7 +29,7 @@ export function pressItem(e: PointerEvent, vm: ViewModel, id: string, root: HTML
 	const touch = e.pointerType === 'touch'
 	// A list set to rename on click (its Layout settings): a press on the title types in it, and
 	// the Open button beside the title opens the item.
-	const renames = !e.shiftKey && !e.metaKey && !e.ctrlKey && titleRenames(vm.view) && !!(e.target as HTMLElement).closest('[data-title]') && !!vm.primary && !vm.primary.readOnly
+	const renames = !e.shiftKey && !e.metaKey && !e.ctrlKey && titleRenames(vm.view) && !!(e.target as HTMLElement).closest('[data-title]') && vm.canRename
 	const rename = () => {
 		vm.sel.clear()
 		vm.sel.rowAnchor = id
@@ -93,7 +93,7 @@ export function menuItem(e: MouseEvent, vm: ViewModel, id: string) {
 /** Double-click opens the item; on its title it renames it. */
 export function openItem(e: MouseEvent, vm: ViewModel, id: string) {
 	if ((e.target as HTMLElement).closest('button, a, input')) return
-	if ((e.target as HTMLElement).closest('[data-title]') && vm.primary && !vm.primary.readOnly) vm.renaming = id
+	if ((e.target as HTMLElement).closest('[data-title]') && vm.canRename) vm.renaming = id
 	else vm.open(id)
 }
 
@@ -111,7 +111,7 @@ export function itemKey(e: KeyboardEvent, vm: ViewModel): boolean {
 	else if (mod && e.shiftKey && k.toLowerCase() === 'd' && vm.sel.rows.length) vm.duplicate(vm.rows.filter((r) => vm.sel.isRow(r)))
 	// ⌘↵ opens; a plain ↵ never opens a page (Notion's model, design rule 32).
 	else if (k === 'Enter' && mod && cursor) vm.open(cursor)
-	else if (k === 'F2' && one && vm.primary && !vm.primary.readOnly) vm.renaming = one
+	else if (k === 'F2' && one && vm.canRename) vm.renaming = one
 	else if (isRowMenuKey(e)) {
 		if (!cursor) return false
 		// The item in this view (the open page can show the same row elsewhere on the page).

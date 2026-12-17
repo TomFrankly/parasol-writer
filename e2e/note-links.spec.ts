@@ -104,7 +104,7 @@ test('a dropped PDF is kept in attachments and shown in the note; Open in Tab op
 	expect(await read(page, 'attachments/Report.pdf')).toContain('%PDF')
 	await embed.getByTestId('pdf-embed-open').click()
 	await expect(page.locator('.parasol-dtab[data-state="on"]')).toContainText('Report.pdf')
-	await expect(page.getByTestId('attachment-pdf')).toBeVisible()
+	await expect(page.locator('[data-testid="attachment-view"] .parasol-attachment-frame:not([data-off])')).toBeVisible()
 	expect(errors).toEqual([])
 })
 

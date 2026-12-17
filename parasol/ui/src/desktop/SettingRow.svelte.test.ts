@@ -15,6 +15,16 @@ describe('SettingRow', () => {
 		expect(rowOf('Sync').querySelector('.parasol-setting-badge')).toHaveTextContent('New')
 	})
 
+	it('an info button sits right after the name, outside the control, and stays usable while the row is disabled', () => {
+		render(Fixture, { sync: false })
+		const row = rowOf('Double opt-in')
+		const tip = screen.getByRole('button', { name: 'About double opt-in' })
+		expect(tip.closest('.parasol-setting-label')).toBe(row.querySelector('.parasol-setting-label'))
+		expect(tip.closest('.parasol-setting-control')).toBeNull()
+		expect(tip.closest('[inert]')).toBeNull()
+		expect(row.querySelector('.parasol-setting-name')).toHaveTextContent('Double opt-in')
+	})
+
 	it('a sub-row is indented and works while its parent is on', () => {
 		render(Fixture)
 		const row = rowOf('Sync over cellular')

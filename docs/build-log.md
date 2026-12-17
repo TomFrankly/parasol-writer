@@ -830,3 +830,11 @@ Left as they are (low): no warning when the browser won't promise to keep the no
   - its line endings (CRLF or LF), a byte-order mark and its last line are written back as they were.
   An HTML file now opens as its text in the editor rather than as a preview (nothing in it runs either way); with Code Files off, it shows as before.
 - **kit change** (`parasol/editor/src/source/{MarkdownSource.svelte,source-view.ts,types.ts}`): `MarkdownSource` takes `language`, a CodeMirror extension used in place of Markdown and its colors, so code files get the same editor, find bar and colors. Kit item 80.
+
+## Round 25: kit PR 423, and the kit's attachment viewer
+
+- **Kit copy up to kit PR 423** (`kit-polish-gaps`, e2942845): a three-way sync from 895f5d96, 60 files, no conflicts.
+- **Writer shows attachments through the kit's `AttachmentViewer`**: the kit's viewer now does everything Writer's own view did (item 75: a picture in the inline viewer, `onfacts` for Note Info, `label` and `icon`, `actions="fallback"`, `error`, `keep` for PDF frames, and `shown` from `showFileUrl`). `src/panes/AttachmentView.svelte` drops from about 300 lines to about 60, the page bar around the kit's viewer. `Attachments.shown` caches `showFileUrl`'s result per attachment and revokes its URL.
+- **kit bug** (`parasol/ui/src/components/attachment-viewer/attachment-viewer.svelte`, `.parasol-attachment-frames[data-on]`): it set `visibility: visible`, which beats an ancestor's `hidden`, so a PDF kept open in a tab group (hidden while a note shows there) drew over the note. Patched in the copy to `visibility: inherit`. Kit item 81.
+- **kit change, small** (`parasol/uploads/src/kinds.ts` `formatBytes`): the viewer says "1 KB" for a 15-byte file (1024 to a KB, at least 1), while Note Info and the notes list say "15 bytes" (Finder's way, 1000 to a KB). Kit item 82.
+- The tests find the viewer's parts by its classes (`.parasol-attachment-text`, `-file`, `-viewer`, `-frame`) and its buttons by name, as the kit's viewer has no test ids.

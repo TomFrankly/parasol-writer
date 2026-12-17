@@ -30,6 +30,18 @@
  *   than taking the store's older copy. A store's views that match the ones here keep the view
  *   objects as they are, so a view on screen isn't drawn again.
  *
+ * - `migrate` (with `version`): changes views kept before an app changed what its views should
+ *   be (a new default row height, a renamed property), once, as they're read: `migrate(view)`
+ *   changes the view in place or returns the one to keep. Views kept in this browser are migrated
+ *   once per `version` (1 unless given; raise it for the next migration), and a view's saved copy
+ *   with it when `drafts` is on. Views read from a `store` are migrated as they come in and sent
+ *   back migrated, so `migrate` must leave a view it already changed as it is. Starters are never
+ *   migrated: they're made as they should be.
+ *
+ *     persistedViews(key, () => source.fields, starters, {
+ *       migrate: (v) => { if (v.kind === 'table') v.density = 'roomy' },
+ *     })
+ *
  * A typed search is never kept, here or in the store (savedCopy): a view opens with no search,
  * as in Notion and Google Sheets, even one kept with a search before this.
  */
@@ -56,6 +68,14 @@ export type PersistedViewsOptions = {
 	store?: ViewStore
 	/** How long (ms) after the last change the store is sent the views. 500 unless given. */
 	saveAfter?: number
+	/**
+	 * Changes a view kept before the app changed what its views should be, as it's read: in place,
+	 * or returning the view to keep. Run once per `version` on the views kept in this browser, and
+	 * on views read from a `store` (so it must leave a view it already changed as it is).
+	 */
+	migrate?: (view: ViewConfig) => ViewConfig | void
+	/** Which migration the views kept in this browser have had: `migrate` runs on views kept with a lower one. 1 unless given. */
+	version?: number
 }
 
 export type PersistedViews = SavedViews & {
@@ -72,21 +92,52 @@ export type PersistedViews = SavedViews & {
 }
 
 /** `unsent`: the views here have changes the store hasn't had yet. */
-type Stored = { all: ViewConfig[]; current: string; saved?: Record<string, ViewDraft>; unsent?: boolean }
+/** `version`: the `migrate` the views have had (PersistedViewsOptions.version). */
+type Stored = { all: ViewConfig[]; current: string; saved?: Record<string, ViewDraft>; unsent?: boolean; version?: number }
 
 const isView = (x: unknown): x is ViewConfig => !!x && typeof x === 'object' && typeof (x as ViewConfig).id === 'string' && typeof (x as ViewConfig).kind === 'string'
+const readJSON = (key: string): unknown => {
+	try {
+		return JSON.parse(localStorage.getItem(key) ?? 'null')
+	} catch {
+		return null
+	}
+}
 const isStored = (v: unknown): v is Stored => !!v && typeof v === 'object' && Array.isArray((v as Stored).all) && (v as Stored).all.length > 0 && (v as Stored).all.every(isView)
 
 export function persistedViews(key: string, fields: () => Field[], starters: () => ViewConfig[], options: PersistedViewsOptions = {}): PersistedViews {
-	const { drafts = false, store, saveAfter = 500 } = options
+	const { drafts = false, store, saveAfter = 500, migrate, version = 1 } = options
 	const first = (): Stored => {
 		const all = starters()
 		return { all, current: all[0]?.id ?? '' }
 	}
+	/** A view as `migrate` leaves it (its id kept, so the current view and saved copies still match). */
+	const migrated = (v: ViewConfig): ViewConfig => {
+		const out: ViewConfig = migrate!(v) || v
+		return out.id === v.id ? out : { ...out, id: v.id }
+	}
+	// Whether views were kept here before (else the starters are used, made as they should be).
+	const keptBefore = !!migrate && isStored(readJSON(key))
 	const box = persisted<Stored>(key, first(), isStored)
 	const state = box.current
+	if (migrate && !keptBefore) state.version = version
 	// Views kept with a search before searches stopped being kept open without it.
 	for (const v of state.all) if (v.search) v.search = ''
+	// Views kept before the app's last migration: migrated once, with their saved copies.
+	if (migrate && (state.version ?? 0) < version) {
+		const kept = state.saved
+		state.all = state.all.map((v) => {
+			const s = kept?.[v.id]
+			if (s && kept) {
+				// The saved copy is the view with its saved parts: migrated the same way.
+				const copy = structuredClone($state.snapshot(v)) as ViewConfig
+				applyDraft(copy, s)
+				kept[v.id] = draftOf(migrated(copy))
+			}
+			return migrated(v)
+		})
+		state.version = version
+	}
 	let ready = $state(!store)
 
 	/** The view's parts as they are now become how it's saved. */
@@ -155,7 +206,8 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 			.then(() => store.load())
 			.then(
 				(kept) => {
-					const list = Array.isArray(kept) ? kept.filter(isView) : []
+					const read = Array.isArray(kept) ? kept.filter(isView) : []
+					const list = migrate ? read.map((v) => migrated(structuredClone(v))) : read
 					// A store's view kept with a search (before searches stopped being kept) opens without it, and the store is
 					// sent the views without it.
 					const hadSearch = list.some((s) => s.search)
@@ -164,8 +216,10 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 					if (!list.length || state.unsent) return send(JSON.stringify(savedAll()))
 					// The same views as here: nothing to take, and the view objects stay as they are.
 					const json = JSON.stringify(list)
+					// What the store has: before `migrate`, so migrated views are sent back to it.
+					const raw = migrate ? JSON.stringify(read) : json
 					if (json === JSON.stringify(savedAll())) {
-						sent = json
+						sent = raw
 						return
 					}
 					const next = list.map((s) => {
@@ -181,7 +235,7 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 					if (drafts) state.saved = Object.fromEntries(list.map((s) => [s.id, draftOf(s)]))
 					state.all = next
 					if (!next.some((v) => v.id === state.current)) state.current = next[0].id
-					sent = hadSearch ? json : JSON.stringify(savedAll())
+					sent = hadSearch || raw !== json ? raw : JSON.stringify(savedAll())
 				},
 				() => {
 					// The store couldn't answer: the views here are used, and saves still go to it.

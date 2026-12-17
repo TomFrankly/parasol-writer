@@ -190,7 +190,7 @@
 		</Dialog.Header>
 		<Dialog.Body class="dv-quick-props">
 			<DetailFields fields={rowProps} {editing} onedit={(p) => startEdit(p.field)}>
-				{#snippet value(p)}<CellValue field={p.field} value={p.data.value} error={p.data.error} kinds={vm.kinds} row={id} wrap muted={p.data.origin === 'formula' && p.field.type === 'text'} ontoggle={p.field.readOnly ? undefined : () => vm.setAll([{ row: id, field: p.field.id }], p.data.value === true ? 'no' : 'yes')} />{/snippet}
+				{#snippet value(p)}<CellValue field={p.field} value={p.data.value} error={p.data.error} kinds={vm.kinds} row={id} wrap muted={p.data.origin === 'formula' && p.field.type === 'text'} ontoggle={!vm.writes(p.field) ? undefined : () => vm.setAll([{ row: id, field: p.field.id }], p.data.value === true ? 'no' : 'yes')} />{/snippet}
 				{#snippet editor(p)}<CellEditor field={p.field} value={p.data.value} kinds={vm.kinds} rows={[id]} wrap oncommit={(t) => commit(p.field, t)} oncancel={() => cancel(p.field)} onlive={(t) => live(p.field, t)} />{/snippet}
 			</DetailFields>
 			{#if calcProps.length}

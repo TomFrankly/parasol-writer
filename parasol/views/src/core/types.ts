@@ -225,6 +225,9 @@ function parseChoices(t: string, f: Field, many: boolean): { value: Value | unde
 
 const DAY = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 const DAY_TIME = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+/** Hide-this-year's forms for a date in this year: no year ("Nov 12", "Nov 12, 4:12 PM"). */
+const DAY_SHORT = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const DAY_TIME_SHORT = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 // Made once: `toLocaleString` with options builds a formatter on every call, and a table formats
 // every number it draws (same output: the default locale, up to six decimals).
 const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 })
@@ -255,10 +258,12 @@ function dateText(v: string, f: Field): string {
 	const moment = !day && isDateTime(v)
 	if (!day && !moment) return ''
 	const fmt = f.dateFormat
-	if ((!fmt || fmt === 'full' || fmt === 'relative') && !f.timeFormat) return day ? DAY.format(new Date(v)) : DAY_TIME.format(new Date(v))
 	const at = day ? new Date(`${v}T00:00`) : new Date(v)
+	// Full date without the year for a date in this year (hide-year): recent dates read short.
+	const short = fmt === 'hide-year' && at.getFullYear() === new Date().getFullYear()
+	if ((!fmt || fmt === 'full' || fmt === 'relative' || fmt === 'hide-year') && !f.timeFormat) return day ? (short ? DAY_SHORT : DAY).format(new Date(v)) : (short ? DAY_TIME_SHORT : DAY_TIME).format(new Date(v))
 	const [y, m, dd] = [String(at.getFullYear()), pad(at.getMonth() + 1), pad(at.getDate())]
-	const date = fmt === 'mdy' ? `${m}/${dd}/${y}` : fmt === 'dmy' ? `${dd}/${m}/${y}` : fmt === 'ymd' ? `${y}/${m}/${dd}` : DAY.format(new Date(`${y}-${m}-${dd}`))
+	const date = fmt === 'mdy' ? `${m}/${dd}/${y}` : fmt === 'dmy' ? `${dd}/${m}/${y}` : fmt === 'ymd' ? `${y}/${m}/${dd}` : (short ? DAY_SHORT : DAY).format(new Date(`${y}-${m}-${dd}`))
 	return moment ? `${date} ${timeText(at, f)}` : date
 }
 /** A day, `YYYY-MM-DD`. */

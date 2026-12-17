@@ -133,6 +133,7 @@
 	// Date: format and clock.
 	const DATE_FORMATS: Pick<DateFormat>[] = [
 		{ id: 'full', label: 'Full date' },
+		{ id: 'hide-year', label: 'Full date, hide this year' },
 		{ id: 'mdy', label: 'Month/Day/Year' },
 		{ id: 'dmy', label: 'Day/Month/Year' },
 		{ id: 'ymd', label: 'Year/Month/Day' },

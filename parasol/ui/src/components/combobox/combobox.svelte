@@ -4,6 +4,13 @@
 	// with the shared menu look (menu.variants.ts, [data-parasol-menu] tokens). Used by the
 	// dropdowns that search or pick several (RevDropdownSelect with many options, the legacy
 	// Select's searchable, creatable and multiple modes). Docs: docs/shadcn.md.
+	//
+	// `trigger="select"` draws the kit Select's own trigger (the same classes, chevron and sizes), so
+	// a dropdown that searches looks exactly like one that doesn't. It shows `triggerText`, or the
+	// chosen rows' labels, or `placeholder` in the placeholder's color; `triggerProps` puts an
+	// aria-label, an id or a test id on it.
+	//
+	//   <Combobox trigger="select" search placeholder="Pick a country" triggerProps={{ "aria-label": "Country" }} {items} … />
 	import { Popover as PopoverPrimitive } from "bits-ui";
 	import { popupBoundary } from "../../portal.js";
 	import type { Snippet } from "svelte";
@@ -20,6 +27,7 @@
 	import { shellTooltip } from "../../desktop/shellTooltip.svelte";
 	import { Button } from "../button/index.js";
 	import PopoverPortal from "../popover/popover-portal.svelte";
+	import { selectTriggerClass } from "../select/trigger.variants.js";
 	import {
 		menuIndicatorClass,
 		type MenuWidthProps,
@@ -66,6 +74,10 @@
 		wide = false,
 		style,
 		trigger,
+		triggerText,
+		placeholder = "Select an option",
+		size = "default",
+		triggerProps,
 		item: itemSnippet,
 		top,
 		footer,
@@ -120,7 +132,15 @@
 		 * code (`open`) next to `customAnchor`; a click on the anchor then doesn't count as an
 		 * outside click, so the anchor's own toggle works.
 		 */
-		trigger?: Snippet<[{ props: Record<string, unknown> }]>;
+		trigger?: Snippet<[{ props: Record<string, unknown> }]> | "select";
+		/** With `trigger="select"`: the text it shows. Default: the chosen rows' labels, joined. */
+		triggerText?: string;
+		/** With `trigger="select"`: shown, in the placeholder's color, while nothing is chosen. Default: 'Select an option'. */
+		placeholder?: string;
+		/** With `trigger="select"`: its height, as Select.Trigger's: 'default' (32px) or 'sm' (28px). */
+		size?: "sm" | "default";
+		/** With `trigger="select"`: attributes for its button (`aria-labelledby`, `aria-label`, `id`, `disabled`, `class`, `data-testid`). An `aria-labelledby` gets the shown value added, so the name says it too. */
+		triggerProps?: Record<string, unknown>;
 		/** One row's content (default: its label). */
 		item?: Snippet<[T, { selected: boolean; highlighted: boolean }]>;
 		/** Above the search field (a list title). */
@@ -139,6 +159,16 @@
 	} & MenuWidthProps = $props();
 	// Inside a DesktopShell, flip and shift against the shell, not only the window.
 	const shellBoundary = popupBoundary();
+
+	// What the select-style trigger shows. While a search filters `items` the chosen rows may be
+	// out of them: the trigger keeps what it showed before the search.
+	let chosenBefore = "";
+	const chosenText = $derived.by(() => {
+		if (triggerText !== undefined) return triggerText;
+		if (query.trim()) return chosenBefore;
+		chosenBefore = items.filter((row) => !header(row) && selected(row)).map(label).join(", ");
+		return chosenBefore;
+	});
 
 	const uid = $props.id();
 	const listId = `${uid}-list`;
@@ -317,7 +347,25 @@
 </script>
 
 <PopoverPrimitive.Root bind:open={() => open, (next) => setOpen(next)}>
-	{#if trigger}
+	{#if trigger === "select"}
+		<PopoverPrimitive.Trigger>
+			{#snippet child({ props })}
+				<button
+					type="button"
+					{...triggerProps}
+					{...props}
+					data-slot="combobox-trigger"
+					data-size={size}
+					data-placeholder={chosenText ? undefined : ""}
+					aria-labelledby={triggerProps?.["aria-labelledby"] ? `${triggerProps["aria-labelledby"]} ${uid}-value` : undefined}
+					class={cn(selectTriggerClass, triggerProps?.class as string | undefined)}
+				>
+					<span id="{uid}-value" data-slot="select-value">{chosenText || placeholder}</span>
+					<ParasolIcon name="lucide:chevron-down" class="text-muted-foreground size-4 pointer-events-none" />
+				</button>
+			{/snippet}
+		</PopoverPrimitive.Trigger>
+	{:else if trigger}
 		<PopoverPrimitive.Trigger>
 			{#snippet child({ props })}
 				{@render trigger({ props })}
