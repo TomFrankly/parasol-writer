@@ -7,10 +7,11 @@
 import { pageSchemaWith } from '@parasolui/editor/schema'
 import { wikiLinks } from '../editor/note-links'
 import { pdfEmbeds } from '../editor/pdf-embeds.svelte'
+import { obsidianEmbeds } from '../editor/obsidian-embeds'
 
 export const NOTE_EXTRAS = { htmlComments: true, footnotes: true } as const
 
-/** Writer's own Markdown, in the notes' schema and the editor's: `[[wiki links]]` as note chips, and a PDF's line as its viewer. */
-export const NOTE_MARKDOWN = [wikiLinks, pdfEmbeds] as const
+/** Writer's own Markdown, in the notes' schema and the editor's: `[[wiki links]]` as note chips, `![[picture.png]]` as its picture, and a PDF's line as its viewer. */
+export const NOTE_MARKDOWN = [wikiLinks, obsidianEmbeds, pdfEmbeds] as const
 
 export const noteSchema = pageSchemaWith({ ...NOTE_EXTRAS, extensions: NOTE_MARKDOWN })

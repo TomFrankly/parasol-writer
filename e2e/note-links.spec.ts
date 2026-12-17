@@ -178,3 +178,28 @@ test('Copy Link on an attachment, pasted into a note in another folder, shows it
 	await expect.poll(() => read(page, 'Sub/Deep.md'), { timeout: 5000 }).toContain('![My Report.pdf](../attachments/My%20Report.pdf)')
 	expect(errors).toEqual([])
 })
+
+test("Obsidian's picture embeds show the picture they name, found by name anywhere in the folder, and a YouTube page written as a picture plays; both are written back as they were", async ({ page }) => {
+	const { errors } = await start(page)
+	await page.evaluate(async () => {
+		const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Notes')
+		// A 1×1 PNG, in a folder of its own: Obsidian links it by its name alone.
+		const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))
+		const w = await (await (await root.getDirectoryHandle('Images', { create: true })).getFileHandle('Pasted image 1.png', { create: true })).createWritable()
+		await w.write(png)
+		await w.close()
+	})
+	const text = 'Above\n\n![[Pasted image 1.png]]\n\n![](https://www.youtube.com/embed/Ey-cAHDme2s?feature=oembed)\n'
+	await put(page, { 'Day.md': text })
+	await openNote(page, 'Day')
+	const img = editor(page).locator('img').first()
+	await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).src)).toMatch(/^blob:/)
+	await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(1)
+	await expect(editor(page).locator('iframe[src*="youtube"]')).toHaveCount(1)
+	await expect(editor(page)).not.toContainText('![[')
+	await editor(page).getByText('Above').click()
+	await page.keyboard.press('End')
+	await page.keyboard.type('!')
+	await expect.poll(() => read(page, 'Day.md'), { timeout: 5000 }).toBe(text.replace('Above', 'Above!'))
+	expect(errors).toEqual([])
+})

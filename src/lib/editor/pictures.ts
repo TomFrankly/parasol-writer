@@ -10,6 +10,8 @@ import { join, parentOf } from '../fs/types'
 import { pdfNode } from './pdf-embeds.svelte'
 import { takeFile } from '../files/take'
 import type { NoteSession } from './note-session.svelte'
+import { embedTarget } from './obsidian-embeds'
+import { findFile, resolvePath } from './find-file'
 
 export const ATTACHMENTS = 'attachments'
 
@@ -62,22 +64,32 @@ export function notePictures(session: () => NoteSession | null): { uploads: Uplo
 			path: (url) => url,
 			blob(src) {
 				const s = session()
-				if (!s || !isLocal(src)) return null
+				if (!s) return null
+				const fs = s.files
+				// An Obsidian embed (`![[Pasted image.png]]`) names its file as Obsidian finds it (find-file.ts).
+				const target = embedTarget(src)
+				if (target !== null) {
+					return findFile(fs, target.split('#')[0], s.path).then((path) => {
+						if (!path) throw new Error(`No file named ${target}`)
+						return fs.readBytes(path)
+					})
+				}
+				if (!isLocal(src)) return null
 				let rel: string
 				try {
 					rel = decodeURI(src.split(/[?#]/)[0])
 				} catch {
 					rel = src
 				}
-				const parts: string[] = parentOf(s.path) ? parentOf(s.path).split('/') : []
-				for (const p of rel.split('/')) {
-					if (p === '..') parts.pop()
-					else if (p && p !== '.') parts.push(p)
-				}
-				const path = parts.join('/')
+				const path = resolvePath(parentOf(s.path), rel)
 				// The raw bytes: the editor makes every object URL through showFile (@parasolui/uploads/show),
-				// typed by what the bytes really are, so an SVG is cleaned and a page never runs.
-				return s.files.readBytes(path)
+				// typed by what the bytes really are, so an SVG is cleaned and a page never runs. A path
+				// that isn't there is looked for by name, as Obsidian does for its own links.
+				return fs.readBytes(path).catch(async (e) => {
+					const found = await findFile(fs, rel, s.path)
+					if (!found || found === path) throw e
+					return fs.readBytes(found)
+				})
 			},
 		},
 	}

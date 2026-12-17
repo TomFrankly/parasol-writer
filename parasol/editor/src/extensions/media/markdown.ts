@@ -34,6 +34,8 @@ import { attributeOf, attributesAt, readAttributes, withAttribute } from '../../
 import { keptHref, linkAt, linkTitle, unescape } from '../../markdown/syntax';
 import { embedUrl } from './paths';
 
+/** A picture's file (a video page's address never ends in one). */
+const PICTURE_FILE = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i;
 /** A clip's file. */
 const CLIP = /\.(mp4|m4v|webm|mov)$/i;
 
@@ -94,6 +96,9 @@ function mediaNode(line: MediaLine, md: MarkdownReader): Node | null {
 	}
 	const title = line.title?.trim() || null;
 	if (alt === 'video' && embedUrl(kept)) return embed.create({ href: kept, title });
+	// A video page written as a picture (`![](https://youtu.be/…)`, as Obsidian embeds one) plays
+	// too, and keeps its picture text (Writer's patch, item 106).
+	if (!/^loop\b/.test(alt) && !PICTURE_FILE.test(kept.split(/[?#]/)[0]) && embedUrl(kept) && 'alt' in (embed.spec.attrs ?? {})) return embed.create({ href: kept, title, alt });
 	if (alt === 'video') {
 		const poster = attributeOf(line.attributes, 'poster');
 		const width = px(attributeOf(line.attributes, 'width'));
@@ -179,6 +184,6 @@ export const mediaMarkdown: MarkdownRules = {
 			}
 			return `![video](${md.dest(String(node.attrs.src))}${titled(node.attrs.title)})${block ?? ''}`;
 		},
-		embed: (node, md) => `![video](${md.dest(String(node.attrs.href))}${titled(node.attrs.title)})`,
+		embed: (node, md) => `![${node.attrs.alt == null ? 'video' : alt(node.attrs.alt)}](${md.dest(String(node.attrs.href))}${titled(node.attrs.title)})`,
 	},
 };

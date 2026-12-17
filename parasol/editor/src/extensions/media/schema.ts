@@ -223,8 +223,12 @@ export const embed: NodeSpec = {
 	atom: true,
 	draggable: true,
 	holdsNoText: true,
-	/** `title`: what the card says before the player loads, `![video](href "Title")` in Markdown. */
-	attrs: { href: {}, title: { default: null } },
+	/**
+	 * `title`: what the card says before the player loads, `![video](href "Title")` in Markdown.
+	 * `alt`: the picture text it was written with, kept so a player written `![](href)` (Obsidian's
+	 * way) is written back the same (Writer's patch, item 106).
+	 */
+	attrs: { href: {}, title: { default: null }, alt: { default: 'video' } },
 	parseDOM: [
 		{
 			tag: 'div[data-embed]',
