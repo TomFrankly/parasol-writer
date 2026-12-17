@@ -136,7 +136,8 @@ test('a dropped clip plays from the notes folder', async ({ page }) => {
 	await start(page)
 	await put(page, { 'Clip.md': 'A note\n' })
 	await openNote(page, 'Clip')
-	await drop(page, 'clip.mp4', 'video/mp4', 'not really a clip')
+	// An MP4's first box, so the upload checks see a clip (the bytes after it needn't play).
+	await drop(page, 'clip.mp4', 'video/mp4', '\u0000\u0000\u0000\u0018ftypisom\u0000\u0000\u0002\u0000 not really a clip')
 	const video = editor(page).locator('video')
 	await expect(video).toHaveCount(1)
 	await expect.poll(() => video.evaluate((v) => (v as HTMLVideoElement).src)).toMatch(/^blob:/)

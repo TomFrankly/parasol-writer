@@ -129,12 +129,18 @@ class PdfView implements NodeView {
 		const src = String(this.node.attrs.src)
 		this.props = { name: String(this.node.attrs.name) || pdfName(src), url: null, failed: null }
 		const bytes = this.host.blob(src)
-		if (!bytes) return void (this.props = { ...this.props, url: src })
+		// Not a file in the folder: only a web address goes in the frame (never `javascript:` or `data:`).
+		if (!bytes) return void (this.props = /^https?:\/\//i.test(src) ? { ...this.props, url: src } : { ...this.props, failed: 'This PDF’s address can’t be opened' })
 		bytes.then(
-			(b) => {
+			(b): void => {
 				if (!this.live) return
-				// The browser's viewer shows a blob only when it's typed as a PDF.
-				this.url = URL.createObjectURL(b.type === 'application/pdf' ? b : new Blob([b], { type: 'application/pdf' }))
+				// The bytes come typed by what they really are (lib/files/show): a file named .pdf that
+				// isn't one never reaches the frame.
+				if (b.type !== 'application/pdf') {
+					this.props = { ...this.props, failed: 'This file isn’t a PDF' }
+					return
+				}
+				this.url = URL.createObjectURL(b)
 				this.props = { ...this.props, url: this.url }
 			},
 			(e: Error) => this.live && (this.props = { ...this.props, failed: e.message }),

@@ -8,6 +8,8 @@ import type { Extension, MediaPaths, Uploads } from '@parasolui/editor'
 import { Plugin } from 'prosemirror-state'
 import { join, parentOf } from '../fs/types'
 import { pdfNode } from './pdf-embeds.svelte'
+import { showFile } from '../files/show'
+import { takeFile } from '../files/take'
 import type { NoteSession } from './note-session.svelte'
 
 export const ATTACHMENTS = 'attachments'
@@ -16,9 +18,9 @@ const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', '
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** A new picture's file name: its own (a dropped file), or "image-" and the time (a paste), as Typora names them. */
-export function pictureName(file: File, type: string, now = new Date()): string {
-	const ext = EXT[type] ?? file.name.split('.').pop()?.toLowerCase() ?? 'png'
-	const own = file.name && !/^image\.\w+$/i.test(file.name) ? file.name.replace(/\.[^.]+$/, '') : ''
+export function pictureName(fileName: string, type: string, now = new Date()): string {
+	const ext = EXT[type] ?? (fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : 'png')
+	const own = fileName && !/^image\.\w+$/i.test(fileName) ? fileName.replace(/\.[^.]+$/, '') : ''
 	const base = own
 		? own.replace(/[\\/:*?"<>|#^[\]]+/g, '-').trim()
 		: `image-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
@@ -32,14 +34,17 @@ export const isLocal = (src: string) => !!src && !/^([a-z][a-z0-9+.-]*:|\/|#)/i.
 export function notePictures(session: () => NoteSession | null): { uploads: Uploads; mediaPaths: MediaPaths } {
 	// One save at a time: two pictures in the same second would both find the same free name.
 	let last: Promise<unknown> = Promise.resolve()
-	async function save(file: File, type: string): Promise<string> {
+	async function save(file: File): Promise<string> {
 		const s = session()
 		if (!s) throw new Error('Open a note to add a file')
 		const fs = s.files
 		const dir = join(parentOf(s.path), ATTACHMENTS)
-		let name = pictureName(file, type)
+		// Checked and cleaned first (lib/files/take): its real type, size, SVG and photo metadata.
+		const clean = await takeFile(file, file.name)
+		// A pasted picture has no name of its own (or the browser's "image.png"): it's named by the time.
+		let name = pictureName(file.name ? clean.name : '', clean.type)
 		for (let i = 2; await fs.stat(join(dir, name)); i++) name = name.replace(/(?:-\d+)?(\.[^.]+)$/, `-${i}$1`)
-		await fs.writeBytes(join(dir, name), file)
+		await fs.writeBytes(join(dir, name), clean)
 		return `${ATTACHMENTS}/${encodeURI(name)}`
 	}
 	return {
@@ -47,8 +52,8 @@ export function notePictures(session: () => NoteSession | null): { uploads: Uplo
 			// Any other file is kept beside the pictures and linked by name; a PDF goes in as its viewer.
 			files: true,
 			fileNode: pdfNode,
-			upload(file, type) {
-				const next = last.then(() => save(file, type))
+			upload(file) {
+				const next = last.then(() => save(file))
 				last = next.catch(() => {})
 				return next
 			},
@@ -70,7 +75,9 @@ export function notePictures(session: () => NoteSession | null): { uploads: Uplo
 					if (p === '..') parts.pop()
 					else if (p && p !== '.') parts.push(p)
 				}
-				return s.files.readBytes(parts.join('/'))
+				const path = parts.join('/')
+				// Typed by what the bytes really are (lib/files/show): an SVG cleaned, a page never a page.
+				return s.files.readBytes(path).then((raw) => showFile(raw, path).then((shown) => shown.blob))
 			},
 		},
 	}

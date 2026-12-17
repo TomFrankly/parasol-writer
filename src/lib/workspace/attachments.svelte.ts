@@ -8,6 +8,7 @@
  * the active tab is `current` (the app sets it from the tabs).
  */
 import { isNote, join } from '../fs/types'
+import { showFile, type ShowAs } from '../files/show'
 import { idOf, splitId, type Note, type Workspace } from './workspace.svelte'
 
 export type AttachmentKind = 'image' | 'pdf' | 'audio' | 'video' | 'other'
@@ -35,29 +36,6 @@ const EXT: Record<AttachmentKind, string[]> = {
 	video: ['mp4', 'm4v', 'webm', 'mov', 'ogv', 'mkv'],
 	other: [],
 }
-/** Types the browser needs told for a blob it shows (an SVG, a PDF in a frame). */
-const MIME: Record<string, string> = {
-	svg: 'image/svg+xml',
-	pdf: 'application/pdf',
-	png: 'image/png',
-	jpg: 'image/jpeg',
-	jpeg: 'image/jpeg',
-	gif: 'image/gif',
-	webp: 'image/webp',
-	avif: 'image/avif',
-	mp3: 'audio/mpeg',
-	m4a: 'audio/mp4',
-	wav: 'audio/wav',
-	ogg: 'audio/ogg',
-	opus: 'audio/ogg',
-	flac: 'audio/flac',
-	mp4: 'video/mp4',
-	m4v: 'video/mp4',
-	webm: 'video/webm',
-	mov: 'video/quicktime',
-	ogv: 'video/ogg',
-}
-
 export const extOf = (name: string) => (name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '')
 
 export function kindOf(name: string): AttachmentKind {
@@ -120,7 +98,8 @@ export class Attachments {
 	/** Opens an attachment in a tab: the app's tabs set it. */
 	onopen: (id: string, newTab: boolean, background: boolean) => void = () => {}
 
-	private urls = new Map<string, { modified: number; url: string }>()
+	private urls = new Map<string, { modified: number; url: string; as: ShowAs; blob: Blob }>()
+	private reading = new Map<string, Promise<{ modified: number; url: string; as: ShowAs; blob: Blob }>>()
 	private gen = 0
 
 	constructor(private ws: Workspace) {
@@ -242,19 +221,36 @@ export class Attachments {
 		link.click()
 	}
 
-	/** A blob URL for an attachment's bytes (made once, made again when the file changes). */
+	/** A blob URL for an attachment's bytes, shown safely (`shown`). */
 	async url(a: Attachment): Promise<string> {
+		return (await this.shown(a)).url
+	}
+
+	/**
+	 * How an attachment shows and a blob URL for it (made once, made again when the file changes).
+	 * The bytes go through lib/files/show: typed by what they really are, so a page or a script in
+	 * the folder is never run with the app's access, and an SVG is cleaned.
+	 */
+	async shown(a: Attachment): Promise<{ url: string; as: ShowAs; blob: Blob }> {
 		const hit = this.urls.get(a.id)
-		if (hit && hit.modified === a.modified) return hit.url
-		const fs = this.ws.rootOf(a.id)?.fs
-		if (!fs) throw new Error('This folder needs access first')
-		const raw = await fs.readBytes(a.path)
-		const type = MIME[extOf(a.name)]
-		const blob = type && raw.type !== type ? new Blob([raw], { type }) : raw
-		const url = URL.createObjectURL(blob)
-		if (hit) URL.revokeObjectURL(hit.url)
-		this.urls.set(a.id, { modified: a.modified, url })
-		return url
+		if (hit && hit.modified === a.modified) return hit
+		// The list's thumbnail and the viewer ask at once: one read.
+		const key = `${a.id}\u0000${a.modified}`
+		const going = this.reading.get(key)
+		if (going) return going
+		const read = (async () => {
+			const fs = this.ws.rootOf(a.id)?.fs
+			if (!fs) throw new Error('This folder needs access first')
+			const { as, blob } = await showFile(await fs.readBytes(a.path), a.name)
+			const url = URL.createObjectURL(blob)
+			const was = this.urls.get(a.id)
+			if (was) URL.revokeObjectURL(was.url)
+			const out = { modified: a.modified, url, as, blob }
+			this.urls.set(a.id, out)
+			return out
+		})()
+		this.reading.set(key, read)
+		return read.finally(() => this.reading.delete(key))
 	}
 
 	/** Lets go of the URLs of attachments no longer shown or open. */

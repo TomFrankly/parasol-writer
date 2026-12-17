@@ -1,7 +1,9 @@
 <!--
   An open attachment, in the note's place under the same bar: a picture in the lightbox's viewer
   (wheel or pinch to zoom, drag to pan, its bar to zoom, fit, copy and download), a PDF in the browser's own viewer (the last few kept open, hidden, so going back to one shows it where it was at once), audio and video with their controls,
-  and anything else as its icon and name with Download and Open in New Tab.
+  a text file as its text, and anything else as its icon and name with Download. How each shows is
+  decided by what its bytes are (lib/files/show), never by its name: a page or script in the folder
+  is never run, and only what the browser draws without running opens in a browser tab.
 -->
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte'
@@ -11,20 +13,32 @@
 	import { EmptyState } from '@parasolui/ui/desktop'
 	import { createMediaLightbox } from '@parasolui/ui/lightbox'
 	import { KIND_ICON, fileSize, kindLabel, type Attachment, type Attachments } from '../lib/workspace/attachments.svelte'
+	import { opensInTab, textPreview, type ShowAs } from '../lib/files/show'
 
 	/** `file`: the attachment this tab shows (null while a kept tab's file is read). */
 	let { files, file, bar }: { files: Attachments; file: Attachment | null; bar: Snippet } = $props()
 
 	let src = $state<string | null>(null)
+	/** How it shows, from its bytes. */
+	let as = $state<ShowAs | null>(null)
+	let text = $state<{ text: string; more: boolean } | null>(null)
 	let failed = $state<string | null>(null)
 	$effect(() => {
 		const f = file
 		src = null
+		as = null
+		text = null
 		failed = null
 		if (!f) return
 		let live = true
-		files.url(f).then(
-			(u) => live && (src = u),
+		files.shown(f).then(
+			async (s) => {
+				const preview = s.as === 'text' ? await textPreview(s.blob) : null
+				if (!live) return
+				text = preview
+				as = s.as
+				src = s.url
+			},
 			(e: Error) => live && (failed = e.message),
 		)
 		return () => (live = false)
@@ -41,7 +55,7 @@
 	$effect(() => {
 		const f = file
 		const url = src
-		if (!f || f.kind !== 'pdf' || !url) return
+		if (!f || as !== 'pdf' || !url) return
 		used.set(f.id, performance.now())
 		untrack(() => {
 			const at = pdfs.findIndex((p) => p.id === f.id)
@@ -67,6 +81,14 @@
 		a.download = file.name
 		a.click()
 	}
+	/**
+	 * Opens the file in a browser tab of its own. Only a file shown as something the browser draws
+	 * without running gets here (`opensInTab`), its blob typed for that (lib/files/show).
+	 */
+	function openInTab() {
+		// link-ok: a blob URL the app made from the file's bytes, typed so it runs nothing (lib/files/show).
+		if (src && as && opensInTab(as)) window.open(src, '_blank', 'noopener')
+	}
 	/** A picture in the lightbox's viewer, filling the page: zoom, pan and its bar (Copy, Download). */
 	function viewer(url: string, alt: string) {
 		return (box: HTMLElement) => {
@@ -87,33 +109,36 @@
 
 {#snippet view()}
 	{#if file}
-		<div class="pw-att" data-kind={file.kind} data-testid="attachment-view">
+		<div class="pw-att" data-kind={file.kind} data-show={as} data-testid="attachment-view">
 			{#if failed}
 				<EmptyState icon="lucide:file-x" title="Couldn’t open {file.name}" description={failed} />
-			{:else if !src}
+			{:else if !src || !as}
 				<!-- Reading the file. -->
-			{:else if file.kind === 'image'}
+			{:else if as === 'image' || as === 'svg'}
 				<div class="pw-att-image" {@attach viewer(src, file.name)} data-testid="attachment-image"></div>
-			{:else if file.kind === 'pdf'}
+			{:else if as === 'pdf'}
 				<!-- Its viewer is among the kept ones below. -->
-			{:else if file.kind === 'video'}
+			{:else if as === 'video'}
 				<!-- svelte-ignore a11y_media_has_caption -->
 				<video class="pw-att-video" {src} controls onloadedmetadata={(e) => facts({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight, duration: e.currentTarget.duration })} data-testid="attachment-video"></video>
-			{:else if file.kind === 'audio'}
+			{:else if as === 'audio'}
 				<div class="pw-att-file">
 					<span class="pw-att-big"><ParasolIcon name={KIND_ICON.audio} class="size-12" /></span>
 					<span class="pw-att-name">{file.name}</span>
 					<audio {src} controls onloadedmetadata={(e) => facts({ duration: e.currentTarget.duration })} data-testid="attachment-audio"></audio>
+				</div>
+			{:else if as === 'text' && text}
+				<div class="pw-att-text" data-testid="attachment-text">
+					<pre>{text.text}</pre>
+					{#if text.more}<p class="pw-att-meta">Showing the start of the file. Download it to see the rest.</p>{/if}
+					{@render actions()}
 				</div>
 			{:else}
 				<div class="pw-att-file" data-testid="attachment-other">
 					<span class="pw-att-big"><ParasolIcon name={KIND_ICON[file.kind]} class="size-12" /></span>
 					<span class="pw-att-name">{file.name}</span>
 					<span class="pw-att-meta">{kindLabel(file)} · {fileSize(file.size)}</span>
-					<div class="pw-att-actions">
-						<Button onclick={download} data-testid="attachment-download"><ParasolIcon name="lucide:download" class="size-4" />Download</Button>
-						<Button variant="outline" href={src} target="_blank" rel="noopener"><ParasolIcon name="lucide:external-link" class="size-4" />Open in New Tab</Button>
-					</div>
+					{@render actions()}
 				</div>
 			{/if}
 			{#each pdfs as p (p.id)}
@@ -122,6 +147,15 @@
 			{/each}
 		</div>
 	{/if}
+{/snippet}
+
+{#snippet actions()}
+	<div class="pw-att-actions">
+		<Button onclick={download} data-testid="attachment-download"><ParasolIcon name="lucide:download" class="size-4" />Download</Button>
+		{#if src && as && opensInTab(as)}
+			<Button variant="outline" onclick={openInTab} data-testid="attachment-open-tab"><ParasolIcon name="lucide:external-link" class="size-4" />Open in New Tab</Button>
+		{/if}
+	</div>
 {/snippet}
 
 <style>
@@ -134,7 +168,7 @@
 		min-height: 0;
 		padding: var(--parasol-space-4);
 	}
-	.pw-att[data-kind='pdf'] {
+	.pw-att[data-show='pdf'] {
 		padding: 0;
 	}
 	/* A kept viewer while another file shows: drawn at its size, unseen, so it stays where it was. */
@@ -143,7 +177,8 @@
 		pointer-events: none;
 	}
 	/* The lightbox's viewer fills the page edge to edge (it keeps its own margin round the picture). */
-	.pw-att[data-kind='image'] {
+	.pw-att[data-show='image'],
+	.pw-att[data-show='svg'] {
 		padding: 0;
 	}
 	.pw-att-image {
@@ -160,6 +195,29 @@
 		width: 100%;
 		height: 100%;
 		border: 0;
+	}
+	.pw-att[data-show='text'] {
+		align-items: stretch;
+		justify-content: flex-start;
+	}
+	.pw-att-text {
+		display: flex;
+		flex-direction: column;
+		gap: var(--parasol-space-3);
+		width: 100%;
+		min-height: 0;
+	}
+	.pw-att-text pre {
+		flex: 1 1 auto;
+		min-height: 0;
+		margin: 0;
+		overflow: auto;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		font-family: var(--parasol-font-mono);
+		font-size: var(--parasol-type-caption);
+		line-height: var(--parasol-leading-caption);
+		color: var(--foreground);
 	}
 	.pw-att-video {
 		max-width: 100%;

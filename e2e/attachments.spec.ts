@@ -28,7 +28,7 @@ async function addFiles(page: Page) {
 		g.fillRect(0, 0, 40, 30)
 		await put('Red square.png', await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/png')))
 		await put('Report.pdf', pdf)
-		await put('Archive.zip', 'not really a zip')
+		await put('Archive.zip', 'PK\u0003\u0004 not really a zip')
 		await put('Gallery.md', '# Gallery\n\n![](Red%20square.png)\n')
 		window.dispatchEvent(new Event('focus'))
 	}, PDF)
