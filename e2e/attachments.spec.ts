@@ -226,3 +226,51 @@ test('a PDF far down a note starts its viewer only as it comes near, keeping its
 	expect(await embed.getByTestId('pdf-embed-frame').evaluate((el) => el.getBoundingClientRect().height)).toBe(waiting)
 	expect(errors).toEqual([])
 })
+
+test('another folder’s list comes in one step: never the last folder’s files under its notes, nor its count', async ({ page }) => {
+	const { errors } = await start(page)
+	await page.evaluate(async () => {
+		const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Notes')
+		const sub = await root.getDirectoryHandle('Sub', { create: true })
+		const put = async (dir: FileSystemDirectoryHandle, name: string, data: string) => {
+			const w = await (await dir.getFileHandle(name, { create: true })).createWritable()
+			await w.write(data)
+			await w.close()
+		}
+		await put(sub, 'Sub note.md', '# Sub note\n')
+		await put(sub, 'Report.pdf', '%PDF-1.4\n%%EOF\n')
+		await put(sub, 'Archive.zip', 'PK\u0003\u0004')
+		await put(root, 'Root.pdf', '%PDF-1.4\n%%EOF\n')
+		window.dispatchEvent(new Event('focus'))
+	})
+	const sub = page.getByTestId('folder').filter({ hasText: 'Sub' })
+	const states = { sub: '3 | Sub note, Archive.zip, Report.pdf', root: '2 | Welcome, Root.pdf' }
+	/** Every state the list and its count pass through on the way to `to`, from a click on `go`. */
+	async function frames(go: () => Promise<void>, to: string) {
+		await page.evaluate(() => {
+			const w = window as unknown as { listStates: string[] }
+			w.listStates = []
+			const take = () => {
+				const count = document.querySelector('.parasol-list-header-count')?.textContent ?? ''
+				const rows = [...document.querySelectorAll('[data-testid="note"] .parasol-list-item-title, [data-testid="attachment"] .parasol-list-item-title')].map((e) => e.textContent?.trim())
+				const s = `${count} | ${rows.join(', ')}`
+				if (w.listStates.at(-1) !== s) w.listStates.push(s)
+			}
+			new MutationObserver(take).observe(document.body, { subtree: true, childList: true, characterData: true })
+			take()
+		})
+		await go()
+		await expect.poll(() => page.evaluate(() => (window as unknown as { listStates: string[] }).listStates.at(-1))).toBe(to)
+		await page.waitForTimeout(300)
+		return page.evaluate(() => (window as unknown as { listStates: string[] }).listStates)
+	}
+	await sub.click()
+	await expect(page.getByTestId('attachment')).toHaveCount(2)
+	// Seen before, each folder's files come with its notes, both ways.
+	expect(await frames(() => page.getByTestId('root-folder').click(), states.root)).toEqual([states.sub, states.root])
+	expect(await frames(() => sub.click(), states.sub)).toEqual([states.root, states.sub])
+	await page.getByTestId('all-notes').click()
+	await expect(page.locator('.parasol-list-header-count')).toHaveText('2')
+	expect(await frames(() => sub.click(), states.sub)).toEqual(['2 | Sub note, Welcome', states.sub])
+	expect(errors).toEqual([])
+})

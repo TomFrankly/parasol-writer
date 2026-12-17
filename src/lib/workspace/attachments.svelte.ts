@@ -84,9 +84,32 @@ export function duration(seconds: number): string {
 const hidden = (name: string) => name.startsWith('.') || name === 'node_modules'
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
 
+/** How many folders' attachment lists are kept. */
+const KEEP_LISTS = 30
+/** The shown folder, as the key of its list ('' when the list shows no folder). */
+const keyOf = (ws: { inFolder: boolean; folder: string | null; subfolders: boolean }) => (ws.inFolder && ws.folder ? `${ws.subfolders ? 'deep' : 'own'}:${ws.folder}` : '')
+
 export class Attachments {
-	/** The shown folder's attachments, by name. */
-	items = $state<Attachment[]>([])
+	/**
+	 * The attachments of each folder read lately (by `keyOf`), so the list switches folders in one
+	 * step: a folder never shows another's files while its own are read, and one seen before shows
+	 * what it had at once, then what it has now.
+	 */
+	private lists = $state<Record<string, Attachment[]>>({})
+	/** The shown folder's attachments, by name: always the shown folder's, never the last one's. */
+	get items(): Attachment[] {
+		return this.lists[keyOf(this.ws)] ?? []
+	}
+	/** Keeps `key`'s list, and the last few folders' with it. */
+	private set(key: string, list: Attachment[]) {
+		if (!key) return
+		const next = { ...this.lists }
+		delete next[key]
+		next[key] = list
+		const keys = Object.keys(next)
+		for (const k of keys.slice(0, Math.max(0, keys.length - KEEP_LISTS))) delete next[k]
+		this.lists = next
+	}
 	/** The attachment in the active tab, set by the app from its tabs. */
 	current = $state<Attachment | null>(null)
 	/** The attachments open in tabs, by id (their folder may not be the one the list shows). */
@@ -165,10 +188,8 @@ export class Attachments {
 	private async load(folder: string | null, deep: boolean) {
 		const gen = ++this.gen
 		const fs = folder ? this.ws.rootOf(folder)?.fs : null
-		if (!folder || !fs) {
-			this.items = []
-			return
-		}
+		if (!folder || !fs) return
+		const key = keyOf({ inFolder: true, folder, subfolders: deep })
 		const { root, path } = splitId(folder)
 		const out: Attachment[] = []
 		const walk = async (dir: string) => {
@@ -186,7 +207,7 @@ export class Attachments {
 		}
 		await walk(path)
 		if (gen !== this.gen) return
-		this.items = out
+		this.set(key, out)
 		// One open in a tab follows a change on disk (a new size); gone from its own folder, its tabs close.
 		const gone: string[] = []
 		for (const cur of Object.values(this.opened)) {
@@ -205,7 +226,7 @@ export class Attachments {
 		const fs = this.ws.rootOf(id)?.fs
 		if (!a || !fs) throw new Error('This folder needs access first')
 		await fs.remove(a.path)
-		this.items = this.items.filter((x) => x.id !== id)
+		for (const [key, list] of Object.entries(this.lists)) if (list.some((x) => x.id === id)) this.set(key, list.filter((x) => x.id !== id))
 		this.missing = [...this.missing, id]
 		delete this.facts[id]
 	}

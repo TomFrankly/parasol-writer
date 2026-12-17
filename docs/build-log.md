@@ -811,3 +811,6 @@ Left as they are (low): no warning when the browser won't promise to keep the no
 - **The editor makes its object URLs through `showFile` itself**, so `pictures.ts` hands it the raw bytes rather than running `showFile` a second time.
 - **Writer keeps its own attachment view**: the kit's `AttachmentViewer` does less here (no zoom viewer for pictures, no kept PDF frames, no way to learn a clip's size and length for Note Info, a generic label and icon for other files, Download and Open in New Tab under every kind). Kit item 75.
 - The main script grew 2 KB (2,205 → 2,207 KB): the kit's sniffer now loads with it rather than on first use.
+## Round 23: the list switches folders in one step
+
+- **Another folder's files flashed in the list** (Thomas, from a screen recording): the notes list switched to a folder's notes at once, but its attachments were read from disk afterwards, so for a frame or two it showed the last folder's files under the new folder's notes, and its count included them. Going the other way, the files arrived a moment after the notes. `Attachments` now keeps each folder's list under that folder (the last 30 seen), and `items` is always the shown folder's: an unseen folder shows no files until they're read, and one seen before shows what it had at once, then what it has now. An e2e test records every state the list passes through.
