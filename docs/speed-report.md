@@ -100,24 +100,51 @@ and fixed what lagged. The test setup is in `perf/README.md`.
    Installing caches the whole app (about 8.8 MB), which shouldn't share the network with the first
    visit.
 
+4. **A file action or coming back to the window no longer rereads the whole workspace**
+   (`src/lib/workspace/workspace.svelte.ts`, `src/lib/fs/`). Found by a QA pass (the Notion task
+   "Add batch methods to RootFS so remote backends (D1) stay fast"); measured by `perf/typing.perf.ts`
+   in a workspace of 40 folders and 500 notes. Typing was never the problem: a save updates its own
+   note's row and reads nothing else (5 saves, 4 folder listings). But every file action (New Note,
+   rename, move, delete) and every return to the window listed every folder, checked every note's
+   time one path at a time, and rebuilt every note and folder object, so the whole folder tree and
+   notes list redrew. Now:
+   - after a file action only the notes Writer hasn't read yet are read; the rest it already knows;
+   - coming back reads each folder's file times in the same pass that lists it (`list(path, { times: true })`,
+     one call a folder), instead of finding each file by its path;
+   - what's still there keeps its object, and a list that comes back the same isn't set again, so the
+     tree and the list redraw only what changed (tags were compared as arrays by identity, so every
+     note counted as changed on every pass);
+   - focus and visibilitychange, which both fire on coming back, make one rescan.
+
+   | 500 notes, 40 folders (this Mac, median of 4) | Before | After |
+   | --- | ---: | ---: |
+   | New Note: storage calls | 1,602 | 98 |
+   | New Note: until the list settles | 943 ms | 118 ms |
+   | Coming back to the window: storage calls | 1,590 | 585 |
+   | Coming back: until the list settles | 971 ms | 111 ms |
+
+   The remaining calls on coming back are one `getFile` per note, which is what the browser's file
+   API needs to see a file's time. A remote backend can return a folder's times with its listing
+   (the `times` option), which is the batch method the Notion task asks for.
+
 ### Kit (patched in the copy in `parasol/`)
 
-4. **Dialogs skip Bits UI's scroll lock while a full-window shell holds the page**
+5. **Dialogs skip Bits UI's scroll lock while a full-window shell holds the page**
    (`parasol/ui/src/root-hold.ts`, new; `desktop/DesktopShell.svelte`; `components/dialog/dialog-content.svelte`,
    `dialog-card-content.svelte`; `desktop/CommandPalette.svelte`). Bits' lock measures the page (a
    full layout, just as the dialog has been added) and restyles `<body>`, so every element in the app
    is styled again. With `fill="window"` the page can't scroll anyway (rule 95), so the lock did
    nothing but cost. The command bar's second open went from 86 to 65 ms on the slow machine, Settings'
    from 90 to 83. A dialog that sets `preventScroll` itself still gets its choice.
-5. **ListPane no longer reads `scrollTop` from the page after rows change** (`desktop/ListPane.svelte`).
+6. **ListPane no longer reads `scrollTop` from the page after rows change** (`desktop/ListPane.svelte`).
    Bringing the picked row into view read the scroller's `scrollTop` just after a row was added
    (New Note), which made the browser lay out the whole page there and then. It uses the position
    its scroll events already keep.
-6. **ListRow measures its title only in its resize observer** (`desktop/ListRow.svelte`). Each row
+7. **ListRow measures its title only in its resize observer** (`desktop/ListRow.svelte`). Each row
    also measured as it mounted, which forced a layout per row as a list drew. The observer's first
    call comes before the first paint, so nothing shows unmeasured.
 
-5 and 6 together took New Note from 143 to 84 ms on the slow machine (81 to 64 ms on the fast one),
+6 and 7 together took New Note from 143 to 84 ms on the slow machine (81 to 64 ms on the fast one),
 with its longest task from 63 ms to none.
 
 ## What's left

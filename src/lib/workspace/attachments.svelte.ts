@@ -129,8 +129,8 @@ export class Attachments {
 			$effect(() => {
 				const folder = ws.inFolder ? ws.folder : null
 				const deep = ws.subfolders
-				// ws.folders is new after each read of the disk (not after each save of a note).
-				void ws.folders
+				// After each read of the disk (not after each save of a note).
+				void ws.reads
 				void this.load(folder, deep)
 			})
 		})

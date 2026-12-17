@@ -178,3 +178,45 @@ describe('Created', () => {
 		expect(created(ws, 'r:n.md')).toBe(at)
 	})
 })
+
+describe('Reading the disk', () => {
+	const settle = () => new Promise((r) => setTimeout(r, 20))
+	/** The storage calls a file action makes, with `count` notes in 10 folders. */
+	async function callsForNewNote(count: number) {
+		const files: Record<string, string> = {}
+		for (let i = 0; i < count; i++) files[`F${i % 10}/n${i}.md`] = `note ${i}`
+		const { fs, ws } = await make(files)
+		await settle()
+		const calls = { stat: 0, read: 0 }
+		const { stat, read } = fs
+		fs.stat = (p) => (calls.stat++, stat.call(fs, p))
+		fs.read = (p) => (calls.read++, read.call(fs, p))
+		await ws.newNote(idOf('r', 'F1'))
+		await settle()
+		return calls
+	}
+	it('reads only the new note after a file action, however many notes there are', async () => {
+		const few = await callsForNewNote(20)
+		const many = await callsForNewNote(400)
+		expect(many).toEqual(few)
+		expect(many.read).toBe(1)
+	})
+	it('picks up a change from another app when the window comes back', async () => {
+		const { fs, ws } = await make({ 'a.md': 'first' })
+		await settle()
+		expect(ws.notes[0].snippet).toBe('first')
+		fs.files.set('a.md', { text: 'changed elsewhere', modified: 999 })
+		await ws.refresh(undefined, { outside: true })
+		await settle()
+		expect(ws.notes[0].snippet).toBe('changed elsewhere')
+	})
+	it('reads a note put back at its path again (Undo after Delete)', async () => {
+		const { fs, ws } = await make({ 'a.md': 'old', 'b.md': '' })
+		await settle()
+		await ws.trash('r:a.md', 'note')
+		await fs.write('a.md', 'new text')
+		await ws.refresh('r')
+		await settle()
+		expect(ws.notes.find((n) => n.id === 'r:a.md')?.snippet).toBe('new text')
+	})
+})

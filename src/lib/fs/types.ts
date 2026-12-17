@@ -5,7 +5,8 @@
  */
 export type EntryKind = 'file' | 'directory'
 
-export type Entry = { name: string; kind: EntryKind }
+/** `modified`: a file's last-modified time, when `list` was asked for times (`{ times: true }`). */
+export type Entry = { name: string; kind: EntryKind; modified?: number }
 
 export type FileInfo = {
 	/** Last-modified time, ms since 1970. Directories report 0. */
@@ -15,8 +16,12 @@ export type FileInfo = {
 }
 
 export interface RootFS {
-	/** The entries directly in a folder, unsorted. */
-	list(path: string): Promise<Entry[]>
+	/**
+	 * The entries directly in a folder, unsorted. With `times`, each file also carries its modified
+	 * time, read in the same pass: one call per folder instead of a stat per file (what a rescan for
+	 * changes made in other apps needs). A backend may give times always; one that can't, never.
+	 */
+	list(path: string, opts?: { times?: boolean }): Promise<Entry[]>
 	read(path: string): Promise<{ text: string; modified: number }>
 	/**
 	 * Writes a file whole. The browser writes to a swap file and swaps it in when the write closes,

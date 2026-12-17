@@ -68,10 +68,24 @@ export function splitId(id: string): { root: string; path: string } {
 }
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
 
+/** The folder as it was, when nothing about it changed: its object, so what shows it doesn't redraw. */
+function same(was: Map<string, Folder>, f: Folder): Folder {
+	const old = was.get(f.id)
+	return old && old.name === f.name && old.parent === f.parent ? old : f
+}
+/** The same items in the same order. */
+const sameList = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((x, i) => x === b[i])
+const sameTags = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((t, i) => t === b[i])
+
 export class Workspace {
 	roots = $state<Root[]>([])
 	folders = $state<Folder[]>([])
 	notes = $state<Note[]>([])
+	/**
+	 * Counts the reads of the disk. The lists keep their objects when nothing changed, so what shows
+	 * files the lists leave out (a folder's attachments) reads again on this instead.
+	 */
+	reads = $state(0)
 	/** What the notes list shows: a folder's notes, or a tag's. */
 	folder = $state<string | null>(null)
 	tag = $state<string | null>(null)
@@ -201,59 +215,95 @@ export class Workspace {
 		if (this.note && splitId(this.note).root === id) this.note = null
 	}
 
-	/** Reads every root again (or one), keeping what's picked if it's still there. */
-	async refresh(only?: string) {
+	/**
+	 * Reads every root's folders again (or one root's), keeping what's picked if it's still there.
+	 * Then reads the notes it hasn't seen. `outside`: other apps may have changed notes (the window
+	 * came back), so every note's time is checked too, from the folder listings (one call a folder).
+	 * After the app's own file actions it isn't needed: the app already knows what it wrote.
+	 */
+	async refresh(only?: string, { outside = false }: { outside?: boolean } = {}) {
 		const gen = ++this.gen
 		const folders: Folder[] = only ? this.folders.filter((f) => f.root !== only) : []
 		const notes: Note[] = only ? this.notes.filter((n) => n.root !== only) : []
+		const times = outside ? new Map<string, number>() : null
+		// What's still there keeps its object, and a list that comes back the same isn't set again,
+		// so the folder tree and the notes list only redraw what changed.
+		const was = { folders: new Map(this.folders.map((f) => [f.id, f])), notes: new Map(this.notes.map((n) => [n.id, n])) }
 		for (const root of this.roots) {
 			if (only && root.id !== only) continue
 			if (!root.fs) {
-				folders.push({ id: idOf(root.id, ''), root: root.id, path: '', name: root.name, parent: null })
+				folders.push(same(was.folders, { id: idOf(root.id, ''), root: root.id, path: '', name: root.name, parent: null }))
 				continue
 			}
-			await this.walk(root, '', null, folders, notes)
+			await this.walk(root, '', null, folders, notes, times, was)
 		}
 		// A rename, a move or a later read changed things while this one read the disk: its list is stale.
 		if (gen !== this.gen) return
-		this.folders = folders
-		this.notes = notes
+		if (!sameList(this.folders, folders)) this.folders = folders
+		if (!sameList(this.notes, notes)) this.notes = notes
 		const ids = new Set(notes.map((n) => n.id))
+		// A note that's gone is forgotten, so one put back at its path (Undo after Delete) is read again.
+		for (const id of this.cache.keys()) if (!ids.has(id)) this.cache.delete(id)
+		for (const id of this.lines.keys()) if (!ids.has(id)) this.lines.delete(id)
 		const fids = new Set(folders.map((f) => f.id))
 		if (this.note && !ids.has(this.note)) this.note = null
 		if (this.folder && !fids.has(this.folder)) this.folder = folders.find((f) => f.parent === null)?.id ?? null
 		if (!this.folder && folders.length) this.folder = folders[0].id
 		this.ready = true
-		void this.index()
+		this.reads++
+		void this.index(times)
 	}
 
-	private async walk(root: Root, path: string, parent: string | null, folders: Folder[], notes: Note[]) {
+	private async walk(
+		root: Root,
+		path: string,
+		parent: string | null,
+		folders: Folder[],
+		notes: Note[],
+		times: Map<string, number> | null,
+		was: { folders: Map<string, Folder>; notes: Map<string, Note> },
+	) {
 		const id = idOf(root.id, path)
-		folders.push({ id, root: root.id, path, name: path ? baseName(path) : root.name, parent })
+		folders.push(same(was.folders, { id, root: root.id, path, name: path ? baseName(path) : root.name, parent }))
 		let entries
 		try {
-			entries = await root.fs!.list(path)
+			entries = await root.fs!.list(path, { times: !!times })
 		} catch {
 			return
 		}
 		for (const e of entries.sort(byName)) {
 			if (hidden(e.name)) continue
 			const p = join(path, e.name)
-			if (e.kind === 'directory') await this.walk(root, p, id, folders, notes)
+			if (e.kind === 'directory') await this.walk(root, p, id, folders, notes, times, was)
 			else if (isNote(e.name)) {
 				const nid = idOf(root.id, p)
-				const old = this.notes.find((n) => n.id === nid)
-				notes.push({ id: nid, root: root.id, path: p, folder: id, title: stem(e.name), modified: old?.modified ?? 0, created: old?.created ?? 0, snippet: old?.snippet ?? '', tags: old?.tags ?? [] })
+				if (times && e.modified !== undefined) times.set(nid, e.modified)
+				const old = was.notes.get(nid)
+				const title = stem(e.name)
+				// A note still there, in the same folder under the same name, keeps its object (a move
+				// renames its id at once, but its folder comes from here).
+				if (old && old.folder === id && old.title === title) notes.push(old)
+				else notes.push({ id: nid, root: root.id, path: p, folder: id, title, modified: old?.modified ?? 0, created: old?.created ?? 0, snippet: old?.snippet ?? '', tags: old?.tags ?? [] })
 			}
 		}
 	}
 
 	private indexing = false
-	/** Asked for again while a pass ran: the pass runs once more, over the notes as they are now. */
-	private again = false
-	/** Reads each note whose file changed since it was last read: its time, snippet, tags and Created. */
-	private async index(): Promise<void> {
-		if (this.indexing) return void (this.again = true)
+	/**
+	 * Asked for again while a pass ran: the pass runs once more, over the notes as they are now
+	 * (checking every note's time if any of the asks wanted that: `null` when none did).
+	 */
+	private again: { times: Map<string, number> | null } | null = null
+	/**
+	 * Reads the notes it hasn't read yet, and with `times` (the folder listings' modified times, after
+	 * the window came back) each whose file changed since: its time, snippet, tags and Created. A note
+	 * it has read is otherwise left alone, so a file action costs the same however many notes there are.
+	 */
+	private async index(times: Map<string, number> | null = null): Promise<void> {
+		if (this.indexing) {
+			this.again = { times: times ?? this.again?.times ?? null }
+			return
+		}
 		this.indexing = true
 		try {
 			let changed = false
@@ -261,23 +311,27 @@ export class Workspace {
 			for (const n of this.notes) {
 				const fs = this.rootOf(n.id)?.fs
 				if (!fs) continue
-				const info = await fs.stat(n.path).catch((): null => null)
-				if (!info) continue
 				let hit = this.cache.get(n.id)
-				if (!hit || hit.modified !== info.modified) {
+				let modified = hit && !times ? hit.modified : times?.get(n.id)
+				if (modified === undefined) {
+					const info = await fs.stat(n.path).catch((): null => null)
+					if (!info) continue
+					modified = info.modified
+				}
+				if (!hit || hit.modified !== modified) {
 					const { text } = await fs.read(n.path).catch(() => ({ text: '' }))
-					hit = { modified: info.modified, snippet: snippetOf(text), tags: tagsOf(text), front: frontCreated(text) }
+					hit = { modified, snippet: snippetOf(text), tags: tagsOf(text), front: frontCreated(text) }
 					this.cache.set(n.id, hit)
 					this.lines.set(n.id, plainLines(text))
 				}
 				// Created: the front matter's, else the index's; a note seen for the first time is put down at its modified time.
 				const born = await this.bornOf(n.root)
 				if (born.get(n.path) === undefined) {
-					born.set(n.path, info.modified)
+					born.set(n.path, modified)
 					touched.add(born)
 				}
 				const created = hit.front ?? born.get(n.path) ?? 0
-				if (n.modified !== hit.modified || n.snippet !== hit.snippet || n.tags !== hit.tags || n.created !== created) {
+				if (n.modified !== hit.modified || n.snippet !== hit.snippet || !sameTags(n.tags, hit.tags) || n.created !== created) {
 					Object.assign(n, { modified: hit.modified, snippet: hit.snippet, tags: hit.tags, created })
 					changed = true
 				}
@@ -288,8 +342,9 @@ export class Workspace {
 			this.indexing = false
 		}
 		if (this.again) {
-			this.again = false
-			await this.index()
+			const { times: next } = this.again
+			this.again = null
+			await this.index(next)
 		}
 	}
 

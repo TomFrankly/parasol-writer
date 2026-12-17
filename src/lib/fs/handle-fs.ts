@@ -23,9 +23,12 @@ export class HandleFS implements RootFS {
 		return d.getFileHandle(baseName(path), { create })
 	}
 
-	async list(path: string): Promise<Entry[]> {
+	async list(path: string, opts?: { times?: boolean }): Promise<Entry[]> {
 		const out: Entry[] = []
-		for await (const [name, h] of (await this.dir(path)).entries()) out.push({ name, kind: h.kind })
+		for await (const [name, h] of (await this.dir(path)).entries()) {
+			if (!opts?.times || h.kind !== 'file') out.push({ name, kind: h.kind })
+			else out.push({ name, kind: 'file', modified: await (h as File_).getFile().then((f) => f.lastModified, (): undefined => undefined) })
+		}
 		return out
 	}
 

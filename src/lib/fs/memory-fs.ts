@@ -24,7 +24,7 @@ export class MemoryFS implements RootFS {
 		const out: Entry[] = []
 		const under = (p: string) => parentOf(p) === path
 		for (const d of this.dirs) if (d && under(d)) out.push({ name: baseName(d), kind: 'directory' })
-		for (const f of this.files.keys()) if (under(f)) out.push({ name: baseName(f), kind: 'file' })
+		for (const [f, { modified }] of this.files) if (under(f)) out.push({ name: baseName(f), kind: 'file', modified })
 		return out
 	}
 	async read(path: string) {

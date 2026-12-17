@@ -105,9 +105,21 @@
 		// The installed app: its service worker, the install prompt, and notes opened from Finder.
 		pwa.start()
 		pwa.onFiles((files) => void restored.then(() => openFiles(files)))
-		// Changes made in other apps show when the window comes back.
+		// Changes made in other apps show when the window comes back. Coming back fires both focus and
+		// visibilitychange: one rescan at a time, and one more after it if asked for meanwhile.
+		let rescanning = false
+		let rescanAgain = false
 		const back = (): void => {
-			if (document.visibilityState === 'visible' && ws.roots.length) void ws.refresh()
+			if (document.visibilityState !== 'visible' || !ws.roots.length) return
+			if (rescanning) return void (rescanAgain = true)
+			rescanning = true
+			void ws.refresh(undefined, { outside: true }).finally(() => {
+				rescanning = false
+				if (rescanAgain) {
+					rescanAgain = false
+					back()
+				}
+			})
 		}
 		window.addEventListener('focus', back)
 		document.addEventListener('visibilitychange', back)
@@ -481,7 +493,7 @@
 			views.flush()
 			for (const s of views.sessions)
 				void s.check().then((r) => {
-					if (r === 'gone') void ws.refresh()
+					if (r === 'gone') void ws.refresh(undefined, { outside: true })
 				})
 		}, 2000)
 		// A phone puts the app away (and may close it) without blur or beforeunload: save as it goes.
