@@ -7,7 +7,7 @@
   note opens from its row.
 -->
 <script lang="ts">
-	import { tick } from 'svelte'
+	import { tick, untrack } from 'svelte'
 	import { SidebarItem, SidebarSection, sidebarTree, treeKeyTarget, type TreeDropZone } from '@parasolui/ui/desktop'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { InlineEdit } from '@parasolui/ui/inline-edit'
@@ -25,7 +25,11 @@
 	import { Button } from '@parasolui/ui/button'
 	import { shellTooltip } from '@parasolui/ui/desktop'
 	import { appSettings } from '../lib/app-settings.svelte'
-	import { KIND_ICON, type Attachment } from '../lib/workspace/attachments.svelte'
+	import { KIND_ICON, type Attachment, type Attachments } from '../lib/workspace/attachments.svelte'
+	import * as Dialog from '@parasolui/ui/dialog'
+	import { keepScroll } from '../lib/workspace/tree-memory.svelte'
+	import { copyAttachmentLink } from '../lib/editor/attachment-links'
+	import { toaster } from '../toaster'
 	import type { TreeEntry, TreeFiles } from '../lib/workspace/tree-files.svelte'
 
 	let {
@@ -49,6 +53,8 @@
 		openFile = null,
 		onopennote,
 		onopenfile,
+		noteActions,
+		files,
 	}: {
 		ws: Workspace
 		/** The sidebar is a rail of icons: no section buttons. */
@@ -80,6 +86,18 @@
 		onopennote?: (id: string, fromKeys: boolean) => void
 		/** A file's row in the tree picked. */
 		onopenfile?: (file: Attachment) => void
+		/** A tree note's menu, as the notes list's: Open in New Tab (not on a phone), Rename, Duplicate, Move to, Move to Trash. */
+		noteActions?: {
+			opennew?: (id: string) => void
+			rename: (id: string, title: string) => void
+			duplicate: (id: string) => void
+			move: (id: string, folderId: string) => void
+			trash: (id: string) => void
+			/** A file's Open in New Tab. */
+			opennewfile?: (file: Attachment) => void
+		}
+		/** A tree file's Download and Delete. */
+		files?: Attachments
 	} = $props()
 
 	const s = appSettings.current
@@ -88,10 +106,22 @@
 	const order = $derived({ notes: showNotes, files: s.treeFiles, sort: s.treeSort, foldersFirst: s.foldersFirst })
 	const entriesOf = (id: string): TreeEntry[] => (treeFiles && showNotes ? treeFiles.entries(id, order) : ws.foldersIn(id).map((f) => ({ kind: 'folder', id: f.id, name: f.name, folder: f })))
 	/** The open note's folders open, so its row shows (as VS Code's tree follows the open file). */
+	// Only as the open note changes: a folder closed by hand stays closed, and the note a reload
+	// opens again leaves the folders as they were kept (tree-memory).
+	let followed: string | null = null
+	let restored = false
 	$effect(() => {
-		if (!showNotes || !ws.note) return
-		const n = ws.notes.find((x) => x.id === ws.note)
-		if (n) for (const f of ws.pathTo(n.folder)) if (!ws.open[f.id]) ws.setOpen(f.id, true)
+		const id = ws.note
+		const was = followed
+		followed = id
+		if (!id || was === id) return
+		// The first note is the one a reload opens again (or the first opened): its folders stay as kept.
+		if (!restored) return void (restored = true)
+		if (!showNotes) return
+		untrack(() => {
+			const n = ws.notes.find((x) => x.id === id)
+			if (n) for (const f of ws.pathTo(n.folder)) if (!ws.open[f.id]) ws.setOpen(f.id, true)
+		})
 	})
 	function collapseAll() {
 		const next: Record<string, boolean> = {}
@@ -215,6 +245,9 @@
 				const file = treeFiles?.file(id)
 				if (file) onopenfile?.(file)
 				else onopennote?.(id, true)
+			} else if (e.key === 'F2' && noteActions && ws.notes.some((n) => n.id === id) && writable(id)) {
+				e.preventDefault()
+				renamingNote = id
 			} else if (e.key === 'ArrowLeft') {
 				const up = parentOf(id)
 				if (up) (e.preventDefault(), row(up)?.focus())
@@ -254,9 +287,53 @@
 		if (!bookmarks.has(id)) bookmarks.toggle(id)
 	}
 	const tagFor = $derived(ws.tags.find((t) => t.id === tagMenuFor))
+
+	// A note's or a file's row has the notes list's menu (right-click, a long press, or its ⋯).
+	const menuNote = $derived(showNotes ? ws.notes.find((n) => n.id === folderMenuFor) : undefined)
+	const menuFile = $derived(showNotes && typeof folderMenuFor === 'string' ? treeFiles?.file(folderMenuFor) : null)
+	const writable = (id: string) => !!ws.rootOf(id)?.fs
+	const placeOf = (id: string) => ws.pathTo(id).map((f) => f.name).join(' › ')
+	/** The note whose title is being typed in its row (Rename, F2). */
+	let renamingNote = $state<string | null>(null)
+	async function noteRenamed(id: string, text: string | null) {
+		renamingNote = null
+		const t = text?.trim()
+		const was = ws.notes.find((n) => n.id === id)
+		if (t && t !== was?.title) noteActions?.rename(id, t)
+		// A renamed note's file moves, and its id with it: focus goes back to its row once it shows.
+		for (let i = 0; i < 20; i++) {
+			await tick()
+			const now = ws.notes.find((n) => n.id === id) ?? (t ? ws.notes.find((n) => n.folder === was?.folder && n.title === t) : undefined)
+			const r = now && row(now.id)
+			if (r) return r.focus()
+			await new Promise((go) => setTimeout(go, 50))
+		}
+	}
+	async function copyLink(a: Attachment) {
+		try {
+			await copyAttachmentLink(a)
+			toaster.success('Link copied')
+		} catch (e) {
+			toaster.error(`Couldn’t copy the link: ${(e as Error).message}`)
+		}
+	}
+	/** The file asked about before it's deleted. */
+	let deleting = $state<Attachment | null>(null)
+	let deleteError = $state<string | null>(null)
+	async function deleteFile() {
+		const a = deleting
+		if (!a || !files) return
+		try {
+			await files.remove(a)
+			treeFiles?.forget(a.id)
+			deleting = null
+		} catch (e) {
+			deleteError = (e as Error).message
+		}
+	}
 </script>
 
-<div class="pw-nav" bind:this={box}>
+<div class="pw-nav" bind:this={box} {@attach keepScroll(() => ws.ready)}>
 	<SidebarSection>
 		<SidebarItem icon={{ type: 'icon', name: 'lucide:files' }} label="All Notes" active={ws.special === 'all'} class="pw-row" style={tileStyle({ type: 'icon', name: 'lucide:files' })} onclick={() => onspecial('all')} data-tree-node="special:all" onkeydown={(e: KeyboardEvent) => keys(e, null)} data-testid="all-notes" />
 		<SidebarItem icon={{ type: 'icon', name: 'lucide:bookmark' }} label="Bookmarks" active={ws.special === 'bookmarks'} class="pw-row{bookmarkDrop ? ' pw-drop' : ''}" style={tileStyle({ type: 'icon', name: 'lucide:bookmark' })} onclick={() => onspecial('bookmarks')} data-tree-node="special:bookmarks" onkeydown={(e: KeyboardEvent) => keys(e, null)} ondragover={bookmarkOver} ondragleave={() => (bookmarkDrop = false)} ondrop={bookmarkDropped} data-testid="bookmarks" />
@@ -296,6 +373,38 @@
 					<ContextMenu.Separator />
 					<ContextMenu.Item onSelect={() => onclose(targetRoot.id)}><ParasolIcon name="lucide:x" />Close Folder</ContextMenu.Item>
 				{/if}
+			{:else if menuNote && noteActions}
+				{@const n = menuNote}
+				{@const moves = ws.folders.filter((f) => f.root === n.root && f.id !== n.folder)}
+				{#if noteActions.opennew}
+					<ContextMenu.Item onSelect={() => noteActions.opennew?.(n.id)} data-testid="tree-note-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</ContextMenu.Item>
+					<ContextMenu.Separator />
+				{/if}
+				<ContextMenu.Item onSelect={() => bookmarks.toggle(n.id)} data-testid="tree-note-menu-bookmark"><ParasolIcon name={bookmarks.has(n.id) ? 'lucide:bookmark-minus' : 'lucide:bookmark'} />{bookmarks.has(n.id) ? 'Remove Bookmark' : 'Bookmark'}</ContextMenu.Item>
+				<ContextMenu.Item disabled={!writable(n.id)} onSelect={() => (renamingNote = n.id)} data-testid="tree-note-menu-rename"><ParasolIcon name="lucide:pencil" />Rename<ContextMenu.Shortcut keys="F2" /></ContextMenu.Item>
+				<ContextMenu.Item disabled={!writable(n.id)} onSelect={() => noteActions.duplicate(n.id)} data-testid="tree-note-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</ContextMenu.Item>
+				<ContextMenu.Separator />
+				<DropdownMenu.Sub>
+					<DropdownMenu.SubTrigger disabled={!moves.length}><ParasolIcon name="lucide:folder-input" />Move to</DropdownMenu.SubTrigger>
+					<DropdownMenu.SubContent class="min-w-48">
+						{#each moves as f (f.id)}
+							<DropdownMenu.Item onSelect={() => noteActions.move(n.id, f.id)}><ParasolIcon name="lucide:folder" /><DropdownMenu.ItemText text={placeOf(f.id)} /></DropdownMenu.Item>
+						{/each}
+					</DropdownMenu.SubContent>
+				</DropdownMenu.Sub>
+				<ContextMenu.Separator />
+				<ContextMenu.Item onSelect={() => noteActions.trash(n.id)} data-testid="tree-note-menu-delete"><ParasolIcon name="lucide:trash-2" />Move to Trash</ContextMenu.Item>
+			{:else if menuFile}
+				{@const f = menuFile}
+				{#if noteActions?.opennewfile}
+					<ContextMenu.Item onSelect={() => noteActions.opennewfile?.(f)} data-testid="tree-file-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</ContextMenu.Item>
+				{/if}
+				<ContextMenu.Item onSelect={() => void copyLink(f)} data-testid="tree-file-menu-copy-link"><ParasolIcon name="lucide:link" />Copy Link</ContextMenu.Item>
+				{#if files}
+					<ContextMenu.Item onSelect={() => void files.download(f)} data-testid="tree-file-menu-download"><ParasolIcon name="lucide:download" />Download</ContextMenu.Item>
+					<ContextMenu.Separator />
+					<ContextMenu.Item variant="destructive" disabled={!writable(f.id)} onSelect={() => ((deleteError = null), (deleting = f))} data-testid="tree-file-menu-delete"><ParasolIcon name="lucide:trash-2" />Delete…</ContextMenu.Item>
+				{/if}
 			{/if}
 		</ContextMenu.Content>
 	</ContextMenu.Root>
@@ -322,6 +431,17 @@
 		</Popover.Content>
 	</Popover.Root>
 </div>
+
+<Dialog.Root bind:open={() => !!deleting, (v) => !v && (deleting = null)}>
+	<Dialog.Content placement="card" variant="confirm" showCloseButton={false} growCard={false} data-testid="tree-file-delete-confirm">
+		<Dialog.Title>Delete “{deleting?.name}”?</Dialog.Title>
+		<Dialog.Description>{deleteError ?? 'It’s deleted from its folder on this device. This can’t be undone.'}</Dialog.Description>
+		<Dialog.Footer>
+			<Button variant="outline" onclick={() => (deleting = null)}>Cancel</Button>
+			<Dialog.Action destructive onclick={() => void deleteFile()} data-testid="tree-file-delete-go">Delete</Dialog.Action>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
 
 {#snippet tree(f: Folder)}
 	{#if renaming === f.id}
@@ -372,16 +492,30 @@
 		{@render tree(e.folder)}
 	{:else}
 		{@const icon = e.kind === 'file' ? KIND_ICON[e.file.kind] : 'lucide:file-text'}
-		<SidebarItem
-			{icon}
-			label={e.name}
-			active={e.kind === 'file' ? openFile === e.id : !openFile && ws.note === e.id}
-			class="pw-row pw-leaf{e.kind === 'file' ? ' pw-file' : ''}"
-			onclick={(ev: MouseEvent) => (e.kind === 'file' ? onopenfile?.(e.file) : onopennote?.(e.id, ev.detail === 0))}
-			onkeydown={(ev: KeyboardEvent) => keys(ev, null)}
-			data-tree-node={e.id}
-			data-testid={e.kind === 'file' ? 'tree-file' : 'tree-note'}
-		/>
+		{#if renamingNote === e.id}
+			<li>
+				<InlineEdit editing value={e.name} label="Note title" placeholder="Untitled" fieldClass="m-0 h-8 w-full px-2 py-0" oncommit={(text) => noteRenamed(e.id, text)} oncancel={() => noteRenamed(e.id, null)} data-testid="tree-note-rename" />
+			</li>
+		{:else}
+			{@const label = e.kind === 'file' ? 'Attachment menu' : 'Note menu'}
+			<ContextMenu.Trigger value={e.id}>
+				{#snippet child({ props })}
+					<SidebarItem
+						{...props}
+						{icon}
+						label={e.name}
+						active={e.kind === 'file' ? openFile === e.id : !openFile && ws.note === e.id}
+						class="pw-row pw-leaf{e.kind === 'file' ? ' pw-file' : ''}"
+						onclick={(ev: MouseEvent) => (e.kind === 'file' ? onopenfile?.(e.file) : onopennote?.(e.id, ev.detail === 0))}
+						onkeydown={(ev: KeyboardEvent) => (props.onkeydown(ev), keys(ev, null))}
+						data-tree-node={e.id}
+						data-testid={e.kind === 'file' ? 'tree-file' : 'tree-note'}
+					>
+						{#snippet menu()}<ContextMenu.Grip {label} icon="lucide:ellipsis" value={e.id} />{/snippet}
+					</SidebarItem>
+				{/snippet}
+			</ContextMenu.Trigger>
+		{/if}
 	{/if}
 {/snippet}
 

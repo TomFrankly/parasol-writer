@@ -48,6 +48,63 @@ test('Show Notes puts the notes in the folder tree, and the list goes for a fold
 	expect(errors).toEqual([])
 })
 
+test('a note in the tree has the notes list’s menu: Rename, Duplicate, Move to Trash', async ({ page }) => {
+	const { errors } = await start(page)
+	await page.getByTestId('folders-menu').click()
+	await page.getByTestId('folders-show-notes').click()
+	await page.keyboard.press('Escape')
+
+	await treeNote(page, 'Welcome').click({ button: 'right' })
+	await expect(page.getByTestId('folder-menu')).toBeVisible()
+	await expect(page.getByTestId('folder-menu-new')).toHaveCount(0)
+	await page.getByTestId('tree-note-menu-rename').click()
+	await page.getByTestId('tree-note-rename').fill('Hello')
+	await page.keyboard.press('Enter')
+	await expect(treeNote(page, 'Hello')).toBeVisible()
+
+	await treeNote(page, 'Hello').click({ button: 'right' })
+	await page.getByTestId('tree-note-menu-duplicate').click()
+	await expect(treeNote(page, 'Hello copy')).toBeVisible()
+
+	// The row's ⋯ opens the same menu.
+	const copyRow = page.locator('li', { has: treeNote(page, 'Hello copy') }).last()
+	await treeNote(page, 'Hello copy').hover()
+	await copyRow.getByRole('button', { name: 'Note menu' }).click()
+	await page.getByTestId('tree-note-menu-delete').click()
+	await expect(treeNote(page, 'Hello copy')).toHaveCount(0)
+	await expect(treeNote(page, 'Hello')).toBeVisible()
+	expect(errors).toEqual([])
+})
+
+test('the tree keeps its open folders across a reload, and pressing the resize bar moves nothing', async ({ page }) => {
+	const { errors } = await start(page)
+	await page.getByTestId('folders-menu').click()
+	await page.getByTestId('folders-show-notes').click()
+	await page.keyboard.press('Escape')
+	await page.getByTestId('root-folder').first().click()
+	await expect(page.getByTestId('tree-note')).toHaveCount(0)
+	await page.waitForTimeout(400)
+	await page.reload()
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
+	await expect(page.getByTestId('root-folder').first()).toBeVisible()
+	await page.waitForTimeout(500)
+	await expect(page.getByTestId('tree-note')).toHaveCount(0)
+
+	// Held, the sidebar's resize bar leaves the main area where it is (no gap opens beside it).
+	const left = () => page.evaluate(() => Math.round(document.querySelector('.parasol-desktop-main')!.getBoundingClientRect().left))
+	const before = await left()
+	const b = (await page.locator('.parasol-sidebar-grip').boundingBox())!
+	await page.mouse.move(b.x + b.width / 2, b.y + 300)
+	await page.mouse.down()
+	await page.waitForTimeout(200)
+	expect(await left()).toBe(before)
+	// In the tree mode it drags far wider than the notes list's sidebar.
+	await page.mouse.move(b.x + 700, b.y + 300, { steps: 6 })
+	await page.mouse.up()
+	expect(await left()).toBeGreaterThan(800)
+	expect(errors).toEqual([])
+})
+
 test.describe('on a phone', () => {
 	const { defaultBrowserType: _browser, ...iphone } = devices['iPhone 15']
 	test.use({ ...iphone })

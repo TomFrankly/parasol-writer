@@ -32,10 +32,11 @@ export class TreeFiles {
 		})
 	}
 
-	/** The folders whose rows show open: open, with every folder above them open too. */
+	/** The folders whose rows show (every folder above them open). Read whether open or not, so a
+	 * folder that holds only files (an assets folder) still has its arrow. */
 	private shownFolders(): Folder[] {
 		const open = this.ws.open
-		return this.ws.folders.filter((f) => open[f.id] && this.ws.pathTo(f.parent).every((p) => open[p.id]))
+		return this.ws.folders.filter((f) => this.ws.pathTo(f.parent).every((p) => open[p.id]))
 	}
 
 	private async load(f: Folder) {
@@ -52,6 +53,11 @@ export class TreeFiles {
 		const was = this.lists[f.id]
 		const same = was && was.length === out.length && was.every((a, i) => a.id === out[i]!.id && a.modified === out[i]!.modified)
 		if (!same) this.lists = { ...this.lists, [f.id]: out }
+	}
+
+	/** A file deleted from its row: gone from the tree at once. */
+	forget(id: string) {
+		for (const [k, list] of Object.entries(this.lists)) if (list.some((a) => a.id === id)) this.lists = { ...this.lists, [k]: list.filter((a) => a.id !== id) }
 	}
 
 	/** What sits under `folder`, in the tree's order. */

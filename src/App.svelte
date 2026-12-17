@@ -81,6 +81,7 @@
 	import { NoteViews, type NoteView } from './lib/editor/note-views.svelte'
 	import { followListSearch } from './lib/workspace/search-marks.svelte'
 	import { TreeFiles } from './lib/workspace/tree-files.svelte'
+	import { keepOpenFolders } from './lib/workspace/tree-memory.svelte'
 	import { deskReady } from './lib/editor/desk-ready'
 	import { NoteNav } from './lib/workspace/note-nav.svelte'
 	import { printPage } from '@parasolui/ui/print'
@@ -96,6 +97,7 @@
 	const mac = hostPlatform() === 'mac'
 
 	const ws = new Workspace()
+	keepOpenFolders(ws)
 	// Settings › General.
 	const app = appSettings.current
 	$effect.pre(() => {
@@ -1117,7 +1119,7 @@
 	<DesktopShell fill="window" stack bind:pushed bind:narrow titleBar={wco} titleBarOver="all" trafficLights={false} onsearch={wco ? () => commands.run('app.palette') : undefined} searchLabel="Search" searchKeys="Mod+K">
 		{#snippet sidebar()}
 			{#if !empty}
-				<Sidebar id="pw-sidebar" label="Parasol Writer" buttons={sideButtons} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={360}>
+				<Sidebar id="pw-sidebar" label="Parasol Writer" buttons={sideButtons} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={app.treeNotes ? 1000 : 360}>
 					<FolderNav
 						{ws}
 						rail={sidebarMode !== 'open' && !narrow}
@@ -1139,6 +1141,15 @@
 						openFile={files.open}
 						onopennote={openFromTree}
 						onopenfile={(a) => (files.show(a), void showNote())}
+						{files}
+						noteActions={{
+							opennew: narrow ? undefined : (id) => openInNewTab(id),
+							opennewfile: narrow ? undefined : (a) => files.show(a, true),
+							rename: (id, t) => void renameFromList(id, t),
+							duplicate: (id) => void duplicateNote(id),
+							move: moveNote,
+							trash: trashNote,
+						}}
 					/>
 				</Sidebar>
 			{/if}

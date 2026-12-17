@@ -227,8 +227,9 @@ export class Attachments {
 	}
 
 	/** Deletes the file from its folder (asked about first): its tabs close, its row goes. */
-	async remove(id: string): Promise<void> {
-		const a = this.get(id)
+	async remove(of: string | Attachment): Promise<void> {
+		const a = typeof of === 'string' ? this.get(of) : of
+		const id = typeof of === 'string' ? of : of.id
 		const fs = this.ws.rootOf(id)?.fs
 		if (!a || !fs) throw new Error('This folder needs access first')
 		await fs.remove(a.path)
@@ -238,8 +239,8 @@ export class Attachments {
 	}
 
 	/** Saves a copy where the browser saves downloads. */
-	async download(id: string): Promise<void> {
-		const a = this.get(id)
+	async download(of: string | Attachment): Promise<void> {
+		const a = typeof of === 'string' ? this.get(of) : of
 		if (!a) return
 		const link = document.createElement('a')
 		// link-ok: a blob URL the app made from the file's own bytes, never a typed or read address.

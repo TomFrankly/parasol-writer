@@ -280,11 +280,12 @@
 			border-end-end-radius: 0;
 		}
 		/* The sidebar sits on the window: the card's gap is its edge, so it draws no line, and the
-		   card's margin on that side is the sidebar's own padding. */
+		   card's margin on that side is the sidebar's own padding. `~`, not `+`: the sidebar's drag shield
+		   sits between them while it's resized. */
 		:scope:is([data-parasol-layout='float'], [data-parasol-layout='inset']) .parasol-desktop-shell > .parasol-sidebar {
 			box-shadow: none;
 		}
-		:scope:is([data-parasol-layout='float'], [data-parasol-layout='inset']) .parasol-desktop-shell > .parasol-sidebar:not([data-mode='hidden']) + .parasol-desktop-main {
+		:scope:is([data-parasol-layout='float'], [data-parasol-layout='inset']) .parasol-desktop-shell > .parasol-sidebar:not([data-mode='hidden']) ~ .parasol-desktop-main {
 			margin-inline-start: 0;
 		}
 		/* The card starts the gap down, so the sidebar does too: its header and the card's share one
