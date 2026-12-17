@@ -51,6 +51,41 @@ test('a TypeScript file opens highlighted, saves as you type and keeps its CRLF 
 	expect(errors).toEqual([])
 })
 
+test('a code file’s minimap draws its text, in its colors, and renames from the path bar', async ({ page }) => {
+	const errors = await start(page)
+	await page.getByRole('button', { name: 'Settings', exact: true }).click()
+	await page.getByRole('dialog').getByText('Plain Text Mode', { exact: true }).click()
+	await page.getByTestId('settings-plain-minimap').click()
+	await page.keyboard.press('Escape')
+	const body = Array.from({ length: 1500 }, (_, i) => (i % 5 ? `\treturn '${i}'` : `// note ${i}`)).join('\n')
+	await put(page, { 'long.ts': body })
+	await open(page, 'long.ts')
+	const code = page.getByTestId('code-text')
+	const canvas = code.locator('.pw-minimap canvas')
+	await expect(canvas).toBeVisible()
+	// Line numbers in the thousands still fit their gutter.
+	await code.locator('.cm-content').click()
+	await page.keyboard.press('Meta+ArrowDown')
+	await expect(code.locator('.cm-lineNumbers .cm-gutterElement', { hasText: '1500' })).toBeVisible()
+	// More than one color is drawn: text, not blocks of one shade.
+	await expect
+		.poll(() =>
+			canvas.evaluate((c: HTMLCanvasElement) => {
+				const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+				const seen = new Set<string>()
+				for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) seen.add(`${d[i] >> 4},${d[i + 1] >> 4},${d[i + 2] >> 4}`)
+				return seen.size
+			}),
+		)
+		.toBeGreaterThan(2)
+	await page.getByTestId('crumbs-item').filter({ hasText: 'long.ts' }).click()
+	await page.getByTestId('crumbs-rename').fill('short.ts')
+	await page.keyboard.press('Enter')
+	await expect(page.getByTestId('crumbs-item').filter({ hasText: 'short.ts' })).toBeVisible()
+	await expect.poll(() => disk(page, 'short.ts')).toBe(body)
+	expect(errors).toEqual([])
+})
+
 test('an HTML file opens as its text in the editor, and nothing in it runs', async ({ page }) => {
 	const errors = await start(page)
 	await page.evaluate(() => ((window as unknown as { ran: number }).ran = 0))

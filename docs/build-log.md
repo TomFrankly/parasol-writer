@@ -838,3 +838,21 @@ Left as they are (low): no warning when the browser won't promise to keep the no
 - **kit bug** (`parasol/ui/src/components/attachment-viewer/attachment-viewer.svelte`, `.parasol-attachment-frames[data-on]`): it set `visibility: visible`, which beats an ancestor's `hidden`, so a PDF kept open in a tab group (hidden while a note shows there) drew over the note. Patched in the copy to `visibility: inherit`. Kit item 81.
 - **kit change, small** (`parasol/uploads/src/kinds.ts` `formatBytes`): the viewer says "1 KB" for a 15-byte file (1024 to a KB, at least 1), while Note Info and the notes list say "15 bytes" (Finder's way, 1000 to a KB). Kit item 82.
 - The tests find the viewer's parts by its classes (`.parasol-attachment-text`, `-file`, `-viewer`, `-frame`) and its buttons by name, as the kit's viewer has no test ids.
+
+## Round 26: path bar, rename from the path bar, Plain Text Mode margins and title, a real minimap
+
+- **The palette keeps a result's name in view**: a deeply nested note's folder path pushed its name out of the row. The path now gives way first, down to half the row, and is cut with an ellipsis; the name keeps its width.
+- **kit change** (`parasol/ui/src/desktop/CommandPalette.svelte`): `.parasol-palette-label` grows and `.parasol-palette-hint` shrinks first (`flex: 0 8 auto`, `max-width: 50%`, ellipsis). Kit item 85.
+- **The path bar cuts folders before the name**, as Obsidian's does. Every folder above gives way first, down to its icon and a letter or two; the name is cut only when it's longer than what's left. The old 180px cap on each crumb is gone, so a short path shows in full.
+- **kit change** (`parasol/ui/src/desktop/Breadcrumbs.svelte`): crumbs above shrink (`flex: 0 1 auto`, min 40px); the last doesn't shrink and has a `max-width` of the row less the room each one above keeps (`--parasol-crumbs-above`). Kit item 86.
+- **Rename from the path bar**: click (or right-click) the name at the end of the path bar to rename the note or file in place; Enter keeps it, Escape cancels. Works for notes, code files and attachments, in every mode, so it's how you rename a note with its title hidden. A code file saves first.
+- **kit change** (`parasol/ui/src/desktop/Breadcrumbs.svelte`): `onrename(name)`, which makes the last crumb a button (tooltip "Rename") that turns into a text field. Kit item 87.
+- **Plain Text Mode: Margins and Show title** (Settings › Plain Text Mode), as VS Code has neither: Margins off fills the pane edge to edge, Show title off hides the name over the text. Line numbers is now on by default.
+- **Code files use Plain Text Mode's settings**: Line numbers, Minimap, Margins and Show title apply to code files too; the Code Files plugin's own Line numbers and Minimap settings are gone.
+- **kit change** (`parasol/views/src/page/PageShell.svelte`): `titleHidden` and `margins` props. Kit item 88.
+- **Line numbers** sit 1.75 characters from the text, right-aligned with tabular digits, with room for four digits.
+- **The minimap draws the real text**, in the editor's syntax colors, for any text file (it was Markdown only, as it read the Markdown tree's headings). It draws only the slice in view, each character 1px wide and each line 2px tall, from the editor's own syntax tree, and redraws only when that slice moves, so a long file costs the same as a short one. A file taller than the map scrolls the map with the page, as VS Code's does. Click to jump, drag to scroll.
+- **Setting descriptions wrap before the control**, as Notion's do: a long description no longer runs under the switch or button.
+- **kit change** (`parasol/ui/src/desktop/SettingRow.svelte`, `setting-keys.ts`): an inner `.parasol-setting-grid`; the row is a size container, and from 28rem the control sits in its own column beside the label and description. Kit item 89.
+- **About** shows Writer's keycap logo, and Built With is a kit list view grouped by type (Packages, Themes, Fonts, Media), with a link for each: each Paper Mode painting links to its museum or Commons page.
+- **kit bug, data** (`parasol/ui/src/components/paper/backgrounds.svelte.ts`): "Carl Olynch" is Carl O'Lynch of Town, and two paintings have no artist (Coastal Scene with Criccieth Castle is William Joseph King; Landscape with Sunset is a Prang print after Louis Douzette). Kit item 90.

@@ -45,13 +45,13 @@ export function pruneTabs(tabs: ContentTabs, exists: (key: string) => boolean): 
 	return gone.length
 }
 
-/** A note renamed or moved: its tabs (and its place in Reopen Closed Tab) follow it. */
+/** A note or file renamed or moved: its tabs (and its place in Reopen Closed Tab) follow it. */
 export function rekeyTabs(tabs: ContentTabs, move: (id: string | null) => string | null) {
 	const to = (key: string) => {
 		const t = tabOf(key)
-		if (!t || t.kind !== 'note') return key
+		if (!t) return key
 		const id = move(t.id)
-		return id && id !== t.id ? tabKey('note', id) : key
+		return id && id !== t.id ? tabKey(t.kind, id) : key
 	}
 	for (const g of leaves(tabs.layout.root)) for (const t of g.tabs.tabs) if (to(t.doc) !== t.doc) t.doc = to(t.doc)
 	const titles: Record<string, string> = {}

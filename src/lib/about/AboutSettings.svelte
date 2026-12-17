@@ -6,27 +6,32 @@
 <script lang="ts">
 	import { SettingRow } from '@parasolui/ui/desktop'
 	import { Button } from '@parasolui/ui/button'
-	import { webHref } from '@parasolui/ui/value'
+	import { MemorySource, ViewHost } from '@parasolui/views'
+	import { makeView, type Field } from '@parasolui/views/core'
 	import { version } from '../../../package.json'
-	import packages from './packages.json'
+	import { CREDITS, CREDIT_TYPES } from './credits'
 
 	const REPO = 'https://github.com/TomFrankly/parasol-writer'
-	/** A copyright line without its email address (an author's, from the package's license). */
-	const plain = (s: string) => s.replace(/\s*<[^>]*@[^>]*>/g, '').replace(/\s*\([^)]*@[^)]*\)/g, '')
-	const OTHERS = [
-		{ name: 'Parasol UI', what: 'The interface: components, themes and editor', license: 'MIT', link: 'https://github.com/TomFrankly/parasolui' },
-		{ name: 'Syntax themes', what: 'Colors from GitHub, One, Dracula, Solarized, Catppuccin, Gruvbox, Tokyo Night and Rosé Pine', license: 'MIT', link: undefined },
-		{ name: 'Geist', what: 'Font, by the Geist Project Authors', license: 'OFL-1.1', link: 'https://github.com/vercel/geist-font' },
-		{ name: 'IM Fell English', what: 'Font, by Igino Marini', license: 'OFL-1.1', link: 'https://iginomarini.com/fell/' },
-		{ name: 'Nebula Sans', what: 'Font, by Nebula, based on Adobe’s Source Sans', license: 'OFL-1.1', link: 'https://nebulasans.com' },
-		{ name: 'SCOWL', what: 'English spelling dictionaries, by Kevin Atkinson', license: 'MIT-like', link: 'http://wordlist.aspell.net' },
-		{ name: 'Paper Mode paintings', what: '19th-century paintings', license: 'Public domain', link: undefined },
-		{ name: 'Writing Timer sounds', what: 'From pdsounds.org, by way of Wikimedia Commons', license: 'Public domain', link: undefined },
+	const HUES = { packages: 'blue', themes: 'purple', fonts: 'orange', media: 'green' } as const
+	const fields: Field[] = [
+		{ id: 'name', name: 'Name', type: 'text', primary: true },
+		{ id: 'type', name: 'Type', type: 'choice', options: CREDIT_TYPES.map((t) => ({ id: t.id, label: t.label, hue: HUES[t.id] })) },
+		{ id: 'what', name: 'About', type: 'text' },
+		{ id: 'version', name: 'Version', type: 'text' },
+		{ id: 'license', name: 'License', type: 'text' },
+		{ id: 'link', name: 'Link', type: 'url' },
 	]
+	const source = new MemorySource(
+		fields,
+		CREDITS.map((c, i) => ({ id: `c${i}`, values: { name: c.name, type: c.type, what: c.what, version: c.version ?? '', license: c.license, link: c.link ?? '' } })),
+	)
+	// Grouped by type, so each row needn't say its own.
+	const view = $state(makeView(fields, { name: 'Built With', kind: 'list', group: { field: 'type', collapsed: [], hideEmpty: true }, fields: fields.map((f) => ({ id: f.id, hidden: f.id === 'type' || undefined })) }))
 </script>
 
 <section class="pw-about-head" aria-labelledby="pw-about-name">
-	<span class="pw-about-mark" aria-hidden="true"></span>
+	<!-- img-ok: the app's own icon, a fixed SVG from public/brand: no loading or failed state to show. -->
+	<img class="pw-about-mark" src="/brand/logo.svg" alt="" />
 	<div>
 		<h2 class="pw-about-name" id="pw-about-name">Parasol Writer</h2>
 		<p class="pw-about-line">Version {version}. Markdown notes, kept as plain files.</p>
@@ -45,32 +50,10 @@
 
 <section class="pw-about-section" aria-labelledby="pw-about-made">
 	<h2 class="pw-about-heading" id="pw-about-made">Built With</h2>
-	<ul class="pw-about-list">
-		{#each OTHERS as o (o.name)}
-			{@const href = webHref(o.link)}
-			<li class="pw-about-item">
-				<span class="pw-about-item-name">
-					{#if href}<a {href} target="_blank" rel="noopener noreferrer">{o.name}</a>{:else}{o.name}{/if}
-				</span>
-				<span class="pw-about-item-license">{o.license}</span>
-				<span class="pw-about-item-note">{o.what}</span>
-			</li>
-		{/each}
-	</ul>
-</section>
-
-<section class="pw-about-section" aria-labelledby="pw-about-packages">
-	<h2 class="pw-about-heading" id="pw-about-packages">Open Source Packages ({packages.length})</h2>
-	<ul class="pw-about-list" data-testid="about-packages">
-		{#each packages as p (p.name)}
-			{@const href = webHref(p.link)}
-			<li class="pw-about-item">
-				<span class="pw-about-item-name">{#if href}<a {href} target="_blank" rel="noopener noreferrer">{p.name}</a>{:else}{p.name}{/if} <span class="pw-about-item-version">{p.version}</span></span>
-				<span class="pw-about-item-license">{p.license}</span>
-				{#if p.copyright}<span class="pw-about-item-note">{plain(p.copyright)}</span>{/if}
-			</li>
-		{/each}
-	</ul>
+	<p class="pw-about-line">The packages whose code is in the app, its themes and fonts, and its images and sounds. Each keeps its own license.</p>
+	<div class="pw-about-credits" data-testid="about-credits">
+		<ViewHost {source} {view} readOnly open={false} toolbar="compact" tabs={false} searchPlaceholder="Find" strayKeys={false} paneId="" />
+	</div>
 </section>
 
 <style>
@@ -80,13 +63,11 @@
 		gap: var(--parasol-space-4);
 		padding-block-end: var(--parasol-space-4);
 	}
-	/* The parasol mark, in the theme's text color. */
+	/* Writer's keycap, as the app's icon draws it. */
 	.pw-about-mark {
 		flex: none;
-		width: var(--parasol-space-10);
-		height: var(--parasol-space-10);
-		background: var(--foreground-strong);
-		mask: url('/brand/mark.svg') center / contain no-repeat;
+		width: var(--parasol-space-12);
+		height: var(--parasol-space-12);
 	}
 	.pw-about-name {
 		margin: 0;
@@ -110,41 +91,7 @@
 		font-weight: var(--parasol-font-weight-semibold);
 		color: var(--subtle-foreground);
 	}
-	.pw-about-list {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	.pw-about-item {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		column-gap: var(--parasol-space-3);
-		padding-block: var(--parasol-space-2);
-		border-top: 1px solid var(--border-subtle);
-		font-size: var(--parasol-type-label);
-	}
-	.pw-about-item-name {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		color: var(--foreground);
-		& a {
-			color: inherit;
-			text-decoration: none;
-			&:hover {
-				text-decoration: underline;
-			}
-		}
-	}
-	.pw-about-item-version,
-	.pw-about-item-license {
-		color: var(--subtle-foreground);
-		font-variant-numeric: tabular-nums;
-	}
-	.pw-about-item-note {
-		grid-column: 1 / -1;
-		color: var(--muted-foreground);
-		font-size: var(--parasol-type-caption);
+	.pw-about-credits {
+		margin-top: var(--parasol-space-3);
 	}
 </style>

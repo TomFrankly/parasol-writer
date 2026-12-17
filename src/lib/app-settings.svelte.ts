@@ -28,10 +28,14 @@ export type AppSettings = {
 	dictionary: string
 	/** Plain Text Mode fills the pane instead of keeping to the text width. */
 	plainFullWidth: boolean
-	/** Plain Text Mode numbers its lines. */
+	/** Plain Text Mode (and code files) number their lines. */
 	plainLineNumbers: boolean
-	/** Plain Text Mode shows a minimap of the whole note along its right edge. */
+	/** Plain Text Mode (and code files) show a minimap of the whole text along the right edge. */
 	plainMinimap: boolean
+	/** Plain Text Mode (and code files) keep a page's room round the text; off, it runs close to the pane's edges. */
+	plainMargins: boolean
+	/** Plain Text Mode (and code files) show the note's or file's name over the text. */
+	plainTitle: boolean
 	/** Code's colors (code blocks, Plain Text Mode, code files): a SYNTAX_THEMES id, or 'theme' for the app theme's own. */
 	syntaxTheme: string
 }
@@ -48,8 +52,10 @@ export const APP_SETTINGS_DEFAULTS: AppSettings = {
 	spellcheck: true,
 	dictionary: 'en_US',
 	plainFullWidth: false,
-	plainLineNumbers: false,
+	plainLineNumbers: true,
 	plainMinimap: false,
+	plainMargins: true,
+	plainTitle: true,
 	syntaxTheme: 'theme',
 }
 

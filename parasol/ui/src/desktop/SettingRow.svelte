@@ -103,9 +103,9 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div class="parasol-setting" data-size={size} data-disabled={disabled || undefined} data-sub={sub || undefined} data-changed={changed || undefined} role="group" tabindex="-1" aria-labelledby={id} aria-describedby={note ? `${id}-d` : undefined} aria-disabled={disabled || undefined}>
-	<span class="parasol-setting-label"><span {id} class="parasol-setting-name" data-scrub={scrub ? '' : undefined} {@attach scrub ? dragName : undefined}>{label}</span>{#if badge}<Badge variant="secondary" class="parasol-setting-badge">{badge}</Badge>{/if}{#if info}<span class="parasol-setting-info">{@render info()}</span>{/if}</span>
+	<div class="parasol-setting-grid"><span class="parasol-setting-label"><span {id} class="parasol-setting-name" data-scrub={scrub ? '' : undefined} {@attach scrub ? dragName : undefined}>{label}</span>{#if badge}<Badge variant="secondary" class="parasol-setting-badge">{badge}</Badge>{/if}{#if info}<span class="parasol-setting-info">{@render info()}</span>{/if}</span>
 	<div class="parasol-setting-control" inert={disabled || undefined}>{@render children()}</div>
-	{#if note}<p class="parasol-setting-description" id="{id}-d" data-reason={disabled && reason ? '' : undefined}>{note}</p>{/if}
+	{#if note}<p class="parasol-setting-description" id="{id}-d" data-reason={disabled && reason ? '' : undefined}>{note}</p>{/if}</div>
 </div>
 
 <style>
@@ -119,11 +119,44 @@
 		padding: var(--parasol-space-2);
 		border-radius: var(--parasol-radius-6);
 		display: flex;
+		align-items: center;
+		min-height: calc(var(--parasol-control-h-md) + var(--parasol-inset));
+		container-type: inline-size;
+	}
+	/* A popover sizes to what's in it, so its rows can't be measured containers. */
+	:global([data-slot='popover-content']) .parasol-setting {
+		container-type: normal;
+	}
+	.parasol-setting-grid {
+		flex: 1;
+		min-width: 0;
+		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		column-gap: var(--parasol-gap);
 		row-gap: var(--parasol-space-1);
-		min-height: calc(var(--parasol-control-h-md) + var(--parasol-inset));
+	}
+	/* With room for it, the name and its description make one column and the control sits beside
+	   both, centered (Notion's settings): a long description wraps to another line before it reaches
+	   the control, instead of running under it. A narrow row keeps the wrapping row below. */
+	@container (min-width: 28rem) {
+		.parasol-setting-grid {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			column-gap: var(--parasol-space-8);
+			row-gap: var(--parasol-space-1);
+			align-items: center;
+			& > .parasol-setting-label {
+				grid-column: 1;
+			}
+			& > .parasol-setting-control {
+				grid-column: 2;
+				grid-row: 1 / span 2;
+			}
+			& > .parasol-setting-description {
+				grid-column: 1;
+			}
+		}
 	}
 	/* A small control with room above and below it, so a column of rows doesn't read as cramped. */
 	.parasol-setting[data-size='sm'] {

@@ -167,11 +167,17 @@
 			<SettingRow label="Full width" description="The text fills the pane, whatever the text width is.">
 				<Switch bind:checked={s.plainFullWidth} aria-label="Full width" data-testid="settings-plain-full-width" />
 			</SettingRow>
-			<SettingRow label="Line numbers" description="Each line’s number in the margin.">
+			<SettingRow label="Line numbers" description="Each line’s number beside it. Also in code files.">
 				<Switch bind:checked={s.plainLineNumbers} aria-label="Line numbers" data-testid="settings-plain-line-numbers" />
 			</SettingRow>
-			<SettingRow label="Minimap" description="A small map of the whole note at the right. Click or drag it to scroll.">
+			<SettingRow label="Minimap" description="The whole text in miniature at the right. Click or drag it to scroll. Also in code files.">
 				<Switch bind:checked={s.plainMinimap} aria-label="Minimap" data-testid="settings-plain-minimap" />
+			</SettingRow>
+			<SettingRow label="Margins" description="Room round the text, as on a page. Turn off to fill the pane edge to edge, as a code editor does. Also in code files.">
+				<Switch bind:checked={s.plainMargins} aria-label="Margins" data-testid="settings-plain-margins" />
+			</SettingRow>
+			<SettingRow label="Show title" description="The name over the text. Without it, click the name in the path bar to rename. Also in code files.">
+				<Switch bind:checked={s.plainTitle} aria-label="Show title" data-testid="settings-plain-title" />
 			</SettingRow>
 		{:else if p.id === 'timer' && timer}
 			<SettingRow label={timer.name} description={timer.description}>

@@ -218,6 +218,8 @@
 		subbar={session?.state === 'conflict' ? conflict : section.length ? path : undefined}
 		{bar}
 		text={session ? textOf(session.id) : undefined}
+		titleHidden={plain && !prefs.plainTitle}
+		margins={!plain || prefs.plainMargins}
 		{paper}
 		bind:deskRepositioning
 		desk={session ? pageDesk.desk(session.id) : undefined}

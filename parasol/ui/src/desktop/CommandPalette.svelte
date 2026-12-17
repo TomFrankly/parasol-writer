@@ -1272,7 +1272,7 @@
 		}
 	}
 	.parasol-palette-label {
-		flex: 1;
+		flex: 1 1 auto;
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -1347,8 +1347,14 @@
 		font-size: var(--parasol-type-caption);
 		color: var(--muted-foreground);
 	}
+	/* A hint (a note's folders, the command it runs) gives way before the name: it shrinks first and
+	   never takes more than half the row, so a deep path can't push the name out of sight. */
 	.parasol-palette-hint {
-		flex: none;
+		flex: 0 8 auto;
+		min-width: 0;
+		max-width: 50%;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		font-size: var(--parasol-type-caption);
 		color: var(--muted-foreground);
 		white-space: nowrap;

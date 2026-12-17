@@ -17,6 +17,6 @@ export const SETTINGS_PAGES: SettingsPage[] = [
 	{ ...WRITING_SECTION_PAGES.hemingway, group: MODES },
 	{ ...WRITING_SECTION_PAGES.paper, group: MODES },
 	{ ...WRITING_SECTION_PAGES.teleprompter, group: MODES },
-	{ id: 'plain', label: 'Plain Text Mode', icon: 'lucide:code', group: MODES, keywords: ['Markdown', 'Source', 'Full width', 'Line numbers', 'Minimap', 'Code'] },
+	{ id: 'plain', label: 'Plain Text Mode', icon: 'lucide:code', group: MODES, keywords: ['Markdown', 'Source', 'Full width', 'Line numbers', 'Minimap', 'Margins', 'Padding', 'Title', 'Code'] },
 	{ id: 'timer', label: 'Writing Timer', icon: 'lucide:timer', group: MODES, keywords: ['Timer', 'Sounds', 'Status bar', 'Pause', 'Stop', 'Close', 'Reload'] },
 ]

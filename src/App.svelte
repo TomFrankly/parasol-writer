@@ -32,11 +32,11 @@
 	import NotePage from './NotePage.svelte'
 	import SidePane from './panes/SidePane.svelte'
 	import AttachmentView from './panes/AttachmentView.svelte'
-	import CodeFileView from './panes/CodeFileView.svelte'
+	import CodeFileView, { saveCodeFiles } from './panes/CodeFileView.svelte'
 	import { isCodeFile, parseExtensions } from './lib/code/code-file'
 	import { codeSettings } from './plugins/code/settings'
 	import { fullScreen } from './lib/fullscreen.svelte'
-	import { Attachments, KIND_ICON, type Attachment, type ListItem } from './lib/workspace/attachments.svelte'
+	import { Attachments, KIND_ICON, kindOf, type Attachment, type ListItem } from './lib/workspace/attachments.svelte'
 	import { FloatingTimer, FocusExitButton, TextMenu, pageDesk, pageText, PaperMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import type { EditorMenuItem, WordCount } from '@parasolui/editor'
 	import { PluginHost, type PluginApp } from './lib/plugins/plugin.svelte'
@@ -389,6 +389,14 @@
 					if (on !== writingModes.on(to, mode)) writingModes.set(to, mode, on)
 				}
 		}
+		// Files open in tabs keep showing under their new names (renamed from the path bar).
+		for (const [id, a] of Object.entries(files.opened)) {
+			const to = move(id)
+			if (!to || to === id) continue
+			const { path } = splitId(to)
+			const name = path.slice(path.lastIndexOf('/') + 1)
+			files.opened[to] = { ...a, id: to, path, folder: move(a.folder) ?? a.folder, name, kind: kindOf(name) }
+		}
 		// Open notes and their tabs take the new ids.
 		views.moved(move)
 		rekeyTabs(tabs, move)
@@ -486,6 +494,16 @@
 			const r = await ws.duplicateNote(id)
 			history.file('Duplicate', r.step)
 			ws.note = r.id
+		} catch (e) {
+			toaster.error((e as Error).message)
+		}
+	}
+	/** Rename a file that isn't a note (an attachment, a code file) from its path bar. */
+	async function renameFromBar(id: string, name: string) {
+		try {
+			await saveCodeFiles()
+			const r = await ws.renameFile(id, name)
+			if (r) history.file(`Renamed to ${name}`, r.step)
 		} catch (e) {
 			toaster.error((e as Error).message)
 		}
@@ -1367,7 +1385,7 @@
 {#snippet fileBar(group: string, a: Attachment | null)}
 	{#if narrow}{@render back()}{:else if !tabBar && group === corners.first}{@render notesToggle()}{/if}
 	<div class="pw-bar-place">
-		<Breadcrumbs items={narrow ? fileCrumbs(a).slice(-1) : fileCrumbs(a)} label="Where this file is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
+		<Breadcrumbs items={narrow ? fileCrumbs(a).slice(-1) : fileCrumbs(a)} label="Where this file is" testid="crumbs" onnavigate={(id) => openCrumb(id)} onrename={a && writable(a.id) ? (name) => renameFromBar(a.id, name) : undefined} />
 	</div>
 	{#if narrow}
 		{@render sideButton()}
@@ -1381,7 +1399,7 @@
 	{#if narrow}{@render back()}{:else if !tabBar && v.group === corners.first}{@render notesToggle()}{/if}
 	<div class="pw-bar-place">
 		<!-- A phone: only the note's title (the bar has no room for the path; Back names the list). -->
-		<Breadcrumbs items={narrow ? crumbsOf(vn).slice(-1) : crumbsOf(vn)} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} />
+		<Breadcrumbs items={narrow ? crumbsOf(vn).slice(-1) : crumbsOf(vn)} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} onrename={vn && v.shown && writable(vn.id) ? (name) => renameNote(v.shown, name) : undefined} />
 	</div>
 	{#if v.shown}
 		{@const session = v.shown}

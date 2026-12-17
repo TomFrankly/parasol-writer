@@ -130,6 +130,8 @@
 		focus = false,
 		focusLead,
 		barHidden = false,
+		titleHidden = false,
+		margins = true,
 		text,
 		label = 'Page',
 		focusOnMount = true,
@@ -214,6 +216,10 @@
 		focusLead?: (page: HTMLElement) => HTMLElement | null | undefined
 		/** The bar is hidden outside Focus mode too (Hide Toolbar): it slides away and comes back near the top, as in Focus mode. */
 		barHidden?: boolean
+		/** No title over the text (an editor of a file's whole text, as VS Code's): the page's label still names it. */
+		titleHidden?: boolean
+		/** The room round the column. False: the text runs close to the pane's edges and top, as a code editor's does. */
+		margins?: boolean
 		/** The page's text (width, size, font, spacing, weight): a page's own (pageText.text(id)). Default the app's, writingSetting.text. */
 		text?: TextOptions
 		/** The page's accessible name. Default: 'Page'. */
@@ -318,7 +324,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<article bind:this={article} tabindex="-1" class="dv-page" class:full class:hosted={!!after} class:focus class:paper={paperOn} class:pm-indent-guides={writingSetting.view.indentGuides} aria-label={label} {onkeydown} data-page={page} data-testid={testid}>
+<article bind:this={article} tabindex="-1" class="dv-page" class:full class:bare={!margins} class:hosted={!!after} class:focus class:paper={paperOn} class:pm-indent-guides={writingSetting.view.indentGuides} aria-label={label} {onkeydown} data-page={page} data-testid={testid}>
 	<!-- The bars over the page: Focus mode and Hide Toolbar slide them away together. -->
 	<div class="dv-bars" bind:this={barEl}>
 		<header class="dv-bar" data-testid="page-bar">{@render bar()}</header>
@@ -360,7 +366,7 @@
 					</div>
 				{/if}
 				<!-- The title is the page's heading, typed in place: its caret shows focus, as in the editor below it (data-focus-park). -->
-				{#if titleBadge}<div class="dv-title-row"><span class="dv-title-badge" data-testid="page-title-badge">{titleBadge}</span>{@render titleField()}</div>{:else}{@render titleField()}{/if}
+				{#if titleHidden}{:else if titleBadge}<div class="dv-title-row"><span class="dv-title-badge" data-testid="page-title-badge">{titleBadge}</span>{@render titleField()}</div>{:else}{@render titleField()}{/if}
 				{#snippet titleField()}
 				<textarea
 					data-focus-park
@@ -592,6 +598,14 @@
 	}
 	.full .dv-inner {
 		padding-top: var(--parasol-space-10);
+	}
+	/* Without margins: a small inset round the text, the column as wide as the pane allows. */
+	.dv-page.bare {
+		--dv-column-pad: var(--parasol-space-3);
+	}
+	.bare .dv-inner {
+		padding-top: var(--parasol-space-3);
+		padding-bottom: var(--parasol-space-8);
 	}
 	/* A cover is a band across the page, as Notion's: the same height at any width (a wider pane
 	   crops more, never grows it), taller as a whole page than beside the view. */

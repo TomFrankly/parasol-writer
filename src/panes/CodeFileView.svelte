@@ -5,6 +5,12 @@
   line endings, byte-order mark and last line (../lib/code/code-file). A change made elsewhere (in
   another app) comes in while nothing typed here is waiting to save.
 -->
+<script lang="ts" module>
+	/** Every open code file's pending save, so a rename or move can write them out first. */
+	const savers = new Set<() => Promise<void>>()
+	export const saveCodeFiles = (): Promise<unknown> => Promise.all([...savers].map((s) => s()))
+</script>
+
 <script lang="ts">
 	import { onDestroy, untrack, type Component, type Snippet } from 'svelte'
 	import { PageShell } from '@parasolui/views'
@@ -12,6 +18,7 @@
 	import type { Attachment, Attachments } from '../lib/workspace/attachments.svelte'
 	import { codeExtOf, decodeCode, encodeCode, type CodeText } from '../lib/code/code-file'
 	import { codeSettings } from '../plugins/code/settings'
+	import { appSettings } from '../lib/app-settings.svelte'
 	import AttachmentView from './AttachmentView.svelte'
 
 	let { files, file, bar }: { files: Attachments; file: Attachment | null; bar: Snippet } = $props()
@@ -52,7 +59,7 @@
 	let openId = ''
 	async function read(f: Attachment): Promise<void> {
 		if (f.id !== openId) {
-			flush()
+			void flush()
 			code = null
 			refused = false
 			failed = null
@@ -82,19 +89,19 @@
 		text = next
 		dirty = true
 		if (pending) clearTimeout(pending)
-		pending = setTimeout(flush, SAVE_AFTER)
+		pending = setTimeout(() => void flush(), SAVE_AFTER)
 	}
 	/** Writes what's typed now. */
-	function flush(): void {
+	function flush(): Promise<void> {
 		if (pending) clearTimeout(pending)
 		pending = null
 		const f = file
 		const c = code
-		if (!dirty || !f || !c || f.id !== openId) return
+		if (!dirty || !f || !c || f.id !== openId) return Promise.resolve()
 		dirty = false
 		const fs = files.fsOf(f)
-		if (!fs) return void (saveError = 'This folder needs access first')
-		fs.writeBytes(f.path, new Blob([encodeCode(text, c)], { type: 'text/plain' })).then(
+		if (!fs) return Promise.resolve(void (saveError = 'This folder needs access first'))
+		return fs.writeBytes(f.path, new Blob([encodeCode(text, c)], { type: 'text/plain' })).then(
 			({ modified }) => {
 				known = modified
 				saveError = null
@@ -105,16 +112,21 @@
 			},
 		)
 	}
-	onDestroy(flush)
+	onDestroy(() => {
+		void flush()
+		savers.delete(flush)
+	})
+	savers.add(flush)
 	$effect(() => {
-		const away = () => flush()
+		const away = (): void => void flush()
 		addEventListener('pagehide', away)
 		return () => removeEventListener('pagehide', away)
 	})
 
-	// Line numbers and the minimap, as Settings › Plugins › Code Files has them.
+	// Line numbers and the minimap, as Settings › Plain Text Mode has them (for every text file).
+	const plainPrefs = appSettings.current
 	$effect(() => {
-		const o = { lineNumbers: prefs.lineNumbers, minimap: prefs.minimap }
+		const o = { lineNumbers: plainPrefs.plainLineNumbers, minimap: plainPrefs.plainMinimap }
 		let gone = false
 		void import('../lib/code/editor-extras').then((m) => m.editorExtras(o)).then((list) => !gone && (extras = list))
 		return () => void (gone = true)
@@ -126,7 +138,7 @@
 	<AttachmentView {files} {file} {bar} />
 {:else}
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
-		<PageShell focusOnMount={false} toc={false} full title={file?.name ?? ''} titleReadonly text={TEXT} label={file ? file.name : 'Code file'} {bar} subbar={code?.readOnly || saveError ? note : undefined} empty={code && MarkdownSource ? undefined : waiting} data-testid="code-page">
+		<PageShell focusOnMount={false} toc={false} full title={file?.name ?? ''} titleReadonly titleHidden={!plainPrefs.plainTitle} margins={plainPrefs.plainMargins} text={TEXT} label={file ? file.name : 'Code file'} {bar} subbar={code?.readOnly || saveError ? note : undefined} empty={code && MarkdownSource ? undefined : waiting} data-testid="code-page">
 			{#if code && MarkdownSource && language}
 				<div data-toc-content class="pw-code">
 					{#key `${made} ${prefs.wrap}`}
