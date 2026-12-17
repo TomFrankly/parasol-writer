@@ -226,3 +226,38 @@ test('flush, a line runs under the title strip', async ({ page }) => {
 	const shadow = await page.locator('.parasol-titlebar').evaluate((el) => getComputedStyle(el).boxShadow)
 	expect(shadow).toContain('inset')
 })
+
+test('in the one-hue themes every sidebar icon keeps the theme’s hue, with the window in front or not', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('parasol-writer:theme', JSON.stringify({ choice: 'hacker' })))
+	await overlay(page, MAC)
+	await open(page)
+	/** Sidebar icons drawn gray: a color with no hue, or a grayscale filter. */
+	const gray = () =>
+		page.evaluate(() =>
+			[...document.querySelectorAll<SVGElement>('.parasol-sidebar svg')].filter((el) => {
+				if (el.getBoundingClientRect().width < 4) return false
+				const [r, g, b] = (getComputedStyle(el).color.match(/[\d.]+/g) ?? []).map(Number)
+				const gray = Math.max(r, g, b) - Math.min(r, g, b) < 25
+				return gray || /grayscale/.test(getComputedStyle(el).filter)
+			}).length,
+		)
+	expect(await gray()).toBe(0)
+	await page.evaluate(() => {
+		document.hasFocus = () => false
+		window.dispatchEvent(new Event('blur'))
+	})
+	await expect(page.locator('.parasol-desktop-shell[data-inactive]')).toHaveCount(1)
+	expect(await gray()).toBe(0)
+})
+
+test('with the overlay on, the Teleprompter’s toolbar over the title strip clicks instead of dragging the window', async ({ page }) => {
+	await overlay(page, MAC)
+	await open(page)
+	await page.keyboard.press('Meta+k')
+	await page.keyboard.type('Teleprompter')
+	await page.keyboard.press('Enter')
+	const tp = page.locator('.parasol-teleprompter')
+	await expect(tp).toBeVisible()
+	const region = await tp.evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region') || getComputedStyle(el).getPropertyValue('app-region'))
+	expect(region).toBe('no-drag')
+})

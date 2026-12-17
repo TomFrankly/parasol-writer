@@ -270,3 +270,39 @@ test.describe('on a phone', () => {
 		expect(errors).toEqual([])
 	})
 })
+
+test('a hidden notes list opens again for a pick in the sidebar, and its button goes where there’s no list', async ({ page }) => {
+	const { errors } = await start(page)
+	const list = page.getByTestId('search-notes')
+	// The notes list's pane: shut, it stays in the page with no width.
+	const dock = page.locator('.parasol-dock:has([data-testid="search-notes"])')
+	const shut = () => expect(dock).not.toHaveAttribute('data-open')
+	const pane = dock.and(page.locator('[data-open]'))
+	// Without Show Notes: hide the list, then pick the folder: it opens again.
+	await page.getByTestId('notes-toggle').first().click()
+	await shut()
+	await page.getByTestId('root-folder').first().click()
+	await expect(pane).toBeVisible()
+	// A tag too.
+	await page.getByTestId('notes-toggle').first().click()
+	await shut()
+	await page.getByTestId('tag').first().click()
+	await expect(pane).toBeVisible()
+
+	// With Show Notes, a folder has no list, so no button for it.
+	await page.getByTestId('folders-menu').click()
+	await page.getByTestId('folders-show-notes').click()
+	await page.keyboard.press('Escape')
+	await page.getByTestId('root-folder').first().click()
+	await expect(list).toHaveCount(0)
+	await expect(page.getByTestId('notes-toggle')).toHaveCount(0)
+	// All Notes shows the list, and its button, even after the list was hidden.
+	await page.getByTestId('all-notes').click()
+	await expect(pane).toBeVisible()
+	await page.getByTestId('notes-toggle').first().click()
+	await shut()
+	await page.getByTestId('root-folder').first().click()
+	await page.getByTestId('bookmarks').click()
+	await expect(pane).toBeVisible()
+	expect(errors).toEqual([])
+})

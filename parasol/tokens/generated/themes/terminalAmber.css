@@ -545,3 +545,12 @@
 	--parasol-delta-down: var(--destructive-text);
 	--parasol-delta-down-tint: color-mix(in oklab, var(--destructive-text) 14%, var(--background));
 }
+
+/* Writer's patch (item 103): a one-hue theme tints gray too, as its option colors do, so an
+   uncolored icon takes the theme's hue instead of turning gray. */
+:root.parasol-terminalAmber,
+.terminalAmber-mode,
+.ui-lab-terminalAmber {
+	--parasol-hue-gray-h: 75;
+	--parasol-hue-gray-c: 0.16;
+}

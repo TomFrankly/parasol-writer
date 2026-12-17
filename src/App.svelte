@@ -682,17 +682,27 @@
 		} else pickFolder(id)
 	}
 
+	/** A pick in the sidebar shows its notes: the list opens again if it was hidden (a phone pushes it). */
+	function openList() {
+		notesOpen = true
+		showList()
+	}
+	function pickSpecial(which: 'all' | 'bookmarks') {
+		ws.pickSpecial(which)
+		notesOpen = true
+	}
+
 	// Folders.
 	function pickFolder(id: string, fromKeys = false) {
 		ws.pickFolder(id)
 		// The tree holds the folder's notes: no list to show.
 		if (app.treeNotes) return
-		showList()
+		openList()
 		if (fromKeys) void tick().then(() => noteList?.focus())
 	}
 	function pickTag(id: string, fromKeys = false) {
 		ws.pickTag(id)
-		showList()
+		openList()
 		if (fromKeys) void tick().then(() => noteList?.focus())
 	}
 	async function newFolder(parent = ws.folder) {
@@ -985,8 +995,8 @@
 		{ id: 'note.delete', label: 'Move Note to Trash', group: 'Notes', icon: 'lucide:trash-2', noRecent: true, enabled: () => !!note && writable(note.id), run: () => note && void trashNote(note.id) },
 		{ id: 'folder.new', label: 'New Folder', group: 'Folders', icon: 'lucide:folder-plus', keys: ['Mod+Alt+Shift+N'], inFields: true, enabled: () => writable(ws.folder), run: () => void newFolder() },
 		{ id: 'note.bookmark', label: 'Bookmark', labelNow: () => (bookmarks.has(note?.id) ? 'Remove Bookmark' : 'Bookmark'), group: 'Notes', icon: 'lucide:bookmark', aliases: ['favorite', 'star', 'pin'], enabled: () => !!note, run: () => note && bookmarks.toggle(note.id) },
-		{ id: 'view.all', label: 'All Notes', group: 'View', icon: 'lucide:files', run: () => ws.pickSpecial('all') },
-		{ id: 'view.bookmarks', label: 'Bookmarks', group: 'View', icon: 'lucide:bookmark', run: () => ws.pickSpecial('bookmarks') },
+		{ id: 'view.all', label: 'All Notes', group: 'View', icon: 'lucide:files', run: () => pickSpecial('all') },
+		{ id: 'view.bookmarks', label: 'Bookmarks', group: 'View', icon: 'lucide:bookmark', run: () => pickSpecial('bookmarks') },
 		{ id: 'trash.open', label: 'Open Trash', group: 'Notes', icon: 'lucide:trash', aliases: ['deleted', 'restore', 'recycle bin', 'bin'], enabled: () => ws.roots.some((r) => r.fs), run: () => (trashOpen = true) },
 		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: canPickFolders, run: () => void addFolder() },
 		{ id: 'folder.private', label: 'Keep Notes in This Browser', group: 'Folders', icon: 'lucide:database', enabled: () => !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws).catch(() => toaster.error(PRIVATE_WINDOW)) },
@@ -1019,7 +1029,7 @@
 			inFields: true,
 			run: () => (sidebarMode = sidebarMode === 'open' ? 'rail' : 'open'),
 		},
-		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => (notesOpen ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, run: () => (notesOpen = !notesOpen) },
+		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => (notesOpen ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => !treeOnly, run: () => (notesOpen = !notesOpen) },
 		{ id: 'view.side', label: 'Show or Hide Side Pane', labelNow: () => ((narrow ? sideSheet : sideOpen) ? 'Hide Side Pane' : 'Show Side Pane'), group: 'View', icon: 'lucide:panel-right', keys: ['Mod+Shift+\\'], inFields: true, run: () => (narrow ? (sideSheet = !sideSheet) : (sideOpen = !sideOpen)) },
 		{ id: 'tab.close', label: 'Close Tab', group: 'Tabs', icon: 'lucide:x', keys: ['Mod+W'], inFields: true, enabled: () => tabs.has, run: () => void tabs.close() },
 		{ id: 'tab.closeOthers', label: 'Close Other Tabs', group: 'Tabs', icon: 'lucide:x', enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => void tabs.closeOthers() },
@@ -1144,7 +1154,7 @@
 						bind:renaming
 						onpick={pickFolder}
 						ontag={pickTag}
-						onspecial={(k) => ws.pickSpecial(k)}
+						onspecial={pickSpecial}
 						onnewfolder={(id) => void newFolder(id)}
 						onrename={renameFolder}
 						ondelete={trashFolder}
@@ -1324,9 +1334,10 @@
 {/snippet}
 
 {#snippet notesToggle()}
-	<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
+	<!-- No notes list while the folder tree holds the folder's notes, so no button for it. -->
+	{#if !treeOnly}<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
 		<ParasolIcon name="lucide:panel-left" class="size-4" />
-	</Button>
+	</Button>{/if}
 {/snippet}
 
 {#snippet sideToggle()}

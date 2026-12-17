@@ -30,6 +30,13 @@ html[data-wco] .parasol-desktop-shell[data-title-bar] > .parasol-titlebar {
 html[data-wco] .parasol-titlebar :is(button, a, input, [tabindex]) {
 	app-region: no-drag;
 }
+/* What opens over the strip (the Teleprompter's toolbar, a dialog, a menu) clicks, rather than
+   dragging the window: the strip's drag region otherwise wins wherever nothing of its own is under
+   the pointer. Kit item 105. */
+html[data-wco] :is(.parasol-teleprompter, [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], [data-parasol-popup]) {
+	-webkit-app-region: no-drag;
+	app-region: no-drag;
+}
 
 /*
   Installed, with the browser's title bar shown (`<html data-installed>`), in the flush layout:

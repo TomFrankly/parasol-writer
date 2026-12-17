@@ -620,6 +620,10 @@
 		filter: grayscale(1);
 		opacity: 0.7;
 	}
+	/* Writer's patch (item 104): the one-hue themes keep their hue, as their text does; the icons only fade. */
+	:global(:root:is(.parasol-hacker, .parasol-terminalAmber)) .parasol-desktop-shell[data-inactive] > :global(.parasol-sidebar svg) {
+		filter: none;
+	}
 	/* A strip at the window's start edge, over the main area, for the hidden sidebar's parasol-out. */
 	.parasol-sidebar-edge {
 		position: absolute;
