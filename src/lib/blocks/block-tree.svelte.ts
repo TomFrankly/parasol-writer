@@ -277,6 +277,25 @@ class BlockTree {
 	}
 	/** The notes list pane, open or closed (the pane's own toggle, kept on this device). */
 	readonly listOpen = persisted<boolean>(workspaceKey('parasol-writer:notes-list-open'), true)
+	/** The lists shown wide (a table, a board): each folder, database or other list is narrow until expanded. Kept on this device. */
+	private readonly wide = persisted<string[]>(workspaceKey('parasol-writer:notes-list-wide'), [])
+	/** The pane's two widths, each as it was last dragged to. */
+	private readonly widths = persisted<{ narrow: number; wide: number }>(workspaceKey('parasol-writer:notes-list-widths'), { narrow: 300, wide: 760 })
+	get listWide(): boolean {
+		const s = this.listShown()
+		return !!s && this.wide.current.includes(s)
+	}
+	set listWide(on: boolean) {
+		const s = this.listShown()
+		if (s) this.wide.current = on ? [...this.wide.current.filter((id) => id !== s), s] : this.wide.current.filter((id) => id !== s)
+	}
+	/** The pane's width for the list it shows; a drag sets the width of that kind (narrow or wide). */
+	get listSize(): number {
+		return this.listWide ? this.widths.current.wide : this.widths.current.narrow
+	}
+	set listSize(size: number) {
+		this.widths.current = { ...this.widths.current, [this.listWide ? 'wide' : 'narrow']: size }
+	}
 	/** The folders of a Notes workspace, as the sidebar lists them. */
 	folders = (): PageNode[] => {
 		const out: PageNode[] = []

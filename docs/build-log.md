@@ -1195,3 +1195,10 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **All Notes and Bookmarks** are one sidebar section, so they sit as close as any two rows.
 - **kit change** 147, **Title lines** (`views/src/toolbar/LayoutOptions.svelte`, `list/List.svelte`, `core/view.ts`): with a list's Lines on Auto, how many lines a title may take (Auto, 1, 2, 3). `ListRows.titleLines` takes 3.
 - **kit bug** 148, the view settings' pages had different edges (`views/src/toolbar/ViewSettings.svelte`): the first page's rows start at `--g + --p`, the others at their popover padding (8–14px). Every page now keeps the first page's edges, the Close button lines up with the toolbar's Settings button, and Filter's and Sort's foot has no rule above it.
+
+## Round 58 (spike/vaults): the notes list's toggle and two widths
+
+- **Hide and show the notes list** from a note's bar (`RowPage.svelte`, `notes-toggle`), where a Block Tree has Back and Forward; those keep their keys. Show or Hide Notes List (⌥⌘\) works in a Notes workspace too.
+- **Expand Pane / Shrink Pane** in the list's header (`NotesListPane.svelte`, `list-wide`): each list (a folder, a database, a tag, All Notes) is narrow or wide, kept per workspace on this device (`blockTree.listWide`), and the pane has a width for each that a drag sets (`blockTree.listSize`, bound to the DockPane's `size`; 300 and 760 to start, up to 1600).
+- `docs/sync-plan.md` says who runs sync (each person's own Cloudflare account, never a hosted service), the free plan's daily limits, and three rules that keep one person inside them.
+- **kit gap** 149: a press outside a new row's name field only ends the naming (the kit's `clickAway` in `CellEditor`), so the first click on a sidebar folder after + does nothing.

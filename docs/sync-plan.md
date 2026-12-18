@@ -42,6 +42,29 @@ Two devices edit the same note while one is offline.
 - **B · Merge edits (a CRDT, Loro or Yjs).** Edits to the same note from two devices merge character by character, like Google Docs offline. It's also the path to live collaboration. The vault stores CRDT updates beside each note's Markdown text, and the sync sends those. The editor's undo and the kit's fix-up plugins have to work with edits arriving from another device, so the kit needs a way for a vault to supply its sync plugin and undo history. Weeks more work, and it decides the storage format, so it must be chosen before sync is built.
 - **Recommended: A first, built so B can follow.** The outbox, the change log and the ids work for both. Ship A; run the CRDT trial (a few days, Loro against Yjs on the kit's editor) beside it; if it holds up, switch database vaults' notes to B in a later version, with a migration. A real person syncing their own devices rarely edits one note in two places at once; collaboration is where B pays off.
 
+## Who runs it, and Cloudflare's free plan
+
+Writer's sync is not a hosted service. The deployed demo is local only; someone who wants sync deploys the Worker from the repository to their own Cloudflare account. So the server has to fit one person (or a household) on the Workers Free plan, and say plainly when it doesn't. Download Backup and Restore from Backup stay the way out of any workspace, synced or not.
+
+Free plan limits, per account per day (they reset at 00:00 UTC; past one, that kind of request fails until then):
+
+| | Free per day |
+| --- | --- |
+| Worker requests | 100,000 |
+| Durable Object requests (each WebSocket message counts) | 100,000 |
+| Durable Object awake time | 13,000 GB-s (about 28 hours at 128 MB) |
+| Rows read: D1, and the Durable Objects' SQLite | 5 million |
+| Rows written: D1, and the Durable Objects' SQLite | 100,000 |
+| Storage | 5 GB each (D1, Durable Objects); R2 10 GB |
+
+Reads while writing never reach Cloudflare: they come from the vault in the browser. What does reach it is changes going up and "what changed since #N" coming down. Three rules keep that inside the free plan:
+
+1. **Batch the outbox.** One push per note at most every 5–10 seconds while typing, with only the latest text of each entry (older outbox rows for the same entry are dropped before sending). A change costs about 3–4 rows written (the entry, the change log, their indexes), so a full day of writing is about 20,000 rows; pushing every autosave would be several times the day's allowance.
+2. **Hibernate the WebSockets** (the Durable Object WebSocket Hibernation API). A plain WebSocket keeps the object awake for as long as a tab is open, and two vaults open all day would use the whole awake-time allowance.
+3. **Every query uses an index.** A query is billed for each row it scans, not each row it returns. The pull is `WHERE seq > ?` on the change log's primary key; the first download of a vault costs one row per entry. The session check reads one row by its id (or is a signed token, read from no table). In development the Worker logs `rows_read` and `rows_written` for each request, and a test fails when a pull of nothing reads more than a handful of rows.
+
+Attachments go to R2 as bytes, never as rows. When a limit is hit the app keeps working on the device, the outbox keeps the changes, and the switcher says sync is paused until the limit resets.
+
 ## Sign-in
 
 - **Recommended: email code plus passkeys, built on the Worker.** Email a 6-digit code (Cloudflare Email Routing can't send; use Resend or Postmark, about $0 at this size). After the first sign-in, offer to save a passkey, so later sign-ins are one tap. Sessions are an httpOnly cookie on the sync domain, refreshed on use, revocable from Settings (a list of signed-in devices).

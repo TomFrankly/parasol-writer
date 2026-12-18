@@ -1286,7 +1286,7 @@
 			inFields: true,
 			run: () => (sidebarMode = sidebarMode === 'open' ? 'rail' : 'open'),
 		},
-		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => (notesOpen ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => !blocks && !treeOnly, run: () => (notesOpen = !notesOpen) },
+		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => ((notesShape ? blockTree.listOpen.current : notesOpen) ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => notesShape || (!blocks && !treeOnly), run: () => notesShape ? void (blockTree.listOpen.current = !blockTree.listOpen.current) : (notesOpen = !notesOpen) },
 		{ id: 'view.side', label: 'Show or Hide Side Pane', labelNow: () => ((narrow ? sideSheet : sideOpen) ? 'Hide Side Pane' : 'Show Side Pane'), group: 'View', icon: 'lucide:panel-right', keys: ['Mod+Shift+\\'], inFields: true, run: () => (narrow ? (sideSheet = !sideSheet) : (sideOpen = !sideOpen)) },
 		{ id: 'tab.new', label: 'New Tab', group: 'Tabs', icon: 'lucide:plus', keys: ['Mod+T'], inFields: true, enabled: () => blocks && blockTree.status === 'ready', run: () => blockTree.newTab() },
 		{ id: 'tab.close', label: 'Close Tab', group: 'Tabs', icon: 'lucide:x', keys: ['Mod+W'], inFields: true, enabled: () => T.has, run: () => void T.close() },
@@ -1537,7 +1537,7 @@
 				</div>
 			{:else if blocks}
 				{#if notesShape && blockTree.status === 'ready'}
-					<DockPane side="start" id="pw-notes-list" bind:open={blockTree.listOpen.current} defaultSize={300} min={240} max={900} room={320} label="Notes width">
+					<DockPane side="start" id="pw-notes-list" bind:open={blockTree.listOpen.current} bind:size={() => blockTree.listSize, (v) => v !== undefined && (blockTree.listSize = v)} defaultSize={300} min={240} max={1600} room={320} label="Notes width">
 						<NotesListPane newTip={tip('page.new')} />
 					</DockPane>
 				{/if}

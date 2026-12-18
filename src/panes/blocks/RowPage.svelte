@@ -61,7 +61,8 @@
 		// Not a close: the view let go of a row it hasn't read yet (a reload), or one that's still there.
 		if (!db.loaded || hasRow(db.source, at.row)) return
 		if (blockTree.canGo(-1)) blockTree.travel(-1)
-		else blockTree.go(at.db)
+		// (In a Notes workspace the database is the list pane's to show: what it shows now stays.)
+		else if (!blockTree.notes) blockTree.go(at.db)
 	}
 	const key = (row: string) => rowKey(at.db, row)
 	const writing: PageWriting = {
@@ -76,8 +77,14 @@
 {#snippet bar()}
 	{#if toggle}<SidebarToggle />{/if}
 	{@render lead?.()}
+	{#if blockTree.notes}
+		<!-- As a Markdown workspace's note: the notes list's toggle, where a Block Tree has Back and Forward (their keys still work). -->
+		{@const shown = blockTree.listOpen.current}
+		<Button variant="ghost" size="icon-sm" aria-label={shown ? 'Hide Notes List' : 'Show Notes List'} onclick={() => (blockTree.listOpen.current = !shown)} data-testid="notes-toggle" {@attach shellTooltip(tip?.('view.notes') ?? (shown ? 'Hide Notes List' : 'Show Notes List'))}><ParasolIcon name="lucide:panel-left" class="size-4" /></Button>
+	{:else}
 	<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Back" disabled={!active || !blockTree.canGo(-1)} onclick={() => blockTree.travel(-1)} data-testid="page-back" {@attach shellTooltip(tip?.('page.back') ?? 'Back')}><ParasolIcon name="lucide:arrow-left" /></Button>
 	<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Forward" disabled={!active || !blockTree.canGo(1)} onclick={() => blockTree.travel(1)} data-testid="page-forward" {@attach shellTooltip(tip?.('page.forward') ?? 'Forward')}><ParasolIcon name="lucide:arrow-right" /></Button>
+	{/if}
 	<Breadcrumbs items={crumbs} onnavigate={(to) => to !== id && blockTree.go(to)} testid="page-path" />
 	<span class="flex-1"></span>
 	{#if blockTree.notes}

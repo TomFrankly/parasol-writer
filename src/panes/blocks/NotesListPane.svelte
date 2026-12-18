@@ -114,6 +114,10 @@
 			<span class="pw-notes-list-icon"><Icon value={head.icon} size="1rem" /></span>
 		{/snippet}
 		{#snippet actions()}
+			<!-- A list wants a narrow pane, a table or a board a wide one: each list keeps its own. -->
+			<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label={blockTree.listWide ? 'Shrink Pane' : 'Expand Pane'} aria-pressed={blockTree.listWide} onclick={() => (blockTree.listWide = !blockTree.listWide)} data-testid="list-wide" {@attach shellTooltip(blockTree.listWide ? 'Shrink Pane' : 'Expand Pane')}>
+				<ParasolIcon name={blockTree.listWide ? 'lucide:chevrons-right-left' : 'lucide:chevrons-left-right'} class="size-4" />
+			</Button>
 			<Button size="icon-sm" aria-label={custom ? 'New Row' : 'New Note'} onclick={() => blockTree.newNote(custom)} data-testid="new-note" {@attach shellTooltip(custom ? 'New Row' : (newTip ?? 'New Note'))}>
 				<ParasolIcon name="lucide:plus" class="size-4" />
 			</Button>

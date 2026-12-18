@@ -191,6 +191,13 @@ test('a Notes workspace keeps notes as records in folders: a notes list pane bes
 	await expect(page.locator('[inert] [data-testid="notes-list"]')).toHaveCount(0)
 	await expect(page.getByTestId('notes-list')).toBeInViewport()
 
+	// The note's bar hides and shows the notes list (where a Block Tree has Back and Forward).
+	await expect(page.getByTestId('page-back')).toHaveCount(0)
+	await page.getByTestId('notes-toggle').click()
+	await expect(page.locator('[inert] [data-testid="notes-list"]')).toHaveCount(1)
+	await page.getByTestId('notes-toggle').click()
+	await expect(page.locator('[inert] [data-testid="notes-list"]')).toHaveCount(0)
+
 	// A database is a folder set up for something else: Tasks comes with Status, a board and a calendar.
 	// It shows in the list pane as a folder does, with its views as tabs, and a row opens beside it.
 	await page.getByTestId('page-add').click()
@@ -202,6 +209,15 @@ test('a Notes workspace keeps notes as records in folders: a notes list pane bes
 	await page.getByTestId('new-note').click()
 	await expect(page.getByTestId('row-page')).toBeVisible()
 	await expect(page.getByTestId('row-page').getByTestId('bookmark')).toHaveCount(0)
+	// Expand Pane: this list gets the wide pane, and a folder keeps the narrow one.
+	const paneWidth = async () => (await page.locator('[data-parasol-dock][data-side="start"] > div').first().boundingBox())!.width
+	expect(await paneWidth()).toBeLessThan(400)
+	await page.getByTestId('list-wide').click()
+	await expect.poll(paneWidth).toBeGreaterThan(600)
+	// (A new row's name is still being typed in the table: a press elsewhere would only end that.)
+	await page.keyboard.press('Escape')
+	await page.getByTestId('page-tree').getByText('Ideas').click()
+	await expect.poll(paneWidth).toBeLessThan(400)
 
 	// A second tab has the same vault, through the first.
 	await page.waitForTimeout(1000)
