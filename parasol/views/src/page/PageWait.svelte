@@ -115,7 +115,7 @@
 	.dv-page-wait-row {
 		display: grid;
 		/* The properties' columns (ItemPage .dv-props). */
-		grid-template-columns: var(--dv-prop-label, 10rem) minmax(0, 1fr);
+		grid-template-columns: 10rem minmax(0, 1fr);
 		gap: var(--parasol-space-3);
 	}
 </style>

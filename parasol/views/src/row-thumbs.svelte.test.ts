@@ -1,6 +1,7 @@
 // A row's picture slot before its title: with no picture in any row there is no slot at all,
 // and with a picture in some rows, the rows without one keep a blank space (titles line up) rather
-// than a grey box that reads as a broken image. Table title cells and a list's leading picture.
+// than a grey box that reads as a broken image: a list's leading picture. A table's title cells
+// never draw the cover, whatever the cards show.
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/svelte'
@@ -34,16 +35,10 @@ function show(kind: ViewKind, withPicture: boolean) {
 }
 
 describe('row picture slot', () => {
-	it('table: no slot before titles when no row has a picture', () => {
-		show('table', false)
-		expect(screen.queryAllByTestId('row-thumb')).toHaveLength(0)
-	})
-	it('table: rows without a picture keep a blank slot, not a gray box', () => {
+	it('table: no picture before titles, even with a cover set for the cards and some rows having one', () => {
 		show('table', true)
-		const thumbs = screen.getAllByTestId('row-thumb')
-		expect(thumbs).toHaveLength(2)
-		expect(thumbs.filter((t) => t.querySelector('img'))).toHaveLength(1)
-		expect(thumbs.filter((t) => t.classList.contains('empty'))).toHaveLength(1)
+		expect(screen.getAllByRole('row').length).toBeGreaterThan(2)
+		expect(document.querySelector('[data-cell] img')).toBeNull()
 	})
 	it('list: no leading slot when no row has a picture', () => {
 		show('list', false)

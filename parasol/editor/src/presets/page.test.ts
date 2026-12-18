@@ -45,6 +45,9 @@ describe('the page preset', () => {
 		const { plugins } = buildEditor(pageEditorExtensions, options);
 		expect(plugins.map((p) => `${p.priority} ${p.from}`)).toEqual([
 			'Infinity core:runtime',
+			// The gap classes the element before a block gives it, drawn on the DOM only: the first view
+			// to update, so the grip and the other views that measure see the blocks where the gaps put them.
+			'2000 core:gaps',
 			// Hemingway mode, off until turned on: a refused key stops before anything else acts on it.
 			'1010 hemingway',
 			// A paste or drop noted for the page blocks (a copy becomes a link).
@@ -122,8 +125,6 @@ describe('the page preset', () => {
 			// The steps plugin (undo step grouping), then prosemirror-history itself.
 			'0 history',
 			'0 history',
-			// The gap classes the element before a block gives it: drawn on the DOM only.
-			'0 core:gaps',
 			// Undo and redo put the box selection back, read after the history.
 			'-1 box-select',
 			// Block-step scrolling, a fallback for any extension's own.

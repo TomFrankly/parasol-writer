@@ -1370,6 +1370,7 @@ Anything else in the package is private and can move.
 - `sortRows`
 - `tabCount`
 - `tabCountName`
+- `tabCountText`
 - `treeDropSpot`
 - `treeKeyTarget`
 - `useCounts`

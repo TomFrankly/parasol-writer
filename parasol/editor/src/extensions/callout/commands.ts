@@ -18,7 +18,7 @@ import { TextSelection, type Command, type EditorState, type Transaction } from 
 import { blockAt } from '../../model/blocks';
 import { depthOf, keepDepth, withDepth } from '../../model/depth';
 import { groupEnd } from '../list';
-import { CALLOUT, calloutIcon, calloutKindOrNone, DEFAULT_CALLOUT_ICON, kindIcon, type CalloutKind } from './schema';
+import { CALLOUT, calloutIcon, calloutKindOrNone, DEFAULT_CALLOUT_ICON, kindIcon, typeIcon, typeKind, type CalloutKind } from './schema';
 
 const isCallout = (node: Node | null | undefined) => node?.type.name === CALLOUT;
 
@@ -44,8 +44,12 @@ export function setKindIn(tr: Transaction, pos: number, kind: CalloutKind | null
 	if (!isCallout(node)) return false;
 	const was = calloutKindOrNone(node!.attrs.kind);
 	if (was === kind) return true;
-	const icon = kind && isKindIcon(node!.attrs.icon, was) ? kindIcon(kind) : node!.attrs.icon;
-	tr.setNodeMarkup(pos, null, { ...node!.attrs, kind, icon });
+	const marker = typeof node!.attrs.marker === 'string' ? node!.attrs.marker : null;
+	// An icon that was the old kind's, or the Markdown type's, becomes the new kind's.
+	const ownIcon = isKindIcon(node!.attrs.icon, was) || (!!marker && JSON.stringify(calloutIcon(node!.attrs.icon)) === JSON.stringify(typeIcon(marker)));
+	const icon = kind && ownIcon ? kindIcon(kind) : node!.attrs.icon;
+	// The type it was read as goes once it reads as another kind: it's written as GitHub's kind.
+	tr.setNodeMarkup(pos, null, { ...node!.attrs, kind, icon, marker: marker && typeKind(marker) === kind ? marker : null });
 	return true;
 }
 

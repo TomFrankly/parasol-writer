@@ -120,17 +120,8 @@ class BlockHandles implements PluginView {
 	}
 
 	update(_view: EditorView, prev: EditorState) {
-		if (this.stays(prev)) return;
-		this.place();
-		// Once more on the next frame: the gaps between blocks (core/gaps.ts, `pm-after-row` and the
-		// like) are set after this update, and a block indented or outdented moves up or down with them.
-		cancelAnimationFrame(this.settleFrame);
-		this.settleFrame = requestAnimationFrame(() => {
-			this.settleFrame = 0;
-			if (!this.view.isDestroyed) this.place();
-		});
+		if (!this.stays(prev)) this.place();
 	}
-	private settleFrame = 0;
 
 	/**
 	 * Whether the grip is still where it was placed, so a keystroke needn't measure it again
@@ -165,7 +156,6 @@ class BlockHandles implements PluginView {
 		this.view.dom.removeEventListener('focusout', this.refresh);
 		window.removeEventListener('scroll', this.scrolled, { capture: true });
 		cancelAnimationFrame(this.scrollFrame);
-		cancelAnimationFrame(this.settleFrame);
 		dropRects(this.view);
 		handles.delete(this.view);
 	}
@@ -247,10 +237,7 @@ class BlockHandles implements PluginView {
 		// A quote's lines line their grips up with the quote's, in the page's gutter.
 		const gutter = gutterBlock(state.doc, pos);
 		const edge = gutter === pos ? null : this.view.nodeDOM(gutter);
-		// A block pulled out into the gutter for its hover background (a page block's
-		// negative margin) keeps its grip at the text's edge, the same gap as every other block.
-		const pulled = Math.min(0, parseFloat(getComputedStyle(dom).marginLeft) || 0);
-		const left = edge instanceof HTMLElement ? edge.getBoundingClientRect().left : rect.left - pulled;
+		const left = edge instanceof HTMLElement ? edge.getBoundingClientRect().left : rect.left;
 		this.grip.hidden = false;
 		this.grip.classList.toggle('is-open', this.held === pos);
 		this.grip.setAttribute('aria-expanded', String(this.held === pos));

@@ -259,6 +259,9 @@ export function withoutIds<T>(json: T): T {
 			const { id: _id, ...rest } = v as Record<string, unknown>;
 			// A block with no colour (the color extension's attribute, unset) compares as one without it.
 			if (rest.color === null) delete rest.color;
+			// Nor one with no blank lines read before it (the paragraph extension's `gap`), or a line break with no line end kept.
+			if (rest.gap === null) delete rest.gap;
+			if (rest.lineEnd === null) delete rest.lineEnd;
 			// Nor does a block at the top (the nest extension's depth, 0) differ from one without it,
 			// except a list row, whose depth was always written.
 			if (rest.depth === 0 && !('kind' in rest)) delete rest.depth;

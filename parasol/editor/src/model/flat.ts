@@ -12,7 +12,14 @@
 
 export type FlatListKind = 'bullet' | 'ordered' | 'todo';
 /** A block as the nesting logic sees it: a list row (`list`, with a kind) or any other block, at a depth. */
-export type FlatRow = { list: boolean; depth: number; kind?: FlatListKind; fixed?: boolean };
+export type FlatRow = {
+	list: boolean;
+	depth: number;
+	kind?: FlatListKind;
+	fixed?: boolean;
+	/** Takes no children (a plain heading): Tab never puts the row after it a level under it. */
+	childless?: boolean;
+};
 
 /** A numbered row's label: 1, a, i, then round again as it nests deeper. */
 export function formatOrdinal(n: number, depth: number): string {
@@ -119,20 +126,29 @@ export function childrenToOutdent(rows: readonly FlatRow[], index: number): { in
 	return listChildren(rows, index).map((i) => ({ index: i, depth: Math.max(0, rows[i].depth - (parent + 1)) }));
 }
 
+/** How far under the row above a row may go: one level, none under a row that takes no children. */
+const under = (row: FlatRow | undefined) => (row?.childless ? 0 : 1);
+
 /** The deepest a row at `index` may sit, given the depths above it: one under the row above, 0 first. */
 const maxDepth = (depths: readonly number[], index: number) => (index > 0 ? depths[index - 1] + 1 : 0);
 
-/** Every changed row and the first row after them sit between 0 and one under the row above. */
+/**
+ * Every changed row and the first row after them sit between 0 and one under the row above. A row
+ * that moves goes no deeper than a childless row above it; one that stays where it was may stay
+ * under it (a heading's children from before the rule, or made by Backspace in a toggle heading).
+ */
 function fits(rows: readonly FlatRow[], next: readonly number[], from: number, to: number): boolean {
 	for (let i = from; i <= Math.min(to, rows.length - 1); i++) {
 		if (rows[i].fixed) continue;
-		if (next[i] < 0 || next[i] > maxDepth(next, i)) return false;
+		const moved = next[i] !== rows[i].depth;
+		if (next[i] < 0 || next[i] > maxDepth(next, i) - (moved && i > 0 ? 1 - under(rows[i - 1]) : 0)) return false;
 	}
 	return true;
 }
 
 /**
- * Tab or Shift+Tab on row `index`: its new depth (at most one under the row above), and its
+ * Tab or Shift+Tab on row `index`: its new depth (at most one under the row above, level with a
+ * childless one), and its
  * children's, moved by as much. Null when nothing changes or the row can't nest. (changeFlatListDepth)
  */
 export function depthChange(rows: readonly FlatRow[], index: number, action: 'indent' | 'outdent'): { depth: number; children: { index: number; depth: number }[] } | null {
@@ -140,7 +156,8 @@ export function depthChange(rows: readonly FlatRow[], index: number, action: 'in
 	const current = rows[index].depth;
 	if (action === 'indent' && index === 0) return null;
 	const prevDepth = index > 0 ? rows[index - 1].depth : 0;
-	const next = action === 'indent' ? Math.max(prevDepth, Math.min(prevDepth + 1, current + 1)) : Math.max(0, current - 1);
+	// Under a row that takes no children (a plain heading), no deeper than it.
+	const next = action === 'indent' ? Math.max(current, prevDepth, Math.min(prevDepth + under(rows[index - 1]), current + 1)) : Math.max(0, current - 1);
 	if (next === current) return null;
 	const delta = next - current;
 	return { depth: next, children: listChildren(rows, index).map((i) => ({ index: i, depth: Math.max(0, rows[i].depth + delta) })) };

@@ -49,8 +49,8 @@
 		searchPlaceholder?: string
 		/** The toolbar's form: `full`, or `compact` (lead, search and Settings only). */
 		toolbar?: 'full' | 'compact'
-		/** The views as the toolbar's tabs (on by default in the full toolbar, off in the compact one); false when the app's sidebar lists them. */
-		tabs?: boolean
+		/** The views as the toolbar's tabs (on by default in the full toolbar, off in the compact one); false when the app's sidebar lists them; `'none'` when the app draws its own switcher. */
+		tabs?: boolean | 'none'
 		/** The rows are on their way (aria-busy on the layout). */
 		busy?: boolean
 		/** The settings panel docks beside the layout while it's open (`vm.settings`); false when the host shows it elsewhere (a page tab's popover). */

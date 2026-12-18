@@ -3,7 +3,8 @@
  * are in core.ts, inserting in insert.ts; the chip is the page UI's (ui/mention-view.ts). A click
  * on a chip goes to its thing, through the editor's mention source.
  */
-import { Plugin, TextSelection, type Command } from 'prosemirror-state';
+import { TextSelection, type Command } from 'prosemirror-state';
+import { clickToOpen } from '../../core/open';
 import type { Extension } from '../../core/extension';
 import { mentionMarkdown } from './markdown';
 import { servicesOf } from '../../core/runtime';
@@ -13,15 +14,16 @@ import { mentionSmartSpace } from './insert';
 export * from './core';
 export { insertMention, insertMentionLink, mentionSmartSpace } from './insert';
 
-/** A mention goes to its thing (a date has nowhere to go, so it's selected like any atom). */
+/**
+ * Every click on a mention goes to its thing: ⌘-click (Ctrl-click) or a middle-click in a new tab,
+ * ⌥-click in a peek (core/open.ts). A date has nowhere to go, so it's selected like any atom.
+ */
 const mentionClick = () =>
-	new Plugin({
-		props: {
-			handleClickOn(view, _pos, node, _nodePos, event, direct) {
-				return direct && node.type.name === 'mention' && !event.shiftKey && openMention(String(node.attrs.id), servicesOf(view.state).mentions);
-			},
-		},
-	});
+	clickToOpen(
+		'.pm-mention[data-mention]',
+		(el, how, view) => openMention(el.dataset.mention ?? '', servicesOf(view.state).mentions, how),
+		(el, view) => !(el.dataset.mention ?? 'date:').startsWith('date:') && !!servicesOf(view.state).mentions.open,
+	);
 
 /**
  * The `/` menu's Mention a page (Notion's name): types the `@` that opens the mention menu, with a

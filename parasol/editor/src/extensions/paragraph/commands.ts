@@ -46,9 +46,11 @@ export const insertParagraphAboveAtBlockStart: Command = (state, dispatch) => {
 
 /**
  * Enter's fallback: splits the block, and a new line made at the end of a nested block sits at
- * its depth; split anywhere else, both halves keep the block's attributes.
+ * its depth; split anywhere else, both halves keep the block's attributes, but the blank lines
+ * read before it (`gap`), which stay with the first half: the second is a new line.
  */
 const split = splitBlockAs((node, atEnd, $from) => {
+	if (!atEnd && node.attrs.gap != null) return { type: node.type, attrs: { ...node.attrs, gap: null } };
 	if (!atEnd || !depthOf(node)) return null;
 	const type = $from.node(-1).contentMatchAt($from.indexAfter(-1)).defaultType;
 	return type ? { type, attrs: keepDepth(type, depthOf(node)) ?? undefined } : null;

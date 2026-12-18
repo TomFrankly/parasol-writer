@@ -5,7 +5,7 @@
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte'
-import { flushSync, tick } from 'svelte'
+import { createRawSnippet, flushSync, tick } from 'svelte'
 
 // Icons by name in the DOM, so a test can say which one a header or a menu drew.
 vi.mock('@parasolui/ui/icon', async (real) => ({ ...(await real<object>()), ParasolIcon: (await import('./parts/IconNameFixture.test.svelte')).default }))
@@ -395,6 +395,38 @@ describe("the app's header menu items (ViewHost's fieldMenu)", () => {
 		await fireEvent.click(screen.getByTestId('header-menu-note'))
 		await settle()
 		expect(screen.queryByTestId('header-item-scale')).toBeNull()
+	})
+
+	it("offers a formula property's editor while its formula is empty, named by its kind", async () => {
+		const kinds = fieldKinds([...KINDS, { id: 'sum', type: 'number', label: 'Rollup', formulaLabel: 'Edit rollup' }])
+		const fields: Field[] = [
+			...structuredClone(FIELDS),
+			{ id: 'calc', name: 'Calc', type: 'text', readOnly: true, formula: '' },
+			{ id: 'roll', name: 'Roll', type: 'number', kind: 'sum', readOnly: true, formula: '' },
+		]
+		const s = new MemorySource(fields, structuredClone(ROWS), { kinds })
+		const view = $state(makeView(s.fields))
+		const formulaEditor = createRawSnippet(() => ({ render: () => '<div data-testid="app-formula-editor"></div>' }))
+		render(ViewHost, { source: s, view, formulaEditor })
+		await settle()
+		const itemFor = async (id: string) => {
+			await fireEvent.click(screen.getByTestId(`header-menu-${id}`))
+			await settle()
+			const text = screen.queryByTestId(`formula-${id}`)?.textContent?.trim()
+			await fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+			await settle()
+			return text
+		}
+		expect(await itemFor('calc')).toBe('Edit formula…')
+		expect(await itemFor('roll')).toBe('Edit rollup…')
+		// A typed property with no formula is filled from one; a calculated one without a formula has none.
+		expect(await itemFor('note')).toBe('Fill from a formula…')
+		expect(await itemFor('total')).toBeUndefined()
+		await fireEvent.click(screen.getByTestId('header-menu-roll'))
+		await settle()
+		await fireEvent.click(screen.getByTestId('formula-roll'))
+		await settle()
+		expect(screen.getByTestId('app-formula-editor')).toBeInTheDocument()
 	})
 
 	it('a right-click, ⇧F10 or the ContextMenu key on a header opens the same menu as a click', async () => {

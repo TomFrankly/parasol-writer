@@ -10,6 +10,8 @@ Anything else in the package is private and can move.
 - `EXTENSION`
 - `type FileSource`
 - `INERT_TYPES`
+- `INLINE_PICTURE_MAX_BYTES`
+- `INLINE_PICTURE_TYPES`
 - `type InertType`
 - `KINDS`
 - `type KindName`
@@ -39,6 +41,7 @@ Anything else in the package is private and can move.
 - `matchKind`
 - `opensInTab`
 - `pasteHasFiles`
+- `pictureDataUrl`
 - `rejectionMessage`
 - `removeGps`
 - `safeName`

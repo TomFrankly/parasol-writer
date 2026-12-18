@@ -8,6 +8,8 @@ import { fromMarkdown, writeMarkdown } from '../../markdown';
 import { pageExtensions, schema } from '../../presets/page';
 import { slashItemsOf } from '../../core/runtime';
 import { bullet, callout, check, code, doc, editorWith, expectDoc, h1, keyTaken, p, paste, press, quote, type Case } from '../../testing';
+import { TextSelection } from 'prosemirror-state';
+import { docJSON } from '../../model/read';
 import { calloutFromMenu, setCalloutKind, toggleCalloutIcon, toggleCalloutKind, wrapInCallout } from '.';
 
 describe('the node', () => {
@@ -71,6 +73,45 @@ describe('the node', () => {
 		setCalloutKind('tip')(v.state, v.dispatch);
 		flushSync();
 		expect(kind.textContent!.trim()).toBe('Tip');
+	});
+});
+
+describe('a callout read from Markdown', () => {
+	const read = (md: string) => fromMarkdown(md, schema).child(0);
+
+	it('shows its title, or a type that isn’t its kind’s name, in place of the kind’s name', () => {
+		for (const [md, name] of [
+			['> [!faq]- Can it fold?\n> Yes.\n', 'Can it fold?'],
+			['> [!info]\n> x\n', 'Info'],
+			['> [!note]\n> x\n', 'Note'],
+		]) {
+			const v = editorWith(doc(p('<>')));
+			v.dispatch(v.state.tr.replaceWith(0, v.state.doc.content.size, read(md)));
+			flushSync();
+			expect(v.dom.querySelector('.pm-callout-head [data-testid="callout-kind"]')!.textContent!.trim()).toBe(name);
+			const bare = editorWith(doc(p('<>')), { extensions: pageExtensions });
+			bare.dispatch(bare.state.tr.replaceWith(0, bare.state.doc.content.size, read(md)));
+			expect(bare.dom.querySelector('[data-testid="callout-kind"]')!.textContent!.trim()).toBe(name);
+		}
+	});
+
+	it('a new kind drops the type it was read as and its icon, keeping the title', () => {
+		const v = editorWith(doc(p('<>')));
+		v.dispatch(v.state.tr.replaceWith(0, v.state.doc.content.size, read('> [!bug] Broken\n> x\n')));
+		v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, 3)));
+		setCalloutKind('tip')(v.state, v.dispatch);
+		expect(v.state.doc.child(0).attrs).toMatchObject({ kind: 'tip', marker: null, summary: 'Broken', icon: { type: 'icon', name: 'lucide:lightbulb' } });
+		expect(writeMarkdown(v.state.doc)).toBe('> [!TIP] Broken\n> x\n');
+	});
+
+	it('keeps the type, fold and title through HTML, and leaves them out of the saved JSON while unset', () => {
+		const node = read('> [!faq]- Why?\n> x\n');
+		const [, attrs] = schema.nodes.callout.spec.toDOM!(node) as [string, Record<string, string>];
+		expect(attrs).toMatchObject({ 'data-callout-type': 'faq', 'data-callout-fold': '-', 'data-callout-title': 'Why?' });
+		const v = editorWith(doc(p('<>')));
+		paste(v, { html: `<div data-callout="warning" data-callout-type="faq" data-callout-fold="-" data-callout-title="Why?"><p>x</p></div>` });
+		expect(v.state.doc.child(0).attrs).toMatchObject({ kind: 'warning', marker: 'faq', fold: '-', summary: 'Why?' });
+		expect(JSON.stringify(docJSON(doc(callout('tip', p('x'))).node))).not.toMatch(/marker|fold|summary/);
 	});
 });
 

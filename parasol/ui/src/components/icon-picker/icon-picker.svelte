@@ -50,6 +50,7 @@
 	import type { ItemAction } from '../../source-browser/actions'
 	import { iconSourceFor, iconSources, noteRecentIcon, noteShownIconSources, onRecentIcons, recentIconList, recentIcons, type IconItem, type IconSource } from '../../icon-value/sources'
 	import type { BrowseSource } from '../../source-browser/model'
+	import { pictureUpload } from '../../source-browser/upload'
 
 	let {
 		sources = iconSources(),
@@ -77,7 +78,7 @@
 		onpick: (icon: IconValue) => void
 		/** Remove: the icon is cleared. Without it there's no Remove. */
 		onremove?: () => void
-		/** A file from Upload (or pasted): the app stores it and picks it. Without it the icon is the file's object URL, which lasts until the page closes. */
+		/** A file from Upload (or pasted): the app stores it and picks it. Without it the icon is kept in the document as a data URL, so only a raster picture of at most 1 MB is taken (no SVG). */
 		onupload?: (file: File) => void
 		/** Offer Upload: a file dragged in, chosen or pasted. */
 		upload?: boolean
@@ -190,7 +191,7 @@
 	{label}
 	noun={['icon', 'icons']}
 	{autofocus}
-	upload={upload ? { about: 'Supported formats: JPG, PNG, WebP, GIF, SVG', onfile: (file) => (onupload ? onupload(file) : use({ type: 'picture', src: URL.createObjectURL(file), title: file.name })) } : null}
+	upload={upload ? pictureUpload(onupload, (src, file) => use({ type: 'picture', src, title: file.name })) : null}
 	link={link ? { use: useAddress } : null}
 	{uploadFooter}
 	{bar}

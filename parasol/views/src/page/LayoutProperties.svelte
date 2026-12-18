@@ -165,7 +165,7 @@
 					<span class="dv-lprop-label">
 						<ParasolIcon name="lucide:grip-vertical" class="dv-lprop-grip size-3.5 shrink-0" />
 						<ParasolIcon name={vm.icon(f)} class="size-3.5 shrink-0 opacity-60" />
-						<span class="dv-lprop-name">{f.name}</span>
+						<span class="dv-lprop-name" {@attach shellTooltip({ text: f.name, truncated: true })}>{f.name}</span>
 					</span>
 					{#if form !== 'hidden'}
 						<span class="dv-lprop-value">{#if v.value == null || v.value === '' || (Array.isArray(v.value) && !v.value.length)}<span class="dv-lprop-empty">Empty</span>{:else}<CellValue field={f} value={v.value} error={v.error} kinds={vm.kinds} row={id} wrap={form === 'section'} />{/if}</span>
@@ -348,7 +348,7 @@
 	.dv-lprop[data-form='list'] {
 		display: grid;
 		flex: 1;
-		grid-template-columns: var(--dv-prop-label, 10rem) minmax(0, 1fr);
+		grid-template-columns: 10rem minmax(0, 1fr);
 	}
 	.dv-lprop[data-form='hidden'] {
 		flex: 1;

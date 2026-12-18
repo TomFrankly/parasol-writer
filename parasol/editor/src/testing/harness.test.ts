@@ -28,9 +28,9 @@ describe('markers', () => {
 describe('builders', () => {
 	it('make list rows with kind, depth and checked', () => {
 		const built = doc(bullet('a'), numbered(1, 'b'), todo(2, true, 'c'), todo('d'));
-		// Without the block id, which a built doc doesn't have yet (block-ids gives one on the first change), and the block colour.
+		// Without the block id, which a built doc doesn't have yet (block-ids gives one on the first change), the block colour and the blank lines Markdown was read with.
 		const attrs = [0, 1, 2, 3].map((i) => {
-			const { id: _id, color: _color, ...rest } = built.node.child(i).attrs;
+			const { id: _id, color: _color, gap: _gap, ...rest } = built.node.child(i).attrs;
 			return rest;
 		});
 		expect(attrs).toEqual([

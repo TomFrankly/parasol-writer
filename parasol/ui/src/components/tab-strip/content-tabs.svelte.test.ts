@@ -28,6 +28,25 @@ describe('ContentTabs', () => {
 		expect(docs(t)).toBe('a,c,b')
 	})
 
+	it('with switchToTab false, opens as a browser does: here in the active tab, or in a new one, though a tab has it', () => {
+		const t = new ContentTabs({ switchToTab: false })
+		expect(t.show('a')).toBe('here')
+		expect(t.openNew('b')).toBe('new')
+		expect(t.show('a')).toBe('here')
+		expect(docs(t)).toBe('a,a')
+		expect(t.openNew('a')).toBe('new')
+		expect(docs(t)).toBe('a,a,a')
+		expect(t.openNew('a', true)).toBe('background')
+		expect(t.layout.group.tabs.tabs.length).toBe(4)
+		// The default still switches.
+		const s = new ContentTabs()
+		s.show('a')
+		s.openNew('b')
+		expect(s.show('a')).toBe('jumped')
+		expect(s.openNew('b')).toBe('jumped')
+		expect(docs(s)).toBe('a,b')
+	})
+
 	it('opens to the side in a new group, then in that group', () => {
 		const t = new ContentTabs()
 		t.show('a')

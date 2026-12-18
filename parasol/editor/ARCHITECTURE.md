@@ -402,9 +402,22 @@ type MarkdownRules = {
   line, the blocks, a blank line, `</details>`, as GitHub draws it; `<details open>` and a summary
   on the `<details>` line read the same, and whether a toggle is open is never written. The toggle
   extension sets `toggleMarkdown` as its `markdown`.
-- **Callouts**: GitHub's alerts, `> [!TIP]` alone on a quote's first line, then the
-  callout's blocks quoted; the kind reads in any case and is written upper case. The callout
+- **Callouts**: GitHub's alerts, `> [!TIP]` on a quote's first line, then the callout's blocks
+  quoted. Any `[!type]` reads, as Obsidian reads it, with an optional fold mark (`-`, `+`) and
+  title: Obsidian's types take the nearest kind (`CALLOUT_TYPES`), any other is a note. The type as
+  written (`marker`), the fold and the title (`summary`) are kept and written back as read while the
+  kind stays the one the type reads as; a callout made here is written upper case. The callout
   extension sets `calloutMarkdown` as its `markdown`.
+- **Line breaks**: `fromMarkdown(text, schema, { lineBreaks: 'paragraph' })` (and
+  `markdownToNodes`) reads each line as a paragraph and a block's next line (a list row's) as a
+  line break, as Obsidian shows a vault with Strict line breaks off; a line ending in `\` or two
+  spaces goes on to the next, as in the default (`'space'`). Read this way, each block keeps the
+  blank lines before it (`gap`, a block attribute from the paragraph extension) and each line break
+  how its line ended (`lineEnd`), both null and unsaved otherwise; `writeMarkdown(doc, { lineBreaks:
+  'paragraph' })` (and `toMarkdown`, `writeMarkdownCached`) writes them back, two paragraphs with no
+  `gap` (one made here) on adjacent lines, and a blank line wherever one line break would join two
+  blocks (a paragraph under a list row, `---` under a paragraph). Indentation of a row's next line
+  is written under the row's text, and a line's trailing single space is dropped, as in the default.
 - **Footnotes, directives, HTML comments**: their rules are in `markdown/nodes/` too (footnote
   definitions go last), set by the footnote, directive and HTML comment extensions as their
   `markdown`. `testing/markdown-nodes.ts` adds a docs host's directives, written the way a docs

@@ -176,9 +176,10 @@
 				{#if !f.primary}
 					<DropdownMenu.Item onSelect={() => setHidden(vm.view, f.id, true)} data-testid="hide-{f.id}"><ParasolIcon name="lucide:eye-off" />Hide in this view</DropdownMenu.Item>
 				{/if}
-				{#if (!f.readOnly || (f.formula && vm.formulaEditor)) && vm.source.setFormula}
+				<!-- A formula property (read-only, with a `formula`) offers its editor even while its formula is still empty. -->
+				{#if (!f.readOnly || (f.formula !== undefined && vm.formulaEditor)) && vm.source.setFormula}
 					<DropdownMenu.Separator />
-					<DropdownMenu.Item onSelect={() => (vm.formulaFor = f.id)} data-testid="formula-{f.id}"><ParasolIcon name="lucide:braces" />{f.formula ? 'Edit formula…' : 'Fill from a formula…'}</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={() => (vm.formulaFor = f.id)} data-testid="formula-{f.id}"><ParasolIcon name="lucide:braces" />{f.formula || f.readOnly ? `${vm.formulaLabel(f)}…` : 'Fill from a formula…'}</DropdownMenu.Item>
 					{#if overrides}
 						<DropdownMenu.Item onSelect={() => vm.selectOverrides(f.id)} data-testid="select-overrides-{f.id}"><ParasolIcon name="lucide:square-dashed" />Select typed-over values ({overrides})</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => vm.clear(vm.source.rows.map((row) => ({ row, field: f.id })))}><ParasolIcon name="lucide:eraser" />Back to the formula everywhere</DropdownMenu.Item>

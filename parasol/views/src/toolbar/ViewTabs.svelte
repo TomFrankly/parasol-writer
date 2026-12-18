@@ -35,7 +35,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
 	import { Skeleton } from '@parasolui/ui/skeleton'
-	import { SegmentedControl, TabCount, shellTooltip } from '@parasolui/ui/desktop'
+	import { SegmentedControl, TabCount, shellTooltip, tabCountName, tabCountText } from '@parasolui/ui/desktop'
 	import { tick, untrack } from 'svelte'
 	import type { ViewConfig, ViewKind } from '../core/view'
 	import type { IconName } from '@parasolui/ui/icon'
@@ -75,12 +75,12 @@
 	/** The name with its count, as it's read ("Open, 2"): it holds the tab's visible text in order. Loading, only the name. */
 	const spokenOf = (v: ViewConfig) => {
 		const n = countOf(v)
-		return typeof n === 'number' ? `${nameOf(v)}, ${n}` : nameOf(v)
+		return tabCountName(nameOf(v), n === 'wait' ? null : n)
 	}
 	const optionOf = (v: ViewConfig) => {
 		const n = countOf(v)
 		// With the labels hidden the count goes with the name in the tooltip.
-		return { value: v.id, label: nameOf(v), name: spokenOf(v), icon: iconOf(v), title: typeof n === 'number' && labels === 'hide' ? `${nameOf(v)} (${n})` : undefined, count: n === 'wait' ? null : (n ?? undefined) }
+		return { value: v.id, label: nameOf(v), name: spokenOf(v), icon: iconOf(v), title: typeof n === 'number' && labels === 'hide' ? `${nameOf(v)} (${tabCountText(n)})` : undefined, count: n === 'wait' ? null : (n ?? undefined) }
 	}
 
 	/**

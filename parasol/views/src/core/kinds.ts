@@ -69,6 +69,12 @@ export type FieldKindSpec = {
 	addable?: boolean
 	/** What a new field of this kind starts with (a status's options, `readOnly` for a button). */
 	field?: Partial<Omit<Field, 'id' | 'type' | 'kind'>>
+	/**
+	 * What the item that opens the formula editor is called for a field of this kind ("Edit
+	 * rollup"), in the column menu and Edit property: for a kind that keeps something other than a
+	 * formula in `formula`. Left out: "Edit formula".
+	 */
+	formulaLabel?: string
 }
 
 export type FieldKindsOptions = {

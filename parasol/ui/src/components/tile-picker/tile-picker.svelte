@@ -12,7 +12,9 @@
     </TilePicker>
 
   `thumb` draws the trigger's picture when the card's preview doesn't shrink well (default: the
-  preview, scaled down). `locked`, `onlocked` and `footer` are GalleryPicker's.
+  preview, scaled down). For cards whose picture is an icon (a layout's), `thumbIcon` names that
+  icon instead: the trigger draws it at an icon's size beside the name, as a Select's, with no
+  picture box. `locked`, `onlocked` and `footer` are GalleryPicker's.
 -->
 <script lang="ts" generics="T">
 	import type { Snippet } from 'svelte'
@@ -33,6 +35,7 @@
 		onlocked,
 		preview,
 		thumb,
+		thumbIcon,
 		footer,
 		label,
 		noun = ['look', 'looks'],
@@ -72,6 +75,8 @@
 		preview: Snippet<[T]>
 		/** The trigger's small picture (default: the preview, scaled down). */
 		thumb?: Snippet<[T]>
+		/** The trigger's picture as an icon (for cards whose picture is one): drawn beside the name at an icon's size, in place of `thumb`'s picture box. */
+		thumbIcon?: (item: T) => string | undefined
 		/** Under the cards. */
 		footer?: Snippet
 		/** What is picked ("Record look"): the trigger's and the list's name. */
@@ -104,17 +109,22 @@
 
 	const current = $derived(groups.flatMap((g) => g.items).find((it) => key(it) === value))
 	const currentIcon = $derived(current ? icon?.(current) : undefined)
+	const currentThumbIcon = $derived(current ? thumbIcon?.(current) : undefined)
 	const none = $derived(noneLabel ?? `Choose a ${noun[0]}`)
 </script>
 
 <Popover.Root bind:open>
 	<Popover.Trigger>
 		{#snippet child({ props })}
-			<button {...props} type="button" class="parasol-tile-trigger parasol-focus {className}" aria-label="{label}: {current ? name(current) : (noneLabel ?? 'none')}" {disabled} data-testid={testid}>
+			<button {...props} type="button" class="parasol-tile-trigger parasol-focus {className}" data-icon-thumb={currentThumbIcon ? '' : undefined} aria-label="{label}: {current ? name(current) : (noneLabel ?? 'none')}" {disabled} data-testid={testid}>
 				{#if current}
-					<span class="parasol-tile-thumb" aria-hidden="true">
-						{#if thumb}{@render thumb(current)}{:else}<span class="parasol-tile-thumb-scale">{@render preview(current)}</span>{/if}
-					</span>
+					{#if currentThumbIcon}
+						<ParasolIcon name={currentThumbIcon} class="size-4 shrink-0 text-muted-foreground" />
+					{:else}
+						<span class="parasol-tile-thumb" aria-hidden="true">
+							{#if thumb}{@render thumb(current)}{:else}<span class="parasol-tile-thumb-scale">{@render preview(current)}</span>{/if}
+						</span>
+					{/if}
 					{#if currentIcon}<ParasolIcon name={currentIcon} class="size-3.5 shrink-0 text-muted-foreground" />{/if}
 					<span class="parasol-tile-name">{name(current)}</span>
 				{:else}
@@ -175,6 +185,10 @@
 		&:disabled {
 			cursor: not-allowed;
 			opacity: 0.5;
+		}
+		/* An icon in place of the picture: the Select's start padding, as its icon has. */
+		&[data-icon-thumb] {
+			padding-inline-start: var(--parasol-space-2-5);
 		}
 	}
 	.parasol-tile-thumb {

@@ -6,7 +6,7 @@
 import type { Node as PMNode, ResolvedPos } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import { blockStarts, childIndexAt, containerAt, containers, docContainer, isBlockNode, isContainer, posOf, siblings, type Container } from '../../model/blocks';
-import { depthOf, nests, withDepth } from '../../model/depth';
+import { depthOf, isChildless, nests, withDepth } from '../../model/depth';
 import { childrenToOutdent, groupEnd as rowsGroupEnd, listChildren, listOrdinals, rebaseDepths, survivorDepths, type FlatListKind, type FlatRow } from '../../model/flat';
 
 export type { FlatListKind } from '../../model/flat';
@@ -27,11 +27,17 @@ export function flatKind(node: PMNode): FlatListKind {
 
 /**
  * A block as model/flat.ts sees it: a list row with its kind, or any other block at its depth (fixed
- * at 0 if it can't nest). A container's head (a toggle's summary) is no block: fixed a level above
+ * at 0 if it can't nest; `childless` if nothing may nest under it, a plain heading). A container's head (a toggle's summary) is no block: fixed a level above
  * 0, so nothing nests under it and the first block after it starts at 0.
  */
 export const rowOf = (node: PMNode): FlatRow =>
-	!isBlockNode(node) ? { list: false, depth: -1, fixed: true } : isFlatListItem(node) ? { list: true, depth: flatDepth(node), kind: flatKind(node) } : nests(node) ? { list: false, depth: depthOf(node) } : { list: false, depth: 0, fixed: true };
+	!isBlockNode(node)
+		? { list: false, depth: -1, fixed: true }
+		: isFlatListItem(node)
+			? { list: true, depth: flatDepth(node), kind: flatKind(node) }
+			: nests(node)
+				? { list: false, depth: depthOf(node), ...(isChildless(node) && { childless: true }) }
+				: { list: false, depth: 0, fixed: true };
 /** The children of a document (or a quote) as rows. */
 export function rowsOf(parent: PMNode): FlatRow[] {
 	const out: FlatRow[] = [];

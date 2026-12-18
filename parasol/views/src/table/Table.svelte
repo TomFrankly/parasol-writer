@@ -39,8 +39,7 @@
 	import { cellAt, rowAt } from './drag'
 	import { tableKey } from './keys'
 	import { liftGhost } from '../parts/ghost'
-	import { anyCover, coverPicture, isRowMenuKey, tapOrHold } from '../parts/items'
-	import { frameStyle, stillOf } from '@parasolui/ui/picture'
+	import { isRowMenuKey, tapOrHold } from '../parts/items'
 	type Ghost = ReturnType<typeof liftGhost>
 	import { paneEasing } from '@parasolui/ui/motion'
 	import { BARE_GUTTER, columns, GUTTER, OPEN_FULL_MIN, tableWidth, template, type Column } from './layout'
@@ -159,12 +158,6 @@
 	// numbers the rows (Field.numbersRows) stands in for the gutter's numbers.
 	const noGrip = $derived(vm.view.sorts.length > 0 && !vm.canDragRows)
 	const numbered = $derived(vm.fields.some((f) => f.numbersRows))
-	/**
-	 * The view's cover (Cards → Cover) as a small picture before each row's title, unless its own
-	 * column shows it, and only when some row has one: a column of empty slots looks broken.
-	 */
-	// Off in this copy: a table's name cell draws no cover thumbnail (there was no setting for it; it followed the gallery's Card preview).
-	const thumbs = $derived(false && !!vm.view.gallery.cover && !cols.some((c) => c.field.id === vm.view.gallery.cover) && anyCover(vm))
 
 	const striped = $derived(rowStyleOf(vm.view) === 'stripes')
 	/** The rows Alternating colors tints: every other one as drawn, so group headings, a collapsed group's rows and the summary row don't count. */
@@ -874,7 +867,7 @@
 				data-origin={d.origin}
 				data-testid="cell"
 				>{#if editing}<CellEditor field={c.field} value={d.value} seed={vm.sel.seed} wrap={c.wrap} title={c.field.id === vm.primary?.id} count={vm.editTargets?.length ?? 1} kinds={vm.kinds} rows={vm.editTargets ? [...new Set(vm.editTargets.map((t) => t.row))] : [id]} align={c.end ? 'end' : 'start'} onoptions={vm.canEditOptions(c.field) ? () => vm.editOptions(c.field.id) : undefined} oncommit={(t, m) => vm.commitEdit(t, m)} oncancel={(typed) => vm.cancelEdit(typed)} />{/if}<div class="dv-val"
-					>{#if c.field.primary}{#if thumbs}{@const pic = coverPicture(vm, id)}{@const still = stillOf(pic)}<span class="dv-row-thumb" class:empty={!still} data-testid="row-thumb">{#if still}<img src={still} alt="" draggable="false" style={frameStyle(pic)} />{/if}</span>{/if}<RowIcon {vm} {id} place="table" />{/if}<CellValue field={c.field} value={d.value} error={d.error} kinds={vm.kinds} row={id} grid wrap={c.wrap} muted={d.origin === 'formula' && c.field.type === 'text' && !c.field.primary} ontoggle={!writable(vm.source, c.field.id) ? undefined : () => vm.setAll([{ row: id, field: c.field.id }], d.value === true ? 'no' : 'yes')} /></div
+					>{#if c.field.primary}<RowIcon {vm} {id} place="table" />{/if}<CellValue field={c.field} value={d.value} error={d.error} kinds={vm.kinds} row={id} grid wrap={c.wrap} muted={d.origin === 'formula' && c.field.type === 'text' && !c.field.primary} ontoggle={!writable(vm.source, c.field.id) ? undefined : () => vm.setAll([{ row: id, field: c.field.id }], d.value === true ? 'no' : 'yes')} /></div
 				>{#if (c.field.primary && vm.canOpen) || (copyOn && !editing && (focus || slot(id).field === c.field.id)) || isOverride(d) || vm.source.sync?.cellState(id, c.field.id) || (canFill && rect && i === rect.r1 && j === rect.c1 && !vm.sel.editing)}
 					{#if c.field.primary && !editing && vm.canOpen && vm.opens !== 'row'}
 						<Button variant="outline" size="xs" class={['dv-open h-6 gap-1.5 bg-background text-label font-medium text-muted-foreground', openIconOnly ? 'w-6 px-0' : 'px-2']} aria-label={openIconOnly ? 'Open' : undefined} onpointerdown={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()} onclick={() => vm.open(id)} data-testid="open-row" data-search-skip {@attach shellTooltip({ text: openTip(vm.view), keys: '⌘↵' })}><ParasolIcon name="lucide:panel-right-open" class="size-3.5" />{#if !openIconOnly}Open{/if}</Button>
@@ -1362,26 +1355,6 @@
 	}
 	.dv-cell.end > .dv-val {
 		justify-content: flex-end;
-	}
-	/* A row's cover before its title: every row keeps the space, so the titles start in one line; a
-	   row with no picture leaves it blank, not a grey box, as a list's leading slot does. */
-	.dv-row-thumb {
-		flex: none;
-		width: var(--parasol-space-6);
-		height: var(--parasol-space-4);
-		margin-right: var(--parasol-space-2);
-		border-radius: var(--parasol-radius-2);
-		background: var(--muted);
-		overflow: hidden;
-	}
-	.dv-row-thumb.empty {
-		background: none;
-	}
-	.dv-row-thumb img {
-		display: block;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
 	}
 	.dv-val > :global(.dv-text),
 	.dv-val > :global(.dv-link),

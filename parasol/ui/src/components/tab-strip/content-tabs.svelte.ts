@@ -7,6 +7,8 @@
  *   else it shows in the active tab, in place of what that tab showed.
  * - `openNew(doc)`: Open in new tab (a menu, ⌘-click, a middle-click, ⌘↵ in search). A document
  *   already in a tab goes to that tab. `background` (a middle-click) makes the tab and stays put.
+ * - `switchToTab: false` opens as a browser does instead: `show` always in the active tab and
+ *   `openNew` always in a new one, so one document can be open in two tabs.
  * - `openSide(doc)`: Open to the side, in the group to the right (split if there's none).
  * - `close`, `closeOthers`, `closeRight`: ask `canClose` first (unsaved edits), as DocGroups does.
  * - `reopen()`: Reopen closed tab, the last closed first (closes from DocGroups' own × and menu count).
@@ -32,6 +34,11 @@ export type ContentTabsOptions = {
 	canClose?: (docs: string[]) => boolean | Promise<boolean>
 	/** How many closed tabs Reopen closed tab remembers (20). */
 	keepClosed?: number
+	/**
+	 * A document already in a tab: `show` and `openNew` switch to that tab (true, the default, as
+	 * Notion does), or open it again, in the active tab or a new one (false, as a browser does).
+	 */
+	switchToTab?: boolean
 }
 
 export class ContentTabs {
@@ -41,11 +48,13 @@ export class ContentTabs {
 	/** Closed tabs' documents, the last closed at the end. */
 	closed = $state<string[]>([])
 	#keep: number
+	#switch: boolean
 	#ask?: (docs: string[]) => boolean | Promise<boolean>
 
-	constructor({ saved, canClose, keepClosed = 20 }: ContentTabsOptions = {}) {
+	constructor({ saved, canClose, keepClosed = 20, switchToTab = true }: ContentTabsOptions = {}) {
 		this.layout = new DocLayout<string>(saved?.layout)
 		this.#keep = keepClosed
+		this.#switch = switchToTab
 		this.#ask = canClose
 		if (saved) this.#take(saved)
 		this.layout.onclosed = (docs) => {
@@ -78,16 +87,16 @@ export class ContentTabs {
 		return this.layout.tabsOf(doc).length > 0
 	}
 
-	/** A plain click: `doc`'s tab if it has one ('jumped'), else in the active tab ('here'). */
+	/** A plain click: `doc`'s tab if it has one ('jumped'; not with `switchToTab: false`), else in the active tab ('here'). */
 	show(doc: string): 'jumped' | 'here' {
-		if (this.layout.doc !== doc && this.layout.jump(doc)) return 'jumped'
+		if (this.#switch && this.layout.doc !== doc && this.layout.jump(doc)) return 'jumped'
 		this.layout.open(doc, 'here')
 		return 'here'
 	}
 
-	/** Open in new tab; `background` leaves the active tab open. A document already in a tab goes there ('jumped'). */
+	/** Open in new tab; `background` leaves the active tab open. A document already in a tab goes there ('jumped'), unless `switchToTab` is false. */
 	openNew(doc: string, background = false): 'jumped' | 'new' | 'background' {
-		if (this.holds(doc)) {
+		if (this.#switch && this.holds(doc)) {
 			if (!background) this.layout.jump(doc)
 			return 'jumped'
 		}

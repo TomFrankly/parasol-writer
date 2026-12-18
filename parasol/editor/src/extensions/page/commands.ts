@@ -5,12 +5,13 @@
  * ⌘⌥9 (`lineToPage`, Notion's key) makes a page from the caret's line.
  */
 import { NodeSelection, TextSelection, type Command, type EditorState } from 'prosemirror-state';
+import type { OpenRequest } from '../../core/open';
 import { servicesOf } from '../../core/runtime';
 import { insertBlock } from '../paragraph';
 import { pageBlocks, pageOf } from './blocks';
 
-/** Opens a page through the editor's pages service, once the event that asked is over (the editor may go with it). */
-export function openPage(state: EditorState, id: string, how?: { newTab?: boolean }): boolean {
+/** Opens a page through the editor's pages service, once the event that asked is over (the editor may go with it). `how`: how a click asked (core/open.ts). */
+export function openPage(state: EditorState, id: string, how?: OpenRequest): boolean {
 	const pages = servicesOf(state).pages;
 	if (!id || !pages?.open) return false;
 	setTimeout(() => (how ? pages.open!(id, how) : pages.open!(id)));

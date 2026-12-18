@@ -7,16 +7,15 @@
  * `{#id}` after a heading) are kept on the node or mark as written; attributes.ts reads and changes them.
  *
  */
-export { fromMarkdown, inlineMarkdown, markdownToNodes } from './read';
-export type { LineBreaks, ReadOptions } from './read';
-export { toMarkdown, writeMarkdown, writeMarkdownCached } from './write';
+export { fromMarkdown, inlineMarkdown, markdownToNodes, type LineBreaks, type ReadOptions } from './read';
+export { toMarkdown, writeMarkdown, writeMarkdownCached, type WriteOptions } from './write';
 export { looksLikeMarkdown, standaloneUrl } from './parse';
 export { mergeRules, rulesOf } from './rules';
 export * as markdownSyntax from './syntax';
 export { attributesAt, attributeOf, attributeWords, keptAttributes, readAttributes, withAttribute, withAttributeWord, type Attribute } from './attributes';
 export { tableMarkdown, createTable, isTableStart, writeTable, type CellAlign } from './nodes/table';
 export { toggleMarkdown, readDetails, DETAILS_OPEN, DETAILS_CLOSE } from './nodes/toggle';
-export { calloutMarkdown, calloutKind, calloutKindOrNone, kindIcon, CALLOUT_KINDS, CALLOUT_HEAD, type CalloutKind } from './nodes/callout';
+export { calloutMarkdown, calloutKind, calloutKindOrNone, calloutTitle, kindIcon, typeKind, typeIcon, CALLOUT_KINDS, CALLOUT_HEAD, CALLOUT_TYPES, type CalloutKind } from './nodes/callout';
 export { directiveMarkdown, readDirective, writeDirective, labelText, type DirectiveLine } from './nodes/directive';
 export { htmlCommentMarkdown } from './nodes/html-comment';
 export { footnoteMarkdown, footnoteOrder, footnotesLast, footnoteRefAt, FOOTNOTE_DEF } from './nodes/footnote';

@@ -487,7 +487,7 @@
 	<PageFold label="Properties" open={propsOpen} count={propCount} controls={propsId} ontoggle={() => (vm.view.propertiesClosed = propsOpen || undefined)} testid="page-properties-toggle" />
 	{#if propsOpen}
 	<div class="dv-props" id={propsId} data-no-box-select>
-		<DetailFields fields={shownProps} {editing} onedit={(p) => startEdit(p.field)} label={propsEditable ? propLabel : undefined}>
+		<DetailFields fields={shownProps} {editing} onedit={(p) => startEdit(p.field)} label={propsEditable ? propLabel : plainLabel}>
 			{#snippet value(p)}
 				{#if slot(p.field)}
 					<ImageSlot value={srcOf(p.data.value)} label={p.field.name} testid="page-image-{p.field.id}" onput={(file) => vm.source.putImage?.(id, p.field.id, file)} />
@@ -504,7 +504,7 @@
 				<PageFold label="Calculated" open={calcOpen} count={calcProps.length} controls={calcId} ontoggle={() => (vm.view.calculatedClosed = calcOpen || undefined)} testid="page-calculated-toggle" />
 				{#if calcOpen}
 					<div id={calcId}>
-						<DetailFields fields={shownCalc}>
+						<DetailFields fields={shownCalc} label={plainLabel}>
 							{#snippet value(p)}
 								<span class="dv-calc-value" {@attach shellTooltip({ text: p.field.computed ?? '' })}>{#if p.none}Empty{:else}<CellValue field={p.field} value={p.data.value} kinds={vm.kinds} row={id} wrap muted lightbox />{/if}</span>
 							{/snippet}
@@ -530,8 +530,15 @@
 
 {#snippet propLabel(p: (typeof shownProps)[number])}
 	<Button variant="ghost" size="xs" class="dv-prop-name" aria-label="Edit property {p.label}" onclick={(e: MouseEvent) => vm.editProperty(p.field.id, e.currentTarget as HTMLElement)} data-testid="page-prop-name-{p.field.id}">
-		{#if p.icon}<ParasolIcon name={p.icon} class="size-3.5 shrink-0 opacity-60" />{/if}<span class="dv-prop-label">{p.label}</span>
+		{@render nameText(p)}
 	</Button>
+{/snippet}
+
+{#snippet plainLabel(p: (typeof shownProps)[number])}{@render nameText(p)}{/snippet}
+
+<!-- A name too long for its column ends in "…" and shows whole in a tooltip, only while it's cut. -->
+{#snippet nameText(p: (typeof shownProps)[number])}
+	{#if p.icon}<ParasolIcon name={p.icon} class="size-3.5 shrink-0 opacity-60" />{/if}<span class="dv-prop-label" {@attach shellTooltip({ text: p.label, truncated: true })}>{p.label}</span>
 {/snippet}
 
 {#snippet headingPath()}
@@ -564,23 +571,16 @@
 	.dv-props :global(.dv-text.num) {
 		text-align: start;
 	}
-	/* Both groups share one label column, so the calculated values line up under the typed ones.
-	   Only with room for it: narrower (a phone), the kit's list puts each label over its value. */
+	/* One fixed label column for both groups (Notion's): a value stays near its name at any width,
+	   and a longer name ends in "…". Narrower (a phone), each label sits over its value. */
 	@container parasol-fields (min-width: 24em) {
 		.dv-props :global(.parasol-fields dl) {
-			grid-template-columns: var(--dv-prop-label, 10rem) minmax(0, 1fr);
+			grid-template-columns: 10rem minmax(0, 1fr);
 		}
-		/* The names' column is one width at any page width (Notion's), so a value is never far from
-		   its name; a name too long for it is cut with "…". */
 		.dv-props :global(.parasol-fields dt) {
 			padding-inline-end: var(--parasol-space-3);
 		}
-		.dv-props :global(.parasol-fields dt .dv-prop-name) {
-			min-width: 0;
-			max-width: 100%;
-		}
-		.dv-props :global(.parasol-fields dt :is(.parasol-fields-label, .dv-prop-label)) {
-			min-width: 0;
+		.dv-props :global(.dv-prop-label) {
 			overflow: hidden;
 			overflow-wrap: normal;
 			text-overflow: ellipsis;

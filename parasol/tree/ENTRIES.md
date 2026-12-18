@@ -16,6 +16,7 @@ Anything else in the package is private and can move.
 - `Kinds`
 - `type Loaded`
 - `type NodeIcon`
+- `type OpenRequest`
 - `type PageInfo`
 - `type PagesOptions`
 - `type PagesService`

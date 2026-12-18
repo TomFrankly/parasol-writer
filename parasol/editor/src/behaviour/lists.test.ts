@@ -38,10 +38,14 @@ describe('numbering', () => {
 });
 
 describe('to-do boxes', () => {
-	/** A press on the box: the row's left edge (jsdom lays nothing out, so every rect is at 0). */
-	const pressBox = (view: EditorView, index: number) => {
-		const row = view.dom.querySelectorAll('.flat-list-item')[index];
-		row.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: 0, clientY: 0 }));
+	/**
+	 * A press `x` px into a row whose text starts 24px in (the stylesheet's padding, set here: jsdom
+	 * loads no CSS and lays nothing out, so every rect is at 0). The default is the box's middle.
+	 */
+	const pressBox = (view: EditorView, index: number, x = 11) => {
+		const row = view.dom.querySelectorAll<HTMLElement>('.flat-list-item')[index];
+		row.style.paddingLeft = '24px';
+		row.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: x, clientY: 0 }));
 	};
 	it('a press on the box checks it, and again unchecks it', () => {
 		const view = editorWith(doc(todo('a'), todo('b')));
@@ -49,6 +53,15 @@ describe('to-do boxes', () => {
 		expectDoc(view, doc(todo('a'), todo(true, 'b')));
 		pressBox(view, 1);
 		expectDoc(view, doc(todo('a'), todo('b')));
+	});
+	it('a press on the first letter is the text\'s, not the box\'s: the box takes only the space before the text', () => {
+		const view = editorWith(doc(todo('a')));
+		pressBox(view, 0, 24);
+		expectDoc(view, doc(todo('a')));
+		pressBox(view, 0, 26);
+		expectDoc(view, doc(todo('a')));
+		pressBox(view, 0, 23);
+		expectDoc(view, doc(todo(true, 'a')));
 	});
 	it('a press on a bullet does nothing', () => {
 		const view = editorWith(doc(bullet('a')));

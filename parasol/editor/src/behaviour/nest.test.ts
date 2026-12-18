@@ -24,6 +24,21 @@ describe('Tab on any block', () => {
 	];
 	it.each(cases)('%s', check);
 
+	// A plain heading takes no children, as in Notion (only a toggle heading does): Tab under it
+	// changes nothing, as a drag under it doesn't nest (drag.test.ts).
+	const underHeading: Case[] = [
+		['under a plain heading: stays level with it', doc(h1('a'), p('<>b')), 'Tab', doc(h1('a'), p('<>b'))],
+		['a list row under a heading stays too', doc(h1('a'), bullet('<>b')), 'Tab', doc(h1('a'), bullet('<>b'))],
+		['a nested heading: the block after it goes no deeper', doc(p('a'), h1(1, 'b'), p('<>c')), 'Tab', doc(p('a'), h1(1, 'b'), p(1, '<>c'))],
+		['over several blocks, the first under a heading: none move', doc(h1('a'), p('<a>b'), p('c<b>')), 'Tab', doc(h1('a'), p('<a>b'), p('c<b>'))],
+		// Blocks already under a heading (a page from before, Backspace in a toggle heading) stay there and work as ever.
+		['a block already under a heading nests under its sibling', doc(h1('a'), p(1, 'b'), p(1, '<>c')), 'Tab', doc(h1('a'), p(1, 'b'), p(2, '<>c'))],
+		['the block after one already under a heading nests beside it', doc(h1('a'), p(1, 'b'), p('<>c')), 'Tab', doc(h1('a'), p(1, 'b'), p(1, '<>c'))],
+		['one already under a heading comes out with Shift+Tab', doc(h1('a'), p(1, '<>b')), 'Shift-Tab', doc(h1('a'), p('<>b'))],
+		['Tab on one already under a heading leaves it there', doc(h1('a'), p(1, '<>b')), 'Tab', doc(h1('a'), p(1, '<>b'))],
+	];
+	it.each(underHeading)('%s', check);
+
 	it('nests a selected page block (a sub-page under a bullet)', () => {
 		const view = editorWith(doc(bullet('a'), '<node>', page('p1', 'Child')));
 		press(view, 'Tab');

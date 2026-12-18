@@ -10,6 +10,19 @@
  */
 import type { NodeIcon, Place, Tree, TreeNode } from './tree'
 
+/**
+ * How a click asked to open a page (or a mention's thing), as a browser and Notion read it:
+ * `newTab` for ⌘-click (Ctrl-click off a Mac) or a middle-click, `peek` for ⌥-click (Alt-click),
+ * Notion's side peek. Neither: a plain click, go to it here. The same `newTab` the editor's
+ * `LinkOpener` gets for a link to one of the app's pages.
+ */
+export type OpenRequest = {
+	/** ⌘-click, Ctrl-click or a middle-click: open it in a new tab, leaving this one as it is. */
+	newTab?: boolean
+	/** ⌥-click (Alt-click): open it in a peek beside or over this page (Notion's side peek), if the app has one. */
+	peek?: boolean
+}
+
 /** What the editor knows of a page: enough to draw a page block or a link to it. */
 export type PageInfo = { id: string; title: string; icon?: NodeIcon; kind: string; parent: string | null; trashed: boolean }
 
@@ -22,8 +35,8 @@ export interface PagesService {
 	path(id: string): PageInfo[]
 	/** The pages inside a page, in order. */
 	children(id: string): PageInfo[]
-	/** Goes to the page (a click on its block or link); `newTab` when ⌘ or Ctrl was held. */
-	open?(id: string, how?: { newTab?: boolean }): void
+	/** Goes to the page (a click on its block or link, Enter on its block): `how` says how the click asked (OpenRequest). */
+	open?(id: string, how?: OpenRequest): void
 	/** Makes a page inside `parent` (null: the top level), after `after` when given, else last; returns its id. */
 	create(parent: string | null, init?: { title?: string; icon?: NodeIcon; kind?: string; after?: string | null }): string
 	rename(id: string, title: string): void
@@ -50,7 +63,8 @@ export interface PagesService {
 }
 
 export type PagesOptions<N extends TreeNode = TreeNode> = {
-	open?: (id: string, how?: { newTab?: boolean }) => void
+	/** Goes to a page: a click on its block or a link to it, with how the click asked (OpenRequest). */
+	open?: (id: string, how?: OpenRequest) => void
 	/** The kind new pages get (default 'page'). */
 	kind?: string
 	/** Copies a node's body to its duplicate (bodies are the app's: the tree only holds a reference). */

@@ -15,6 +15,7 @@ export { sniffType, looksLikeSvg, EXTENSION, ALIASES, SNIFF_BYTES } from './snif
 export { headersFor, INERT_TYPES, isInert } from './headers';
 export type { InertType } from './headers';
 export { showFile, opensInTab, textPreview, TEXT_PREVIEW_BYTES } from './show';
+export { pictureDataUrl, INLINE_PICTURE_MAX_BYTES, INLINE_PICTURE_TYPES } from './inline';
 export type { ShowAs, Shown } from './show';
 export type { SniffedType } from './sniff';
 export { sanitizeSvg, cleanCss, setSvgWindow } from './svg';

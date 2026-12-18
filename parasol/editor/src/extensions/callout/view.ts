@@ -14,12 +14,14 @@ import type { Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import type { EditorView, NodeView, ViewMutationRecord } from 'prosemirror-view';
 import { setIconIn, setKindIn } from './commands';
-import { CALLOUT, calloutIcon, type CalloutIcon, calloutKindOrNone, CALLOUT_ICONS, CALLOUT_KINDS, CALLOUT_LABELS, type CalloutKind } from './schema';
+import { CALLOUT, calloutIcon, type CalloutIcon, calloutKindOrNone, calloutTitle, CALLOUT_ICONS, CALLOUT_KINDS, CALLOUT_LABELS, type CalloutKind } from './schema';
 
-/** What a callout shows: its kind (or none) and its icon (an icon value, or none). */
+/** What a callout shows: its kind (or none), its icon (an icon value, or none) and its title. */
 export interface CalloutLook {
 	kind: CalloutKind | null;
 	icon: CalloutIcon | null;
+	/** The name shown in place of the kind's: the title read from Markdown, or a type like Info (calloutTitle); null for the kind's. */
+	title: string | null;
 }
 
 /** What a head gets: the look now, ways to change it, and whether the page can change. */
@@ -71,13 +73,13 @@ export const plainHead: CalloutHead = (el, control) => {
 		const at = control.kind ? CALLOUT_KINDS.indexOf(control.kind) : -1;
 		control.pick(CALLOUT_KINDS[(at + 1) % CALLOUT_KINDS.length]);
 	});
-	const update = ({ kind, icon }: CalloutLook) => {
+	const update = ({ kind, icon, title }: CalloutLook) => {
 		if (icon) {
 			iconEl.innerHTML = bareIcon(icon);
 			if (!iconEl.isConnected) el.prepend(iconEl);
 		} else iconEl.remove();
 		if (kind) {
-			button.innerHTML = `<span>${CALLOUT_LABELS[kind]}</span>`;
+			button.innerHTML = `<span>${escape(title ?? CALLOUT_LABELS[kind])}</span>`;
 			if (!button.isConnected) el.append(button);
 		} else button.remove();
 	};
@@ -124,7 +126,7 @@ export class CalloutView implements NodeView {
 	}
 
 	private lookOf(node: Node): CalloutLook {
-		return { kind: calloutKindOrNone(node.attrs.kind), icon: calloutIcon(node.attrs.icon) };
+		return { kind: calloutKindOrNone(node.attrs.kind), icon: calloutIcon(node.attrs.icon), title: calloutTitle(node.attrs) };
 	}
 
 	/** The box's attributes the stylesheet lays it out by: its kind, and whether it has an icon. */
@@ -137,9 +139,10 @@ export class CalloutView implements NodeView {
 		if (node.type.name !== CALLOUT) return false;
 		this.node = node;
 		const look = this.lookOf(node);
-		if (look.kind !== this.control.kind || JSON.stringify(look.icon) !== JSON.stringify(this.control.icon)) {
+		if (look.kind !== this.control.kind || look.title !== this.control.title || JSON.stringify(look.icon) !== JSON.stringify(this.control.icon)) {
 			this.control.kind = look.kind;
 			this.control.icon = look.icon;
+			this.control.title = look.title;
 			this.mark();
 			this.drawn.update(look);
 		}

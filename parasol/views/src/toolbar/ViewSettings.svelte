@@ -192,7 +192,7 @@
 		align-items: center;
 		gap: var(--parasol-space-1);
 		height: calc(var(--parasol-control-h-md) + var(--parasol-inset));
-		padding: 0 var(--parasol-space-2) 0 calc(var(--g) + var(--p));
+		padding: 0 calc(var(--g) - var(--parasol-space-0-5)) 0 calc(var(--g) + var(--p));
 		flex: none;
 	}
 	.dv-settings-head:has(> :global(button:first-child)) {
@@ -218,6 +218,23 @@
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
+	}
+	/* Every page keeps the first page's edges: its text starts where the rows' icons do and ends
+	   where their chevrons do, and a row's box (a property, a button) where the rows' own do. The
+	   panels' own padding is a popover's. */
+	.dv-settings-body :global(:is(.dvp-panel-body, .dvp-panel-head, .dv-tabs)) {
+		padding-inline: calc(var(--g) + var(--p));
+	}
+	.dv-settings-body :global(.dvp-panel-empty) {
+		padding-inline: 0;
+	}
+	.dv-settings-body :global(.dv-fields) {
+		padding-inline: var(--g);
+	}
+	/* A popover's foot is ruled off from its list; here the page goes on below it, so the rule would cut it in two. */
+	.dv-settings-body :global(.dvp-panel-foot) {
+		padding-inline: calc(var(--g) + var(--p) - var(--parasol-space-2));
+		border-top: 0;
 	}
 	.dv-settings-name {
 		display: flex;

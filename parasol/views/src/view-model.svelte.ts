@@ -987,6 +987,8 @@ export class ViewModel {
 	}
 	/** A field's kind, with its cell and editor, when the source's registry knows it. */
 	kind = (f: { kind?: string }): FieldKind | undefined => kindOf(this.source.kinds, f)
+	/** What the item that opens a field's formula editor is called: its kind's `formulaLabel`, else "Edit formula". */
+	formulaLabel = (f: Field) => this.kind(f)?.formulaLabel ?? 'Edit formula'
 	/** What a field's values mean here: its stored type's definition with its kind's parts over it. */
 	typeOf = (f: Field) => typeOf(f, this.source.kinds)
 	/**

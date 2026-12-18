@@ -118,6 +118,14 @@ describe('TilePicker', () => {
 		expect(trigger.querySelector('[data-preview="slate"]')).not.toBeNull()
 	})
 
+	it('with thumbIcon, its trigger draws the icon beside the name and no picture box', () => {
+		render(Fixture, { tile: true, chosen: 'slate', thumbIcon: () => 'lucide:table' })
+		const trigger = screen.getByRole('button', { name: 'Record look: Slate' })
+		expect(trigger.querySelector('.parasol-tile-thumb')).toBeNull()
+		expect(trigger.querySelector('[data-preview]')).toBeNull()
+		expect(trigger).toHaveAttribute('data-icon-thumb')
+	})
+
 	it('says "none" with nothing picked', () => {
 		render(Fixture, { tile: true })
 		expect(screen.getByRole('button', { name: 'Record look: none' })).toHaveTextContent('Choose a look')

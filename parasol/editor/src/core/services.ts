@@ -8,7 +8,7 @@
  * mention-core.ts. No DOM is touched until a default uploader runs, so this loads in Node.
  */
 import type { Node, Schema } from 'prosemirror-model';
-import type { PagesService } from '@parasolui/tree';
+import type { OpenRequest, PagesService } from '@parasolui/tree';
 export type { PageInfo, PagesService } from '@parasolui/tree';
 
 /** Where a file is kept: given the file and its type, resolves to what the document stores (a path or URL). */
@@ -117,8 +117,8 @@ export interface MentionSource {
 	 * as Notion's "No access". Default: the name the mention was made with, marked gone.
 	 */
 	missing?(id: string, made: string): MentionInfo;
-	/** Goes to the thing (a click on its chip). */
-	open?(id: string): void;
+	/** Goes to the thing (a click on its chip): `how` says how the click asked, a new tab (⌘-click, a middle-click) or a peek (⌥-click). */
+	open?(id: string, how?: OpenRequest): void;
 	/**
 	 * Whether the `@` menu offers dates (Today, Now, Tomorrow, a typed date) above the app's things.
 	 * Default true; false for an editor whose text leaves the app, where a date chip means nothing.

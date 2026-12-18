@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The toolbar without tabs (a sidebar lists the views) and Reset / Save for unsaved view changes.
+// The toolbar without tabs (a sidebar lists the views, or the app draws its own switcher) and Reset / Save for unsaved view changes.
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte'
@@ -35,6 +35,21 @@ describe('ViewHost tabs={false}', () => {
 		expect(screen.getByTestId('view-options')).toHaveAttribute('aria-haspopup', 'menu')
 		await fireEvent.contextMenu(screen.getByTestId('view-options'))
 		expect(await screen.findByTestId('view-rename')).toBeInTheDocument()
+	})
+
+	it("with 'none' has neither tabs nor the view's name, in the full bar or the compact one, and keeps the rest", () => {
+		localStorage.clear()
+		const views = persistedViews('t:tabs-none', () => FIELDS, starters)
+		for (const toolbar of ['full', 'compact'] as const) {
+			render(ViewHost, { source: source(), view: views.view, views, tabs: 'none', toolbar })
+			const bar = screen.getByTestId('toolbar')
+			expect(within(bar).queryByRole('tablist')).toBeNull()
+			expect(within(bar).queryByTestId('view-title')).toBeNull()
+			expect(within(bar).queryByTestId('view-options')).toBeNull()
+			expect(within(bar).queryByTestId('view-add')).toBeNull()
+			expect(within(bar).getAllByRole('button').length).toBeGreaterThan(0)
+			cleanup()
+		}
 	})
 
 	it('keeps the tabs by default', () => {

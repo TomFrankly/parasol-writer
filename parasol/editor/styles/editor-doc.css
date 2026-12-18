@@ -840,29 +840,39 @@
    sub-page. Its icon, then its title underlined, on one line as wide as its text; a fill on hover
    and a tinted fill when selected. A click opens the page. */
 .pm-doc .pm-page {
+	/* No negative margin: the box starts at the text so the grip lines up; ::after draws the fill. */
+	--pm-page-fill: transparent;
+	position: relative;
+	isolation: isolate;
 	display: flex;
 	align-items: center;
 	gap: var(--parasol-space-1-5);
 	width: fit-content;
 	max-width: 100%;
-	margin-inline: calc(-1 * var(--parasol-space-1-5));
-	padding: var(--parasol-space-0-5) var(--parasol-space-1-5);
-	border-radius: var(--parasol-radius-4);
+	padding-block: var(--parasol-space-0-5);
 	font-weight: 500;
 	cursor: pointer;
 	-webkit-user-select: none;
 	user-select: none;
-	transition: background-color 0.1s ease;
+	&::after {
+		content: '';
+		position: absolute;
+		inset: 0 calc(-1 * var(--parasol-space-1-5));
+		z-index: -1;
+		border-radius: var(--parasol-radius-4);
+		background: var(--pm-page-fill);
+		transition: background-color 0.1s ease;
+	}
 	&:hover {
-		background: var(--parasol-tint-hover, var(--muted));
+		--pm-page-fill: var(--parasol-tint-hover, var(--muted));
 	}
 	&.ProseMirror-selectednode {
-		background: color-mix(in srgb, var(--color-parasol-accent-500, var(--ring)) 20%, transparent);
+		--pm-page-fill: color-mix(in srgb, var(--color-parasol-accent-500, var(--ring)) 20%, transparent);
 		outline: none; /* focus-ok: a selected page block is drawn by its fill, not DOM focus */
 		box-shadow: none;
 	}
 	&.in-selection {
-		background: var(--pm-selection);
+		--pm-page-fill: var(--pm-selection);
 	}
 	/* Its page is in the trash or gone: the title it was saved with, struck through. */
 	&[data-gone] .pm-page-title {

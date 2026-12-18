@@ -424,9 +424,9 @@
 			background: none;
 			backdrop-filter: none;
 		}
-		/* Its line goes only beside a card (the card's gap is the edge there): in Flush the main area
-		   meets it with no gap, so the line stays. */
-		:scope[data-parasol-sidebar='window'][data-parasol-layout] .parasol-desktop-shell > .parasol-sidebar {
+		/* In a card layout the gap is the edge between the sidebar and the main card, so the sidebar
+		   draws none. Flush has no gap: its edge line stays, or nothing would part the two. */
+		:scope[data-parasol-sidebar='window']:is([data-parasol-layout='float'], [data-parasol-layout='inset'], [data-parasol-layout='islands']) .parasol-desktop-shell > .parasol-sidebar {
 			box-shadow: none;
 		}
 

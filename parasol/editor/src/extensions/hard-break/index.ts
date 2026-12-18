@@ -19,6 +19,13 @@ export const hardBreak: Extension = {
 	markdown: hardBreakMarkdown,
 	nodes: {
 		hard_break: {
+			/**
+			 * `lineEnd`: how the line ended in Markdown read with `lineBreaks: 'paragraph'` (`\\`, its
+			 * spaces, or `''` for a new line alone), so it's written back the same; null for one typed.
+			 * Not saved while unset.
+			 */
+			attrs: { lineEnd: { default: null } },
+			unsetAttrs: { lineEnd: null },
 			inline: true,
 			group: 'inline',
 			selectable: false,

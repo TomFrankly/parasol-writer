@@ -14,6 +14,12 @@ export { isBlankLine, lineAtEnd, pressBelowLastBlock } from './click-below';
 export const paragraph: Extension = {
 	name: 'paragraph',
 	markdown: paragraphMarkdown,
+	/**
+	 * `gap`: the blank lines before a block in Markdown read with `lineBreaks: 'paragraph'`
+	 * (markdown/read.ts), so `writeMarkdown` with it writes them back; null for one made in the
+	 * editor. Not saved while unset, and kept when a block is turned into another.
+	 */
+	blockAttrs: { gap: { default: null } },
 	nodes: {
 		paragraph: {
 			content: 'inline*',

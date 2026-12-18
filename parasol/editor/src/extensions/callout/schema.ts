@@ -7,13 +7,17 @@
  * `kind`, one of GitHub's five, which puts the kind's name over its blocks, the icon beside it.
  * Its background is the block colour every block has (extensions/color).
  *
- * Reads and writes `<div data-callout="tip" data-callout-icon="…">`, so a copy and paste between
- * pages keeps it.
+ * Read from Markdown, it also keeps what its first line said (markdown/nodes/callout.ts): the type
+ * as written (`marker`: `info`, `NOTE`), the fold mark (`fold`: `-` or `+`) and the title
+ * (`summary`), each null when there was none and left out of the saved JSON while unset.
+ *
+ * Reads and writes `<div data-callout="tip" data-callout-icon="…">` (and `data-callout-type`,
+ * `-fold`, `-title` when set), so a copy and paste between pages keeps it.
  */
 import type { NodeSpec } from 'prosemirror-model';
-import { calloutKind, calloutKindOrNone, CALLOUT_ICONS, CALLOUT_KINDS, kindIcon, type CalloutKind } from '../../markdown/nodes/callout';
+import { calloutKind, calloutKindOrNone, calloutTitle, CALLOUT_ICONS, CALLOUT_KINDS, CALLOUT_TYPES, kindIcon, typeIcon, typeKind, type CalloutKind } from '../../markdown/nodes/callout';
 
-export { calloutKind, calloutKindOrNone, CALLOUT_ICONS, CALLOUT_KINDS, kindIcon, type CalloutKind };
+export { calloutKind, calloutKindOrNone, calloutTitle, CALLOUT_ICONS, CALLOUT_KINDS, CALLOUT_TYPES, kindIcon, typeIcon, typeKind, type CalloutKind };
 
 export const CALLOUT = 'callout';
 
@@ -56,7 +60,8 @@ export const calloutNodes: Record<string, NodeSpec> = {
 		container: true,
 		defining: true,
 		isolating: true,
-		attrs: { kind: { default: null }, icon: { default: null } },
+		attrs: { kind: { default: null }, icon: { default: null }, marker: { default: null }, fold: { default: null }, summary: { default: null } },
+		unsetAttrs: { marker: null, fold: null, summary: null },
 		parseDOM: [
 			{
 				tag: 'div[data-callout]',
@@ -65,13 +70,26 @@ export const calloutNodes: Record<string, NodeSpec> = {
 					const kind = calloutKindOrNone(el.getAttribute('data-callout'));
 					// HTML from before icons has a kind and no icon attribute: the kind's icon, as it showed.
 					const icon = el.hasAttribute('data-callout-icon') ? readIcon(el.getAttribute('data-callout-icon')) : kind ? kindIcon(kind) : null;
-					return { kind, icon };
+					const fold = el.getAttribute('data-callout-fold');
+					return { kind, icon, marker: el.getAttribute('data-callout-type') || null, fold: fold === '-' || fold === '+' ? fold : null, summary: el.getAttribute('data-callout-title') || null };
 				},
 			},
 		],
 		toDOM: (node) => {
 			const icon = calloutIcon(node.attrs.icon);
-			return ['div', { class: 'pm-callout', 'data-callout': calloutKindOrNone(node.attrs.kind) ?? '', 'data-callout-icon': icon ? JSON.stringify(icon) : '' }, 0];
+			const { marker, fold, summary } = node.attrs;
+			return [
+				'div',
+				{
+					class: 'pm-callout',
+					'data-callout': calloutKindOrNone(node.attrs.kind) ?? '',
+					'data-callout-icon': icon ? JSON.stringify(icon) : '',
+					...(marker && { 'data-callout-type': String(marker) }),
+					...(fold && { 'data-callout-fold': String(fold) }),
+					...(summary && { 'data-callout-title': String(summary) }),
+				},
+				0,
+			];
 		},
 	},
 };

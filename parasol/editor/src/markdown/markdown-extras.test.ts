@@ -105,10 +105,59 @@ describe('callouts in markdown', () => {
 		expect(names(d.firstChild!)).toEqual(['paragraph', 'flat_list_item', 'flat_list_item', 'paragraph']);
 	});
 
-	it('reads the kind in any case, and writes it upper case', () => {
-		const d = fromMarkdown('> [!warning]\n> Careful.\n');
+	it('reads the kind in any case and writes it as read; one made in the editor upper case', () => {
+		const d = roundTrip('> [!warning]\n> Careful.\n');
 		expect(d.firstChild!.attrs.kind).toBe('warning');
-		expect(toMarkdown(d)).toBe('> [!WARNING]\n> Careful.\n');
+		const made = nodes.doc.create(null, [nodes.callout.create({ kind: 'warning' }, nodes.paragraph.create(null, schema.text('Careful.')))]);
+		expect(toMarkdown(made)).toBe('> [!WARNING]\n> Careful.\n');
+		expect(toMarkdown(nodes.doc.create(null, [nodes.callout.create(null, nodes.paragraph.create(null, schema.text('x')))]))).toBe('> [!CALLOUT]\n> x\n');
+	});
+
+	it("reads Obsidian's types, a fold mark and a title, and writes them back as read", () => {
+		for (const md of [
+			'> [!info]\n> Text.\n',
+			'> [!NOTE] A title\n> Text.\n',
+			'> [!faq]- Can it fold?\n> Yes.\n',
+			'> [!Tip]+ Open by default\n> Text.\n',
+			'> [!bug]-\n> Text.\n',
+			'> [!my-type] Custom\n> Text.\n',
+			'> [!callout] Plain with a title\n> Text.\n',
+			'> [!quote] **Bold** title\n> Text.\n',
+		])
+			roundTrip(md);
+		const at = (md: string) => fromMarkdown(md).firstChild!.attrs;
+		expect(at('> [!faq]- Can it fold?\n> Yes.\n')).toMatchObject({ kind: 'warning', marker: 'faq', fold: '-', summary: 'Can it fold?', icon: { type: 'icon', name: 'lucide:circle-help' } });
+		expect(at('> [!WARNING]\n> x\n')).toMatchObject({ kind: 'warning', marker: 'WARNING', fold: null, summary: null, icon: { type: 'icon', name: 'lucide:triangle-alert' } });
+		// A type Obsidian doesn't know is a note; `callout` has no kind.
+		expect(at('> [!whatever]\n> x\n')).toMatchObject({ kind: 'note', marker: 'whatever' });
+		expect(at('> [!callout]\n> x\n')).toMatchObject({ kind: null, icon: null });
+	});
+
+	it("maps each of Obsidian's types and aliases to the kind nearest its colour", () => {
+		const kinds: Record<string, string> = {
+			note: 'note', abstract: 'note', summary: 'note', tldr: 'note', info: 'note', todo: 'note',
+			tip: 'tip', hint: 'tip', important: 'important', success: 'tip', check: 'tip', done: 'tip',
+			question: 'warning', help: 'warning', faq: 'warning', warning: 'warning', caution: 'caution', attention: 'warning',
+			failure: 'caution', fail: 'caution', missing: 'caution', danger: 'caution', error: 'caution', bug: 'caution',
+			example: 'important', quote: 'note', cite: 'note',
+		};
+		for (const [type, kind] of Object.entries(kinds)) expect([type, fromMarkdown(`> [!${type.toUpperCase()}]\n> x\n`).firstChild!.attrs.kind]).toEqual([type, kind]);
+	});
+
+	it('round-trips a callout with only its first line, nested callouts and one in a quote', () => {
+		const only = roundTrip('> [!tip] Title only\n');
+		expect(only.firstChild!.childCount).toBe(1);
+		const nested = roundTrip('> [!note] Outer\n> Text.\n>\n> > [!warning]- Inner\n> > Careful.\n');
+		expect(names(nested.firstChild!)).toEqual(['paragraph', 'callout']);
+		expect(nested.firstChild!.lastChild!.attrs).toMatchObject({ marker: 'warning', fold: '-', summary: 'Inner' });
+		roundTrip('> Quoted.\n>\n> > [!info] In a quote\n> > Text.\n');
+	});
+
+	it('writes the kind as GitHub does once it changes, keeping the title and fold', () => {
+		const d = fromMarkdown('> [!faq]- Can it fold?\n> Yes.\n');
+		const c = d.firstChild!;
+		const changed = nodes.doc.create(null, [c.type.create({ ...c.attrs, kind: 'tip' }, c.content)]);
+		expect(toMarkdown(changed)).toBe('> [!TIP]- Can it fold?\n> Yes.\n');
 	});
 
 	it('gives an empty callout a paragraph', () => {
@@ -117,10 +166,11 @@ describe('callouts in markdown', () => {
 		expect(d.firstChild!.firstChild!.type).toBe(nodes.paragraph);
 	});
 
-	it('keeps a plain quote, and one that only mentions an alert, a quote', () => {
+	it('keeps a plain quote, and one that starts with other brackets, a quote', () => {
 		roundTrip('> Just a quote.\n');
-		expect(fromMarkdown('> [!NOTE] with words after\n').firstChild!.type).toBe(nodes.blockquote);
-		expect(fromMarkdown('> [!OTHER]\n> Text.\n').firstChild!.type).toBe(nodes.blockquote);
+		for (const md of ['> [link](https://example.com) first\n', '> [!]\n> Text.\n', '> [!note]text\n', '> [ ] not a task\n', '> [!two words]\n', '> [x] and more\n'])
+			expect([md, fromMarkdown(md).firstChild!.type.name]).toEqual([md, 'blockquote']);
+		roundTrip('> [link](https://example.com) first\n');
 		const q = nodes.doc.create(null, [nodes.blockquote.create(null, [nodes.paragraph.create(null, schema.text('[!NOTE]'))])]);
 		expect(fromMarkdown(toMarkdown(q)).eq(q)).toBe(true);
 	});

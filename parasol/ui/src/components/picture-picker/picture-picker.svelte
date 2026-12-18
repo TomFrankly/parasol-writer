@@ -26,8 +26,8 @@
     <PicturePicker chosen={cover?.src} onpick={(p) => (cover = p)} />
 
   Upload takes a file dragged in, chosen or pasted, and hands it to `onupload` (the app stores it
-  and sets the image); without one the image is the file's object URL, which lasts until the page
-  closes. A URL pasted there works too: any https image, or a Commons file page (its image and credit).
+  and sets the image); without one the image is kept in the document as a data URL, so it takes
+  only a raster picture (JPG, PNG, WebP, GIF) of at most 1 MB, never an SVG. A URL pasted there works too: any https image, or a Commons file page (its image and credit).
 -->
 <script lang="ts">
 	import ParasolIcon from '../../icon.svelte'
@@ -44,6 +44,7 @@
 	import { persisted } from '../../persisted.svelte'
 	import { untrack } from 'svelte'
 	import { PICTURE_VIEWS } from './views'
+	import { pictureUpload } from '../../source-browser/upload'
 	import type { ItemAction } from '../../source-browser/actions'
 
 	let {
@@ -70,7 +71,7 @@
 		chosen?: string | null
 		/** Called with the picked picture, made ready by its source (full size, its use reported). */
 		onpick: (picture: Picture) => void
-		/** A file from Upload (or pasted): the app stores it. Without it the picture is the file's object URL. */
+		/** A file from Upload (or pasted): the app stores it. Without it the picture is kept in the document as a data URL, so only a raster picture of at most 1 MB is taken (no SVG). */
 		onupload?: (file: File) => void
 		/** "Add a source…" under the rail: the app's own sources list. Without it there's no such item. */
 		onaddsource?: () => void
@@ -152,10 +153,8 @@
 		}
 	}
 
-	const upload = $derived({
-		about: 'Supported formats: JPG, PNG, WebP, GIF, SVG',
-		onfile: (file: File) => (onupload ? onupload(file) : onpick({ src: URL.createObjectURL(file), title: file.name, type: file.type, size: file.size })),
-	})
+	// Without onupload, kept in the document as a data URL (a small raster picture only): source-browser/upload.ts.
+	const upload = $derived(pictureUpload(onupload, (src, file) => onpick({ src, title: file.name, type: file.type, size: file.size })))
 	const link = {
 		use: async (address: string) => onpick(await pictureFromLink(address)),
 	}

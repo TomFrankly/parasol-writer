@@ -715,9 +715,10 @@
 		color: var(--foreground);
 		font-size: var(--parasol-type-label);
 		overflow: hidden;
+		/* A click opens it, so the pointer says so, even where it can be dragged (no open hand at
+		   rest); a drag in the month shows the grabbing hand while it's held. */
 		cursor: pointer;
 	}
-	/* A press on an item opens it, so it keeps the pointer; the grabbing hand shows once it's dragged. */
 	.dv-cal :global(.before .dv-cal-item) {
 		border-inline-start: 1px solid transparent;
 		border-start-start-radius: 0;

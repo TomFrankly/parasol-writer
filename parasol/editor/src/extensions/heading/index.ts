@@ -28,6 +28,9 @@ export const heading: Extension = {
 			content: 'inline*',
 			group: 'block',
 			defining: true,
+			// Takes no children (model/depth.ts `isChildless`), as Notion's: Tab or a drag under it
+			// leaves a block at its depth. A toggle heading is a toggle, and takes them.
+			childless: true,
 			parseDOM: [
 				{ tag: 'h1', getAttrs: read(1) },
 				{ tag: 'h2', getAttrs: read(2) },

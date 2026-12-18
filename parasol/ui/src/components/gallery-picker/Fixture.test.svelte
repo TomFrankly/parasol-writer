@@ -17,6 +17,7 @@
 		onpick = () => {},
 		onlocked,
 		onback,
+		thumbIcon,
 	}: {
 		tile?: boolean
 		chosen?: string | null
@@ -25,6 +26,7 @@
 		onpick?: (id: string) => void
 		onlocked?: (id: string) => void
 		onback?: () => void
+		thumbIcon?: (id: string) => string | undefined
 	} = $props()
 </script>
 
@@ -42,6 +44,7 @@
 		locked={(l) => !!l.pro}
 		onlocked={(l) => onlocked?.(l.id)}
 		onpick={(l) => onpick(l.id)}
+		thumbIcon={thumbIcon && ((l) => thumbIcon(l.id))}
 		{preview} />
 	<output data-testid="open">{open}</output>
 {:else}

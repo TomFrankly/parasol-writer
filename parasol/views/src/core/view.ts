@@ -273,7 +273,8 @@ export function graphOf(view: ViewConfig, fields: Field[]): { field: Field | nul
  *   at its end (the default).
  * - `aside`: a property shown at the end of the title line, right-aligned (a date or time, as in Mail).
  *   `asidePlace: 'above'` puts it on a line of its own above the title, at the start (Evernote's date).
- * - `titleLines`: 2 lets a title wrap to a second line before it ends in "…" (Wrap titles).
+ * - `titleLines`: 2 lets a title wrap to a second line before it ends in "…" (Wrap titles). With
+ *   `lines` unset (Auto) it is the most lines a title takes (1, 2 or 3; unset: as many as it needs).
  * - `lines`: how many lines a row takes. 1: the title alone. 2: the properties under it, on one line
  *   cut to fit. 3: then a preview line, `preview`: the page's content (`'content'`) or a text
  *   property, cut to one line (a mail's opening words). Unset: the properties wrap as they need.
@@ -303,7 +304,7 @@ export type ListRows = {
 	picture?: 'start' | 'end'
 	aside?: string | null
 	asidePlace?: 'end' | 'above'
-	titleLines?: 1 | 2
+	titleLines?: 1 | 2 | 3
 	lines?: 1 | 2 | 3
 	previewLines?: 1 | 2 | 3
 	preview?: string | null

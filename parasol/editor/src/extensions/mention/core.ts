@@ -17,6 +17,7 @@
  * In Markdown a mention is `[@Name](mention:<id>)` (its rules are in markdown.ts), so a reader of
  * the text sees `@Name`.
  */
+import type { OpenRequest } from '../../core/open';
 import type { NodeSpec } from 'prosemirror-model';
 import { defaults, setDefault, type MentionHit, type MentionInfo, type MentionSource } from '../../core/services';
 
@@ -126,7 +127,8 @@ export function mentionInfo(id: string, made = '', source: MentionSource = defau
 export function redrawMentions(): void {
 	for (const f of redraws) f();
 }
-export const openMention = (id: string, source: MentionSource = defaults.mentions) => (id.startsWith('date:') ? false : (source.open?.(id), !!source.open));
+/** Goes to a mention's thing through the source (a date has nowhere to go): false when the source can't open things. `how`: how a click asked (core/open.ts). */
+export const openMention = (id: string, source: MentionSource = defaults.mentions, how?: OpenRequest) => (id.startsWith('date:') || !source.open ? false : (how ? source.open(id, how) : source.open(id), true));
 
 // ── The node ──────────────────────────────────────────────────────────────────────
 

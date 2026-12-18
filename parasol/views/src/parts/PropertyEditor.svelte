@@ -305,7 +305,7 @@
 		{/if}
 
 		{#if can && isFormula && s.setFormula}
-			<Button variant="outline" size="sm" class="self-start" onclick={() => ((vm.formulaFor = f.id), ondone?.())} data-testid="prop-edit-formula"><ParasolIcon name="lucide:braces" class="size-3.5" />Edit formula</Button>
+			<Button variant="outline" size="sm" class="self-start" onclick={() => ((vm.formulaFor = f.id), ondone?.())} data-testid="prop-edit-formula"><ParasolIcon name="lucide:braces" class="size-3.5" />{vm.formulaLabel(f)}</Button>
 		{/if}
 
 		</div>

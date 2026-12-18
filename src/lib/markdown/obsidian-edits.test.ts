@@ -127,8 +127,9 @@ test('Enter, Backspace, bold, deleting a block and ticking a box change only the
 				}
 			})
 		}
-	// Joining two rows where the lower one goes on under a line break: the break is written as Markdown's `\`.
 	// Deleting a code block and joining across blank lines lose those lines, as they should.
+	// A numbered list that gains or loses a row is numbered again from there (the kit's writer, as
+	// Obsidian does it), and a deleted callout takes the blank line before it along.
 	const names = log.map((l) => l.split(' lost')[0])
-	expect(names.filter((n) => !/^(Code delete|Spaces (join|delete)|Foot join #1)/.test(n))).toEqual(['Tasks join #8', 'Mixed join #2'])
+	expect(names.filter((n) => !/^(Code delete|Spaces (join|delete)|Foot join #1)/.test(n))).toEqual(['Callouts delete top #1 (callout)', 'Numbers split #0', 'Numbers split #1', 'Numbers join #1', 'Numbers delete top #0 (flat_list_item)'])
 })

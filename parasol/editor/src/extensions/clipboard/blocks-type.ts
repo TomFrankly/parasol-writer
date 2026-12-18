@@ -18,12 +18,15 @@ export function encodeBlocks(nodes: readonly PMNode[]): string {
 	return JSON.stringify({ v: 1, blocks: nodes.map((n) => n.toJSON()) });
 }
 
-/** A block's JSON without its `id`, all the way down (an inline node's `id`, a mention's, is what it points at, so it stays). */
+/**
+ * A block's JSON without its `id`, all the way down (an inline node's `id`, a mention's, is what it
+ * points at, so it stays), nor the blank lines it was read with (`gap`): pasted, it's a new block there.
+ */
 function withoutIds(json: Json, schema: Schema): Json {
 	const type = schema.nodes[json.type];
 	let attrs = json.attrs;
-	if (attrs && type?.isBlock && 'id' in attrs) {
-		const { id: _id, ...rest } = attrs;
+	if (attrs && type?.isBlock && ('id' in attrs || 'gap' in attrs)) {
+		const { id: _id, gap: _gap, ...rest } = attrs;
 		attrs = rest;
 	}
 	return { ...json, ...(attrs ? { attrs } : {}), ...(json.content ? { content: json.content.map((c) => withoutIds(c, schema)) } : {}) };

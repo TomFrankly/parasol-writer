@@ -68,6 +68,16 @@ downloads. `textPreview(blob, max)` gives a text file's first `max` bytes (256 K
 cut at a line, and whether there's more. The kit's `AttachmentViewer` (`@parasolui/ui/attachment-viewer`)
 and the page editor's stored pictures and clips go through it.
 
+## Keeping a picture in the document
+
+With nowhere to store files, `pictureDataUrl(blob)` makes a `data:` URL of a picture, saved with
+the page (an object URL is gone after a reload). Only a raster picture read from its bytes (PNG,
+JPEG, GIF, WebP, AVIF, BMP, ICO), never an SVG, and at most `INLINE_PICTURE_MAX_BYTES` (1 MB):
+the URL is the bytes in base64, a third larger, sent with every save of the page. Anything else
+gives null. Check files with `takeFiles({ kinds: ['image'], maxBytes: INLINE_PICTURE_MAX_BYTES })`
+first, which says why one is turned away. The kit's picture and icon pickers do this when the app
+gives no `onupload`.
+
 ## Serving a stored file
 
 A server or Worker that hands stored user files back sends `headersFor(type, name)`, with the

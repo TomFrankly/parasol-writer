@@ -79,6 +79,8 @@
 	const initialsFrom = $derived([NO_FIELD, ...vm.source.fields.filter((f) => f.type === 'text').map((f): Pick => ({ id: f.id, name: f.name, icon: vm.icon(f) as IconName }))])
 	const initialsNow = $derived(initialsFrom.find((o) => o.id === (rows.initials ?? '')) ?? NO_FIELD)
 	const linesNow = $derived(LINES.find((o) => o.id === String(rows.lines ?? '')) ?? LINES[0])
+	/** With Lines on Auto: the most lines a title takes (ListRows.titleLines). */
+	const titleLinesNow = $derived(LINES.find((o) => o.id === String(vm.view.list?.titleLines ?? '')) ?? LINES[0])
 	/** Where the title line's property goes (ListRows.asidePlace): at the line's end, or on a line above the title (Evernote's date). */
 	const PLACES: Pick[] = [{ id: 'end', name: 'Beside title', icon: 'lucide:arrow-right' }, { id: 'above', name: 'Above title', icon: 'lucide:arrow-up-to-line' }]
 	const placeNow = $derived(PLACES.find((o) => o.id === rows.asidePlace) ?? PLACES[0])
@@ -133,9 +135,8 @@
 	<div class="dvp-panel-body">
 		<!-- Layout type: a dropdown of the layouts as cards, searchable (the Theme menu's GalleryPicker, as TilePicker). A pick closes it (rule 80). -->
 		<SettingRow size="sm" label="Layout type">
-			<TilePicker label="Layout type" noun={['layout', 'layouts']} groups={kindGroups} value={kind} key={(l: Layout) => l.id} name={(l: Layout) => l.label} keywords={(l: Layout) => KIND_WORDS[l.id]} locked={(l: Layout) => !vm.canShowAs(l.id)} onpick={(l: Layout) => switchKind(vm, l.id)} columns={2} fit closeOnPick align="end" bind:open={kindsOpen} data-testid="layout-kind">
+			<TilePicker label="Layout type" noun={['layout', 'layouts']} groups={kindGroups} value={kind} key={(l: Layout) => l.id} name={(l: Layout) => l.label} keywords={(l: Layout) => KIND_WORDS[l.id]} locked={(l: Layout) => !vm.canShowAs(l.id)} onpick={(l: Layout) => switchKind(vm, l.id)} thumbIcon={(l: Layout) => l.icon} columns={2} fit closeOnPick align="end" bind:open={kindsOpen} data-testid="layout-kind">
 				{#snippet preview(l: Layout)}<span class="dv-kind" data-kind={l.id}><ParasolIcon name={l.icon} class="size-6" /></span>{/snippet}
-				{#snippet thumb(l: Layout)}<span class="dv-kind-thumb"><ParasolIcon name={l.icon} class="size-4" /></span>{/snippet}
 			</TilePicker>
 		</SettingRow>
 		{#if vm.paged && !vm.canGroup}<p class="dv-kinds-note" data-testid="layout-paged-note">Board, gallery, calendar and graph need every row. This list loads its rows as you scroll.</p>{/if}
@@ -221,6 +222,11 @@
 				<SettingRow size="sm" label="Lines">
 					<PanelPick items={LINES} key={(o: Pick) => o.id} label={(o: Pick) => o.name} selected={(o: Pick) => o.id === linesNow.id} onSelect={(o: Pick) => setRows({ lines: o.id ? (Number(o.id) as 1 | 2 | 3) : undefined })} search={false} listLabel="Lines" align="end" name="Lines" value={linesNow.name} testid="list-lines" itemTestid={(o: Pick) => `list-lines-${o.id || 'auto'}`} />
 				</SettingRow>
+				{#if !rows.lines}
+					<SettingRow size="sm" label="Title lines">
+						<PanelPick items={LINES} key={(o: Pick) => o.id} label={(o: Pick) => o.name} selected={(o: Pick) => o.id === titleLinesNow.id} onSelect={(o: Pick) => setRows({ titleLines: o.id ? (Number(o.id) as 1 | 2 | 3) : undefined })} search={false} listLabel="Title lines" align="end" name="Title lines" value={titleLinesNow.name} testid="list-title-max" itemTestid={(o: Pick) => `list-title-max-${o.id || 'auto'}`} />
+					</SettingRow>
+				{/if}
 				{#if rows.lines === 3}
 					<SettingRow size="sm" label="Preview">
 						<PanelPick items={previews} key={(o: Pick) => o.id} label={(o: Pick) => o.name} icon={(o: Pick) => o.icon} selected={(o: Pick) => o.id === previewNow.id} onSelect={(o: Pick) => setRows({ preview: o.id || undefined })} listLabel="Preview" align="end" name="Preview" value={previewNow.name} valueIcon={previewNow.icon} testid="list-preview-source" itemTestid={(o: Pick) => `list-preview-source-${o.id || 'none'}`} />
@@ -309,19 +315,5 @@
 		margin: 0 0 var(--parasol-space-2);
 		color: var(--muted-foreground);
 		font-size: var(--parasol-type-label);
-	}
-	/* The trigger's picture is an icon here: its box is the icon's size, so it sits beside the name as any menu icon does (the thumb's own box is a 36px picture's). */
-	:global(.parasol-tile-thumb:has(> .dv-kind-thumb)) {
-		width: var(--parasol-space-4);
-		height: var(--parasol-space-4);
-		border-radius: 0;
-	}
-	.dv-kind-thumb {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 100%;
-		height: 100%;
-		color: var(--muted-foreground);
 	}
 </style>

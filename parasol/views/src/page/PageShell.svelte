@@ -650,8 +650,8 @@
 		align-items: flex-end;
 		margin-bottom: calc(-1 * var(--parasol-space-1));
 		color: var(--muted-foreground);
-		/* The row is as wide as the column, the icon a corner of it: only the icon takes the pointer,
-		   so the rest of the cover's drag edge under the row can still be dragged. */
+		/* The row is the column's width but only the icon takes a press: the rest of the cover's
+		   edge, beside it, still drags. */
 		pointer-events: none;
 	}
 	.dv-icon > :global(*) {

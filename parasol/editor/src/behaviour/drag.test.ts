@@ -11,7 +11,7 @@ import { dropBlocks, dropDepths, type DropTarget } from '../extensions/block-han
 import { blockPos } from '../model/blocks';
 import { idBlocks } from '../model/ids';
 import { docFrom } from '../presets/page';
-import { bullet, doc, editorWith, expectDoc, h1, numbered, p, quote, type TaggedDoc } from '../testing';
+import { bullet, doc, editorWith, expectDoc, h1, numbered, p, quote, toggle, type TaggedDoc } from '../testing';
 
 /** Between children `index - 1` and `index` of the document. */
 const before = (view: EditorView, index: number) => blockPos(view.state.doc, index);
@@ -118,9 +118,20 @@ describe('Alt duplicates instead of moving', () => {
 });
 
 describe('the depth any dragged block lands at', () => {
-	it('a paragraph may nest under the block above, a heading too', () => {
-		const view = editorWith(doc(h1('Title'), p('a'), p('b')));
+	it('a paragraph may nest under the block above', () => {
+		const view = editorWith(doc(p('Title'), p('a'), p('b')));
 		expect(dropDepths(view.state.doc, [before(view, 2)], before(view, 1))).toEqual({ min: 0, max: 1 });
+	});
+
+	it('not under a plain heading: only a toggle heading takes children, as in Notion', () => {
+		const plain = editorWith(doc(h1('Title'), p('a'), p('b')));
+		expect(dropDepths(plain.state.doc, [before(plain, 2)], before(plain, 1))).toEqual({ min: 0, max: 0 });
+		// A nested heading: level with it, no deeper.
+		const nested = editorWith(doc(p('x'), h1(1, 'Title'), p('a'), p('b')));
+		expect(dropDepths(nested.state.doc, [before(nested, 3)], before(nested, 2))).toEqual({ min: 0, max: 1 });
+		// A toggle (a toggle heading is one, its title a heading) takes them.
+		const folding = editorWith(doc(toggle('Title', p('in')), p('a'), p('b')));
+		expect(dropDepths(folding.state.doc, [before(folding, 2)], before(folding, 1))).toEqual({ min: 0, max: 1 });
 	});
 
 	it('a paragraph takes the picked depth, the blocks nested under it moving with it', () => {

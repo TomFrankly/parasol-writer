@@ -14,8 +14,8 @@
  *
  * The block's look (icon and title, live) is the page UI's (ui/page-view.ts).
  */
-import { Plugin } from 'prosemirror-state';
 import type { Extension } from '../../core/extension';
+import { clickToOpen } from '../../core/open';
 import { servicesOf } from '../../core/runtime';
 import { insertPage, lineToPage, openPage, openSelectedPage } from './commands';
 import { pageMarkdown } from './markdown';
@@ -34,15 +34,16 @@ declare module '../../core/options' {
 	}
 }
 
-/** A click on a page block opens its page, ⌘-click (Ctrl-click) in a new tab (Shift+click selects it, as any block). */
+/**
+ * Every click on a page block opens its page: ⌘-click (Ctrl-click) or a middle-click in a new tab,
+ * ⌥-click in a peek (core/open.ts `OpenRequest`). Shift+click selects it, as any block.
+ */
 const pageClick = () =>
-	new Plugin({
-		props: {
-			handleClickOn(view, _pos, node, _nodePos, event, direct) {
-				return direct && node.type.name === 'page' && !event.shiftKey && openPage(view.state, String(node.attrs.page), { newTab: event.metaKey || event.ctrlKey });
-			},
-		},
-	});
+	clickToOpen(
+		'.pm-page[data-page]',
+		(el, how, view) => openPage(view.state, el.dataset.page ?? '', how),
+		(el, view) => !!el.dataset.page && !!servicesOf(view.state).pages?.open,
+	);
 
 export const page: Extension = {
 	name: 'page',

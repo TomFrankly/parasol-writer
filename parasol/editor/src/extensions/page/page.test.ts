@@ -168,17 +168,52 @@ describe('page blocks', () => {
 		expectDoc(view, doc(p('Intro')))
 	})
 
-	it('a click opens its page, ⌘-click in a new tab', async () => {
+	it('every click opens its page: ⌘ or Ctrl, or a middle-click, in a new tab; ⌥ in a peek', async () => {
 		const { editor, open } = setup()
+		const view = editor(doc(p('Intro'), page('starry', 'Starry Night')))
+		const block = view.dom.querySelector<HTMLElement>('.pm-page')!
+		const click = async (init: MouseEventInit, type = 'click') => {
+			open.mockClear()
+			const e = new MouseEvent(type, { bubbles: true, cancelable: true, detail: 1, ...init })
+			block.querySelector('.pm-page-title')!.dispatchEvent(e)
+			await flush()
+			return e.defaultPrevented
+		}
+		expect(await click({})).toBe(true)
+		expect(open).toHaveBeenCalledWith('starry', {})
+		await click({ metaKey: true })
+		expect(open).toHaveBeenCalledWith('starry', { newTab: true })
+		await click({ ctrlKey: true })
+		expect(open).toHaveBeenCalledWith('starry', { newTab: true })
+		await click({ altKey: true })
+		expect(open).toHaveBeenCalledWith('starry', { peek: true })
+		await click({ button: 1 }, 'auxclick')
+		expect(open).toHaveBeenCalledWith('starry', { newTab: true })
+		// Shift+click selects it, as any block; a double-click's second click doesn't open it again; a right-click opens nothing.
+		await click({ shiftKey: true })
+		await click({ detail: 2 })
+		await click({ button: 2 }, 'auxclick')
+		expect(open).not.toHaveBeenCalled()
+	})
+
+	it('ProseMirror’s own click on it is taken, so it isn’t selected first; without open, it selects as any block', () => {
+		const { editor } = setup()
 		const view = editor(doc(p('Intro'), page('starry', 'Starry Night')))
 		const node = view.state.doc.child(1)
 		const pos = view.state.doc.child(0).nodeSize
-		view.someProp('handleClickOn', (f) => f(view, pos, node, pos, new MouseEvent('click', { metaKey: true }), true))
-		await flush()
-		expect(open).toHaveBeenLastCalledWith('starry', { newTab: true })
-		view.someProp('handleClickOn', (f) => f(view, pos, node, pos, new MouseEvent('click'), true))
-		await flush()
-		expect(open).toHaveBeenLastCalledWith('starry', { newTab: false })
+		const target = view.dom.querySelector('.pm-page-title')!
+		const event = (init: MouseEventInit = {}) => {
+			const e = new MouseEvent('mouseup', init)
+			Object.defineProperty(e, 'target', { value: target })
+			return e
+		}
+		expect(view.someProp('handleClickOn', (f) => f(view, pos, node, pos, event(), true))).toBe(true)
+		expect(view.someProp('handleClickOn', (f) => f(view, pos, node, pos, event({ shiftKey: true }), true))).toBeFalsy()
+		const plain = editorWith(doc(p('Intro'), page('starry', 'Starry Night')))
+		const t = plain.dom.querySelector('.pm-page')!
+		const e = new MouseEvent('mouseup')
+		Object.defineProperty(e, 'target', { value: t })
+		expect(plain.someProp('handleClickOn', (f) => f(plain, pos, node, pos, e, true))).toBeFalsy()
 	})
 
 	it('a loaded document trashes nothing it lacks', async () => {

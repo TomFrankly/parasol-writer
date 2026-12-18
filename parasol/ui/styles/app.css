@@ -139,7 +139,8 @@
 /*
  * One text column (design rule 120): a menu with a leading icon on any row starts every row's
  * text where the icon rows' text starts; section headings stay at the leading edge, over the icons. A leading icon is an <svg> first in the row
- * (after a check row's indicator, or first in a switch or submenu row's name), not a trailing one
+ * (after a check row's indicator, or first in a switch or submenu row's name), or a mark marked
+ * data-menu-icon (an avatar) first in the row or after a check row's indicator; not a trailing one
  * marked data-menu-trailing (a submenu's chevron). A row with its own icon keeps the normal
  * start. Rows read --parasol-menu-lead for their start padding (menu.variants.ts);
  * kit.css sets the tokens.
@@ -148,6 +149,7 @@
 		.parasol-menu-row > svg:first-child:not([data-menu-trailing]),
 		.parasol-menu-row > [data-menu-icon]:first-child,
 		.parasol-menu-row > [data-slot$='-indicator']:first-child + svg,
+		.parasol-menu-row > [data-slot$='-indicator']:first-child + [data-menu-icon],
 		.parasol-menu-row > [data-slot='dropdown-menu-item-label']:first-child > svg:first-child
 	) {
 	--parasol-menu-lead: var(--parasol-menu-text-start);
@@ -157,6 +159,7 @@
 		:has(> svg:first-child:not([data-menu-trailing])),
 		:has(> [data-menu-icon]:first-child),
 		:has(> [data-slot$='-indicator']:first-child + svg),
+		:has(> [data-slot$='-indicator']:first-child + [data-menu-icon]),
 		:has(> [data-slot='dropdown-menu-item-label']:first-child > svg:first-child)
 	) {
 	--parasol-menu-lead: var(--parasol-menu-item-px);

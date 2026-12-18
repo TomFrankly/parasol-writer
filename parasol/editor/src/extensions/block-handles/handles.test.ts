@@ -7,7 +7,7 @@ import { TextSelection } from 'prosemirror-state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 import { docFrom } from '../../presets/page';
-import { doc, editorWith, p, type TaggedDoc } from '../../testing';
+import { bullet, doc, editorWith, p, press, type TaggedDoc } from '../../testing';
 
 /** An editor over a page read from JSON (its blocks have ids, as an app's do), the caret at the end of the second block. */
 function opened(built: TaggedDoc) {
@@ -48,5 +48,26 @@ describe('the grip while typing', () => {
 		view.dispatch(view.state.tr.split(view.state.selection.from));
 		expect(measure).toHaveBeenCalled();
 		expect(grip(view).hidden).toBe(false);
+	});
+
+	it('is placed after the gaps are drawn: Tab moves a block by its new gap before the grip measures it', () => {
+		// A paragraph after a list row: Tab nests it under the row, and nested under a row it sits
+		// closer (`pm-after-row`), so the grip has to measure it with that class on.
+		const view = opened(doc(bullet('row'), p('text')));
+		const seen: boolean[] = [];
+		const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+			if (this.parentElement === view.dom && this.textContent === 'text') seen.push(this.classList.contains('pm-after-row'));
+			return new DOMRect(0, 0, 100, 20);
+		});
+		expect(press(view, 'Tab')).toBe(true);
+		expect(view.dom.children[1].classList.contains('pm-nested')).toBe(true);
+		expect(seen.length).toBeGreaterThan(0);
+		expect(seen.every(Boolean)).toBe(true);
+		// And back out: the class is off before the grip measures again.
+		seen.length = 0;
+		expect(press(view, 'Shift-Tab')).toBe(true);
+		expect(seen.length).toBeGreaterThan(0);
+		expect(seen.some(Boolean)).toBe(false);
+		measure.mockRestore();
 	});
 });

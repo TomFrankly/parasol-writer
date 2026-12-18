@@ -35,6 +35,14 @@ describe('SegmentedControl', () => {
 		expect(tabs[1].querySelector('[data-slot="skeleton"]')).not.toBeNull()
 	})
 
+	it('groups a count’s figures, in the tab and in its name alike', () => {
+		const { container } = render(SegmentedControl, { value: 'all', label: 'Mail', kind: 'tabs', options: [{ value: 'all', label: 'All', count: 1065 }] })
+		const tab = container.querySelector('[role="tab"]')!
+		const grouped = (1065).toLocaleString()
+		expect(tab.querySelector('.parasol-tab-count')!.textContent).toBe(grouped)
+		expect(tab.getAttribute('aria-label')).toBe(`All, ${grouped}`)
+	})
+
 	it('keeps focus when it changes form while focused', async () => {
 		const { container, rerender } = render(SegmentedControl, { label: 'Layout', value: 'table', options, collapsed: true })
 		container.querySelector<HTMLElement>('[data-collapsed]')!.focus()

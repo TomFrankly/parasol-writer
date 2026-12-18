@@ -81,12 +81,14 @@
 		searchPlaceholder?: string
 		/** `full`: the views' tabs, the panel buttons and ⋯. `compact`: only `lead`, search and Settings (which holds the panels and counts the rules), then ⋯, `end` and New. */
 		toolbar?: 'full' | 'compact'
-		/** The views as tabs (rule 100; on by default in the full bar, off in the compact one); false for an app whose sidebar lists them: the current view's name only (the full bar), nothing (the compact one). */
-		tabs?: boolean
+		/** The views as tabs (rule 100; on by default in the full bar, off in the compact one); false for an app whose sidebar lists them: the current view's name only (the full bar), nothing (the compact one). `'none'`: nothing in either bar (the app draws its own switcher). */
+		tabs?: boolean | 'none'
 	} = $props()
 	const compact = $derived(toolbar === 'compact')
 	/** The views' tabs: the full bar's unless turned off, the compact bar's only when asked for. */
-	const showTabs = $derived(tabs ?? !compact)
+	const showTabs = $derived(tabs === 'none' ? false : (tabs ?? !compact))
+	/** The views' part of the bar (their tabs, or the view's name): none when the app draws its own switcher. */
+	const viewsPart = $derived(tabs !== 'none' && (!compact || showTabs))
 
 	/**
 	 * The bar takes the largest form that fits its own width (rule 58, the kit's fitBar): 0 full
@@ -327,7 +329,7 @@
 	<!-- A hidden sidebar's button (only while it's hidden, in a DesktopShell). -->
 	<SidebarToggle />
 	{#if lead}<div class="dv-lead">{@render lead()}</div>{/if}
-	{#if !compact || showTabs}<ViewTabs {vm} {views} {labels} {fold} tabs={showTabs} collapsed={step >= 3} />{/if}
+	{#if viewsPart}<ViewTabs {vm} {views} {labels} {fold} tabs={showTabs} collapsed={step >= 3} />{/if}
 	<div class="dv-end">
 	{#if compact}
 		{#if hiddenRows}{@render hiddenMenu()}{/if}
