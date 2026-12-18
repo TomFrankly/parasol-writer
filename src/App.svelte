@@ -73,6 +73,7 @@
 	import PageTree from './panes/blocks/PageTree.svelte'
 	import BlockPage from './panes/blocks/BlockPage.svelte'
 	import PageGroup from './panes/blocks/PageGroup.svelte'
+	import { pageDeskUi } from './lib/blocks/desk.svelte'
 	import { blocksOf } from './lib/blocks/page-store'
 	import PageTrash from './panes/blocks/PageTrash.svelte'
 	import { blockTree } from './lib/blocks/block-tree.svelte'
@@ -260,7 +261,19 @@
 	})
 	/** The desk's right-click menu: where, and for which pane's note. */
 	let deskMenuAt = $state<ContextMenuOpen | null>(null)
-	let deskMenuFor = $state<NoteSession | null>(null)
+	let deskMenuFor = $state<{ id: string } | null>(null)
+	// A Block Tree page's desk, right-clicked: the same menu.
+	$effect(() => {
+		const m = pageDeskUi.menu
+		if (!m) return
+		deskMenuFor = { id: m.id }
+		deskMenuAt = { at: { x: m.x, y: m.y } }
+		pageDeskUi.menu = null
+	})
+	// The cover setting, for the app's stylesheet.
+	$effect(() => {
+		document.documentElement.dataset.pwCovers = app.covers
+	})
 	/** The note whose desk picture is being repositioned. */
 	let deskEditFor = $state<string | null>(null)
 	const folder = $derived(ws.folders.find((f) => f.id === ws.folder) ?? null)
@@ -630,7 +643,9 @@
 			}
 		},
 	})
-	const paperOn = $derived(!!session && writingModes.on(session.id, 'paper'))
+	/** The page Paper Mode's commands act on: a Block Tree's open page, else the open note. */
+	const paperId = $derived(blocks ? blockTree.current : (session?.id ?? null))
+	const paperOn = $derived(!!paperId && writingModes.on(paperId, 'paper'))
 	const hemingwayOn = $derived(!!session && writingModes.on(session.id, 'hemingway'))
 	/** The active pane's page (in a split, each pane has one). */
 	const activePage = () => root?.querySelector<HTMLElement>('[data-dgroup][data-active] [data-testid="page"]') ?? root?.querySelector<HTMLElement>('[data-testid="page"]') ?? null
@@ -642,7 +657,7 @@
 		if (page && note) prompter = { content: page, title: note.title || 'Untitled' }
 	}
 	const MODE_KEYS = { fullScreen: 'Mod+Alt+F', focus: 'Mod+Shift+M', hemingway: 'Mod+Alt+E', paper: 'Mod+Alt+P', plain: 'Mod+Alt+S', teleprompter: 'Mod+Alt+R' }
-	function setMode(mode: 'focus' | 'hemingway' | 'paper', on: boolean, s = session) {
+	function setMode(mode: 'focus' | 'hemingway' | 'paper', on: boolean, s: { id: string } | null = blocks ? (blockTree.current ? { id: blockTree.current } : null) : session) {
 		if (mode === 'focus') writingModes.focus = on
 		else if (!s) return
 		else if (mode === 'paper') void setPaper(s.id, on)
@@ -1067,7 +1082,7 @@
 	/** What leads the command bar with nothing typed, under Suggested (Raycast's): those that can run now. */
 	// The command bar's Suggested rows, for where you are: Go to Tab… only with tabs to go to, and
 	// Change Paper Background… only on a note in Paper Mode.
-	const suggested = $derived(blocks ? ['page.open', ...(blockTree.recents(1).length ? ['page.recent'] : []), ...(blockTree.favorites().length ? ['page.favorites'] : []), 'page.new', 'page.newInside'] : [
+	const suggested = $derived(blocks ? ['page.open', ...(blockTree.recents(1).length ? ['page.recent'] : []), ...(blockTree.favorites().length ? ['page.favorites'] : []), 'page.new', 'page.newInside', ...(paperOn ? ['paper.background'] : [])] : [
 		'note.open',
 		...(tabs.count > 1 ? ['tab.go'] : []),
 		'note.new',
@@ -1197,19 +1212,19 @@
 		{ id: 'view.fullscreen', label: 'Enter Full Screen', labelNow: () => (fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen'), group: 'View', icon: 'lucide:maximize', aliases: ['fullscreen', 'full screen', 'present'], keys: [MODE_KEYS.fullScreen], inFields: true, enabled: () => fullScreen.can, run: () => void fullScreen.toggle() },
 		{ id: 'mode.focus', label: 'Focus Mode', labelNow: () => (writingModes.focus ? 'Turn Off Focus Mode' : 'Focus Mode'), group: 'Writing', icon: 'lucide:focus', keys: [MODE_KEYS.focus], inFields: true, run: () => setMode('focus', !writingModes.focus) },
 		{ id: 'mode.hemingway', label: 'Hemingway Mode', labelNow: () => (hemingwayOn ? 'Turn Off Hemingway Mode' : 'Hemingway Mode'), group: 'Writing', icon: 'lucide:feather', aliases: ['no backspace', 'forward only'], keys: [MODE_KEYS.hemingway], inFields: true, enabled: () => !!session && !plainOn, run: () => setMode('hemingway', !hemingwayOn) },
-		{ id: 'mode.paper', label: 'Paper Mode', labelNow: () => (paperOn ? 'Turn Off Paper Mode' : 'Paper Mode'), group: 'Writing', icon: 'lucide:file-text', aliases: ['sheet', 'desk'], keys: [MODE_KEYS.paper], inFields: true, enabled: () => !!session, run: () => setMode('paper', !paperOn) },
+		{ id: 'mode.paper', label: 'Paper Mode', labelNow: () => (paperOn ? 'Turn Off Paper Mode' : 'Paper Mode'), group: 'Writing', icon: 'lucide:file-text', aliases: ['sheet', 'desk'], keys: [MODE_KEYS.paper], inFields: true, enabled: () => !!paperId, run: () => setMode('paper', !paperOn) },
 		{
 			id: 'paper.background',
 			label: 'Change Paper Background…',
 			group: 'Writing',
 			icon: 'lucide:image',
 			aliases: ['desk', 'paper background', 'wallpaper', 'picture'],
-			enabled: () => !!session && !plainOn,
+			enabled: () => !!paperId && !plainOn,
 			// The note's own desk picture: Paper Mode comes on for it if it's off, so the choice shows.
 			run: () => {
-				if (!session) return
+				if (!paperId) return
 				if (!paperOn) setMode('paper', true)
-				deskFor = session.id
+				deskFor = paperId
 				deskOpen = true
 			},
 		},
@@ -1453,7 +1468,7 @@
 					{#if deskMenuFor}
 						{@const s = deskMenuFor}
 						{@const d = pageDesk.desk(s.id)}
-						<ContextMenu.Item disabled={!d.image} onSelect={() => (deskEditFor = s.id)} data-testid="desk-menu-reposition"><ParasolIcon name="lucide:move" />Reposition</ContextMenu.Item>
+						<ContextMenu.Item disabled={!d.image} onSelect={() => (blocks ? (pageDeskUi.edit = s.id) : (deskEditFor = s.id))} data-testid="desk-menu-reposition"><ParasolIcon name="lucide:move" />Reposition</ContextMenu.Item>
 						<ContextMenu.Item onSelect={() => ((deskFor = s.id), (deskOpen = true))} data-testid="desk-menu-background"><ParasolIcon name="lucide:image" />Change Paper Background…</ContextMenu.Item>
 						<ContextMenu.Separator />
 						<ContextMenu.Item onSelect={() => setMode('paper', false, s)} data-testid="desk-menu-off"><ParasolIcon name="lucide:file-text" />Turn Off Paper Mode<ContextMenu.Shortcut keys={bindingKeys(MODE_KEYS.paper, mac)} /></ContextMenu.Item>

@@ -144,6 +144,18 @@
 			</section>
 		{:else if p.id === 'appearance'}
 			<AppearanceSettings {theme} {look} {oncustomize} />
+			<section class="pw-settings-section pw-settings-after" aria-labelledby="pw-settings-pages">
+				<h2 class="pw-settings-heading" id="pw-settings-pages">Pages</h2>
+				<SettingRow label="Covers" description="Full width runs a page’s cover from edge to edge. Inset gives it rounded corners and a margin, which suits Paper Mode.">
+					<Select.Root type="single" value={s.covers} onValueChange={(v) => (v === 'full' || v === 'inset') && (s.covers = v)}>
+						<Select.Trigger class="w-40" aria-label="Covers" data-testid="settings-covers">{s.covers === 'inset' ? 'Inset' : 'Full width'}</Select.Trigger>
+						<Select.Content>
+							<Select.Item value="full">Full width</Select.Item>
+							<Select.Item value="inset">Inset</Select.Item>
+						</Select.Content>
+					</Select.Root>
+				</SettingRow>
+			</section>
 			<section class="pw-settings-section pw-settings-after" aria-labelledby="pw-settings-code">
 				<h2 class="pw-settings-heading" id="pw-settings-code">Code</h2>
 				<SettingRow label="Syntax theme" description="The colors of code in code blocks, Plain Text Mode and code files. Each has a light and a dark version that follow the app theme.">

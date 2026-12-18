@@ -15,7 +15,9 @@
 	import PageEditor from '@parasolui/editor/page-editor'
 	import { PageShell } from '@parasolui/views'
 	import { setMentionSource } from '@parasolui/editor'
+	import { pageDesk, writingModes } from '@parasolui/ui/writing'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
+	import { pageDeskUi } from '../../lib/blocks/desk.svelte'
 
 	let {
 		onadd,
@@ -54,6 +56,15 @@
 	const node = $derived(id ? (blockTree.tree.get(id) ?? null) : blockTree.page)
 	const peeked = $derived(as !== 'page')
 	const otherPeek = $derived(as === 'side' ? 'center' : 'side')
+	/** Paper Mode, for the page itself: a peek is a quick look, so it stays plain. */
+	const paper = $derived(!peeked && !!node && writingModes.on(node.id, 'paper'))
+	/** A right-click on Paper Mode's desk, outside the sheet, opens the desk's menu (the app's). */
+	function deskMenu(e: MouseEvent) {
+		const t = e.target as HTMLElement | null
+		if (!paper || !node || !t?.closest('[data-parasol-paper], .dv-desk') || t.closest('[data-parasol-paper-sheet]')) return
+		e.preventDefault()
+		pageDeskUi.menu = { id: node.id, x: e.clientX, y: e.clientY }
+	}
 	const icons = iconSources()
 	const lucideName = (icon: unknown) => (typeof icon === 'string' && icon.startsWith('lucide:') ? icon : 'lucide:file-text')
 	const crumbs = $derived(node ? blockTree.path(node.id).map((n) => ({ id: n.id, label: n.title || 'Untitled', icon: n.icon ?? 'lucide:file-text' })) : [])
@@ -92,7 +103,8 @@
 	}
 </script>
 
-<div class="flex min-h-0 min-w-0 flex-1 flex-col" onfocusin={() => (blockTree.focused = peeked ? (node?.id ?? null) : null)}>
+<!-- svelte-ignore a11y_no_static_element_interactions (the desk's right-click menu: the page's own menus are its blocks') -->
+<div class="flex min-h-0 min-w-0 flex-1 flex-col" oncontextmenu={deskMenu} onfocusin={() => (blockTree.focused = peeked ? (node?.id ?? null) : null)}>
 	<PageShell
 		full
 		cover={node?.picture ?? null}
@@ -110,6 +122,9 @@
 		empty={node ? undefined : none}
 		label={node ? `${node.title || 'Untitled'} page` : 'Page'}
 		focusOnMount={!peeked && active}
+		{paper}
+		desk={node && paper ? pageDesk.desk(node.id) : undefined}
+		bind:deskRepositioning={() => !!node && pageDeskUi.edit === node.id, (on) => (pageDeskUi.edit = on && node ? node.id : null)}
 		{onkeydown}
 		data-testid={peeked ? `${as}-peek-page` : 'block-page'}
 	>

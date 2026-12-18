@@ -38,6 +38,8 @@ export type AppSettings = {
 	plainTitle: boolean
 	/** Code's colors (code blocks, Plain Text Mode, code files): a SYNTAX_THEMES id, or 'theme' for the app theme's own. */
 	syntaxTheme: string
+	/** A page's cover: across the whole page, edge to edge, or a card with rounded corners and a margin round it. */
+	covers: 'full' | 'inset'
 }
 
 export const APP_SETTINGS_DEFAULTS: AppSettings = {
@@ -57,6 +59,7 @@ export const APP_SETTINGS_DEFAULTS: AppSettings = {
 	plainMargins: true,
 	plainTitle: true,
 	syntaxTheme: 'theme',
+	covers: 'full',
 }
 
 export const appSettings = persisted(`${APP_KEY}:settings`, APP_SETTINGS_DEFAULTS, { store: 'changes', sync: true })
