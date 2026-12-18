@@ -28,6 +28,31 @@
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
 		<meta name="theme-color" content="#1c1c1c" media="(prefers-color-scheme: dark)" />
+		<!-- A visit in the seconds after a deploy can get the page from before it, whose files are gone
+		     (the server answers with this page instead, which is no script or stylesheet): the page would
+		     stay blank. It reloads once, a moment later, for the new page. Once per tab a minute, so a
+		     file that's really missing can't loop. -->
+		<script>
+			addEventListener(
+				'error',
+				function (e) {
+					var el = e.target
+					var url = el && (el.tagName === 'SCRIPT' ? el.src : el.tagName === 'LINK' && el.rel === 'stylesheet' ? el.href : '')
+					if (!url || url.indexOf('/assets/') < 0) return
+					try {
+						var last = Number(sessionStorage.getItem('parasol-writer:reloaded') || 0)
+						if (Date.now() - last < 60000) return
+						sessionStorage.setItem('parasol-writer:reloaded', String(Date.now()))
+					} catch (_) {
+						return
+					}
+					setTimeout(function () {
+						location.reload()
+					}, 1500)
+				},
+				true,
+			)
+		</script>
 		<!-- The kit's Vite plugin puts the theme boot script at the top of <head> (vite.config.ts, `theme`). -->
 	</head>
 	<body>
