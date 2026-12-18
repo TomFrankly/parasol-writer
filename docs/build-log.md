@@ -1044,7 +1044,7 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
 - **The page** is the kit's `PageShell` and `PageEditor`, as the catalog's wiki demo: icon, cover and title in place, the path as the kit's `Breadcrumbs`, and the tree as the editor's pages service, so `/page` makes a page inside the open one, its page block shows the child's title and icon, and deleting or moving the block changes the tree. `@` finds pages (`setMentionSource`).
 - **Storage**: the same SQLite vault as Notes, with a second store (`src/lib/blocks/page-store.ts`): a `pages` table (tree fields, plus icon and cover as JSON, plus the page's editor JSON) and a `blocks` table (each block's id, type and text, from the kit's block ids) for search and, later, links to blocks. The worker opens whichever store the vault is (`meta.kind`); a `.parasol` backup restores as the kind it is. Tree changes are written as they happen; a page's text a moment after typing stops.
 - **Search Pages** (⌘P) finds titles from the tree and text from the `blocks` table, with the match in the preview. **Trash** is the pages' own (Restore, Delete Forever, Empty Trash); Move to Trash has Undo in its toast.
-- **Not in slice 1**: tabs and split panes for pages, and Export to Markdown. Notes' commands (New Note, Search Notes…) are switched off in a Block Tree and the pages' own take their keys.
+- **Not in slice 1**: tabs and split panes for pages. Notes' commands (New Note, Search Notes…) are switched off in a Block Tree and the pages' own take their keys.
 - Files: `src/lib/blocks/{page-store.ts,block-tree.svelte.ts,first-pages.ts}`, `src/panes/blocks/{PageTree,PageTreeRow,BlockPage,PageTrash}.svelte`, `sqlite-worker.ts`, `sqlite-vault.ts`, `roots.ts`, `workspaces.svelte.ts`, `WorkspaceDialog.svelte`, `App.svelte`, `e2e/block-tree.spec.ts`.
 
 ## Round 42 (spike/vaults): drag pages in a Block Tree's sidebar
@@ -1053,3 +1053,10 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
 - Wiring: `data-tree-node` on each row, `sidebarTree({ drop, open })` on a wrapper around the section (not inside its `<ul>`), and `blockTree.move(id, to, zone)` turning the zone into the tree's `move`.
 - Snag (test only): the Trash dialog's close animation still covered the sidebar when the test began dragging, so the first drag missed. The test waits for the dialog to be gone.
 - Files: `PageTree.svelte`, `PageTreeRow.svelte`, `block-tree.svelte.ts`, `e2e/block-tree.spec.ts`.
+
+## Round 43 (spike/vaults): Export to Markdown for a Block Tree
+
+- **Export as Markdown** (a page's ⋯ menu and its sidebar menu; Export Page and Export All Pages in the command bar): each page becomes a `.md` file named for its title, and the pages inside it go in a folder of the same name beside it (`Welcome.md`, `Welcome/Recipes.md`), as Notion's Markdown export. A lone page downloads as its `.md`; more come as a `.zip` named for the page or the workspace. Trashed pages are left out.
+- The text is the kit's own Markdown writer (`writeMarkdown`) with the page editor's schema (`pageSchemaWith({ footnotes: true })`, as BlockPage's editor). Page blocks (`[Title](page:<id>)`) and `@` page mentions become relative links to the pages' files, so the export opens as linked notes in Obsidian. A page's emoji icon goes in front matter (`icon:`). Siblings with the same name get " 2". Covers and pictures aren't exported yet.
+- Files: `src/lib/blocks/export-pages.ts` (+ unit tests), `block-tree.svelte.ts`, `BlockPage.svelte`, `PageTree.svelte`, `App.svelte`, `transfer.ts` (its toast helper exported), `e2e/block-tree.spec.ts`.
+- Full suite: 190 passed, 1 failed: `folder-tree.spec.ts:152` (a Markdown Files tree of thousands of files), which then passed 6 of 7 alone. A flaky test, not from this change.

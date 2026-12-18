@@ -1053,6 +1053,8 @@
 			},
 			run: () => ((paletteAt = 'page.open'), (paletteOpen = true)),
 		},
+		{ id: 'page.export', label: 'Export Page', group: 'Pages', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => blocks && !!blockTree.current, run: () => void blockTree.exportMarkdown(blockTree.current) },
+		{ id: 'page.exportAll', label: 'Export All Pages', group: 'Pages', icon: 'lucide:archive', aliases: ['Download', 'Markdown', 'Zip'], enabled: () => blocks && blockTree.status === 'ready', run: () => void blockTree.exportMarkdown(null) },
 		{ id: 'page.trash', label: 'Move Page to Trash', group: 'Pages', icon: 'lucide:trash-2', enabled: () => blocks && !!blockTree.current, run: () => blockTree.current && blockTree.trash(blockTree.current) },
 		{ id: 'note.export', label: 'Export Note', group: 'Notes', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => !!ws.note, run: () => void exportNote() },
 		{ id: 'note.import', label: 'Import Notes…', group: 'Notes', icon: 'lucide:file-up', aliases: ['Upload', 'Markdown', 'Zip', 'Open file'], enabled: () => ws.roots.some((r) => r.fs), run: () => void importNow(ws) },

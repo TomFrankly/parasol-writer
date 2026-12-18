@@ -19,6 +19,8 @@ import { setBlockVault, vaultFile } from '../workspace/roots'
 import { blocksOf, type PageHit, type StoredPage } from './page-store'
 import { firstPages } from './first-pages'
 import { toaster } from '../../toaster'
+import { deliver } from '../export/export'
+import { sent } from '../export/transfer'
 
 export type PageNode = TreeNode & {
 	icon?: NodeIcon
@@ -212,6 +214,22 @@ class BlockTree {
 		if (zone === 'inside') {
 			if (this.tree.move(id, to, {})) this.setOpen(to, true)
 		} else this.tree.move(id, target.parent, zone === 'before' ? { before: to } : { after: to })
+	}
+
+	/**
+	 * Export to Markdown (export-pages.ts): a page and the pages inside it, or every page (null), as
+	 * `.md` files with the pages inside each in a folder named for it; one page alone is its `.md`.
+	 */
+	async exportMarkdown(id: string | null) {
+		try {
+			const { exportBlob } = await import('./export-pages')
+			await this.flush()
+			const src = { children: (p: string | null) => this.tree.children(p), doc: (p: string) => this.doc(p) }
+			const { blob, name, count } = await exportBlob(src, id ? [id] : null, id ? this.title(id) : workspaces.info.name)
+			sent(await deliver(blob, name), count === 1 ? 'Exported the page' : `Exported ${count} pages`)
+		} catch (e) {
+			toaster.error(e instanceof Error ? e.message : String(e))
+		}
 	}
 
 	/** Opens a page, showing it in the sidebar (its parents' rows open). */

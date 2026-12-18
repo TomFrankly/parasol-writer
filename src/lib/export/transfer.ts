@@ -17,7 +17,8 @@ export function importTarget(ws: Workspace): string | null {
 	return ws.folders.find((f) => f.parent === null && can(f.id))?.id ?? null
 }
 
-function sent(s: Sent | null, done: string) {
+/** Says how an export went: done, or a Share… button when the browser needs a tap first. */
+export function sent(s: Sent | null, done: string) {
 	if (!s || s === 'cancelled') return
 	if (typeof s === 'object') {
 		toaster.show({ id: 'export-share', status: 'info', title: 'Your export is ready', duration: Infinity, action: { label: 'Share…', onClick: () => void s.tap().then((again) => sent(again, done)) } })

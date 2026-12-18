@@ -70,6 +70,7 @@
 					<DropdownMenu.Content align="end" class="min-w-56">
 						<DropdownMenu.Item onSelect={() => blockTree.add(node.id)}><ParasolIcon name="lucide:plus" />Add a Page Inside</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => blockTree.service.duplicate(node.id)}><ParasolIcon name="lucide:copy" />Duplicate</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => void blockTree.exportMarkdown(node.id)} data-testid="block-page-export"><ParasolIcon name="lucide:download" />Export as Markdown</DropdownMenu.Item>
 						<TableOfContentsMenu />
 						<DropdownMenu.Separator />
 						<DropdownMenu.Item onSelect={() => blockTree.trash(node.id)} data-testid="block-page-trash"><ParasolIcon name="lucide:trash-2" />Move to Trash</DropdownMenu.Item>

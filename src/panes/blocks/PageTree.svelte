@@ -44,6 +44,7 @@
 		<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.add(menuFor))} data-testid="page-menu-add"><ParasolIcon name="lucide:plus" />Add a Page Inside</ContextMenu.Item>
 		<ContextMenu.Item onSelect={() => menuFor && (renaming = menuFor)} data-testid="page-menu-rename"><ParasolIcon name="lucide:pencil" />Rename</ContextMenu.Item>
 		<ContextMenu.Item onSelect={() => menuFor && blockTree.service.duplicate(menuFor)} data-testid="page-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</ContextMenu.Item>
+		<ContextMenu.Item onSelect={() => menuFor && void blockTree.exportMarkdown(menuFor)} data-testid="page-menu-export"><ParasolIcon name="lucide:download" />Export as Markdown</ContextMenu.Item>
 		<ContextMenu.Separator />
 		<ContextMenu.Item onSelect={() => menuFor && blockTree.trash(menuFor)} data-testid="page-menu-trash"><ParasolIcon name="lucide:trash-2" />Move to Trash</ContextMenu.Item>
 	</ContextMenu.Content>

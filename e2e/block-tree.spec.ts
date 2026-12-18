@@ -1,10 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { unzip } from '../src/lib/export/unzip'
 
 /** The open page's text (the kit's PageEditor in the Block Tree's page). */
 const body = (page: Page) => page.getByTestId('block-page').locator('.ProseMirror').first()
 const row = (page: Page, title: string) => page.getByTestId('page-row').filter({ hasText: title }).first()
 
-test('a Block Tree workspace keeps pages inside pages, with their text, through a reload, finds them by their text, and moves them by dragging', async ({ page }) => {
+test('a Block Tree workspace keeps pages inside pages, with their text, through a reload, finds them by their text, moves them by dragging, and exports them as Markdown', async ({ page }) => {
 	const errors: string[] = []
 	page.on('pageerror', (e) => errors.push(e.message))
 	await page.setViewportSize({ width: 1440, height: 900 })
@@ -85,6 +87,16 @@ test('a Block Tree workspace keeps pages inside pages, with their text, through 
 	await expect(page.getByTestId('page-path')).toContainText('Welcome')
 	await row(page, 'Welcome').click()
 	await expect(body(page)).toContainText('Recipes')
+
+	// Export as Markdown: the page and the pages inside it, in folders, linked by relative paths.
+	await page.getByTestId('block-page-menu').click()
+	const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('block-page-export').click()])
+	expect(download.suggestedFilename()).toBe('Welcome.zip')
+	const files = await unzip(readFileSync((await download.path())!))
+	const text = (p: string) => new TextDecoder().decode(files.find((f) => f.path === p)?.data)
+	expect(files.map((f) => f.path).sort()).toEqual(['Welcome.md', 'Welcome/A page inside a page.md', 'Welcome/Recipes.md'])
+	expect(text('Welcome.md')).toContain('[Recipes](Welcome/Recipes.md)')
+	expect(text('Welcome/Recipes.md')).toContain('Pancakes need buttermilk.')
 
 	expect(errors).toEqual([])
 })
