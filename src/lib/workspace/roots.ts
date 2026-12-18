@@ -6,6 +6,7 @@ import { HandleFS, canPickFolders, permitted, privateRoot } from '../fs/handle-f
 import { forgetRoot, saveRoot, savedRoots, type SavedRoot } from '../fs/handles-db'
 import { MemoryFS } from '../fs/memory-fs'
 import { storage } from './storage.svelte'
+import { FIRST, workspaces } from './workspaces.svelte'
 import type { Root, Workspace } from './workspace.svelte'
 
 const WELCOME = `---
@@ -34,7 +35,7 @@ async function rootFrom(saved: SavedRoot, ask = false): Promise<Root> {
 	const kind = saved.kind
 	switch (kind) {
 		case 'private':
-			return { id: saved.id, name: saved.name, kind, fs: new HandleFS(await privateRoot()) }
+			return { id: saved.id, name: saved.name, kind, fs: new HandleFS(await privateRoot(saved.dir)) }
 		case 'folder': {
 			if (!saved.handle) throw new Error(`“${saved.name}” was saved without its folder`)
 			handles.set(saved.id, saved.handle)
@@ -52,7 +53,8 @@ async function rootFrom(saved: SavedRoot, ask = false): Promise<Root> {
 export async function restoreRoots(ws: Workspace) {
 	let saved: SavedRoot[] = []
 	try {
-		saved = await savedRoots()
+		// Only the current workspace's folders.
+		saved = (await savedRoots()).filter((s) => (s.workspace ?? FIRST) === workspaces.current)
 	} catch {
 		/* no IndexedDB (a private window in some browsers): start empty */
 	}
@@ -83,7 +85,7 @@ export async function openFolder(ws: Workspace): Promise<Root | null> {
 		return null
 	}
 	for (const [id, h] of handles) if (await h.isSameEntry(handle)) return ws.roots.find((r) => r.id === id) ?? null
-	const saved: SavedRoot = { id: newId(), name: handle.name, kind: 'folder', handle }
+	const saved: SavedRoot = { id: newId(), name: handle.name, kind: 'folder', handle, workspace: workspaces.current }
 	await saveRoot(saved).catch(() => {})
 	const root = await rootFrom(saved)
 	ws.addRoot(root)
@@ -105,12 +107,15 @@ export async function openPrivate(ws: Workspace): Promise<Root> {
 	if (had) return had
 	// Before anything waits, so it's still part of the click.
 	void storage.request()
+	// The first workspace's notes are in `Notes`, as before workspaces; each other one has its own folder.
+	const first = workspaces.current === FIRST
+	const dir = first ? undefined : `Notes-${workspaces.current}`
 	try {
-		await privateRoot()
+		await privateRoot(dir)
 	} catch {
 		throw new Error(PRIVATE_WINDOW)
 	}
-	const saved: SavedRoot = { id: 'private', name: 'On This Device', kind: 'private' }
+	const saved: SavedRoot = first ? { id: 'private', name: 'On This Device', kind: 'private' } : { id: `private-${workspaces.current}`, name: 'On This Device', kind: 'private', workspace: workspaces.current, dir }
 	await saveRoot(saved).catch(() => {})
 	const root = await rootFrom(saved)
 	if (!(await root.fs!.list('')).length) await root.fs!.write('Welcome.md', WELCOME)

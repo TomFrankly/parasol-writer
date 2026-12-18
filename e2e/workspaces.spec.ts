@@ -1,0 +1,97 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Workspaces: New Workspace makes one with its own notes, and the switcher at the bottom of the
+// sidebar goes back and forth between them. My Notes keeps the notes it had.
+
+const activePage = (page: Page) =>
+  page.locator('[data-dgroup][data-active] [data-testid="page"] .ProseMirror');
+const titles = (page: Page) =>
+  page.getByTestId("note").locator(".parasol-list-item-title");
+
+async function writeFile(page: Page, dir: string, name: string, text: string) {
+  await page.evaluate(
+    async ([d, n, t]) => {
+      const folder = await (
+        await navigator.storage.getDirectory()
+      ).getDirectoryHandle(d);
+      const w = await (
+        await folder.getFileHandle(n, { create: true })
+      ).createWritable();
+      await w.write(t);
+      await w.close();
+    },
+    [dir, name, text],
+  );
+}
+async function switchTo(page: Page, name: string) {
+  await page.getByTestId("workspace-switcher").click();
+  await page.getByTestId("workspace-item").filter({ hasText: name }).click();
+}
+
+test("a new workspace has its own notes, and the switcher goes back to My Notes", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByTestId("welcome-private").click();
+  await expect(activePage(page)).toBeVisible();
+  await writeFile(page, "Notes", "Groceries.md", "Milk.\n");
+  await page.reload();
+  await expect(titles(page).filter({ hasText: "Groceries" })).toBeVisible();
+  await expect(page.getByTestId("workspace-switcher")).toContainText(
+    "My Notes",
+  );
+
+  // New Workspace: a name and a kind; Database isn't built yet.
+  await page.getByTestId("workspace-switcher").click();
+  await expect(page.getByTestId("workspace-remove")).toBeDisabled();
+  await page.getByTestId("workspace-new").click();
+  const dialog = page.getByTestId("workspace-dialog");
+  await expect(dialog.getByTestId("workspace-kind-markdown")).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(dialog.getByTestId("workspace-kind-database")).toBeDisabled();
+  await dialog.getByTestId("workspace-name").fill("Work");
+  await dialog.getByTestId("workspace-done").click();
+
+  // The new workspace starts empty, on its first screen, with a way back.
+  await expect(page.getByTestId("welcome")).toContainText("Work");
+  await expect(page.getByTestId("workspace-switcher")).toContainText("Work");
+  await page.getByTestId("welcome-private").click();
+  await expect(activePage(page)).toBeVisible();
+  await expect(titles(page).filter({ hasText: "Groceries" })).toHaveCount(0);
+  const dir = await page.evaluate(async () => {
+    for await (const k of (await navigator.storage.getDirectory()).keys())
+      if (k.startsWith("Notes-")) return k;
+    return null;
+  });
+  expect(dir).toBeTruthy();
+  await writeFile(page, dir!, "Standup.md", "Notes.\n");
+  await page.reload();
+  await expect(titles(page).filter({ hasText: "Standup" })).toBeVisible();
+
+  await switchTo(page, "My Notes");
+  await expect(page.getByTestId("workspace-switcher")).toContainText(
+    "My Notes",
+  );
+  await expect(titles(page).filter({ hasText: "Groceries" })).toBeVisible();
+  await expect(titles(page).filter({ hasText: "Standup" })).toHaveCount(0);
+
+  await switchTo(page, "Work");
+  await expect(titles(page).filter({ hasText: "Standup" })).toBeVisible();
+
+  // Remove Workspace takes Work off the list; its notes stay in this browser's storage.
+  await page.getByTestId("workspace-switcher").click();
+  await page.getByTestId("workspace-remove").click();
+  await page.getByTestId("workspace-remove-go").click();
+  await expect(page.getByTestId("workspace-switcher")).toContainText(
+    "My Notes",
+  );
+  await expect(titles(page).filter({ hasText: "Groceries" })).toBeVisible();
+  await page.getByTestId("workspace-switcher").click();
+  await expect(page.getByTestId("workspace-item")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

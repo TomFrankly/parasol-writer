@@ -9,6 +9,10 @@ export type SavedRoot = {
 	kind: 'folder' | 'private'
 	/** Only for a picked folder. */
 	handle?: FileSystemDirectoryHandle
+	/** The workspace it belongs to (workspaces.svelte.ts); none: the first, from before workspaces. */
+	workspace?: string
+	/** This browser's storage only: its folder there (none: `Notes`, the first workspace's). */
+	dir?: string
 }
 
 const DB = 'parasol-writer'

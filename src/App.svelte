@@ -65,6 +65,10 @@
 	import { speller } from './lib/spelling/speller.svelte'
 	import TrashConfirm, { type TrashAsk } from './panes/TrashConfirm.svelte'
 	import CloseTemporary, { type CloseAsk } from './panes/CloseTemporary.svelte'
+	import WorkspaceSwitcher from './panes/WorkspaceSwitcher.svelte'
+	import WorkspaceDialog, { type WorkspaceAsk } from './panes/WorkspaceDialog.svelte'
+	import { FIRST, workspaces, type WorkspaceKind } from './lib/workspace/workspaces.svelte'
+	import { forgetRoot, savedRoots, type SavedRoot } from './lib/fs/handles-db'
 	import TrashDialog from './panes/TrashDialog.svelte'
 	import { movedInOrders } from './lib/workspace/note-sort.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
@@ -767,6 +771,27 @@
 	/** A folder with many notes in it, or files the app doesn't show, is asked about first. */
 	let trashAsk = $state<TrashAsk | null>(null)
 	let closeAsk = $state<CloseAsk | null>(null)
+
+	// Workspaces: the switcher at the top of the sidebar, and New, Rename and Remove Workspace.
+	let workspaceAsk = $state<WorkspaceAsk | null>(null)
+	let removeAsk = $state(false)
+	/** Saves the open notes and reloads the window into another workspace. */
+	async function switchWorkspace(id: string) {
+		await saveNow().catch(() => {})
+		workspaces.choose(id)
+		location.reload()
+	}
+	function createWorkspace(name: string, kind: WorkspaceKind) {
+		void switchWorkspace(workspaces.add(name, kind).id)
+	}
+	/** Takes the current workspace off the list: its folders are forgotten here, their notes stay. */
+	async function removeWorkspace() {
+		removeAsk = false
+		const id = workspaces.current
+		for (const r of await savedRoots().catch((): SavedRoot[] => [])) if ((r.workspace ?? FIRST) === id) await forgetRoot(r.id).catch(() => {})
+		workspaces.remove(id)
+		location.reload()
+	}
 	/** Close Folder. Temporary Notes lives only in this window: closing it deletes its notes, so it asks first (unless it's empty). */
 	function closeFolder(id: string): void {
 		const root = ws.roots.find((r) => r.id === id)
@@ -1036,6 +1061,9 @@
 		{ id: 'trash.open', label: 'Open Trash', group: 'Notes', icon: 'lucide:trash', aliases: ['deleted', 'restore', 'recycle bin', 'bin'], enabled: () => ws.roots.some((r) => r.fs), run: () => (trashOpen = true) },
 		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: canPickFolders, run: () => void addFolder() },
 		{ id: 'folder.private', label: 'Keep Notes in This Browser', group: 'Folders', icon: 'lucide:database', enabled: () => !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws).catch(() => toaster.error(PRIVATE_WINDOW)) },
+		{ id: 'workspace.new', label: 'New Workspace…', group: 'Workspaces', icon: 'lucide:plus', aliases: ['vault', 'space'], run: () => (workspaceAsk = { mode: 'new' }) },
+		{ id: 'workspace.rename', label: 'Rename Workspace…', group: 'Workspaces', icon: 'lucide:pencil', run: () => (workspaceAsk = { mode: 'rename', id: workspaces.current, name: workspaces.info.name }) },
+		...workspaces.list.filter((w) => w.id !== workspaces.current).map((w) => ({ id: `workspace.go.${w.id}`, label: `Switch to ${w.name}`, group: 'Workspaces', icon: 'lucide:arrow-left-right', run: (): void => void switchWorkspace(w.id) })),
 		{ id: 'folder.rename', label: 'Rename Folder', group: 'Folders', icon: 'lucide:pencil', enabled: () => !!folder && folder.parent !== null && writable(folder.id), run: () => folder && ((sidebarMode = 'open'), (renaming = folder.id)) },
 		{ id: 'folder.delete', label: 'Move Folder to Trash', group: 'Folders', icon: 'lucide:trash-2', noRecent: true, enabled: () => !!folder && folder.parent !== null && writable(folder.id), run: () => folder && void trashFolder(folder.id) },
 		{
@@ -1225,6 +1253,17 @@
 			{/if}
 			<TrashConfirm bind:ask={trashAsk} />
 			<CloseTemporary bind:ask={closeAsk} />
+			<WorkspaceDialog bind:ask={workspaceAsk} suggest={() => workspaces.freeName('New Workspace')} oncreate={createWorkspace} onrename={(id, name) => workspaces.rename(id, name)} />
+			<Dialog.Root bind:open={removeAsk}>
+				<Dialog.Content placement="card" variant="confirm" showCloseButton={false} growCard={false} data-testid="workspace-remove-ask">
+					<Dialog.Title>Remove “{workspaces.info.name}”?</Dialog.Title>
+					<Dialog.Description>It’s taken off the list of workspaces. Its notes stay where they are: folders on this device aren’t touched, and notes kept in this browser stay in its storage.</Dialog.Description>
+					<Dialog.Footer>
+						<Button variant="outline" onclick={() => (removeAsk = false)}>Cancel</Button>
+						<Dialog.Action destructive onclick={() => void removeWorkspace()} data-testid="workspace-remove-go">Remove Workspace</Dialog.Action>
+					</Dialog.Footer>
+				</Dialog.Content>
+			</Dialog.Root>
 			<!-- Paper Mode's desk, right-clicked outside the page. -->
 			<ContextMenu.Root onOpenChange={(open) => !open && (deskMenuAt = null)}>
 				<ContextMenu.Open at={deskMenuAt} />
@@ -1278,7 +1317,7 @@
 			{#if !started}
 				<!-- Reading the folders: nothing, rather than the welcome screen for a moment. -->
 			{:else if empty}
-				<Welcome onfolder={() => void addFolder()} onprivate={() => openPrivate(ws)} onsession={() => void openSession(ws).then(() => warnTemporary(ws))} />
+				<Welcome title={workspaces.current === FIRST ? undefined : workspaces.info.name} top={workspaces.list.length > 1 ? welcomeSwitcher : undefined} onfolder={() => void addFolder()} onprivate={() => openPrivate(ws)} onsession={() => void openSession(ws).then(() => warnTemporary(ws))} />
 			{:else if narrow}
 				<!-- A phone: the notes list, and the open note over it (the kit's MasterDetail, stacked). No tabs or splits: one note at a time. -->
 				<MasterDetail bind:open={noteShown}>
@@ -1530,6 +1569,12 @@
 	{/if}
 {/snippet}
 
+{#snippet switcher()}
+	<WorkspaceSwitcher spaces={workspaces} onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)} />
+{/snippet}
+{#snippet welcomeSwitcher()}
+	<WorkspaceSwitcher spaces={workspaces} compact onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)} />
+{/snippet}
 {#snippet foot()}
 	<SidebarSection>
 		{#if pwa.installable}
@@ -1554,6 +1599,8 @@
 			</DropdownMenu.Root>
 		{/if}
 	</SidebarSection>
+	<!-- The workspace switcher, at the very bottom (a divider above it in the Flush layout). -->
+	{@render switcher()}
 {/snippet}
 
 <style>

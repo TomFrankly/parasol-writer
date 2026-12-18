@@ -5,14 +5,28 @@
   that refuses the browser's storage says so, and offers notes for this window only.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte'
+	import { onMount, type Snippet } from 'svelte'
 	import { EmptyState } from '@parasolui/ui/desktop'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { canPickFolders } from './lib/fs/handle-fs'
 	import { canKeepNotes } from './lib/workspace/storage.svelte'
 
-	let { onfolder, onprivate, onsession }: { onfolder: () => void; onprivate: () => Promise<unknown>; onsession: () => void } = $props()
+	let {
+		onfolder,
+		onprivate,
+		onsession,
+		title = 'Parasol Writer',
+		top,
+	}: {
+		onfolder: () => void
+		onprivate: () => Promise<unknown>
+		onsession: () => void
+		/** A new workspace's first screen shows its name. */
+		title?: string
+		/** At the top left: the workspace switcher, when there are others to go back to. */
+		top?: Snippet
+	} = $props()
 	const canPick = canPickFolders()
 	/** The browser refused its storage (a private window): known before a click when the check says so. */
 	let refused = $state(false)
@@ -29,6 +43,7 @@
 </script>
 
 <div class="pw-welcome" data-testid="welcome">
+	{#if top}<div class="pw-welcome-top">{@render top()}</div>{/if}
 	{#if refused}
 		<EmptyState icon="lucide:eye-off" title="Notes can’t be kept here">
 			<span data-testid="welcome-private-window">This browser can’t keep notes in a private window. Open Parasol Writer in a regular window to keep them, or try it here without saving.</span>
@@ -40,7 +55,7 @@
 			{/snippet}
 		</EmptyState>
 	{:else}
-		<EmptyState icon="lucide:file-text" title="Parasol Writer">
+		<EmptyState icon="lucide:file-text" {title}>
 			{#if canPick}
 				Open a folder of Markdown notes, or start with a new one. Your notes stay plain .md files you can open in any app.
 			{:else}
@@ -57,7 +72,13 @@
 </div>
 
 <style>
+	.pw-welcome-top {
+		position: absolute;
+		inset-block-start: var(--parasol-space-3);
+		inset-inline-start: var(--parasol-space-3);
+	}
 	.pw-welcome {
+		position: relative;
 		display: flex;
 		flex: 1;
 		min-height: 0;

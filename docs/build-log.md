@@ -974,3 +974,21 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
   - an open note whose links changed reads its file again (`NoteSession.checkAfterHold`, which waits for the renamed note's hold to end; a held session is skipped when saving, since its save would wait on the hold);
   - the trash and other hidden folders aren't followed.
 - Files: `src/lib/workspace/relink.ts` (+ test), `workspace.svelte.ts` (move, undo, redo; `FileStep` move has `links`), `note-session.svelte.ts`, `App.svelte`, `e2e/rename-links.spec.ts`.
+
+## Round 37 (spike/vaults): workspaces and the switcher
+
+- **What it is:** a workspace is one kind of vault, with its own folders, notes and tabs. A Markdown workspace works as a VS Code workspace does: several folders side by side (this browser's storage, folders on disk), no sync. A database workspace (SQLite in this browser, synced after sign-in) is planned; its card says Coming Soon.
+- **The switcher:**
+  - at the very bottom of the sidebar, under Trash, Settings and Theme: the workspace's initial and name;
+  - in the Flush layout a divider crosses the whole sidebar above it (Float, Inset and Islands have no edge-to-edge line);
+  - its menu opens upward with the workspaces (radio rows), then New Workspace…, Rename Workspace… and Remove Workspace… (off when there's only one);
+  - the command palette has the same, and Switch to <name> for each other workspace.
+- **New Workspace:** a name, and a card for each kind (Markdown Files, Database). Create switches to it; an empty workspace opens on the first screen with its name and the switcher in the corner, so there's a way back.
+- **Storage:**
+  - the list lives in localStorage (`parasol-writer:workspaces`); the first workspace, My Notes (`default`), keeps every key from before workspaces, so nothing moves for anyone upgrading;
+  - each saved folder carries its workspace (`SavedRoot.workspace`); a new workspace's notes in this browser go to their own OPFS folder (`Notes-<id>`, root id `private-<id>`);
+  - tabs are kept per workspace (`workspaceKey`);
+  - switching saves the open notes and reloads the window into the other workspace.
+- **Remove Workspace** takes it off the list and forgets its folders here; their notes stay where they are.
+- **Kit candidate:** a workspace switcher for the Sidebar's footer (initial, name, a menu that opens upward, a divider in Flush). Writer builds it from Button and DropdownMenu.
+- Files: `src/lib/workspace/workspaces.svelte.ts` (+ test), `src/panes/WorkspaceSwitcher.svelte`, `src/panes/WorkspaceDialog.svelte`, `roots.ts`, `tabs.svelte.ts`, `handles-db.ts`, `Welcome.svelte`, `App.svelte`, `e2e/workspaces.spec.ts`.

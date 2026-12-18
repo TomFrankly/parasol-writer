@@ -9,6 +9,7 @@
  */
 import { ContentTabs, keepTabs, keptTabs, leaves } from '@parasolui/ui/tab-strip'
 import { APP_KEY } from '../../theme-options'
+import { workspaceKey } from './workspaces.svelte'
 
 export type TabKind = 'note' | 'file'
 export type TabDoc = { kind: TabKind; id: string }
@@ -33,8 +34,10 @@ const isKey = (k: string) => /^(note|file):.+:/.test(k)
 
 /** The tabs kept from last time (checked), and kept again as they change. */
 export function noteTabs(storage: Storage | undefined = globalThis.localStorage): ContentTabs {
-	const tabs = new ContentTabs({ saved: keptTabs(KEY, isKey, storage) })
-	keepTabs(tabs, KEY, storage)
+	// Each workspace has its own tabs.
+	const key = workspaceKey(KEY)
+	const tabs = new ContentTabs({ saved: keptTabs(key, isKey, storage) })
+	keepTabs(tabs, key, storage)
 	return tabs
 }
 
