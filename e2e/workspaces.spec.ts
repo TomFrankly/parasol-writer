@@ -95,7 +95,7 @@ test("a new workspace has its own notes, and the switcher goes back to My Notes"
   expect(errors).toEqual([]);
 });
 
-test('a database workspace keeps its notes in this browser, and one tab at a time has it', async ({ page, context }) => {
+test('a database workspace keeps its notes in this browser, and every tab has it, through the first', async ({ page, context }) => {
 	const errors: string[] = []
 	page.on('pageerror', (e) => errors.push(e.message))
 	await page.setViewportSize({ width: 1440, height: 900 })
@@ -123,16 +123,28 @@ test('a database workspace keeps its notes in this browser, and one tab at a tim
 	await page.reload()
 	await expect(activePage(page)).toContainText('Dear diary.')
 
-	// A second tab can't open the same vault while this one has it.
+	// A second tab has the same vault, through the first: what one types, the other shows.
 	const other = await context.newPage()
+	other.on('pageerror', (e) => errors.push(e.message))
+	await other.setViewportSize({ width: 1440, height: 900 })
 	await other.goto('/')
-	await expect(other.getByTestId('vault-error')).toContainText('open in another tab')
-	await other.close()
+	await expect(activePage(other)).toContainText('Dear diary.')
+	await activePage(other).click()
+	await other.keyboard.press('ControlOrMeta+End')
+	await other.keyboard.type(' Second tab.')
+	await expect(activePage(page)).toContainText('Second tab.', { timeout: 10_000 })
+
+	// The first tab closes: the second opens the database itself and goes on.
+	await page.close()
+	await other.keyboard.type(' After.')
+	await other.waitForTimeout(1500)
+	await other.reload()
+	await expect(activePage(other)).toContainText('Second tab. After.')
 
 	// My Notes is still there, as it was.
-	await page.getByTestId('workspace-switcher').click()
-	await page.getByTestId('workspace-item').filter({ hasText: 'My Notes' }).click()
-	await expect(page.getByTestId('workspace-switcher')).toContainText('My Notes')
-	await expect(activePage(page)).toContainText('plain Markdown files')
+	await other.getByTestId('workspace-switcher').click()
+	await other.getByTestId('workspace-item').filter({ hasText: 'My Notes' }).click()
+	await expect(other.getByTestId('workspace-switcher')).toContainText('My Notes')
+	await expect(activePage(other)).toContainText('plain Markdown files')
 	expect(errors).toEqual([])
 })

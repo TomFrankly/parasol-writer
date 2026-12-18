@@ -1,10 +1,11 @@
 /**
  * The worker a database vault runs in: SQLite (sqlite-wasm) on this browser's private storage,
  * through its "opfs-sahpool" file system, which needs no special server headers. One worker holds
- * one vault's database open; the page talks to it by message (sqlite-vault.ts).
+ * one vault's database open; its tab talks to it by message (sqlite-vault.ts).
  *
- * The pool holds its files open, so only one tab can have a vault's database open at a time: a
- * second tab's open fails, and the page says so (VAULT_BUSY).
+ * The pool holds its files open, so only one tab can have a vault's database open at a time: the
+ * main tab, whose worker this is; the other tabs go through it (sqlite-vault.ts). An open that finds
+ * the files still held (the last main tab letting go) says `busy`, and is tried again.
  */
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import { SqliteStore } from './sqlite-store'

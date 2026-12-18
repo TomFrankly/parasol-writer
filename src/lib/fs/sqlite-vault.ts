@@ -1,45 +1,208 @@
 /**
- * Opening a database vault in the browser: starts its worker (sqlite-worker.ts), opens the
- * workspace's database, and gives a RootFS on it. Loaded only for a database workspace, so the
- * SQLite engine (about 900 KB) is never fetched for a Markdown one.
+ * Opening a database vault in the browser, from any number of tabs. Loaded only for a database
+ * workspace, so the SQLite engine (about 900 KB) is never fetched for a Markdown one.
+ *
+ * The vault's database can be open in only one place: SQLite's storage here ("opfs-sahpool") holds
+ * its files open, and the browser lets one handle have a file at a time. So one tab, the main tab,
+ * runs the database in a worker (sqlite-worker.ts), and every other tab sends it its reads and
+ * writes by message:
+ *
+ * - The main tab is the one holding the vault's Web Lock. Every tab asks for the lock as it opens
+ *   the vault; the first gets it, the rest wait in line, and when the main tab closes the lock
+ *   passes to the next, which opens the database itself and says so.
+ * - Tabs talk on a BroadcastChannel named for the vault: a call goes out with the tab's id and a
+ *   number, and the main tab's answer comes back with them.
+ * - A call that was waiting when the main tab closed is sent again to the next one. (One the old
+ *   main tab had done but not answered is done twice: a write writes the same text again.)
+ * - After anything changes the vault, every other tab is told, and reads it again (`onchange`), as
+ *   it does when the window comes back after a change in another app.
  */
 import { SqliteFS, type StoreCall } from './sqlite-fs'
 import type { FromWorker, ToWorker } from './sqlite-worker'
 
-/** What a second tab says: the pool holds the vault's files open in the first. */
-export const VAULT_BUSY = 'This workspace is open in another tab. Close it there to use it here.'
+export type Vault = { fs: SqliteFS; id: string; exportDb: () => Promise<Uint8Array>; readonly main: boolean }
 
-export type Vault = { fs: SqliteFS; id: string; exportDb: () => Promise<Uint8Array> }
+/** A call to the database: one of the store's, or a copy of the whole file. */
+type Job = { kind: 'call'; call: StoreCall } | { kind: 'export' }
 
-export async function openVault(file: string): Promise<Vault> {
-	const worker = new Worker(new URL('./sqlite-worker.ts', import.meta.url), { type: 'module' })
-	const waiting = new Map<number, { ok: (v: unknown) => void; fail: (e: Error) => void }>()
-	let next = 1
-	const opened = new Promise<string>((ok, fail) => {
-		worker.onmessage = (e: MessageEvent<FromWorker>) => {
-			const m = e.data
-			if (m.type === 'opened') ok(m.vault)
-			else if (m.type === 'failed') {
-				worker.terminate()
-				fail(new Error(m.busy ? VAULT_BUSY : m.message))
-			} else {
-				const w = waiting.get(m.id)
-				waiting.delete(m.id)
-				if (m.ok === true) w?.ok(m.value)
-				else w?.fail(new Error(m.message))
+type Message =
+	| { t: 'hello'; tab: string }
+	| { t: 'main'; tab: string; vault: string }
+	| { t: 'job'; tab: string; id: number; job: Job }
+	| { t: 'done'; to: string; id: number; ok: true; value: unknown }
+	| { t: 'done'; to: string; id: number; ok: false; message: string }
+	| { t: 'changed'; by: string }
+
+/** The store's calls that change the vault: after one, the other tabs read it again. */
+const CHANGES = new Set<StoreCall['op']>(['write', 'writeBytes', 'mkdir', 'rename', 'remove'])
+/** How long a tab waits to hear from a main tab before giving up. */
+const WAIT = 15_000
+
+/** The database, open in this tab's worker: what the main tab runs every tab's jobs on. */
+async function startDatabase(file: string): Promise<{ vault: string; run: (job: Job) => Promise<unknown> }> {
+	// The tab before may still be letting go of the files: a few tries, a moment apart.
+	for (let attempt = 0; ; attempt++) {
+		const worker = new Worker(new URL('./sqlite-worker.ts', import.meta.url), { type: 'module' })
+		const waiting = new Map<number, { ok: (v: unknown) => void; fail: (e: Error) => void }>()
+		let next = 1
+		const opened = new Promise<string>((ok, fail) => {
+			worker.onmessage = (e: MessageEvent<FromWorker>) => {
+				const m = e.data
+				if (m.type === 'opened') ok(m.vault)
+				else if (m.type === 'failed') fail(Object.assign(new Error(m.message), { busy: m.busy }))
+				else {
+					const w = waiting.get(m.id)
+					waiting.delete(m.id)
+					if (m.ok === true) w?.ok(m.value)
+					else w?.fail(new Error(m.message))
+				}
 			}
-		}
-		worker.onerror = (e) => fail(new Error(e.message || 'The vault’s worker didn’t start'))
-	})
-	const send = (m: ToWorker) => worker.postMessage(m)
-	send({ type: 'open', file })
-	const id = await opened
-	const ask = <T,>(make: (id: number) => ToWorker) =>
-		new Promise<T>((ok, fail) => {
-			const n = next++
-			waiting.set(n, { ok: ok as (v: unknown) => void, fail })
-			send(make(n))
+			worker.onerror = (e) => fail(new Error(e.message || 'The vault’s worker didn’t start'))
 		})
-	const fs = new SqliteFS(<T,>(call: StoreCall) => ask<T>((n) => ({ type: 'call', id: n, call })))
-	return { fs, id, exportDb: () => ask<Uint8Array>((n) => ({ type: 'export', id: n })) }
+		worker.postMessage({ type: 'open', file } satisfies ToWorker)
+		try {
+			const vault = await opened
+			const run = (job: Job) =>
+				new Promise<unknown>((ok, fail) => {
+					const id = next++
+					waiting.set(id, { ok, fail })
+					worker.postMessage((job.kind === 'export' ? { type: 'export', id } : { type: 'call', id, call: job.call }) satisfies ToWorker)
+				})
+			return { vault, run }
+		} catch (e) {
+			worker.terminate()
+			if (!(e as { busy?: boolean }).busy || attempt >= 8) throw e
+			await new Promise((r) => setTimeout(r, 150 * (attempt + 1)))
+		}
+	}
+}
+
+/**
+ * Opens the vault in `file` from this tab, as its main tab or through the one that is.
+ * `onchange` runs when another tab has changed the vault.
+ */
+export async function openVault(file: string, onchange: () => void): Promise<Vault> {
+	const me = crypto.randomUUID()
+	const channel = new BroadcastChannel(`parasol-vault:${file}`)
+	const post = (m: Message) => channel.postMessage(m)
+
+	/** This tab's database, once it's the main tab. */
+	let local: Awaited<ReturnType<typeof startDatabase>> | null = null
+	/** The main tab this tab is talking to, and the vault's id it gave. */
+	let main: string | null = null
+	let vaultId = ''
+	let known: () => void = () => {}
+	let failed: (e: Error) => void = () => {}
+	const ready = new Promise<void>((ok, fail) => {
+		known = ok
+		failed = fail
+	})
+
+	/** This tab's jobs not yet answered, kept to send again if the main tab changes. */
+	const pending = new Map<number, { job: Job; ok: (v: unknown) => void; fail: (e: Error) => void }>()
+	let next = 1
+
+	const changed = (job: Job) => job.kind === 'call' && CHANGES.has(job.call.op)
+
+	/** The main tab runs a job, answers whoever asked, and tells the others if the vault changed. */
+	async function serve(tab: string, job: Job): Promise<{ ok: true; value: unknown } | { ok: false; message: string }> {
+		try {
+			const value = await local!.run(job)
+			if (changed(job)) post({ t: 'changed', by: tab })
+			return { ok: true, value }
+		} catch (e) {
+			return { ok: false, message: e instanceof Error ? e.message : String(e) }
+		}
+	}
+
+	function send(id: number) {
+		const p = pending.get(id)
+		if (!p) return
+		if (local) {
+			pending.delete(id)
+			void serve(me, p.job).then((r) => (r.ok === true ? p.ok(r.value) : p.fail(new Error(r.message))))
+		} else if (main) post({ t: 'job', tab: me, id, job: p.job })
+		// No main tab known yet: it goes when one says so.
+	}
+
+	channel.onmessage = (e: MessageEvent<Message>) => {
+		const m = e.data
+		switch (m.t) {
+			case 'hello':
+				if (local) post({ t: 'main', tab: me, vault: vaultId })
+				break
+			case 'main':
+				if (local || m.tab === main) break
+				main = m.tab
+				vaultId = m.vault
+				known()
+				// A new main tab: what the last one didn't answer goes to it.
+				for (const id of [...pending.keys()].sort((a, b) => a - b)) send(id)
+				break
+			case 'job':
+				if (local) void serve(m.tab, m.job).then((r) => post({ t: 'done', to: m.tab, id: m.id, ...r }))
+				break
+			case 'done': {
+				if (m.to !== me) break
+				const p = pending.get(m.id)
+				pending.delete(m.id)
+				if (m.ok === true) p?.ok(m.value)
+				else p?.fail(new Error(m.message))
+				break
+			}
+			case 'changed':
+				if (m.by !== me) onchange()
+				break
+		}
+	}
+
+	// Ask for the lock: now, if no tab has the vault; else when the main tab closes. Holding it is
+	// being the main tab, until this tab closes.
+	void navigator.locks
+		.request(`parasol-vault:${file}`, async () => {
+			try {
+				local = await startDatabase(file)
+			} catch (e) {
+				failed(e instanceof Error ? e : new Error(String(e)))
+				return
+			}
+			const wasMain = main
+			vaultId = local.vault
+			main = me
+			post({ t: 'main', tab: me, vault: vaultId })
+			known()
+			// Taking over: this tab's own waiting jobs run here now, and the other tabs, told by the
+			// message above, send theirs. What the vault looked like may have changed meanwhile.
+			for (const id of [...pending.keys()].sort((a, b) => a - b)) send(id)
+			if (wasMain) onchange()
+			await new Promise(() => {})
+		})
+		.catch((e: unknown) => failed(e instanceof Error ? e : new Error(String(e))))
+	post({ t: 'hello', tab: me })
+
+	let timer: ReturnType<typeof setTimeout> | undefined
+	await Promise.race([
+		ready,
+		new Promise<never>((_, fail) => {
+			timer = setTimeout(() => fail(new Error('The vault didn’t open. Reload to try again.')), WAIT)
+		}),
+	]).finally(() => clearTimeout(timer))
+
+	const ask = <T,>(job: Job) =>
+		new Promise<T>((ok, fail) => {
+			const id = next++
+			pending.set(id, { job, ok: ok as (v: unknown) => void, fail })
+			send(id)
+		})
+	const fs = new SqliteFS(<T,>(call: StoreCall) => ask<T>({ kind: 'call', call }))
+	return {
+		fs,
+		get id() {
+			return vaultId
+		},
+		exportDb: () => ask<Uint8Array>({ kind: 'export' }),
+		get main() {
+			return local !== null
+		},
+	}
 }

@@ -27,7 +27,7 @@
 	import { toaster } from './toaster'
 	import { LOOK_KEY, THEME } from './theme-options'
 	import { Workspace, type FileStep, type Note, type Trashed } from './lib/workspace/workspace.svelte'
-	import { PRIVATE_WINDOW, closeRoot, isDatabase, openFolder, openPrivate, openSession, restoreRoots, unlockRoot } from './lib/workspace/roots'
+	import { PRIVATE_WINDOW, closeRoot, isDatabase, onVaultChange, openFolder, openPrivate, openSession, restoreRoots, unlockRoot } from './lib/workspace/roots'
 	import { canPickFolders } from './lib/fs/handle-fs'
 	import { baseName } from './lib/fs/types'
 	import NotePage from './NotePage.svelte'
@@ -128,18 +128,20 @@
 		// visibilitychange: one rescan at a time, and one more after it if asked for meanwhile.
 		let rescanning = false
 		let rescanAgain = false
-		const back = (): void => {
-			if (document.visibilityState !== 'visible' || !ws.roots.length) return
+		const back = (e?: Event | 'vault'): void => {
+			// Another tab changed the database vault: read it again now, shown or not.
+			if ((e !== 'vault' && document.visibilityState !== 'visible') || !ws.roots.length) return
 			if (rescanning) return void (rescanAgain = true)
 			rescanning = true
 			void ws.refresh(undefined, { outside: true }).finally(() => {
 				rescanning = false
 				if (rescanAgain) {
 					rescanAgain = false
-					back()
+					back('vault')
 				}
 			})
 		}
+		onVaultChange(() => back('vault'))
 		window.addEventListener('focus', back)
 		document.addEventListener('visibilitychange', back)
 		return () => {
@@ -1322,6 +1324,7 @@
 			{#if !started}
 				<!-- Reading the folders: nothing, rather than the welcome screen for a moment. -->
 			{:else if vaultError}
+				<!-- A database workspace whose vault didn't open. -->
 				<div class="pw-vault-error" data-testid="vault-error">
 					{#if workspaces.list.length > 1}<div class="pw-vault-error-top">{@render welcomeSwitcher()}</div>{/if}
 					<EmptyState icon="lucide:database" title={workspaces.info.name} description={vaultError} />
@@ -1617,7 +1620,7 @@
 {/snippet}
 
 <style>
-	/* A database workspace whose vault is open in another tab. */
+	/* A database workspace whose vault didn't open. */
 	.pw-vault-error {
 		position: relative;
 		display: grid;

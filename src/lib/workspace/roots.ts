@@ -55,13 +55,17 @@ async function rootFrom(saved: SavedRoot, ask = false): Promise<Root> {
 /** A database workspace: its one vault, a SQLite database in this browser (sqlite-vault.ts). */
 export const isDatabase = () => workspaces.info.kind === 'database'
 
+/** What runs when another tab changes the database vault: the app reads it again (App.svelte). */
+let vaultChanged: () => void = () => {}
+export const onVaultChange = (fn: () => void): void => void (vaultChanged = fn)
+
 /**
  * Opens a database workspace's vault, with a first note in it the first time. Its file is named for
- * the workspace, so each database workspace has its own. Throws VAULT_BUSY when another tab has it.
+ * the workspace, so each database workspace has its own; every tab can have it open (sqlite-vault.ts).
  */
 async function openDatabase(ws: Workspace) {
 	const { openVault } = await import('../fs/sqlite-vault')
-	const vault = await openVault(`vault-${workspaces.current}.sqlite3`)
+	const vault = await openVault(`vault-${workspaces.current}.sqlite3`, () => vaultChanged())
 	void storage.request()
 	if (!(await vault.fs.list('')).length) await vault.fs.write('Welcome.md', WELCOME_DB)
 	const root: Root = { id: `db-${workspaces.current}`, name: workspaces.info.name, kind: 'database', fs: vault.fs }

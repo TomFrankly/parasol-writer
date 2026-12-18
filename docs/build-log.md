@@ -1012,3 +1012,17 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
 - **Tests:** the RootFS contract runs against the SQLite store in Node, with tests for ids kept through moves, look-alike folder names and moving a folder into itself; e2e makes a database workspace, types, reloads, and checks a second tab is refused.
 - **Snags:** sqlite-wasm's package also brings its deprecated `sqlite3-worker1` (222 KB) into the build, unused; the service worker caches it. **setup problem**, small.
 - Files: `src/lib/fs/sqlite-store.ts` (+ test), `sqlite-fs.ts`, `sqlite-worker.ts`, `sqlite-vault.ts`, `roots.ts`, `workspace.svelte.ts` (`Root.kind` `database`), `icons.svelte.ts`, `FolderNav.svelte`, `Settings.svelte`, `WorkspaceDialog.svelte`, `WorkspaceSwitcher.svelte`, `App.svelte`, `vite.config.ts`, `e2e/workspaces.spec.ts`.
+
+## Round 39 (spike/vaults): every tab has the database vault
+
+- **What changes:** a database workspace opens in any number of tabs. Round 38 let one tab at a time have it; a second said "open in another tab".
+- **Why it was one:** SQLite's storage here (`opfs-sahpool`) holds its files open, and the browser lets one handle have a file at a time, across every tab of the site.
+- **How (`src/lib/fs/sqlite-vault.ts`):**
+  - one tab, the main tab, runs the database in its worker; the main tab is whichever holds the vault's Web Lock (`navigator.locks`, named for the vault's file);
+  - every other tab sends its reads and writes to it on a `BroadcastChannel` named for the vault, and gets the answers back by its tab id and a number;
+  - every tab asks for the lock as it opens the vault; the rest wait in line, and when the main tab closes the next gets the lock, opens the database (trying again for a moment while the last tab's worker lets go of the files) and says so; calls that were waiting go to it;
+  - after a call that changes the vault (write, rename, remove, a new folder), the other tabs are told and read it again, as when the window comes back after a change in another app (`onVaultChange` in roots.ts, the rescan in App.svelte);
+  - nothing in the vault changed: `SqliteFS` already talked to the database only by message, so a tab that isn't the main one just sends them elsewhere.
+- **Edges:** a call the old main tab did but hadn't answered when it closed is done again by the next (a write writes the same text again; a rename finds its target already there and fails). The lock line means sync, later, has one tab per vault to talk to the server.
+- **Tests:** e2e opens a second tab, types in it and sees it in the first, closes the first, and the second goes on saving.
+- Files: `sqlite-vault.ts`, `sqlite-worker.ts`, `roots.ts`, `App.svelte`, `e2e/workspaces.spec.ts`.
