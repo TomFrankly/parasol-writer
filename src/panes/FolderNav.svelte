@@ -394,8 +394,11 @@
 					{#if !targetRoot.fs}
 						<ContextMenu.Item onSelect={() => onunlock(targetRoot.id)}><ParasolIcon name="lucide:lock" />Allow Editing…</ContextMenu.Item>
 					{/if}
-					<ContextMenu.Separator />
-					<ContextMenu.Item onSelect={() => onclose(targetRoot.id)}><ParasolIcon name="lucide:x" />Close Folder</ContextMenu.Item>
+					<!-- A database workspace's vault is the workspace: it isn't closed, only switched away from. -->
+					{#if targetRoot.kind !== 'database'}
+						<ContextMenu.Separator />
+						<ContextMenu.Item onSelect={() => onclose(targetRoot.id)}><ParasolIcon name="lucide:x" />Close Folder</ContextMenu.Item>
+					{/if}
 				{/if}
 			{:else if menuNote && noteActions}
 				{@const n = menuNote}

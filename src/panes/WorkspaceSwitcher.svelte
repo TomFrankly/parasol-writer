@@ -2,13 +2,14 @@
   The workspace switcher at the bottom of the sidebar: the workspace's initial and name, and a menu
   of the others, with New Workspace, Rename Workspace and Remove Workspace under them. In the Flush
   layout a divider crosses the sidebar above it (the other layouts have no edge-to-edge line). A
-  rail shows the initial alone.
+  rail shows the initial alone, with Settings above it.
 -->
 <script lang="ts">
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { shellTooltip } from '@parasolui/ui/desktop'
+	import type { Snippet } from 'svelte'
 	import type { Workspaces } from '../lib/workspace/workspaces.svelte'
 
 	let {
@@ -18,6 +19,7 @@
 		onrename,
 		onremove,
 		compact = false,
+		end,
 	}: {
 		spaces: Workspaces
 		onswitch: (id: string) => void
@@ -26,6 +28,8 @@
 		onremove: () => void
 		/** On a screen with no sidebar (an empty workspace's first screen): opens downward. */
 		compact?: boolean
+		/** On the switcher's right, in its row (Settings). */
+		end?: Snippet
 	} = $props()
 
 	const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?'
@@ -59,6 +63,7 @@
 			<DropdownMenu.Item onSelect={onremove} disabled={spaces.list.length < 2} data-testid="workspace-remove"><ParasolIcon name="lucide:circle-minus" />Remove Workspace…</DropdownMenu.Item>
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
+	{#if end}<span class="pw-ws-end">{@render end()}</span>{/if}
 </div>
 
 <style>
@@ -69,6 +74,13 @@
 		min-width: 0;
 		/* In line with the rows above, whose own padding is the button's. */
 		padding-inline: 0;
+		display: flex;
+		align-items: center;
+		gap: var(--parasol-space-1);
+	}
+	.pw-ws-end {
+		display: flex;
+		flex: none;
 	}
 	/* Flush only: a line across the whole sidebar, out past the footer's own padding. */
 	:global(html:not([data-parasol-layout])) .pw-ws-box.foot {
@@ -88,7 +100,7 @@
 		color: var(--foreground-strong);
 	}
 	.pw-ws-box.foot :global(.pw-ws-trigger) {
-		width: 100%;
+		flex: 1;
 		height: var(--parasol-row-h);
 	}
 	.pw-ws-name {
@@ -134,7 +146,11 @@
 		.pw-ws-box :global(.pw-ws-chevron) {
 			display: none !important;
 		}
+		.pw-ws-box.foot {
+			flex-direction: column-reverse;
+		}
 		.pw-ws-box.foot :global(.pw-ws-trigger) {
+			width: 100%;
 			justify-content: center;
 			padding-inline: 0;
 		}

@@ -32,7 +32,7 @@
 	type Kind = { kind: WorkspaceKind; icon: string; title: string; text: string; soon?: boolean }
 	const KINDS: Kind[] = [
 		{ kind: 'markdown', icon: 'lucide:file-text', title: 'Markdown Files', text: 'Plain .md files in folders on this device or in this browser. Open them in Obsidian or any app. Several folders can sit side by side.' },
-		{ kind: 'database', icon: 'lucide:database', title: 'Database', text: 'Kept in this browser, no account needed. Sign in later to sync it across your devices.', soon: true },
+		{ kind: 'database', icon: 'lucide:database', title: 'Database', text: 'One database in this browser, no account needed. Sync across your devices comes later, once you sign in.' },
 	]
 
 	let name = $state('')

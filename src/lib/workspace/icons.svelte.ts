@@ -74,7 +74,7 @@ export function folderIcon(ws: Workspace, f: Folder, open = false): IconValue {
 	const r = f.parent === null ? ws.roots.find((x) => x.id === f.root) : undefined
 	if (r && !r.fs) return LOCKED
 	if (icons.hasFolder(f.id)) return icons.folder(f.id)
-	if (r?.kind === 'private' || r?.kind === 'session') return DEVICE
+	if (r?.kind === 'private' || r?.kind === 'session' || r?.kind === 'database') return DEVICE
 	if (f.parent !== null && MEDIA_NAMES.has(f.name.toLowerCase())) return MEDIA
 	return open && ws.folder === f.id && ws.inFolder ? OPEN : FOLDER
 }

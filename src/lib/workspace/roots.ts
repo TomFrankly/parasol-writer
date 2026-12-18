@@ -21,6 +21,9 @@ Your notes are plain Markdown files. Everything you write here is saved as you t
 Delete this note whenever you like.
 `
 
+/** A database workspace's first note. */
+const WELCOME_DB = WELCOME.replace('Your notes are plain Markdown files.', 'Your notes are kept in a database in this browser. No account needed.')
+
 /** The handles of picked folders, so a locked one can ask for leave again from a click. */
 const handles = new Map<string, FileSystemDirectoryHandle>()
 
@@ -49,8 +52,37 @@ async function rootFrom(saved: SavedRoot, ask = false): Promise<Root> {
 	}
 }
 
-/** Opens the roots used before. Picked folders the browser hasn't let us write yet come back locked. */
-export async function restoreRoots(ws: Workspace) {
+/** A database workspace: its one vault, a SQLite database in this browser (sqlite-vault.ts). */
+export const isDatabase = () => workspaces.info.kind === 'database'
+
+/**
+ * Opens a database workspace's vault, with a first note in it the first time. Its file is named for
+ * the workspace, so each database workspace has its own. Throws VAULT_BUSY when another tab has it.
+ */
+async function openDatabase(ws: Workspace) {
+	const { openVault } = await import('../fs/sqlite-vault')
+	const vault = await openVault(`vault-${workspaces.current}.sqlite3`)
+	void storage.request()
+	if (!(await vault.fs.list('')).length) await vault.fs.write('Welcome.md', WELCOME_DB)
+	const root: Root = { id: `db-${workspaces.current}`, name: workspaces.info.name, kind: 'database', fs: vault.fs }
+	ws.addRoot(root)
+	await ws.refresh(root.id)
+	ws.pickFolder(`${root.id}:`)
+}
+
+/**
+ * Opens the roots used before. Picked folders the browser hasn't let us write yet come back locked.
+ * A database workspace opens its vault instead; what went wrong, when it can't, is returned.
+ */
+export async function restoreRoots(ws: Workspace): Promise<string | null> {
+	if (isDatabase()) {
+		try {
+			await openDatabase(ws)
+			return null
+		} catch (e) {
+			return e instanceof Error ? e.message : String(e)
+		}
+	}
 	let saved: SavedRoot[] = []
 	try {
 		// Only the current workspace's folders.
@@ -62,6 +94,7 @@ export async function restoreRoots(ws: Workspace) {
 	if (saved.some((s) => s.kind === 'private')) void storage.check()
 	await ws.refresh()
 	for (const r of ws.roots) void ws.sweepTrash(r)
+	return null
 }
 
 /** Asks for leave to write a locked folder (must run from a click). */

@@ -64,7 +64,7 @@
 	const syntaxName = $derived(SYNTAX_THEMES.find((t) => t.id === s.syntaxTheme)?.label ?? 'Match App Theme')
 	const timer = $derived(host.plugins.find((p) => p.id === 'timer'))
 	/** Notes kept in the browser (or this window only): Storage says whether the browser keeps them. */
-	const inBrowser = $derived(ws.roots.some((r) => r.kind === 'private'))
+	const inBrowser = $derived(ws.roots.some((r) => r.kind === 'private' || r.kind === 'database'))
 	const inWindow = $derived(ws.roots.some((r) => r.kind === 'session'))
 	$effect(() => {
 		if (open && inBrowser) void storage.check()

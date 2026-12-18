@@ -27,7 +27,7 @@
 	import { toaster } from './toaster'
 	import { LOOK_KEY, THEME } from './theme-options'
 	import { Workspace, type FileStep, type Note, type Trashed } from './lib/workspace/workspace.svelte'
-	import { PRIVATE_WINDOW, closeRoot, openFolder, openPrivate, openSession, restoreRoots, unlockRoot } from './lib/workspace/roots'
+	import { PRIVATE_WINDOW, closeRoot, isDatabase, openFolder, openPrivate, openSession, restoreRoots, unlockRoot } from './lib/workspace/roots'
 	import { canPickFolders } from './lib/fs/handle-fs'
 	import { baseName } from './lib/fs/types'
 	import NotePage from './NotePage.svelte'
@@ -112,8 +112,13 @@
 		applySyntaxTheme(app.syntaxTheme)
 	})
 	let started = $state(false)
+	/** A database workspace whose vault didn't open (open in another tab): what its screen says. */
+	let vaultError = $state<string | null>(null)
 	onMount(() => {
-		const restored = restoreRoots(ws).then(() => (started = true))
+		const restored = restoreRoots(ws).then((err) => {
+			vaultError = err
+			started = true
+		})
 		// iPhone and iPad: how to install, once, a moment after the app opens.
 		void restored.then(() => setTimeout(showInstallHint, 1500))
 		// The installed app: its service worker, the install prompt, and notes opened from Finder.
@@ -1059,8 +1064,8 @@
 		{ id: 'view.all', label: 'All Notes', group: 'View', icon: 'lucide:files', run: () => pickSpecial('all') },
 		{ id: 'view.bookmarks', label: 'Bookmarks', group: 'View', icon: 'lucide:bookmark', run: () => pickSpecial('bookmarks') },
 		{ id: 'trash.open', label: 'Open Trash', group: 'Notes', icon: 'lucide:trash', aliases: ['deleted', 'restore', 'recycle bin', 'bin'], enabled: () => ws.roots.some((r) => r.fs), run: () => (trashOpen = true) },
-		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: canPickFolders, run: () => void addFolder() },
-		{ id: 'folder.private', label: 'Keep Notes in This Browser', group: 'Folders', icon: 'lucide:database', enabled: () => !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws).catch(() => toaster.error(PRIVATE_WINDOW)) },
+		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: () => canPickFolders() && !isDatabase(), run: () => void addFolder() },
+		{ id: 'folder.private', label: 'Keep Notes in This Browser', group: 'Folders', icon: 'lucide:database', enabled: () => !isDatabase() && !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws).catch(() => toaster.error(PRIVATE_WINDOW)) },
 		{ id: 'workspace.new', label: 'New Workspace…', group: 'Workspaces', icon: 'lucide:plus', aliases: ['vault', 'space'], run: () => (workspaceAsk = { mode: 'new' }) },
 		{ id: 'workspace.rename', label: 'Rename Workspace…', group: 'Workspaces', icon: 'lucide:pencil', run: () => (workspaceAsk = { mode: 'rename', id: workspaces.current, name: workspaces.info.name }) },
 		...workspaces.list.filter((w) => w.id !== workspaces.current).map((w) => ({ id: `workspace.go.${w.id}`, label: `Switch to ${w.name}`, group: 'Workspaces', icon: 'lucide:arrow-left-right', run: (): void => void switchWorkspace(w.id) })),
@@ -1316,6 +1321,11 @@
 		<div class="flex min-h-0 min-w-0 flex-1">
 			{#if !started}
 				<!-- Reading the folders: nothing, rather than the welcome screen for a moment. -->
+			{:else if vaultError}
+				<div class="pw-vault-error" data-testid="vault-error">
+					{#if workspaces.list.length > 1}<div class="pw-vault-error-top">{@render welcomeSwitcher()}</div>{/if}
+					<EmptyState icon="lucide:database" title={workspaces.info.name} description={vaultError} />
+				</div>
 			{:else if empty}
 				<Welcome title={workspaces.current === FIRST ? undefined : workspaces.info.name} top={workspaces.list.length > 1 ? welcomeSwitcher : undefined} onfolder={() => void addFolder()} onprivate={() => openPrivate(ws)} onsession={() => void openSession(ws).then(() => warnTemporary(ws))} />
 			{:else if narrow}
@@ -1570,7 +1580,11 @@
 {/snippet}
 
 {#snippet switcher()}
-	<WorkspaceSwitcher spaces={workspaces} onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)} />
+	<WorkspaceSwitcher spaces={workspaces} onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)}>
+		{#snippet end()}
+			<Button variant="ghost" size="icon-sm" aria-label="Settings" onclick={() => openSettings()} data-testid="settings" {@attach shellTooltip(settingsTip)}><ParasolIcon name="lucide:settings" /></Button>
+		{/snippet}
+	</WorkspaceSwitcher>
 {/snippet}
 {#snippet welcomeSwitcher()}
 	<WorkspaceSwitcher spaces={workspaces} compact onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)} />
@@ -1581,7 +1595,6 @@
 			<SidebarItem icon="lucide:download" label="Install App" push={false} onclick={() => void pwa.install()} data-testid="install" />
 		{/if}
 		<SidebarItem icon="lucide:trash" label="Trash" push={false} onclick={() => (trashOpen = true)} data-testid="trash" />
-		<SidebarItem icon="lucide:settings" label="Settings" title={settingsTip} push={false} onclick={() => openSettings()} data-testid="settings" />
 		<ThemeMenu {theme} {look} bind:open={themeOpen} bind:page={themePage} side="right" align="end">
 			{#snippet trigger(props)}<SidebarItem {...props} icon="lucide:palette" label="Theme" push={false} />{/snippet}
 		</ThemeMenu>
@@ -1604,6 +1617,18 @@
 {/snippet}
 
 <style>
+	/* A database workspace whose vault is open in another tab. */
+	.pw-vault-error {
+		position: relative;
+		display: grid;
+		flex: 1;
+		place-items: center;
+	}
+	.pw-vault-error-top {
+		position: absolute;
+		inset-block-start: var(--parasol-space-3);
+		inset-inline-start: var(--parasol-space-3);
+	}
 	/* The side pane's sheet: the pane fills the card. */
 	:global(.pw-side-sheet) {
 		display: flex;

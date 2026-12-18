@@ -979,7 +979,7 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
 
 - **What it is:** a workspace is one kind of vault, with its own folders, notes and tabs. A Markdown workspace works as a VS Code workspace does: several folders side by side (this browser's storage, folders on disk), no sync. A database workspace (SQLite in this browser, synced after sign-in) is planned; its card says Coming Soon.
 - **The switcher:**
-  - at the very bottom of the sidebar, under Trash, Settings and Theme: the workspace's initial and name;
+  - at the very bottom of the sidebar, under Trash and Theme: the workspace's initial and name, with Settings as an icon button on its right (in a rail, Settings sits above the initial);
   - in the Flush layout a divider crosses the whole sidebar above it (Float, Inset and Islands have no edge-to-edge line);
   - its menu opens upward with the workspaces (radio rows), then New Workspace…, Rename Workspace… and Remove Workspace… (off when there's only one);
   - the command palette has the same, and Switch to <name> for each other workspace.
@@ -992,3 +992,23 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
 - **Remove Workspace** takes it off the list and forgets its folders here; their notes stay where they are.
 - **Kit candidate:** a workspace switcher for the Sidebar's footer (initial, name, a menu that opens upward, a divider in Flush). Writer builds it from Button and DropdownMenu.
 - Files: `src/lib/workspace/workspaces.svelte.ts` (+ test), `src/panes/WorkspaceSwitcher.svelte`, `src/panes/WorkspaceDialog.svelte`, `roots.ts`, `tabs.svelte.ts`, `handles-db.ts`, `Welcome.svelte`, `App.svelte`, `e2e/workspaces.spec.ts`.
+
+## Round 38 (spike/vaults): the database vault
+
+- **What it is:** New Workspace's Database card now works. A database workspace keeps all its notes, folders and files in one SQLite database in this browser. There's no account and no sign-in; sync comes later.
+- **How:**
+  - SQLite (`@sqlite.org/sqlite-wasm`) runs in a worker (`src/lib/fs/sqlite-worker.ts`) on its `opfs-sahpool` file system, which needs no special server headers (Cloudflare Pages serves it as it is);
+  - each database workspace has its own file (`vault-<workspace id>.sqlite3`);
+  - the vault is a `RootFS` (`sqlite-fs.ts`, over `sqlite-store.ts`) with the batch calls (`snapshot`, `readMany`), so everything a folder does works on it as it is: folders, links and their updates, the trash, undo, export to Markdown;
+  - the engine (909 KB wasm, 417 KB gzipped) loads only for a database workspace.
+- **Schema (v1):**
+  - `entries`: one row per note, folder or file, by path, with an id that stays the same through renames and moves (what sync will key on), its Markdown text or bytes, size, created and modified times;
+  - `meta`: the vault's own id, its schema version and when it was made.
+  - Notes stay Markdown text, so a vault exports to plain files with nothing lost.
+- **In the app:**
+  - a database workspace opens straight into its vault, with a first note; Open Folder and Keep Notes in This Browser are off there, and its root has no Close Folder;
+  - Settings' Storage section covers it (the browser is asked to keep it);
+  - only one tab can have a vault open (the pool holds its files): a second tab says "This workspace is open in another tab", with the switcher to go elsewhere.
+- **Tests:** the RootFS contract runs against the SQLite store in Node, with tests for ids kept through moves, look-alike folder names and moving a folder into itself; e2e makes a database workspace, types, reloads, and checks a second tab is refused.
+- **Snags:** sqlite-wasm's package also brings its deprecated `sqlite3-worker1` (222 KB) into the build, unused; the service worker caches it. **setup problem**, small.
+- Files: `src/lib/fs/sqlite-store.ts` (+ test), `sqlite-fs.ts`, `sqlite-worker.ts`, `sqlite-vault.ts`, `roots.ts`, `workspace.svelte.ts` (`Root.kind` `database`), `icons.svelte.ts`, `FolderNav.svelte`, `Settings.svelte`, `WorkspaceDialog.svelte`, `WorkspaceSwitcher.svelte`, `App.svelte`, `vite.config.ts`, `e2e/workspaces.spec.ts`.

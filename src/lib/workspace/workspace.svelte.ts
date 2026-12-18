@@ -18,8 +18,8 @@ import { isNoteFile, mover, relinked } from './relink'
 export type Root = {
 	id: string
 	name: string
-	/** A picked folder, the browser's storage, or this window's memory (a private window: nothing is saved). */
-	kind: 'folder' | 'private' | 'session'
+	/** A picked folder, the browser's storage, this window's memory (a private window: nothing is saved), or a database workspace's vault. */
+	kind: 'folder' | 'private' | 'session' | 'database'
 	/** null while a picked folder waits for leave to write (the browser asks after a click). */
 	fs: RootFS | null
 }

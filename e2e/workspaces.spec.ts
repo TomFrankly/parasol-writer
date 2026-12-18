@@ -44,7 +44,7 @@ test("a new workspace has its own notes, and the switcher goes back to My Notes"
     "My Notes",
   );
 
-  // New Workspace: a name and a kind; Database isn't built yet.
+  // New Workspace: a name and a kind (Markdown Files, the first).
   await page.getByTestId("workspace-switcher").click();
   await expect(page.getByTestId("workspace-remove")).toBeDisabled();
   await page.getByTestId("workspace-new").click();
@@ -53,7 +53,6 @@ test("a new workspace has its own notes, and the switcher goes back to My Notes"
     "aria-checked",
     "true",
   );
-  await expect(dialog.getByTestId("workspace-kind-database")).toBeDisabled();
   await dialog.getByTestId("workspace-name").fill("Work");
   await dialog.getByTestId("workspace-done").click();
 
@@ -95,3 +94,45 @@ test("a new workspace has its own notes, and the switcher goes back to My Notes"
   await expect(page.getByTestId("workspace-item")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('a database workspace keeps its notes in this browser, and one tab at a time has it', async ({ page, context }) => {
+	const errors: string[] = []
+	page.on('pageerror', (e) => errors.push(e.message))
+	await page.setViewportSize({ width: 1440, height: 900 })
+	await page.goto('/')
+	await page.getByTestId('welcome-private').click()
+	await expect(activePage(page)).toBeVisible()
+
+	await page.getByTestId('workspace-switcher').click()
+	await page.getByTestId('workspace-new').click()
+	const dialog = page.getByTestId('workspace-dialog')
+	await dialog.getByTestId('workspace-name').fill('Journal')
+	await dialog.getByTestId('workspace-kind-database').click()
+	await dialog.getByTestId('workspace-done').click()
+
+	// It opens straight into its vault: no first screen to pick where notes go.
+	await expect(page.getByTestId('workspace-switcher')).toContainText('Journal')
+	await expect(activePage(page)).toContainText('kept in a database in this browser')
+
+	// What's typed is kept in the database, through a reload.
+	await activePage(page).click()
+	await page.keyboard.press('ControlOrMeta+End')
+	await page.keyboard.type('\nDear diary.')
+	await expect(activePage(page)).toContainText('Dear diary.')
+	await page.waitForTimeout(1500)
+	await page.reload()
+	await expect(activePage(page)).toContainText('Dear diary.')
+
+	// A second tab can't open the same vault while this one has it.
+	const other = await context.newPage()
+	await other.goto('/')
+	await expect(other.getByTestId('vault-error')).toContainText('open in another tab')
+	await other.close()
+
+	// My Notes is still there, as it was.
+	await page.getByTestId('workspace-switcher').click()
+	await page.getByTestId('workspace-item').filter({ hasText: 'My Notes' }).click()
+	await expect(page.getByTestId('workspace-switcher')).toContainText('My Notes')
+	await expect(activePage(page)).toContainText('plain Markdown files')
+	expect(errors).toEqual([])
+})

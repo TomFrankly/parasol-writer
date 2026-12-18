@@ -37,4 +37,8 @@ export default defineConfig({
 	// A fixed port, so the address doesn't change between runs. Give a new app a port of its own.
 	server: { port: Number(process.env.PORT) || 5410, strictPort: true },
 	build: { target: 'esnext', modulePreload: { polyfill: false } },
+	// A database workspace's worker (src/lib/fs/sqlite-worker.ts) is a module, as SQLite's own loader is.
+	worker: { format: 'es' },
+	// sqlite-wasm finds its .wasm beside its own file, which Vite's pre-bundling would move.
+	optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
 })
