@@ -1,0 +1,80 @@
+# Sync and sign-in for database workspaces: the plan
+
+Status: a plan, nothing built. Markdown workspaces never sync through Writer: their folders are files that other apps (Obsidian, iCloud Drive, Dropbox, git) already sync.
+
+## What a person sees
+
+1. A database workspace works with no account, as it does now.
+2. **Sign In** (in the workspace menu and Settings) takes an email address. Writer sends a 6-digit code; on a device that has a passkey, the passkey is offered first. No passwords.
+3. Once signed in, a database workspace has **Turn On Sync**. Its notes upload; a status shows beside the workspace name in the switcher: Synced, Syncing…, Offline, or a problem with a Fix button.
+4. On another device, signing in lists the synced workspaces under **Workspaces on Your Account**. Picking one downloads it and opens it. Text comes first; pictures as they're shown.
+5. Edits sync within a second or two while online, and whenever a device comes back online.
+6. **Turn Off Sync** keeps the local copy and leaves the server's. **Delete from Account** removes the server's (after asking), and the local copy stays.
+7. Signing out keeps every workspace on the device, unsynced, until the person removes it.
+
+## How it works
+
+```
+Browser tab (main tab, per vault)        Cloudflare
+┌──────────────────────────────┐       ┌──────────────────────────────────────┐
+│ SQLite vault (worker, OPFS)  │       │ Worker: sign-in, routing, R2 uploads  │
+│  entries, meta               │ HTTPS │                                      │
+│  changes (outbox)            │◄─────►│ Durable Object per vault             │
+│  sync_state (last change #)  │  WS   │  its own SQLite: entries, change log │
+└──────────────────────────────┘       │ D1: accounts, sessions, vault list   │
+                                       │ R2: attachment bytes, by hash        │
+                                       └──────────────────────────────────────┘
+```
+
+- **One Durable Object per vault.** It has its own SQLite database, so it is the vault's single writer: changes are numbered in the order they arrive. It holds a WebSocket to each device that has the vault open and tells them about changes as they happen. No shared database limits.
+- **D1 for accounts only:** users, passkeys, sessions, and which vaults each account has. Small, rarely written.
+- **R2 for bytes.** Attachments are stored by content hash, so the same picture in two notes, or uploaded twice, is stored once. The vault keeps the path and the hash.
+- **The main tab syncs.** The tab holding the vault's lock (Round 39) is the only one talking to the server. Other tabs already go through it.
+- **The outbox.** Every local change also goes into a `changes` table in the same transaction: which entry (by id), what happened, and the new content. The sync loop sends the outbox in order and deletes what the server accepted. Because the outbox lives in the vault, nothing is lost when a tab closes mid-sync, and it survives a backup and restore.
+- **Pulling.** The device asks "what changed since #N?" and applies the answer. The WebSocket only says "there's something new"; the pull does the work, so a missed message never loses a change.
+- **Moves are one change.** Entries are keyed by id, not path, so renaming a folder with 500 notes is one change to one folder's row, and it replays cleanly against edits made elsewhere to the notes inside.
+
+## Conflicts: the decision that shapes everything else
+
+Two devices edit the same note while one is offline.
+
+- **A · Last write wins, with the other version kept.** The later save wins the note. The earlier one is kept as a revision (Writer already has revisions), and the note shows "Edited on another device: compare". Cheap, easy to reason about, works with notes stored as Markdown text as they are now. Lost work is never silent, but it is a manual merge.
+- **B · Merge edits (a CRDT, Loro or Yjs).** Edits to the same note from two devices merge character by character, like Google Docs offline. It's also the path to live collaboration. The vault stores CRDT updates beside each note's Markdown text, and the sync sends those. The editor's undo and the kit's fix-up plugins have to work with edits arriving from another device, so the kit needs a way for a vault to supply its sync plugin and undo history. Weeks more work, and it decides the storage format, so it must be chosen before sync is built.
+- **Recommended: A first, built so B can follow.** The outbox, the change log and the ids work for both. Ship A; run the CRDT trial (a few days, Loro against Yjs on the kit's editor) beside it; if it holds up, switch database vaults' notes to B in a later version, with a migration. A real person syncing their own devices rarely edits one note in two places at once; collaboration is where B pays off.
+
+## Sign-in
+
+- **Recommended: email code plus passkeys, built on the Worker.** Email a 6-digit code (Cloudflare Email Routing can't send; use Resend or Postmark, about $0 at this size). After the first sign-in, offer to save a passkey, so later sign-ins are one tap. Sessions are an httpOnly cookie on the sync domain, refreshed on use, revocable from Settings (a list of signed-in devices).
+- **Alternatives:** Sign in with Apple and Google (fast, but two more providers to set up and keep working, and Apple's hides the email); a hosted auth service (Clerk, Auth0: quickest to build, a monthly cost and another company holding the accounts).
+- No passwords: nothing to leak, nothing to reset.
+
+## Privacy and encryption
+
+- **Recommended: encrypted in transit and at rest (Cloudflare's own), not end-to-end, for the first version.** The server can then do what needs to read notes later: share links, server-side search, publishing.
+- **Alternative: end-to-end** (as Obsidian Sync offers). The key comes from a passphrase or the passkey; the server only stores ciphertext. The strongest privacy, but a lost passphrase is lost notes, and sharing and server features get much harder. Can be added later as a per-vault option; adding it later means re-uploading that vault.
+
+## Limits and costs (to settle before a public launch)
+
+- A free tier needs a size cap (say 1 GB of attachments per account) and a rate limit per device.
+- Durable Objects bill by duration while a WebSocket is open; they hibernate between messages, which keeps an idle vault close to free.
+- Pricing is out of scope here.
+
+## Steps, each one usable on its own
+
+1. **Outbox in the vault** (schema 2): the `changes` table, written in the same transaction as each change; `sync_state`. Migrates schema 1 vaults. No server yet. *A few days.*
+2. **Sign-in:** the Worker's auth routes, D1 accounts, email codes, passkeys, the Sign In dialog and the signed-in devices list in Settings. *About a week.*
+3. **Sync server:** the vault Durable Object (accept changes, number them, answer "since #N", WebSocket notices), R2 uploads with hashes. Tested with two headless browsers. *About a week.*
+4. **Sync in the app:** Turn On Sync, the main tab's sync loop, pull on start and on notice, status in the switcher, Workspaces on Your Account. Conflicts as in A. *About a week.*
+5. **Pictures on demand:** download attachments when shown, cache with a size cap and eviction, prefetch for the notes in view. *A few days.*
+6. **CRDT trial** (beside 2–5): Loro against Yjs on the kit's editor. Decides whether B follows.
+
+Steps 1–5 are about four to five weeks of focused work.
+
+## Decisions for Thomas
+
+| | Recommended | Alternative |
+| --- | --- | --- |
+| Conflicts | A · Last write wins, other version kept; CRDT trial beside it | B · CRDT from the start |
+| Sign-in | Email code plus passkeys, on our Worker | Apple and Google; or a hosted service |
+| Encryption | In transit and at rest; end-to-end later, per vault | End-to-end from the start |
+| Where it runs | The same Cloudflare account as the app; sync on `sync.parasol-writer.thomasjfrank.com` | A separate domain or account |
