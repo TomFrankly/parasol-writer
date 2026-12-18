@@ -33,7 +33,12 @@ export function mergeRules(all: readonly (MarkdownRules | undefined)[]): Rules {
 		if (!md) continue;
 		rules.blocks.push(...(md.blocks ?? []));
 		inline.push(...(md.inline ?? []));
-		for (const [name, w] of Object.entries(md.write ?? {})) rules.write.set(name, w);
+		// A later extension's writer for the same node wins, and gets the earlier one for what it
+		// leaves (Writer's patch, item 107).
+		for (const [name, w] of Object.entries(md.write ?? {})) {
+			const before = rules.write.get(name);
+			rules.write.set(name, before ? (node, m) => w(node, m, before) : w);
+		}
 		for (const [name, w] of Object.entries(md.marks ?? {})) rules.marks.set(name, w);
 		for (const [name, c] of Object.entries(md.column ?? {})) rules.column.set(name, c);
 		if (md.tight) rules.tight.push(md.tight);

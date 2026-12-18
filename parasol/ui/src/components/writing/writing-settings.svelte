@@ -388,7 +388,7 @@
 	.parasol-writing-settings {
 		display: flex;
 		flex-direction: column;
-		gap: var(--parasol-space-6);
+		gap: var(--parasol-settings-section-gap, var(--parasol-space-10));
 	}
 	/* No gap: each SettingRow carries the room between settings in its padding. */
 	.parasol-writing-section {

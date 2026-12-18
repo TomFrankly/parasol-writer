@@ -88,8 +88,11 @@ export type MarkdownMarkWriter = {
 	span?: boolean;
 };
 
-/** Writes a node: a block as its lines, an inline atom (a mention) as its text. */
-export type MarkdownNodeWriter = (node: Node, md: MarkdownWriter) => string;
+/**
+ * Writes a node: a block as its lines, an inline atom (a mention) as its text. Where an earlier
+ * extension writes the same node, `before` is its writer, for the nodes this one leaves to it.
+ */
+export type MarkdownNodeWriter = (node: Node, md: MarkdownWriter, before?: MarkdownNodeWriter) => string;
 
 export type MarkdownRules = {
 	blocks?: MarkdownBlockRule[];

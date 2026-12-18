@@ -83,7 +83,7 @@
 	.pw-about-section {
 		display: flex;
 		flex-direction: column;
-		margin-top: var(--parasol-space-6);
+		margin-top: var(--parasol-settings-section-gap, var(--parasol-space-10));
 	}
 	.pw-about-heading {
 		margin: 0 0 var(--parasol-space-2);

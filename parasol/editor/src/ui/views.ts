@@ -14,17 +14,20 @@ import { shellTooltip } from '@parasolui/ui/desktop';
 import type { Extension } from '../core/extension';
 import { CalloutView } from '../extensions/callout';
 import { defaults, type MediaPaths } from '../core/services';
-import { PictureView } from '../extensions/media';
+import { EmbedView, PictureView } from '../extensions/media';
 import { MentionView } from './mention-view';
 import { PageView } from './page-view';
 import { calloutMenuHead } from './callout-head.svelte';
 import { pictureBar } from './picture-bar.svelte';
+import { embedBar } from './embed-bar.svelte';
 
 declare module '../core/options' {
 	interface EditorOptions {
 		/**
-		 * A picture's bar: the kit's ActionBar with Caption, Alt text (a flyout to write it)
-		 * and Download, in place of the lone Caption button. Off by default.
+		 * A picture's bar: the kit's ActionBar with Caption, Expand, Link, Copy image and Download
+		 * and a ⋯ menu (Alt text, Duplicate, Delete), in place of the lone Caption button; and a
+		 * video page's, with Caption, Open in YouTube and a ⋯ menu (Copy link, Duplicate, Delete).
+		 * Off by default.
 		 */
 		pictureBar?: boolean;
 	}
@@ -50,6 +53,8 @@ export const pageViews: Extension = {
 	requires: ['media', 'mention'],
 	nodeViews: ({ schema, services, options }) => ({
 		image: (node, view, getPos) => new ImageView(node, view, getPos, services.mediaPaths, !!options.pictureBar),
+		// A video page with a caption and its bar, where pictures have theirs.
+		...(options.pictureBar && schema.nodes.embed && { embed: (node: Node, view: EditorView, getPos: () => number | undefined) => new EmbedView(node, services.embeds, services.playback, services.mediaPaths, { view, getPos, bar: embedBar }) }),
 		mention: (node) => new MentionView(node, services.mentions),
 		// A page block, where the editor has them (extensions/page): its page's icon and title, live.
 		...(schema.nodes.page && { page: (node: Node) => new PageView(node, services.pages) }),

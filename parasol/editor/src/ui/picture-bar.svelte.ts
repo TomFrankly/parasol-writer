@@ -15,7 +15,7 @@ export const pictureBar: NonNullable<PictureDress['bar']> = (frame: HTMLElement,
 	return {
 		update: (look) => {
 			const now = props.look;
-			if (now.alt !== look.alt || now.caption !== look.caption || now.file !== look.file || now.editable !== look.editable) props.look = look;
+			if ((Object.keys(look) as (keyof PictureLook)[]).some((k) => now[k] !== look[k])) props.look = look;
 		},
 		destroy: () => void unmount(drawn),
 	};

@@ -25,7 +25,7 @@ export { centerResize, readWidth } from './width';
 export { holdObjectUrl, releaseObjectUrl } from './object-urls';
 export { ACCEPT, buildMediaPlugins, insertFiles, mediaType, setUploader, upload, type Uploader } from './upload';
 export { chooseMedia, hasChooser } from './choose';
-export { EmbedView, providerOf } from './embed-view';
+export { EmbedView, providerOf, type EmbedBar, type EmbedControl, type EmbedDress, type EmbedLook } from './embed-view';
 export { VideoView } from './view';
 
 declare module '../../core/options' {

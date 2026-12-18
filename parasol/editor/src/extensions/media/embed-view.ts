@@ -18,9 +18,50 @@
  * from there. BlockSuite keeps its iframe loaded behind the card; this makes it only on intent.
  */
 import type { Node } from 'prosemirror-model';
-import type { NodeView } from 'prosemirror-view';
+import { NodeSelection } from 'prosemirror-state';
+import type { EditorView, NodeView } from 'prosemirror-view';
 import type { EmbedCard, Embeds, MediaPaths, Playback } from '../../core/services';
+import { duplicateBlock, removeBlock, setEmbedCaption } from './attrs';
+import { Caption } from './caption';
+import { paragraphAfterSelectedNode } from './commands';
 import { FAR, NEAR, playIcon, watchNear, whenIdle } from './playback';
+
+/** What a video page's bar shows. */
+export type EmbedLook = {
+	/** Its page's address (what Open and Copy link use). */
+	href: string;
+	/** Who serves it ("YouTube"), or ''. */
+	provider: string;
+	/** It has a caption (or one is being typed), so the bar doesn't offer one. */
+	caption: boolean;
+	/** The page can be changed (not read-only). */
+	editable: boolean;
+};
+
+/** What a video page's bar can do to it. */
+export type EmbedControl = {
+	look(): EmbedLook;
+	/** Opens the caption field under the player. */
+	caption(): void;
+	/** Puts a copy of it right after it. */
+	duplicate(): void;
+	/** Takes it out of the page. */
+	remove(): void;
+};
+
+/** A drawn bar. */
+export type EmbedBar = { update(look: EmbedLook): void; destroy(): void };
+
+/**
+ * How the page UI dresses a video page: its bar, drawn into the block (its top-right corner, marked
+ * `data-embed-bar` so its events stay its own), and told what the block is now on every change.
+ * With a dress, the block also has a caption under its player, kept as its title.
+ */
+export type EmbedDress = {
+	view: EditorView;
+	getPos: () => number | undefined;
+	bar?: (el: HTMLElement, control: EmbedControl) => EmbedBar;
+};
 
 /** Who serves a player, by its link: the names the services use for themselves. */
 export function providerOf(href: string): string {
@@ -61,12 +102,15 @@ export class EmbedView implements NodeView {
 	/** Where the player was, in seconds, as it last said. */
 	private at = 0;
 	private onMessage: ((e: MessageEvent) => void) | null = null;
+	private caption: Caption | null = null;
+	private bar: EmbedBar | null = null;
 
 	constructor(
 		private node: Node,
 		private embeds: Embeds,
 		private playback: Playback = {},
 		paths?: MediaPaths,
+		private dress?: EmbedDress,
 	) {
 		const href = String(node.attrs.href);
 		const player = embeds.player(href);
@@ -74,9 +118,10 @@ export class EmbedView implements NodeView {
 		this.dom.className = 'ref-media ref-embed';
 		this.dom.setAttribute('data-embed', player ? href : '');
 		if (node.attrs.title) this.dom.setAttribute('data-title', String(node.attrs.title));
+		if (dress) this.dressUp(dress);
 		if (!embeds.card || !player) {
 			// As it always was: the player, loaded lazily by the browser.
-			this.dom.append(this.frame(player ?? 'about:blank'));
+			this.dom.prepend(this.frame(player ?? 'about:blank'));
 			return;
 		}
 		const info: EmbedCard = embeds.card(href) ?? {};
@@ -113,7 +158,7 @@ export class EmbedView implements NodeView {
 			e.preventDefault();
 			this.load(true);
 		});
-		this.dom.append(card);
+		this.dom.prepend(card);
 		if (playback.loadEmbedsNearby) {
 			this.stops.push(
 				watchNear(this.dom, NEAR, (near) => {
@@ -205,15 +250,75 @@ export class EmbedView implements NodeView {
 		f.src = 'about:blank';
 		this.iframe = null;
 	}
+	/** The caption under the player (kept as its title) and the page UI's bar. */
+	private dressUp({ view, getPos, bar }: EmbedDress) {
+		this.dom.contentEditable = 'false';
+		const caption = (this.caption = new Caption({
+			change: (text, join) => {
+				const pos = getPos();
+				if (pos !== undefined && view.editable) setEmbedCaption(view, pos, text, join);
+			},
+			leave: (how) => {
+				const pos = getPos();
+				if (pos === undefined) return;
+				view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+				if (how === 'after') paragraphAfterSelectedNode(view.state, view.dispatch);
+				view.focus();
+			},
+		}));
+		caption.show(typeof this.node.attrs.title === 'string' && this.node.attrs.title ? this.node.attrs.title : null);
+		this.dom.append(caption.dom);
+		if (!bar) return;
+		this.bar = bar(this.dom, {
+			look: () => this.look(),
+			caption: () => {
+				caption.start();
+				this.bar?.update(this.look());
+			},
+			duplicate: () => {
+				const pos = getPos();
+				if (pos !== undefined && view.editable) duplicateBlock(view, pos);
+			},
+			remove: () => {
+				const pos = getPos();
+				if (pos !== undefined && view.editable) removeBlock(view, pos, 'Delete');
+			},
+		});
+		this.dom.addEventListener('pointerenter', this.onEnter);
+		this.dom.addEventListener('focusin', this.onEnter);
+	}
+
+	private look(): EmbedLook {
+		const href = String(this.node.attrs.href);
+		return { href, provider: this.embeds.card?.(href)?.provider ?? providerOf(href), caption: !!this.caption && (!!this.node.attrs.title || !this.caption.dom.hidden), editable: !!this.dress?.view.editable };
+	}
+	private onEnter = () => this.bar?.update(this.look());
+
+	/** A new caption (its title) keeps the player as it is; another address draws it anew. */
+	update(node: Node) {
+		if (node.type !== this.node.type || node.attrs.href !== this.node.attrs.href || !this.dress) return false;
+		this.node = node;
+		if (node.attrs.title) this.dom.setAttribute('data-title', String(node.attrs.title));
+		else this.dom.removeAttribute('data-title');
+		this.caption?.show(typeof node.attrs.title === 'string' && node.attrs.title ? node.attrs.title : null);
+		this.bar?.update(this.look());
+		return true;
+	}
 	stopEvent(event: Event) {
 		if (event.type.startsWith('drag') || event.type === 'drop') return false;
 		const t = event.target as Element | null;
-		return !!this.card && !!t && this.card.contains(t);
+		if (!t) return false;
+		if (this.caption?.dom.contains(t) || (!!this.bar && !!t.closest?.('[data-embed-bar]'))) return true;
+		return !!this.card && this.card.contains(t);
 	}
 	ignoreMutation() {
 		return true;
 	}
 	destroy() {
+		this.bar?.destroy();
+		this.caption?.destroy();
+		this.dom.removeEventListener('pointerenter', this.onEnter);
+		this.dom.removeEventListener('focusin', this.onEnter);
 		for (const stop of this.stops) stop();
 		this.stops = [];
 		this.cancelIdle?.();

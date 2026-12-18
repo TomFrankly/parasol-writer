@@ -40,14 +40,14 @@ export type Note = {
 export type Tag = { id: string; label: string; count: number }
 
 /** Something in a root's Trash: one trashing, of a note or a folder, and where it was. */
-export type Trashed = { root: string; stamp: string; at: number; path: string; trashed: string; what: 'note' | 'folder'; name: string }
+export type Trashed = { root: string; stamp: string; at: number; path: string; trashed: string; what: 'note' | 'folder' | 'file'; name: string }
 
 /** One file action, as the edit history keeps it: enough to undo and redo it. */
 export type FileStep =
 	| { kind: 'create'; root: string; path: string; text: string }
 	| { kind: 'mkdir'; root: string; path: string }
-	| { kind: 'move'; root: string; from: string; to: string; what: 'note' | 'folder' }
-	| { kind: 'trash'; root: string; path: string; trashed: string; what: 'note' | 'folder' }
+	| { kind: 'move'; root: string; from: string; to: string; what: 'note' | 'folder' | 'file' }
+	| { kind: 'trash'; root: string; path: string; trashed: string; what: 'note' | 'folder' | 'file' }
 
 /** The app's own folder in each root: the trash and revisions. Hidden from the tree. */
 export const APP_DIR = '.parasol'
@@ -577,8 +577,8 @@ export class Workspace {
 		return out
 	}
 
-	/** Moves a note or folder to the root's trash (.parasol/trash/<time>/<path>). */
-	async trash(id: string, what: 'note' | 'folder'): Promise<FileStep> {
+	/** Moves a note, folder or other file (a note's picture) to the root's trash (.parasol/trash/<time>/<path>). */
+	async trash(id: string, what: 'note' | 'folder' | 'file'): Promise<FileStep> {
 		const { root, path } = splitId(id)
 		// An opened folder itself is closed, never trashed: that would empty the person's folder.
 		if (!path || path === APP_DIR || path.startsWith(`${APP_DIR}/`)) throw new Error('An opened folder can’t be moved to the Trash; close it instead')
@@ -622,11 +622,11 @@ export class Workspace {
 			for (const e of entries) {
 				if (e.kind !== 'directory') continue
 				let path = ''
-				let what: 'note' | 'folder' = 'folder'
+				let what: 'note' | 'folder' | 'file' = 'folder'
 				if (noted.has(e.name)) {
 					try {
 						const m = JSON.parse((await r.fs.read(join(TRASH_DIR, `${e.name}.json`))).text) as { path?: unknown; what?: unknown }
-						if (typeof m.path === 'string' && m.path) ((path = m.path), (what = m.what === 'note' ? 'note' : 'folder'))
+						if (typeof m.path === 'string' && m.path) ((path = m.path), (what = m.what === 'note' || m.what === 'file' ? m.what : 'folder'))
 					} catch {
 						/* read as one without a note, below */
 					}
@@ -657,7 +657,7 @@ export class Workspace {
 	async restore(t: Trashed): Promise<{ id: string; step: FileStep }> {
 		const fs = this.roots.find((r) => r.id === t.root)?.fs
 		if (!fs) throw new Error('That folder isn’t open')
-		const ext = t.what === 'note' ? (/\.(md|markdown)$/i.exec(t.path)?.[0] ?? '') : ''
+		const ext = t.what === 'note' ? (/\.(md|markdown)$/i.exec(t.path)?.[0] ?? '') : t.what === 'file' ? (/\.[^./]+$/.exec(t.path)?.[0] ?? '') : ''
 		const base = baseName(t.path)
 		const names = new Set((await fs.list(parentOf(t.path)).catch((): never[] => [])).map((e) => e.name.toLowerCase()))
 		const to = join(parentOf(t.path), freeName(base.slice(0, base.length - ext.length), ext, (n) => names.has(n)))

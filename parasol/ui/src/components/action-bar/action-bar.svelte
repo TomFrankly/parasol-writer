@@ -19,6 +19,8 @@
   by default twice the full bar's width, so the bar never takes more than half the picture) the
   bar is one ⋯ button whose menu lists every action, with its icon, label and shortcut.
 
+  `menuAll` lists the buttons' actions in that menu too, above the `more` ones.
+
   `more` actions always sit in a ⋯ menu at the end of the bar, after the buttons: the ones used
   less (a cover's Open large, Info, Remove), so the bar stays small. Folded, they follow the
   buttons' actions in the one menu, under a line. `menuEnd` adds a section of the owner's own at
@@ -49,6 +51,7 @@
 		label,
 		actions,
 		more = [],
+		menuAll = false,
 		menuEnd,
 		registry,
 		place = 'corner',
@@ -62,6 +65,8 @@
 		actions: (string | BarAction)[]
 		/** Actions that live in a ⋯ menu at the end of the bar, never as buttons. */
 		more?: (string | BarAction)[]
+		/** The ⋯ menu lists the buttons' actions too, above the `more` ones (as Notion's picture menu does), so every action is in one list. */
+		menuAll?: boolean
 		/** A section of DropdownMenu parts at the ⋯ menu's end, under a line. */
 		menuEnd?: Snippet
 		/** The app's action registry, where `actions` and `more` given as ids are looked up. */
@@ -91,7 +96,7 @@
 	const holder = $derived(items[stop] && can(items[stop]) ? stop : first)
 
 	/** A button is 1.5rem with 1px between, in 2px of padding and a 1px border. */
-	const buttons = $derived(items.length + (extra.length || menuEnd ? 1 : 0))
+	const buttons = $derived(items.length + (extra.length || menuEnd || menuAll ? 1 : 0))
 	const fullWidth = $derived(buttons * 24 + Math.max(0, buttons - 1) + 6)
 	const threshold = $derived(fullFrom ?? fullWidth * 2)
 	/** The parent's width; 0 until measured (and where nothing is laid out), which shows every button. */
@@ -99,7 +104,7 @@
 	const folded = $derived(buttons > 1 && room > 0 && room < threshold)
 	let menuOpen = $state(false)
 	/** The ⋯ menu's actions: every action when folded, else the `more` ones. */
-	const menuGroups = $derived(folded ? [items, extra].filter((g) => g.length) : [extra])
+	const menuGroups = $derived(folded || menuAll ? [items, extra].filter((g) => g.length) : [extra])
 	const measure = (bar: HTMLElement) => {
 		const parent = bar.parentElement
 		if (!parent || typeof ResizeObserver === 'undefined') return
@@ -171,7 +176,7 @@
 				<ParasolIcon name={a.icon ?? 'lucide:circle'} class="size-3.5" />
 			</button>
 		{/each}
-		{#if extra.length || menuEnd}{@render menu()}{/if}
+		{#if extra.length || menuEnd || menuAll}{@render menu()}{/if}
 	{/if}
 </div>
 
