@@ -13,7 +13,9 @@
 	import { Icon } from '@parasolui/ui/icon-picker'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { ListHeader, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
-	import { blockTree, rowKey, rowOf } from '../../lib/blocks/block-tree.svelte'
+	import { PanelButton } from '@parasolui/ui/panel-button'
+	import { SortPanel, type ViewModel } from '@parasolui/views'
+	import { BOOKMARKS, TAG, blockTree, rowKey, rowOf } from '../../lib/blocks/block-tree.svelte'
 	import { AllNotes } from '../../lib/blocks/all-notes.svelte'
 	import { toaster } from '../../toaster'
 	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
@@ -22,13 +24,26 @@
 
 	const shown = $derived(blockTree.listShown())
 	const node = $derived(shown ? blockTree.get(shown) : undefined)
-	const everything = $derived(node?.kind === 'all-notes')
+	/** A tag's notes, or the bookmarked ones: All Notes, less the rest. */
+	const tag = $derived(shown?.startsWith(TAG) ? shown.slice(TAG.length) : null)
+	const marked = $derived(shown === BOOKMARKS)
+	const everything = $derived(node?.kind === 'all-notes' || tag !== null || marked)
+	const head = $derived(
+		marked ? { title: 'Bookmarks', icon: 'lucide:bookmark' } : tag !== null ? { title: blockTree.tags().find((t) => t.id === tag)?.label ?? tag, icon: 'lucide:tag' } : { title: node?.title || 'Untitled', icon: iconOf(node?.icon) ?? (everything ? 'lucide:files' : 'lucide:folder') },
+	)
 	const db = $derived(shown && node?.kind === 'database' ? blockTree.dbs.get(shown) : null)
 
 	// All Notes: every folder's notes, read again as they change.
 	const all = new AllNotes()
-	const folders = $derived(everything ? blockTree.folders().map((n) => ({ id: n.id, name: n.title || 'Untitled', db: blockTree.dbs.get(n.id) })) : [])
-	const notes = $derived(everything ? all.collect(folders) : null)
+	const folders = $derived(everything ? blockTree.folders().map((n) => ({ id: n.id, name: blockTree.folderPath(n.id), db: blockTree.dbs.get(n.id) })) : [])
+	const keep = $derived.by(() => {
+		if (marked) {
+			const keys = new Set(blockTree.bookmarks())
+			return (key: string) => keys.has(key)
+		}
+		return tag !== null ? (_: string, tags: string[]) => tags.includes(tag) : undefined
+	})
+	const notes = $derived(everything ? all.collect(folders, keep) : null)
 	$effect(() => {
 		const got = notes
 		if (got) untrack(() => all.fill(got))
@@ -45,6 +60,12 @@
 	const open = (row: string) => (everything ? blockTree.go(row) : shown && blockTree.goRow(shown, row))
 
 	let host = $state<ViewHost | null>(null)
+	let allHost = $state<ViewHost | null>(null)
+	/** The view in the pane, for its Sort button. */
+	const vm = $derived<ViewModel | null>((everything ? allHost : host)?.model() ?? null)
+	const keyOf = (row: string) => (everything ? row : rowKey(shown!, row))
+	/** The folders a note can move to: every one but its own. */
+	const targets = (row: string) => blockTree.folders().filter((f) => f.id !== rowOf(keyOf(row))?.db)
 	/** New Note: this folder's view adds it (so it takes the view's filters' values), and it opens. */
 	$effect(() => {
 		if (!shown || blockTree.noteAsk !== shown || !db?.loaded || !host) return
@@ -56,14 +77,39 @@
 	})
 </script>
 
+{#snippet sort()}
+	{#if vm}
+		<!-- As a Markdown workspace's notes list: Sort beside the list's search, with how many sorts are on. -->
+		<PanelButton icon="lucide:arrow-down-up" label="Sort" labels="hide" count={vm.view.sorts.length} countText={(n) => (n === 1 ? '1 sort' : `${n} sorts`)} align="start" class="w-80" data-testid="sort-notes">
+			<SortPanel {vm} />
+		</PanelButton>
+	{/if}
+{/snippet}
+
 {#snippet rowMenu(m: RowMenuFor)}
-	<DropdownMenu.Item onSelect={() => m.rows.forEach((r, i) => blockTree.go(everything ? r : rowKey(shown!, r), { newTab: true, background: i > 0 }))} data-testid="row-menu-new-tab"><ParasolIcon name="lucide:external-link" />Open in New Tab</DropdownMenu.Item>
+	<DropdownMenu.Item onSelect={() => m.rows.forEach((r, i) => blockTree.go(keyOf(r), { newTab: true, background: i > 0 }))} data-testid="row-menu-new-tab"><ParasolIcon name="lucide:external-link" />Open in New Tab</DropdownMenu.Item>
+	{#if m.rows.length === 1}
+		{@const key = keyOf(m.rows[0]!)}
+		{@const on = blockTree.isBookmarked(key)}
+		<DropdownMenu.Item onSelect={() => blockTree.toggleBookmark(key)} data-testid="row-menu-bookmark"><ParasolIcon name={on ? 'lucide:bookmark-minus' : 'lucide:bookmark'} />{on ? 'Remove Bookmark' : 'Bookmark'}</DropdownMenu.Item>
+	{/if}
+	{@const to = targets(m.rows[0]!)}
+	{#if to.length}
+		<DropdownMenu.Sub>
+			<DropdownMenu.SubTrigger data-testid="row-menu-move"><ParasolIcon name="lucide:folder-input" />Move to</DropdownMenu.SubTrigger>
+			<DropdownMenu.SubContent class="max-h-80 min-w-48 overflow-y-auto">
+				{#each to as f (f.id)}
+					<DropdownMenu.Item onSelect={() => m.rows.forEach((r) => void blockTree.moveNote(keyOf(r), f.id))} data-testid="row-menu-move-to"><ParasolIcon name="lucide:folder" />{blockTree.folderPath(f.id)}</DropdownMenu.Item>
+				{/each}
+			</DropdownMenu.SubContent>
+		</DropdownMenu.Sub>
+	{/if}
 {/snippet}
 
 <section class="pw-notes-list flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label="Notes" data-testid="notes-list" data-pw-db={everything ? undefined : (shown ?? undefined)}>
-	<ListHeader title={node?.title || 'Untitled'} count={count === undefined ? undefined : String(count)}>
+	<ListHeader title={head.title} count={count === undefined ? undefined : String(count)}>
 		{#snippet leading()}
-			<span class="pw-notes-list-icon"><Icon value={iconOf(node?.icon) ?? (everything ? 'lucide:files' : 'lucide:folder')} size="1rem" /></span>
+			<span class="pw-notes-list-icon"><Icon value={head.icon} size="1rem" /></span>
 		{/snippet}
 		{#snippet actions()}
 			<Button size="icon-sm" aria-label="New Note" onclick={() => blockTree.newNote()} data-testid="new-note" {@attach shellTooltip(newTip ?? 'New Note')}>
@@ -73,10 +119,10 @@
 	</ListHeader>
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if everything}
-			<ViewHost source={all.source} view={all.views.view} views={all.views} rowIn="app" toolbar="compact" readOnly bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" {toaster} />
+			<ViewHost bind:this={allHost} source={all.source} view={all.views.view} views={all.views} rowIn="app" toolbar="compact" lead={sort} readOnly bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" {toaster} />
 		{:else if db && shown}
 			{#key shown}
-				<ViewHost bind:this={host} source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} rowIn="app" toolbar="compact" bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" formulaEditor={dbFormulaEditor} {toaster} />
+				<ViewHost bind:this={host} source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} rowIn="app" toolbar="compact" lead={sort} bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" formulaEditor={dbFormulaEditor} {toaster} />
 			{/key}
 		{/if}
 	</div>

@@ -120,6 +120,9 @@ export class Databases {
 		const { source, ready } = kept
 		// A new database's seed is saved once the vault has answered (nothing kept yet).
 		if (seed) void ready.then(() => kept.save())
+		// Until what the vault kept is in, pages are being filled in, not edited: Last edited isn't stamped.
+		source.quiet = true
+		void ready.then(() => (source.quiet = false))
 		if (seed?.bodies) for (const [row, doc] of Object.entries(seed.bodies)) source.setBody(row, doc)
 		const views = persistedViews(
 			workspaceKey(`parasol-writer:db-views:${id}`),

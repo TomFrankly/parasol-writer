@@ -59,8 +59,8 @@ html[data-pw-syntax] .pm-doc .pm-code-block :is(.hljs-tag, .hljs-name, .hljs-sel
 
 /* Settings › Appearance › Covers: Inset. A page's cover is a card with rounded corners and a margin
    round it, not a band from edge to edge. (The page shell pulls the cover out by the scrollbar's
-   gutter, so the margin takes that back.) In Paper Mode the card sits on the desk over the sheet, a
-   gap between them. */
+   gutter, so the margin takes that back.) In Paper Mode the card is inside the sheet, at its top, the
+   paper showing round it. */
 html[data-pw-covers='inset'] .dv-page:not(.paper) .dv-scroll > .dv-hero {
 	width: calc(100% + var(--parasol-end-gutter, 0px) - 2 * var(--parasol-space-4));
 	margin-block-start: var(--parasol-space-4);
@@ -68,8 +68,29 @@ html[data-pw-covers='inset'] .dv-page:not(.paper) .dv-scroll > .dv-hero {
 	border-radius: var(--parasol-radius-12);
 	overflow: hidden;
 }
+/* The cover is the sheet's sibling, above it: the sheet grows a strip of its own paper up round the
+   cover (anchored to the cover's top), and the cover sits on that, a margin in from the sheet's edges. */
 html[data-pw-covers='inset'] .dv-page.paper .dv-scroll > .dv-hero {
-	margin-block-end: calc(var(--parasol-space-4) - var(--dv-desk-top));
+	position: relative;
+	z-index: 1;
+	width: calc(min(var(--parasol-paper-width, 850px), 100% - 2 * var(--dv-desk-gap)) - 2 * var(--parasol-space-4));
+	margin-block-start: calc(var(--dv-desk-top) + var(--parasol-space-4));
 	border-radius: var(--parasol-radius-12);
 	overflow: hidden;
+	anchor-name: --pw-cover;
+}
+html[data-pw-covers='inset'] .dv-page.paper .dv-scroll > .dv-hero + .dv-inner {
+	anchor-name: --pw-sheet;
+}
+html[data-pw-covers='inset'] .dv-page.paper .dv-scroll > .dv-hero + .dv-inner::before {
+	content: '';
+	position: absolute;
+	/* Placed by the two anchors (the sheet isn't its containing block: an anchor has to be inside that). */
+	left: anchor(--pw-sheet left);
+	right: anchor(--pw-sheet right);
+	bottom: anchor(--pw-sheet top);
+	top: calc(anchor(--pw-cover top) - var(--parasol-space-4));
+	background: inherit;
+	box-shadow: inherit;
+	clip-path: inset(-2rem -2rem 0 -2rem);
 }

@@ -1037,6 +1037,7 @@
 	/** The page Move to… moves: the one its menu asked for, else the page in front. */
 	let moving = $state<string | null>(null)
 	blockTree.askMove = (id) => ((moving = id), commands.run('page.moveTo'))
+	blockTree.askFocus = () => commands.run('mode.focus')
 	$effect(() => {
 		if (!paletteOpen) moving = null
 	})
@@ -1165,8 +1166,8 @@
 			page: (): Item[] => moveRows(),
 			run: () => ((moving ??= blockTree.active), (paletteAt = 'page.moveTo'), (paletteOpen = true)),
 		},
-		{ id: 'page.export', label: 'Export Page', group: 'Pages', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => blocks && !!blockTree.currentPage, run: () => void blockTree.exportMarkdown(blockTree.currentPage) },
-		{ id: 'page.exportAll', label: 'Export All Pages', group: 'Pages', icon: 'lucide:archive', aliases: ['Download', 'Markdown', 'Zip'], enabled: () => blocks && blockTree.status === 'ready', run: () => void blockTree.exportMarkdown(null) },
+		{ id: 'page.export', label: notesShape ? 'Export Note' : 'Export Page', group: 'Pages', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => blocks && (notesShape ? blockTree.isNote(blockTree.current) : !!blockTree.currentPage), run: () => void (notesShape ? blockTree.exportNotes(blockTree.current) : blockTree.exportMarkdown(blockTree.currentPage)) },
+		{ id: 'page.exportAll', label: notesShape ? 'Export All Notes' : 'Export All Pages', group: 'Pages', icon: 'lucide:archive', aliases: ['Download', 'Markdown', 'Zip'], enabled: () => blocks && blockTree.status === 'ready', run: () => void (notesShape ? blockTree.exportNotes(null) : blockTree.exportMarkdown(null)) },
 		{ id: 'page.trash', label: 'Move Page to Trash', group: 'Pages', icon: 'lucide:trash-2', enabled: () => blocks && !!blockTree.currentPage, run: () => blockTree.currentPage && blockTree.trash(blockTree.currentPage) },
 		{ id: 'note.export', label: 'Export Note', group: 'Notes', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => !!ws.note, run: () => void exportNote() },
 		{ id: 'note.import', label: 'Import Notes…', group: 'Notes', icon: 'lucide:file-up', aliases: ['Upload', 'Markdown', 'Zip', 'Open file'], enabled: () => ws.roots.some((r) => r.fs), run: () => void importNow(ws) },

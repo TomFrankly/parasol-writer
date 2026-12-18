@@ -65,6 +65,9 @@ export const rowOf = (key: string | null | undefined) => (key && key.length > 37
 const nodeOf = (key: string) => rowOf(key)?.db ?? key
 
 const TABS = workspaceKey('parasol-writer:page-tabs')
+/** What a Notes workspace's list pane shows besides a folder or All Notes. */
+export const BOOKMARKS = 'bookmarks'
+export const TAG = 'tag:'
 /** Typing keeps a version of a page at most this often. */
 const VERSION_EVERY = 10 * 60_000
 
@@ -180,6 +183,8 @@ class BlockTree {
 			setBlockVault(this.vault)
 			void navigator.storage?.persist?.().catch(() => {})
 			this.notes = (await this.vault.call<string>('shape', isNotes() ? 'notes' : 'tree')) === 'notes'
+			// A Notes workspace's folders are databases, and a folder holds folders (the tree's own rule is views and row pages only).
+			if (this.notes) this.tree.kinds.add({ ...this.tree.kinds.get('database')!, children: ['view', 'page', 'database'], listed: ['view', 'database'] })
 			let pages = await this.vault.call<StoredPage[]>('pages')
 			if (!pages.length && !this.notes) pages = await this.plant()
 			this.tree.load(pages as PageNode[])
@@ -196,6 +201,7 @@ class BlockTree {
 			})
 			keepTabs(this.tabs, TABS, globalThis.localStorage)
 			if (this.notes && !pages.length) this.plantNotes()
+			if (this.notes) await this.bringNotes()
 			this.prune()
 			if (!this.tabs.has) {
 				const last = this.saved.current.last
@@ -224,22 +230,118 @@ class BlockTree {
 	private readonly shown = persisted<string>(workspaceKey('parasol-writer:notes-shown'), '')
 	/** In a Notes workspace a folder (and All Notes) is shown by the list pane, never as a tab's page. */
 	private listed = (id: string) => this.notes && (this.tree.get(id)?.kind === 'all-notes' || !!this.tree.get(id)?.folder)
+	/** The list pane's other lists: Bookmarks, and one tag's notes (`tag:<its name, lower case>`). */
+	private special = (id: string) => this.notes && (id === BOOKMARKS || id.startsWith(TAG))
 	listShown = (): string | null => {
 		if (!this.notes || this.status !== 'ready') return null
 		const s = this.shown.current
+		if (s && this.special(s)) return s
 		return s && this.listed(s) && !this.tree.isTrashed(s) ? s : (this.allNotes() ?? this.folders()[0]?.id ?? null)
+	}
+	/** The bookmarked notes (their row keys), newest first. Kept on this device, as a Markdown workspace's. */
+	private readonly marks = persisted<string[]>(workspaceKey('parasol-writer:note-bookmarks'), [])
+	bookmarks = (): string[] => this.marks.current
+	isBookmarked = (key: string | null) => !!key && this.marks.current.includes(key)
+	toggleBookmark(key: string) {
+		this.marks.current = this.isBookmarked(key) ? this.marks.current.filter((k) => k !== key) : [key, ...this.marks.current]
+	}
+	/** Every tag the folders' notes have, by name, with how many notes carry it. A folder not read yet adds none until it is. */
+	tags = (): { id: string; label: string; count: number }[] => {
+		const out = new Map<string, { id: string; label: string; count: number }>()
+		for (const n of this.folders()) {
+			const db = this.dbs.get(n.id)
+			if (!db.loaded) continue
+			const field = db.source.fields.find((f) => f.id === 'tags' && f.type === 'multi')
+			if (!field) continue
+			const label = new Map((field.options ?? []).map((o) => [o.id, o.label]))
+			for (const row of db.source.rows) {
+				const v = db.source.cell(row, field.id).value
+				for (const x of Array.isArray(v) ? v : []) {
+					const name = label.get(String(x))
+					if (!name) continue
+					const t = out.get(name.toLowerCase()) ?? { id: name.toLowerCase(), label: name, count: 0 }
+					t.count++
+					out.set(t.id, t)
+				}
+			}
+		}
+		return [...out.values()].sort((a, b) => a.label.localeCompare(b.label))
+	}
+	/** Whether a row is a note: a row of a folder (not of a database such as Tasks). */
+	isNote = (key: string | null) => {
+		const r = rowOf(key)
+		return !!r && this.notes && !!this.tree.get(r.db)?.folder
 	}
 	/** The notes list pane, open or closed (the pane's own toggle, kept on this device). */
 	readonly listOpen = persisted<boolean>(workspaceKey('parasol-writer:notes-list-open'), true)
 	/** The folders of a Notes workspace, as the sidebar lists them. */
-	folders = (): PageNode[] => this.tree.children(null).filter((n) => n.kind === 'database' && n.folder)
+	folders = (): PageNode[] => {
+		const out: PageNode[] = []
+		const walk = (parent: string | null) => {
+			for (const n of this.tree.children(parent)) if (n.kind === 'database' && n.folder) (out.push(n), walk(n.id))
+		}
+		walk(null)
+		return out
+	}
+	/** A folder's name with the folders it's inside: "Work / Projects". */
+	folderPath = (id: string) => this.path(id).map((n) => n.title || 'Untitled').join(' / ')
 	/** All Notes' page (a Notes workspace has one). */
 	allNotes = (): string | null => this.tree.children(null).find((n) => n.kind === 'all-notes')?.id ?? null
-	newFolder(title = 'Untitled Folder'): string {
+	newFolder(title = 'Untitled Folder', parent: string | null = null): string {
 		const id = newPageId()
-		this.tree.create({ id, title, kind: 'database', folder: true }, { parent: null })
+		this.tree.create({ id, title, kind: 'database', folder: true }, { parent })
 		this.dbs.get(id, folderSeed(), 'list').views.all
+		if (parent) this.setOpen(parent, true)
 		return id
+	}
+	/**
+	 * Moves a note to another folder: its name, tags, icon, cover, text and every property the other
+	 * folder has too (by its id, or its name and type) go with it. A tag the folder lacks is added to it.
+	 * Its tab, if open, and its bookmark follow. The new row's key, or null.
+	 */
+	async moveNote(key: string, to: string): Promise<string | null> {
+		const at = rowOf(key)
+		if (!at || at.db === to || !this.tree.get(to)?.folder) return null
+		const [a, b] = [this.dbs.get(at.db), this.dbs.get(to)]
+		await Promise.all([a.ready, b.ready])
+		if (!hasRow(a.source, at.row)) return null
+		const row = b.source.addRow()
+		if (!row) return null
+		const edits: { row: string; field: string; value: unknown }[] = []
+		for (const f of a.source.fields) {
+			if (f.auto === 'edited' || f.formula !== undefined) continue
+			const g = b.source.fields.find((x) => x.id === f.id && x.type === f.type) ?? b.source.fields.find((x) => x.name === f.name && x.type === f.type && x.formula === undefined)
+			if (!g) continue
+			let value = a.source.cell(at.row, f.id).value as unknown
+			if (value == null || value === '') continue
+			if (f.type === 'choice' || f.type === 'multi') {
+				const from = new Map((f.options ?? []).map((o) => [o.id, o]))
+				const have = [...(b.source.fields.find((x) => x.id === g.id)?.options ?? [])]
+				const map = (v: unknown) => {
+					const o = from.get(String(v))
+					if (!o) return null
+					let t = have.find((x) => x.label.toLowerCase() === o.label.toLowerCase())
+					if (!t) have.push((t = { ...o, id: have.some((x) => x.id === o.id) ? crypto.randomUUID().slice(0, 8) : o.id }))
+					return t.id
+				}
+				value = Array.isArray(value) ? value.map(map).filter((v) => v !== null) : map(value)
+				if (have.length !== (g.options ?? []).length) b.source.updateField(g.id, { options: have })
+			}
+			edits.push({ row, field: g.id, value })
+		}
+		b.source.write(edits as Parameters<typeof b.source.write>[0], 'Move note')
+		const body = a.source.body(at.row)
+		if (body) b.source.setBody(row, $state.snapshot(body))
+		const next = rowKey(to, row)
+		if (this.isBookmarked(key)) this.marks.current = this.marks.current.map((k) => (k === key ? next : k))
+		const open = this.tabs.keys.includes(key)
+		const front = this.current === key
+		a.source.removeRows([at.row])
+		if (front) this.go(next)
+		else if (open) this.go(next, { newTab: true, background: true })
+		this.prune()
+		toaster.success(`Moved to “${this.tree.get(to)?.title || 'Untitled'}”`)
+		return next
 	}
 	/** The Tasks database (Status, Due, Priority, a board and a calendar), for a Notes workspace's + beside Databases. */
 	async newTasks() {
@@ -460,6 +562,8 @@ class BlockTree {
 	move(id: string, to: string, zone: 'before' | 'inside' | 'after') {
 		const target = this.tree.get(to)
 		if (!target || id === to) return
+		// A Notes workspace: only a folder goes inside a folder, and only folders are inside one.
+		if (this.notes && (zone === 'inside' ? !(target.folder && this.tree.get(id)?.folder) : !!target.parent && !this.tree.get(id)?.folder)) return
 		if (zone === 'inside') {
 			if (this.tree.move(id, to, {})) this.setOpen(to, true)
 		} else this.tree.move(id, target.parent, zone === 'before' ? { before: to } : { after: to })
@@ -481,6 +585,126 @@ class BlockTree {
 		}
 	}
 
+	/**
+	 * Export to Markdown in a Notes workspace: a note (its row key), a folder with the folders inside
+	 * it, or every folder (null). Each note is a `.md` file in its folder's folder, its tags and
+	 * when it was made in its front matter, its pictures beside it.
+	 */
+	async exportNotes(target: string | null) {
+		try {
+			const { exportBlob } = await import('./export-pages')
+			const { srcOf } = await import('@parasolui/ui/picture')
+			await this.flush()
+			const folders = this.folders()
+			await Promise.all(folders.map((f) => this.dbs.get(f.id).ready))
+			const isFolder = (id: string) => !!this.tree.get(id)?.folder
+			const cell = (key: string, field: string) => {
+				const r = rowOf(key)!
+				const s = this.dbs.get(r.db).source
+				return s.fields.some((f) => f.id === field) ? s.cell(r.row, field).value : null
+			}
+			const src = {
+				children: (p: string | null) => {
+					const inside = this.tree.children(p).filter((n) => n.kind === 'database' && n.folder).map((n) => ({ id: n.id, title: n.title || 'Untitled' }))
+					if (!p) return inside
+					const s = this.dbs.get(p).source
+					const cover = s.fields.find((f) => f.pageCover)
+					const notes = s.rows.map((row) => {
+						const key = rowKey(p, row)
+						const pic = cover ? srcOf(s.cell(row, cover.id).value as Parameters<typeof srcOf>[0]) : null
+						return { id: key, title: this.title(key), icon: cell(key, 'icon') ?? undefined, picture: pic ? { src: pic } : null }
+					})
+					return [...notes, ...inside]
+				},
+				doc: async (id: string): Promise<unknown> => {
+					const r = rowOf(id)
+					return r ? $state.snapshot(this.dbs.get(r.db).source.body(r.row)) : null
+				},
+				folder: isFolder,
+				front: (id: string) => {
+					const r = rowOf(id)
+					if (!r) return []
+					const s = this.dbs.get(r.db).source
+					const field = s.fields.find((f) => f.id === 'tags')
+					const v = cell(id, 'tags')
+					const tags = (Array.isArray(v) ? v : []).map((x) => field?.options?.find((o) => o.id === String(x))?.label ?? String(x))
+					const made = cell(id, 'created')
+					return [tags.length ? `tags: [${tags.map((t) => JSON.stringify(t)).join(', ')}]` : '', typeof made === 'string' && made ? `created: ${made}` : ''].filter(Boolean)
+				},
+			}
+			const { blob, name, count } = await exportBlob(src, target ? [target] : null, target ? this.title(target) : workspaces.info.name)
+			sent(await deliver(blob, name), count === 1 ? 'Exported the note' : `Exported ${count} notes`)
+		} catch (e) {
+			toaster.error(e instanceof Error ? e.message : String(e))
+		}
+	}
+
+	/**
+	 * Brings in the notes of a Notes workspace made when it kept Markdown files, once: each file is a
+	 * note in a folder named for the file's folder (folders inside folders as they were; notes that
+	 * were in no folder go to "Notes"), with its tags, text and times.
+	 */
+	private async bringNotes() {
+		const old = (await this.vault!.call<{ path: string; text: string; created: number; modified: number }[]>('oldNotes')).filter((n) => !n.path.split('/').some((part) => part.startsWith('.')))
+		if (!old.length) return
+		const [{ readNote }, { pageSchemaWith }, { tagsOf }, { NOTE_FIELDS, folderViews }] = await Promise.all([import('../markdown/note-file'), import('@parasolui/editor'), import('../workspace/tags'), import('./notes')])
+		const schema = pageSchemaWith({ footnotes: true })
+		const byFolder = new Map<string, typeof old>()
+		for (const n of old) {
+			const dir = n.path.replace(/^\/+/, '').split('/').slice(0, -1).join('/')
+			byFolder.set(dir, [...(byFolder.get(dir) ?? []), n])
+		}
+		const made = new Map<string, string>()
+		const fresh = new Set<string>()
+		const folderFor = (dir: string): string | null => {
+			if (!dir) return null
+			if (made.has(dir)) return made.get(dir)!
+			const parts = dir.split('/')
+			const parent = folderFor(parts.slice(0, -1).join('/'))
+			const have = this.tree.children(parent).find((n) => n.folder && n.title === parts.at(-1))
+			const id = have?.id ?? newPageId()
+			if (!have) (this.tree.create({ id, title: parts.at(-1)!, kind: 'database', folder: true }, { parent }), fresh.add(id), byFolder.has(dir) || this.dbs.get(id, folderSeed(), 'list').views.all)
+			made.set(dir, id)
+			return id
+		}
+		for (const [dir, notes] of byFolder) {
+			const tags = new Map<string, { id: string; label: string; hue: 'gray' }>()
+			const bodies: Record<string, unknown> = {}
+			const rows = notes.map((n) => {
+				const id = crypto.randomUUID()
+				let doc: unknown = null
+				try {
+					doc = readNote(n.text, schema).doc.toJSON()
+				} catch {
+					doc = { type: 'doc', content: [{ type: 'paragraph', content: n.text ? [{ type: 'text', text: n.text }] : [] }] }
+				}
+				bodies[id] = doc
+				const named = tagsOf(n.text)
+				for (const t of named) if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), { id: t.toLowerCase(), label: t, hue: 'gray' })
+				const at = (ms: number) => new Date(ms || Date.now()).toISOString()
+				return { id, values: { name: n.path.split('/').pop()!.replace(/\.md$/i, ''), tags: named.map((t) => t.toLowerCase()), created: at(n.created), edited: at(n.modified || n.created) } }
+			})
+			const folder = folderFor(dir) ?? this.tree.children(null).find((n) => n.folder)?.id ?? this.newFolder('Notes')
+			const seedFields = NOTE_FIELDS().map((f) => (f.id === 'tags' ? { ...f, options: [...tags.values()] } : f))
+			const db = fresh.has(folder) ? this.dbs.get(folder, { fields: seedFields, rows, bodies, views: folderViews }, 'list') : this.dbs.get(folder)
+			await db.ready
+			if (!fresh.has(folder)) {
+				// A folder that was already here: the notes are added to it, and the tags it lacks.
+				const field = db.source.fields.find((f) => f.id === 'tags')
+				const have = [...(field?.options ?? [])]
+				for (const t of tags.values()) if (!have.some((o) => o.id === t.id || o.label.toLowerCase() === t.id)) have.push(t)
+				if (field && have.length !== (field.options ?? []).length) db.source.updateField('tags', { options: have })
+				db.source.quiet = true
+				db.source.put(rows)
+				for (const [row, doc] of Object.entries(bodies)) db.source.setBody(row, doc)
+				db.source.quiet = false
+			}
+			db.views.all
+			await db.save()
+		}
+		toaster.success(old.length === 1 ? 'Brought in 1 note from this workspace’s Markdown files' : `Brought in ${old.length} notes from this workspace’s Markdown files`)
+	}
+
 	/** Opens a page, showing it in the sidebar (its parents' rows open). */
 	/** Opens a page in a peek (`as`, else the one used last). The open page itself just stays. */
 	openPeek(id: string, as: PeekAs = this.peekAs.current, group = this.tabs.layout.activeId) {
@@ -500,7 +724,7 @@ class BlockTree {
 	 * tab that has the page instead, as an editor's do, so the layout is asked directly.)
 	 */
 	go(id: string | null, how: { newTab?: boolean; background?: boolean } = {}) {
-		if (id && this.listed(id) && !this.tree.isTrashed(id)) {
+		if (id && (this.special(id) || (this.listed(id) && !this.tree.isTrashed(id)))) {
 			this.shown.current = id
 			this.listOpen.current = true
 			return
@@ -649,6 +873,8 @@ class BlockTree {
 		this.go(page)
 		return { page, tasks, pokemon }
 	}
+	/** Focus Mode, from a note's bar: the app's command. Set by the app. */
+	askFocus: () => void = () => {}
 	/** Move to… for a page: the app shows its picker (the command bar's page list). Set by the app. */
 	askMove: (id: string) => void = () => {}
 	/** When a page was made and last changed (ms). */

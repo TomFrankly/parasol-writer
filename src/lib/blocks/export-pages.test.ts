@@ -80,3 +80,17 @@ describe('Block Tree export', () => {
 		expect(md).toContain('blob:http://x/dead')
 	})
 })
+
+describe('Notes export', () => {
+	it('gives a folder no file of its own, and a note its tags in its front matter', async () => {
+		const notes: PageSource = {
+			children: (id) => (id === null ? [{ id: 'f', title: 'Work' }] : id === 'f' ? [{ id: 'f/n', title: 'Plan' }] : []),
+			doc: async (id) => (id === 'f/n' ? { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ship it' }] }] } : null),
+			folder: (id) => id === 'f',
+			front: (id) => (id === 'f/n' ? ['tags: ["a", "b"]'] : []),
+		}
+		const files = await exportFiles(notes, null)
+		expect(files.map((f) => f.path)).toEqual(['Work/Plan.md'])
+		expect(files[0].data).toBe('---\ntags: ["a", "b"]\n---\n\nShip it\n')
+	})
+})

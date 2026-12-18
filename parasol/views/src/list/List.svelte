@@ -618,6 +618,9 @@
 	/* The page icon sits with the title's first line; the line's gap spaces it. */
 	.dv-title-line > :global(.dv-list-icon) {
 		margin-inline-end: 0;
+		/* Centered on the title's first line (the icon is shorter than the line): it takes the line's height to measure by. */
+		line-height: inherit;
+		margin-block: calc((1lh - 1.25em) / 2);
 	}
 	.dv-title-line > :global(.dv-title-field) {
 		flex: 0 1 auto;

@@ -1163,3 +1163,20 @@ Thomas: a Notes workspace shouldn't keep Markdown files in a database; it should
 - **Fixed on the way:** a tab restored on a row's page showed the view's list, and in a Block Tree went to the database (`RowPage`: the view lets go of a row it hasn't read yet; that's not a close). A tab that isn't in front now reads its databases again when another tab changes the vault.
 - **Not done:** notes of an older Markdown-based Notes vault aren't brought over (its `entries` table is left in the file, unread); folders inside folders; a Tags section in the sidebar; history, Favorites and Recents for notes; moving a note between folders; Markdown export from Notes. `SqliteStore`, `SqliteFS` and `openDatabase` are no longer reached by the app.
 - **kit gap (unverified):** with a new row's empty title focused in a row page, the first click elsewhere seemed to do nothing in a test (New Folder after New Note); naming the note first avoids it.
+
+## Round 55 (spike/vaults): Notes workspace, second pass
+
+Thomas, after trying round 54: build what was left out, make a note's bar and Info pane work as a Markdown workspace's, and keep an inset cover inside the sheet in Paper Mode.
+
+- **Note bar.** A row page in a Notes workspace has Bookmark and Focus Mode where Previous, Next and the count were (`RowPage.svelte`); its ⋯ menu has Move to and Export as Markdown in place of Open Database.
+- **Properties in the Info pane.** `pageParts.propertiesHere: () => false` takes the properties list off the page; `PageInfoTab.svelte` draws the kit's `PageProperties` for the row with a `ViewModel` of its own.
+- **Bookmarks** (`blockTree.marks`, row keys, per workspace on this device), a **Tags** section in the sidebar (`blockTree.tags()`: every folder's tag names with counts) and both as lists in the pane: All Notes' source with only the notes that match (`AllNotes.collect(folders, keep)`). The pane's "shown" is a folder id, All Notes, `bookmarks` or `tag:<name>`.
+- **Sort** beside the list's search (the kit's `PanelButton` and `SortPanel` on the pane's view model, through ViewHost's `lead`). Lists start sorted by Last edited, newest first.
+- **Folders inside folders.** The tree's `database` kind is re-added with `database` among its children in a Notes workspace; New Folder Inside in a folder's menu; a drag only puts a folder inside a folder. `folders()` walks every level.
+- **Move to** (a row's menu, a note's ⋯ menu): `blockTree.moveNote` adds a row to the other folder with the values of the properties both have (by id, else name and type; tags by name, added to the folder when missing), the page and Created, removes the old row, and the note's tab and bookmark follow.
+- **Last edited moves as you type:** `DbSource.setBody` stamps the `auto: 'edited'` fields (**kit gap** 144). It's `quiet` while a database is being filled.
+- **Old Markdown notes are brought in once** (`PageStore.oldNotes`, `blockTree.bringNotes`): each `.md` in the vault's old `entries` table is read with the Markdown reader into a note in a folder named for its folder, with its front matter tags and its times (a new record now keeps the Created and Last edited it says).
+- **Export as Markdown** for a note, a folder or (the command) every folder: `export-pages.ts` takes `folder` (no file of its own) and `front` (tags, created).
+- **Inset cover in Paper Mode** is inside the sheet: the sheet grows a strip of its own paper up round the cover, placed with CSS anchors on the cover and the sheet (`app.css`; the cover is the sheet's sibling, so it can't simply be padded). A browser without anchor positioning shows the cover on the desk above the sheet.
+- **kit bug** 143: a list row's icon wasn't centered on its title line (patched in `parasol/views/src/list/List.svelte`).
+- **Not done:** dragging a note onto a folder (Move to is a menu), a note in several folders' tag colors unified, Plain Text Mode (not offered here: a note is blocks and properties, there's no file to show).

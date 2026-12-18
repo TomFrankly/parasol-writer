@@ -17,7 +17,7 @@ export const NOTE_FIELDS = (): Field[] => [
 ]
 
 /** A folder's first views: its notes as a list, newest edit first, and as a table of their properties. */
-const folderViews = (f: Field[]) => [makeView(f, { name: 'Notes', kind: 'list', sorts: [{ field: 'edited', dir: 'desc' }] }), makeView(f, { name: 'Table', kind: 'table' })]
+export const folderViews = (f: Field[]) => [makeView(f, { name: 'Notes', kind: 'list', sorts: [{ field: 'edited', dir: 'desc' }] }), makeView(f, { name: 'Table', kind: 'table' })]
 
 export const folderSeed = (): DbSeed => ({ fields: NOTE_FIELDS(), rows: [], views: folderViews })
 

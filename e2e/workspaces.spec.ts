@@ -151,6 +151,38 @@ test('a Notes workspace keeps notes as records in folders: a notes list pane bes
 	await listed(page).filter({ hasText: 'Welcome' }).click()
 	await expect(openNote(page)).toContainText('Dear diary.')
 
+	// A note's bar has Bookmark and Focus Mode (no Previous and Next), and its properties aren't under its title.
+	await expect(page.getByTestId('focus-button')).toBeVisible()
+	await expect(page.getByTestId('row-page').getByTestId('page-properties')).toHaveCount(0)
+	await expect(page.getByTestId('row-page').getByRole('button', { name: 'Next' })).toHaveCount(0)
+	await page.getByTestId('bookmark').click()
+	await page.getByTestId('notes-bookmarks').click()
+	await expect(listed(page)).toHaveCount(1)
+	await expect(listed(page)).toContainText('Welcome')
+
+	// The sidebar lists the notes' tags; one shows its notes. The list has Sort.
+	await page.getByTestId('notes-tag').filter({ hasText: 'welcome' }).click()
+	await expect(listed(page)).toHaveCount(1)
+	await expect(page.getByTestId('notes-list').getByTestId('sort-notes')).toBeVisible()
+
+	// Move to: the note goes to another folder with its text and tags, and its tab and bookmark follow.
+	await listed(page).first().click({ button: 'right' })
+	await page.getByTestId('row-menu-move').click()
+	await page.getByTestId('row-menu-move-to').filter({ hasText: 'Ideas' }).click()
+	await page.getByTestId('page-tree').getByText('Ideas').click()
+	await expect(listed(page)).toHaveCount(1)
+	await expect(listed(page)).toContainText('welcome')
+	await expect(openNote(page)).toContainText('Dear diary.')
+	await page.getByTestId('notes-bookmarks').click()
+	await expect(listed(page)).toHaveCount(1)
+
+	// A folder inside a folder.
+	await page.getByTestId('page-tree').getByText('Ideas').click({ button: 'right' })
+	await page.getByTestId('page-menu-folder-inside').click()
+	await page.getByRole('textbox', { name: /^Name of/ }).fill('Later')
+	await page.keyboard.press('Enter')
+	await expect(page.getByTestId('page-tree').getByText('Later')).toBeVisible()
+
 	// A database is a folder set up for something else: Tasks comes with Status, a board and a calendar.
 	await page.getByTestId('page-add').click()
 	await page.getByTestId('database-add-tasks').click()

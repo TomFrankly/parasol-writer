@@ -11,7 +11,7 @@
 	import { Button } from '@parasolui/ui/button'
 	import { persisted } from '@parasolui/ui/persisted'
 	import { SidebarItem, SidebarSection, shellTooltip, sidebarTree } from '@parasolui/ui/desktop'
-	import { blockTree } from '../../lib/blocks/block-tree.svelte'
+	import { BOOKMARKS, TAG, blockTree } from '../../lib/blocks/block-tree.svelte'
 	import PageTreeRow from './PageTreeRow.svelte'
 
 	let { rail = false, onpick }: { rail?: boolean; /** A page was picked (a phone closes the sidebar). */ onpick?: () => void } = $props()
@@ -32,12 +32,15 @@
 	const shut = persisted<string[]>('parasol-writer:block-sections-closed', [])
 	const fold = (id: string, open: boolean) => (shut.current = open ? shut.current.filter((s) => s !== id) : [...shut.current.filter((s) => s !== id), id])
 	/** New Folder: made, shown in the list pane, and named in place once the click that made it is over. */
-	function newFolder() {
+	function newFolder(parent: string | null = null) {
 		fold('folders', true)
-		const id = blockTree.newFolder()
+		const id = blockTree.newFolder(undefined, parent)
 		blockTree.go(id)
-		setTimeout(() => (renaming = id), 50)
+		// From the + it's named once the click is over; from a row's menu, as Rename does it.
+		if (parent) renaming = id
+		else setTimeout(() => (renaming = id), 50)
 	}
+	const tags = $derived(blockTree.notes ? blockTree.tags() : [])
 	const pick = (fn: () => void) => () => {
 		fn()
 		onpick?.()
@@ -63,11 +66,12 @@
 		{#if blockTree.notes}
 			{@const all = blockTree.allNotes()}
 			{#if all}<SidebarItem icon="lucide:files" label="All Notes" active={blockTree.listShown() === all} onclick={pick(() => blockTree.go(all))} data-testid="notes-all" />{/if}
+			<SidebarItem icon="lucide:bookmark" label="Bookmarks" active={blockTree.listShown() === BOOKMARKS} onclick={pick(() => blockTree.go(BOOKMARKS))} data-testid="notes-bookmarks" />
 			<SidebarSection label="Folders" collapsible bind:open={() => !shut.current.includes('folders'), (o) => fold('folders', o)}>
 				{#snippet actions()}
-					<Button variant="ghost" size="icon-xs" aria-label="New Folder" onclick={pick(newFolder)} data-testid="folder-add" {@attach shellTooltip('New Folder')}><ParasolIcon name="lucide:plus" /></Button>
+					<Button variant="ghost" size="icon-xs" aria-label="New Folder" onclick={pick(() => newFolder())} data-testid="folder-add" {@attach shellTooltip('New Folder')}><ParasolIcon name="lucide:plus" /></Button>
 				{/snippet}
-				{#each blockTree.folders() as page (page.id)}
+				{#each blockTree.children(null).filter((n) => n.kind === 'database' && n.folder) as page (page.id)}
 					<PageTreeRow id={page.id} bind:renaming {onpick} />
 				{/each}
 			</SidebarSection>
@@ -89,6 +93,13 @@
 					<PageTreeRow id={page.id} bind:renaming {onpick} />
 				{/each}
 			</SidebarSection>
+			{#if tags.length}
+				<SidebarSection label="Tags" collapsible bind:open={() => !shut.current.includes('tags'), (o) => fold('tags', o)}>
+					{#each tags as t (t.id)}
+						<SidebarItem icon="lucide:tag" label={t.label} count={t.count} active={blockTree.listShown() === TAG + t.id} onclick={pick(() => blockTree.go(TAG + t.id))} data-testid="notes-tag" />
+					{/each}
+				</SidebarSection>
+			{/if}
 		{:else}
 		<SidebarSection label="Pages" collapsible bind:open={() => !shut.current.includes('pages'), (o) => fold('pages', o)}>
 			{#snippet actions()}
@@ -114,14 +125,28 @@
 		<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.go(menuFor))}><ParasolIcon name="lucide:file-text" />Open</ContextMenu.Item>
 		{#if menuFor && blockTree.notes && blockTree.isDatabase(menuFor)}
 			{@const folder = !!blockTree.get(menuFor)?.folder}
+			{#if folder}
+				<ContextMenu.Item onSelect={() => menuFor && newFolder(menuFor)} data-testid="page-menu-folder-inside"><ParasolIcon name="lucide:folder-plus" />New Folder Inside</ContextMenu.Item>
+				<ContextMenu.Item onSelect={() => menuFor && void blockTree.exportNotes(menuFor)} data-testid="page-menu-export-notes"><ParasolIcon name="lucide:download" />Export as Markdown</ContextMenu.Item>
+			{/if}
+			{#if !blockTree.get(menuFor)?.parent && !blockTree.hasChildren(menuFor)}
 			<ContextMenu.Item onSelect={() => menuFor && blockTree.tree.update(menuFor, { folder: folder ? undefined : true })} data-testid="page-menu-folder"><ParasolIcon name={folder ? 'lucide:database' : 'lucide:folder'} />{folder ? 'Move to Databases' : 'Move to Folders'}</ContextMenu.Item>
+			{/if}
 		{/if}
-		<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.go(menuFor, { newTab: true }))} data-testid="page-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</ContextMenu.Item>
+		{#if !(menuFor && blockTree.get(menuFor)?.folder)}
+			<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.go(menuFor, { newTab: true }))} data-testid="page-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</ContextMenu.Item>
+		{/if}
 		<ContextMenu.Item onSelect={() => menuFor && (renaming = menuFor)} data-testid="page-menu-rename"><ParasolIcon name="lucide:pencil" />Rename</ContextMenu.Item>
 		<ContextMenu.Item onSelect={() => menuFor && blockTree.duplicate(menuFor)} data-testid="page-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</ContextMenu.Item>
-		<ContextMenu.Item onSelect={() => menuFor && blockTree.setFavorite(menuFor, !blockTree.isFavorite(menuFor))} data-testid="page-menu-favorite"><ParasolIcon name="lucide:star" />{menuFor && blockTree.isFavorite(menuFor) ? 'Remove from Favorites' : 'Add to Favorites'}</ContextMenu.Item>
-		<ContextMenu.Item onSelect={() => menuFor && blockTree.askMove(menuFor)} data-testid="page-menu-move"><ParasolIcon name="lucide:corner-up-right" />Move to…</ContextMenu.Item>
-		<ContextMenu.Item onSelect={() => menuFor && void blockTree.exportMarkdown(menuFor)} data-testid="page-menu-export"><ParasolIcon name="lucide:download" />Export as Markdown</ContextMenu.Item>
+		{#if !blockTree.notes}
+			<ContextMenu.Item onSelect={() => menuFor && blockTree.setFavorite(menuFor, !blockTree.isFavorite(menuFor))} data-testid="page-menu-favorite"><ParasolIcon name="lucide:star" />{menuFor && blockTree.isFavorite(menuFor) ? 'Remove from Favorites' : 'Add to Favorites'}</ContextMenu.Item>
+		{/if}
+		{#if !blockTree.notes}
+			<ContextMenu.Item onSelect={() => menuFor && blockTree.askMove(menuFor)} data-testid="page-menu-move"><ParasolIcon name="lucide:corner-up-right" />Move to…</ContextMenu.Item>
+		{/if}
+		{#if !blockTree.notes}
+			<ContextMenu.Item onSelect={() => menuFor && void blockTree.exportMarkdown(menuFor)} data-testid="page-menu-export"><ParasolIcon name="lucide:download" />Export as Markdown</ContextMenu.Item>
+		{/if}
 		<ContextMenu.Separator />
 		<ContextMenu.Item onSelect={() => menuFor && blockTree.trash(menuFor)} data-testid="page-menu-trash"><ParasolIcon name="lucide:trash-2" />Move to Trash</ContextMenu.Item>
 	</ContextMenu.Content>

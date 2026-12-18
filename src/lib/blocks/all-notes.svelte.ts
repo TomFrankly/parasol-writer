@@ -32,7 +32,7 @@ export class AllNotes {
 	}
 	#last = ''
 	/** The folders' notes as this source's rows and properties (read in a derived, so it follows them). */
-	collect(folders: NoteFolder[]): { rows: MemoryRow[]; fields: Field[] } {
+	collect(folders: NoteFolder[], keep?: (key: string, tags: string[]) => boolean): { rows: MemoryRow[]; fields: Field[] } {
 		const tags = new Map<string, Option>()
 		const rows: MemoryRow[] = []
 		for (const f of folders) {
@@ -45,9 +45,11 @@ export class AllNotes {
 			for (const row of s.rows) {
 				const v = (id: string) => (has(id) ? s.cell(row, id).value : null)
 				const t = v('tags')
+				const named = Array.isArray(t) ? t.map((x) => label.get(String(x)) ?? String(x)) : []
+				if (keep && !keep(`${f.id}/${row}`, named)) continue
 				rows.push({
 					id: `${f.id}/${row}`,
-					values: { name: name ? (s.cell(row, name.id).value as string) : '', folder: f.id, tags: Array.isArray(t) ? t.map((x) => label.get(String(x)) ?? String(x)) : [], created: v('created') as string | null, edited: v('edited') as string | null, icon: v('icon') as string | null },
+					values: { name: name ? (s.cell(row, name.id).value as string) : '', folder: f.id, tags: named, created: v('created') as string | null, edited: v('edited') as string | null, icon: v('icon') as string | null },
 				})
 			}
 		}

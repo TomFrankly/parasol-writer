@@ -10,6 +10,22 @@ const DB = '11111111-1111-4111-8111-111111111111'
 const doc = (id: string, text: string) => ({ type: 'doc', content: [{ type: 'paragraph', attrs: { id }, content: [{ type: 'text', text }] }] })
 const fields = [{ id: 'name', type: 'text', primary: true }, { id: 'edited', type: 'date', auto: 'edited' }]
 
+describe('a vault that kept Markdown files', () => {
+	it('hands its notes over once, and a new record keeps the times it says', () => {
+		const raw = new sqlite3.oo1.DB(':memory:', 'c')
+		raw.exec("CREATE TABLE entries (id TEXT PRIMARY KEY, path TEXT, parent TEXT, kind TEXT, text TEXT, data BLOB, size INTEGER, created INTEGER, modified INTEGER)")
+		raw.exec("INSERT INTO entries VALUES ('1', 'Work/Plan.md', 'Work', 'file', '# Plan', NULL, 6, 100, 200), ('2', 'Work', '', 'directory', NULL, NULL, 0, 100, 0), ('3', 'pic.png', '', 'file', NULL, x'00', 1, 100, 100)")
+		const s = new PageStore(raw, () => 5000)
+		expect(s.oldNotes()).toEqual([{ path: 'Work/Plan.md', text: '# Plan', created: 100, modified: 200 }])
+		expect(s.oldNotes()).toEqual([])
+		const f = [{ id: 'name', type: 'text', primary: true }, { id: 'created', type: 'date', auto: 'created' }, { id: 'edited', type: 'date', auto: 'edited' }]
+		s.keep(`db:${DB}`, { v: 1, fields: f, rows: [{ id: 'a', values: { name: 'Plan', created: new Date(100).toISOString(), edited: new Date(200).toISOString() } }], bodies: {} })
+		expect(raw.selectObjects('SELECT created, modified FROM records')).toEqual([{ created: 100, modified: 200 }])
+		const back = s.kept(`db:${DB}`) as { rows: { values: Record<string, unknown> }[] }
+		expect(back.rows[0].values.edited).toBe(new Date(200).toISOString())
+	})
+})
+
 describe('a database’s records', () => {
 	it('keeps each row as its own record, with its page, and gives the database back whole', () => {
 		const raw = new sqlite3.oo1.DB(':memory:', 'c')

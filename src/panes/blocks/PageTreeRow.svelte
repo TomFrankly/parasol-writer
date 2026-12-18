@@ -65,7 +65,7 @@
 					onauxclick={(e: MouseEvent) => e.button === 1 && (e.preventDefault(), blockTree.go(id, { newTab: true, background: true }))}
 					bind:expanded={() => (listed ? blockTree.isOpen(id) : openHere), (on) => (listed ? blockTree.setOpen(id, on) : (openHere = on))}
 					children={parent ? inside : undefined}
-					empty="No pages inside"
+					empty={node.folder ? 'No folders inside' : 'No pages inside'}
 					add={node.kind === 'database' ? undefined : { label: 'Add a Page Inside', onclick: () => ((openHere = true), blockTree.add(id), onpick?.()), testid: 'page-add-inside' }}
 					data-page-row={listed ? id : undefined}
 					data-tree-node={listed ? id : undefined}

@@ -269,6 +269,7 @@ export class PageStore {
 			const head = JSON.stringify({ v: saved.v, fields: saved.fields })
 			this.db.exec({ sql: 'INSERT INTO kept (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', bind: [`db:${db}`, head] })
 			const edited = new Set(((saved.fields ?? []) as FieldLike[]).filter((f) => f.auto === 'edited').map((f) => f.id))
+			const made = ((saved.fields ?? []) as FieldLike[]).filter((f) => f.auto === 'created').map((f) => f.id)
 			const had = new Map((this.db.selectObjects('SELECT id, pos, vals, doc FROM records WHERE db = ?', [db]) as { id: string; pos: number; vals: string; doc: string | null }[]).map((r) => [r.id, r]))
 			saved.rows.forEach((row, pos) => {
 				const vals = JSON.stringify(edited.size ? Object.fromEntries(Object.entries(row.values).filter(([k]) => !edited.has(k))) : row.values)
@@ -280,10 +281,15 @@ export class PageStore {
 					if (was.pos !== pos) this.db.exec({ sql: 'UPDATE records SET pos = ? WHERE db = ? AND id = ?', bind: [pos, db, row.id] })
 					return
 				}
+				// A new record that says when it was made and last edited (a note brought in from somewhere else) keeps those times.
+				const said = (ids: string[]) => {
+					const at = ids.map((id) => Date.parse(String(row.values[id] ?? ''))).find((t) => Number.isFinite(t) && t <= now)
+					return was ? now : (at ?? now)
+				}
 				this.db.exec({
-					sql: `INSERT INTO records (db, id, pos, vals, doc, created, modified) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+					sql: `INSERT INTO records (db, id, pos, vals, doc, created, modified) VALUES (?1, ?2, ?3, ?4, ?5, ?7, ?6)
 						ON CONFLICT (db, id) DO UPDATE SET pos = ?3, vals = ?4, doc = ?5, modified = ?6`,
-					bind: [db, row.id, pos, vals, doc, now],
+					bind: [db, row.id, pos, vals, doc, said([...edited]), said(made)],
 				})
 				if (was?.doc === doc) return
 				const key = `${db}/${row.id}`
@@ -296,6 +302,17 @@ export class PageStore {
 			}
 		})
 	}
+	/**
+	 * The notes of a vault that kept Markdown files (a Notes workspace before it kept records): each
+	 * `.md` file's path, text and times, once. Afterwards (and in a vault that never had any) none.
+	 */
+	oldNotes(): { path: string; text: string; created: number; modified: number }[] {
+		if (this.meta('notes-imported')) return []
+		this.setMeta('notes-imported', String(this.now()))
+		if (!this.db.selectValue("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'entries'")) return []
+		return this.db.selectObjects("SELECT path, text, created, modified FROM entries WHERE kind = 'file' AND text IS NOT NULL AND lower(path) LIKE '%.md'") as { path: string; text: string; created: number; modified: number }[]
+	}
+
 	/** How many records each database has, and when one last changed: for a sidebar's counts. */
 	recordCounts(): Record<string, number> {
 		const rows = this.db.selectObjects('SELECT db, count(*) AS n FROM records GROUP BY db') as { db: string; n: number }[]

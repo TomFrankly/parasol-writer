@@ -14,6 +14,10 @@ import { zip, type ZipFile } from '../export/zip'
 export type PageSource = {
 	children: (id: string | null) => readonly { id: string; title: string; icon?: unknown; picture?: { src?: string } | null }[]
 	doc: (id: string) => Promise<unknown>
+	/** A folder (a Notes workspace's): it has no file of its own, only the folder its notes are in. */
+	folder?: (id: string) => boolean
+	/** More front matter lines for a page (a note's tags and when it was made). */
+	front?: (id: string) => string[]
 }
 
 let schema: ReturnType<typeof pageSchemaWith> | null = null
@@ -73,7 +77,7 @@ function findIn(src: Pick<PageSource, 'children'>, id: string): { id: string; ti
 }
 
 /** What a page's front matter and first line say besides its text: its icon and its cover, as files in the export or as written. */
-export type PageExtras = { icon?: unknown; iconFile?: string; cover?: string }
+export type PageExtras = { icon?: unknown; iconFile?: string; cover?: string; front?: string[] }
 
 /** One page's Markdown, its links to pages in the export made relative, others left as written. */
 export function pageMarkdown(doc: unknown, path: string, paths: Map<string, string>, extras: PageExtras = {}): string {
@@ -97,7 +101,7 @@ export function pageMarkdown(doc: unknown, path: string, paths: Map<string, stri
 		})
 	const icon = extras.icon
 	const emoji = icon && typeof icon === 'object' && (icon as { type?: string }).type === 'emoji' ? (icon as { emoji?: string }).emoji : typeof icon === 'string' ? icon : undefined
-	const front = [emoji ? `icon: ${JSON.stringify(emoji)}` : extras.iconFile ? `icon: ${JSON.stringify(extras.iconFile)}` : '', extras.cover ? `cover: ${JSON.stringify(extras.cover)}` : ''].filter(Boolean)
+	const front = [emoji ? `icon: ${JSON.stringify(emoji)}` : extras.iconFile ? `icon: ${JSON.stringify(extras.iconFile)}` : '', extras.cover ? `cover: ${JSON.stringify(extras.cover)}` : '', ...(extras.front ?? [])].filter(Boolean)
 	return (front.length ? `---\n${front.join('\n')}\n---\n\n` : '') + (extras.cover ? `![Cover](${extras.cover})\n\n` : '') + text.replace(/\s*$/, '\n')
 }
 
@@ -195,8 +199,9 @@ export async function exportFiles(src: PageSource, roots: readonly string[] | nu
 		return relativePath(path, file)
 	}
 	for (const [id, path] of paths) {
+		if (src.folder?.(id)) continue
 		const node = nodes.get(id)
-		const extras: PageExtras = { icon: node?.icon }
+		const extras: PageExtras = { icon: node?.icon, front: src.front?.(id) }
 		const cover = node?.picture?.src
 		if (cover) extras.cover = (await keep(cover, path, 'cover')) ?? (/^https?:/i.test(cover) ? cover : undefined)
 		const icon = node?.icon as { type?: string; src?: string } | undefined

@@ -10,6 +10,7 @@
 	import { reading } from '../../lib/reading.svelte'
 	import { shortDate } from '../../lib/dates'
 	import type { PluginApp } from '../../lib/plugins/plugin.svelte'
+	import { PageProperties, ViewModel } from '@parasolui/views'
 	import { blockTree, rowOf } from '../../lib/blocks/block-tree.svelte'
 
 	// The app's state for plugins is the notes'; a Block Tree's pages come from its own tree.
@@ -18,6 +19,10 @@
 	const node = $derived(blockTree.active ? (blockTree.get(blockTree.active) ?? null) : null)
 	/** A database row's page in front (opened in a tab): its database and its text's counts. */
 	const row = $derived(blockTree.active ? null : rowOf(blockTree.current))
+	/** A Notes workspace: the row's properties are here, not under its title (its page says so: RowPage). */
+	const rowDb = $derived(row && blockTree.notes ? blockTree.dbs.get(row.db) : null)
+	const vm = $derived(rowDb?.loaded ? new ViewModel(rowDb.source, rowDb.views.view) : null)
+	const listed = $derived(vm ? vm.source.fields.filter((f) => !f.primary && !f.pageIcon && !f.pageCover) : [])
 	const rowCounts = $derived.by(() => {
 		if (!row) return null
 		const db = blockTree.dbs.get(row.db)
@@ -34,7 +39,7 @@
 		if (!row || !rowCounts) return []
 		const n = (v: number) => v.toLocaleString('en-US')
 		return [
-			{ key: 'in', label: 'Database', icon: 'lucide:database', value: blockTree.path(row.db).map((p) => p.title || 'Untitled').join(' › ') },
+			blockTree.isNote(blockTree.current) ? { key: 'in', label: 'Folder', icon: 'lucide:folder', value: blockTree.path(row.db).map((p) => p.title || 'Untitled').join(' › ') } : { key: 'in', label: 'Database', icon: 'lucide:database', value: blockTree.path(row.db).map((p) => p.title || 'Untitled').join(' › ') },
 			{ key: 'words', label: 'Words', icon: 'lucide:hash', value: n(rowCounts.words), copy: '' },
 			{ key: 'characters', label: 'Characters', icon: 'lucide:type', value: n(rowCounts.characters), copy: '' },
 			{ key: 'reading', label: 'Reading time', icon: 'lucide:book-open', value: readingText(rowCounts.words, reading.current), copy: '' },
@@ -80,6 +85,7 @@
 
 {#if node || row}
 	<div class="pw-page-info" data-testid="page-info">
+		{#if row && vm && listed.length}<PageProperties {vm} id={row.row} fields={listed} testid="note-info-props" />{/if}
 		<DetailFields fields={node ? facts : rowFacts} />
 	</div>
 {:else}
@@ -88,6 +94,9 @@
 
 <style>
 	.pw-page-info {
+		display: flex;
+		flex-direction: column;
+		gap: var(--parasol-space-1);
 		min-height: 0;
 		overflow-y: auto;
 		padding: var(--parasol-space-3);

@@ -43,6 +43,8 @@
 	const db = $derived(blockTree.dbs.get(at.db))
 	/** The view its Previous and Next step through: the database's current view. */
 	const view = $derived(db.views.view)
+	/** A note of a Notes workspace (a folder's row): its properties are in the Info pane, not under its title. */
+	const note = $derived(blockTree.isNote(id))
 	const gone = $derived(db.loaded && !hasRow(db.source, at.row))
 	const sideTip = $derived(tip?.('view.side'))
 	const crumbs = $derived([
@@ -78,8 +80,29 @@
 	<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Forward" disabled={!active || !blockTree.canGo(1)} onclick={() => blockTree.travel(1)} data-testid="page-forward" {@attach shellTooltip(tip?.('page.forward') ?? 'Forward')}><ParasolIcon name="lucide:arrow-right" /></Button>
 	<Breadcrumbs items={crumbs} onnavigate={(to) => to !== id && blockTree.go(to)} testid="page-path" />
 	<span class="flex-1"></span>
-	{#if here}<PrevNext position={here.index >= 0 ? formatOf(here.index + 1, here.count) : undefined} onprev={here.prev} onnext={here.next} testid="row" />{/if}
-	{#if writingModes.focus}<FocusExitButton shortcut="Mod+Shift+M" />{/if}
+	{#if blockTree.notes}
+		<!-- A Notes workspace's bar, as a Markdown workspace's: Bookmark and Focus Mode, no Previous and Next. -->
+		{#if note}
+			{@const marked = blockTree.isBookmarked(id)}
+			<Button variant="ghost" size="icon-sm" class="pw-bookmark" aria-label={marked ? 'Remove Bookmark' : 'Bookmark'} aria-pressed={marked} onclick={() => blockTree.toggleBookmark(id)} data-testid="bookmark" {@attach shellTooltip(marked ? 'Remove Bookmark' : 'Bookmark')}>
+				{#if marked}
+					<ParasolIcon name="lucide:bookmark-check" class="pw-bookmark-on size-4" />
+					<ParasolIcon name="lucide:bookmark-x" class="pw-bookmark-off size-4" />
+				{:else}
+					<ParasolIcon name="lucide:bookmark" class="size-4" />
+				{/if}
+			</Button>
+		{/if}
+		<!-- Focus Mode's button and its way out share a place, so the bar doesn't shift. -->
+		{#if writingModes.focus}
+			<FocusExitButton shortcut="Mod+Shift+M" />
+		{:else}
+			<Button variant="ghost" size="icon-sm" aria-label="Focus Mode" onclick={() => blockTree.askFocus()} data-testid="focus-button" {@attach shellTooltip(tip?.('mode.focus') ?? 'Focus Mode')}><ParasolIcon name="lucide:scan" class="size-4" /></Button>
+		{/if}
+	{:else}
+		{#if here}<PrevNext position={here.index >= 0 ? formatOf(here.index + 1, here.count) : undefined} onprev={here.prev} onnext={here.next} testid="row" />{/if}
+		{#if writingModes.focus}<FocusExitButton shortcut="Mod+Shift+M" />{/if}
+	{/if}
 	<DropdownMenu.Root>
 		<DropdownMenu.Trigger>
 			{#snippet child({ props })}
@@ -90,7 +113,22 @@
 			<TextMenu {id} store={blockTree.text} />
 			{#if modes}{@render modes(id)}{/if}
 			<DropdownMenu.Separator />
-			<DropdownMenu.Item onSelect={() => blockTree.go(at.db)} data-testid="row-open-database"><ParasolIcon name="lucide:database" />Open Database</DropdownMenu.Item>
+			{#if note}
+				{@const to = blockTree.folders().filter((f) => f.id !== at.db)}
+				{#if to.length}
+					<DropdownMenu.Sub>
+						<DropdownMenu.SubTrigger data-testid="row-move"><ParasolIcon name="lucide:folder-input" />Move to</DropdownMenu.SubTrigger>
+						<DropdownMenu.SubContent class="max-h-80 min-w-48 overflow-y-auto">
+							{#each to as f (f.id)}
+								<DropdownMenu.Item onSelect={() => void blockTree.moveNote(id, f.id)} data-testid="row-move-to"><ParasolIcon name="lucide:folder" />{blockTree.folderPath(f.id)}</DropdownMenu.Item>
+							{/each}
+						</DropdownMenu.SubContent>
+					</DropdownMenu.Sub>
+				{/if}
+				<DropdownMenu.Item onSelect={() => void blockTree.exportNotes(id)} data-testid="row-export"><ParasolIcon name="lucide:download" />Export as Markdown</DropdownMenu.Item>
+			{:else}
+				<DropdownMenu.Item onSelect={() => blockTree.go(at.db)} data-testid="row-open-database"><ParasolIcon name="lucide:database" />Open Database</DropdownMenu.Item>
+			{/if}
 			<TableOfContentsMenu />
 			<DropdownMenu.Separator />
 			<DropdownMenu.Item variant="destructive" onSelect={() => blockTree.removeRow(at.db, at.row)} data-testid="row-delete"><ParasolIcon name="lucide:trash-2" />Delete</DropdownMenu.Item>
@@ -123,7 +161,7 @@
 				strayKeys={false}
 				viewSettings={false}
 				{writing}
-				pageParts={{ bar }}
+				pageParts={{ bar, propertiesHere: () => !blockTree.notes }}
 				formulaEditor={dbFormulaEditor}
 				{toaster}
 			/>

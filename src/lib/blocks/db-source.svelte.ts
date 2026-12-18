@@ -198,6 +198,18 @@ export class DbSource extends MemorySource {
 		super.removeField(id)
 	}
 
+	/** A row's page changed: its Last edited follows at once, as it does for a value (the kit stamps values only). */
+	override setBody(row: string, doc: unknown) {
+		super.setBody(row, doc)
+		if (this.quiet) return
+		const stamps = this.fields.filter((f) => f.auto === 'edited')
+		if (!stamps.length || !this.rows.includes(row)) return
+		const at = new Date().toISOString()
+		this.write(stamps.map((f) => ({ row, field: f.id, value: at })), 'Edit', `page:${row}`)
+	}
+	/** True while pages are being filled in, not edited (a new database's first rows, notes brought in): nothing is stamped. */
+	quiet = false
+
 	/** Draws worked-out values again (a rollup reads another database, which has changed). */
 	recalculate() {
 		// eslint-disable-next-line no-self-assign
