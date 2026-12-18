@@ -1311,6 +1311,8 @@ Anything else in the package is private and can move.
 - `TIER`
 - `TabBar`
 - `type TabBarItem`
+- `TabCount`
+- `type TabCountValue`
 - `type TableColumn`
 - `type TableDensity`
 - `type TableSort`
@@ -1366,6 +1368,8 @@ Anything else in the package is private and can move.
 - `sizedKey`
 - `snapSize`
 - `sortRows`
+- `tabCount`
+- `tabCountName`
 - `treeDropSpot`
 - `treeKeyTarget`
 - `useCounts`

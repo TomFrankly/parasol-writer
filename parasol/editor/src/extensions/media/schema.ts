@@ -221,6 +221,12 @@ export const video: NodeSpec = {
 	},
 };
 
+/** A video page's own title (a real picture text), else its caption: what names its player. */
+const embedName = (node: PMNode): string => {
+	const alt = typeof node.attrs.alt === 'string' && node.attrs.alt.trim().toLowerCase() !== 'video' ? node.attrs.alt.trim() : '';
+	return alt || (typeof node.attrs.title === 'string' ? node.attrs.title : '');
+};
+
 /** A video page (YouTube, Vimeo, Loom) played in place. `href` is the page's own address. */
 export const embed: NodeSpec = {
 	group: 'block',
@@ -228,9 +234,10 @@ export const embed: NodeSpec = {
 	draggable: true,
 	holdsNoText: true,
 	/**
-	 * `title`: what the card says before the player loads, `![video](href "Title")` in Markdown.
-	 * `alt`: the picture text it was written with, kept so a player written `![](href)` (Obsidian's
-	 * way) is written back the same (Writer's patch, item 106).
+	 * `title`: the caption under it where the page UI shows one, `![video](href "Caption")` in
+	 * Markdown (without the page UI, what the card says). `alt`: the picture text it was written
+	 * with, kept so a player written as a picture (`![](href)`) is written back the same; a real
+	 * one (not `video`) is the video's own title, which the card shows (`![Title](href)`).
 	 */
 	attrs: { href: {}, title: { default: null }, alt: { default: 'video' } },
 	parseDOM: [
@@ -238,7 +245,8 @@ export const embed: NodeSpec = {
 			tag: 'div[data-embed]',
 			getAttrs: (dom) => {
 				const href = (dom as HTMLElement).getAttribute('data-embed') ?? '';
-				return embedUrl(href) ? { href, title: (dom as HTMLElement).getAttribute('data-title') || null } : false;
+				const alt = (dom as HTMLElement).getAttribute('data-alt');
+				return embedUrl(href) ? { href, title: (dom as HTMLElement).getAttribute('data-title') || null, ...(alt !== null && { alt }) } : false;
 			},
 		},
 		{
@@ -246,13 +254,22 @@ export const embed: NodeSpec = {
 			getAttrs: (dom) => {
 				const el = dom as HTMLElement;
 				const href = el.getAttribute('src') ?? '';
-				return embedUrl(href) ? { href, title: el.getAttribute('aria-label') || el.getAttribute('title') || null } : false;
+				// A player's own name is the video's title, not a caption: kept as its picture text, unless
+				// it's only the player's ("YouTube video player").
+				const named = (el.getAttribute('aria-label') || el.getAttribute('title') || '').trim();
+				return embedUrl(href) ? { href, ...(named && !/\bplayer$/i.test(named) && { alt: named }) } : false;
 			},
 		},
 	],
 	toDOM: (node) => [
 		'div',
-		{ class: 'ref-media ref-embed', 'data-embed': embedUrl(node.attrs.href) ? node.attrs.href : '', ...(node.attrs.title ? { 'data-title': node.attrs.title } : {}) },
-		['iframe', { src: embedUrl(node.attrs.href) ?? 'about:blank', loading: 'lazy', ...(node.attrs.title ? { 'aria-label': node.attrs.title } : {}), allow: 'fullscreen; picture-in-picture; encrypted-media', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' }],
+		{
+			class: 'ref-media ref-embed',
+			'data-embed': embedUrl(node.attrs.href) ? node.attrs.href : '',
+			...(node.attrs.title ? { 'data-title': node.attrs.title } : {}),
+			// Written as a picture: kept through a copy and paste.
+			...(node.attrs.alt != null && node.attrs.alt !== 'video' ? { 'data-alt': String(node.attrs.alt) } : {}),
+		},
+		['iframe', { src: embedUrl(node.attrs.href) ?? 'about:blank', loading: 'lazy', ...(embedName(node) ? { 'aria-label': embedName(node) } : {}), allow: 'fullscreen; picture-in-picture; encrypted-media', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' }],
 	],
 };

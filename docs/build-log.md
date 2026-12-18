@@ -947,3 +947,13 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
   - renaming a note doesn't update `[[links]]` to it in other notes, as Obsidian does;
   - Obsidian's callouts beyond GitHub's five kinds, a title after `[!note]`, and folding (`-`, `+`) read as quotes (**kit change** to come: they're kept as written, but don't show as callouts);
   - HTML blocks show as text; setext headings don't read as headings.
+
+## Round 35: kit copy up to kit main (5328b86d, PR 425, the kit's round 6)
+
+- A three-way sync from 18b5e6a5: 54 files taken as the kit has them (items 106–115 are the kit's own now, in its form), and two merged with no conflicts. `editor/src/markdown/read.ts` and `markdown/index.ts` keep items 116–117 (the Obsidian line reading), which the kit is building as round 7. Every other file matches kit main.
+- What the kit does differently from Writer's patches:
+  - a video has no caption until one is typed, and its card title comes from `alt`;
+  - Delete leaves the file when another picture on the page uses it;
+  - Copy image, Download and the lightbox read the picture's bytes through `readPicture`.
+  - Writer had nothing that depended on the old behavior.
+- **setup problem** (as before): the kit's DOM tests (`extensions/media`) can't run in the copy; its Markdown tests do (86 passed).

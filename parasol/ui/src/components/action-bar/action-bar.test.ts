@@ -88,3 +88,25 @@ describe('ActionBar', () => {
 		expect(screen.getByRole('toolbar', { name: 'Lightbox' })).toHaveClass('bottom')
 	})
 })
+
+describe('menuAll', () => {
+	it('shows the ⋯ even with no `more`, and its menu lists the buttons’ actions above the `more` ones', async () => {
+		vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList)
+		const run = vi.fn()
+		render(ActionBar, { props: { label: 'Image', actions: [{ id: 'a', label: 'Expand', run }, { id: 'b', label: 'Download', run }], more: [{ id: 'c', label: 'Alt text', run }], menuAll: true, 'data-testid': 'bar' } })
+		const buttons = [...screen.getByTestId('bar').querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))
+		expect(buttons).toEqual(['Expand', 'Download', 'Image actions'])
+		const more = screen.getByTestId('bar-more')
+		more.focus()
+		await fireEvent.keyDown(more, { key: 'Enter' })
+		const menu = await screen.findByTestId('bar-menu')
+		expect([...menu.querySelectorAll('[role="menuitem"]')].map((r) => r.textContent?.trim())).toEqual(['Expand', 'Download', 'Alt text'])
+		expect(menu.querySelectorAll('[role="separator"]').length).toBe(1)
+		vi.restoreAllMocks()
+	})
+
+	it('without it, a bar with nothing for a menu has no ⋯', () => {
+		render(ActionBar, { props: { label: 'Image', actions: [{ id: 'a', label: 'Expand', run: () => {} }], 'data-testid': 'bar' } })
+		expect(screen.queryByTestId('bar-more')).toBeNull()
+	})
+})

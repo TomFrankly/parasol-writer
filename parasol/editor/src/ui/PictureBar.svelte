@@ -8,7 +8,10 @@
 
   - Alt text and Link each open a small flyout under the bar: a field saved with Enter or Done (one
     undo step), Escape leaves it as it was. Alt text goes into the Markdown as `![alt](src)`, a link
-    around it as `[![alt](src)](href)`.
+    around it as `[![alt](src)](href)`. A link is checked as the text's links are (`safeHref`):
+    `example.com` is saved as `https://example.com`, and a `javascript:` address is refused.
+  - Copy image and Download read the picture's bytes and keep them only as a picture
+    (@parasolui/ui/picture: an HTML or script file never opens as a page).
   - Delete moves the picture's file to the app's trash too, when the app can (`MediaPaths.trash`);
     Backspace on the selected picture only takes it out of the page.
   - On a read-only page only Expand, Copy image, Download and Open link work.
@@ -29,12 +32,15 @@
 	import { safeHref } from '../extensions/link'
 
 	let { look, control, anchor }: { look: PictureLook; control: PictureControl; anchor: HTMLElement } = $props()
+	const uid = $props.id()
 
 	/** The open flyout. */
 	let flyout = $state<'alt' | 'link' | null>(null)
 	let draft = $state('')
 	/** Escape closes without saving. */
 	let cancelled = false
+	/** The link typed can't be kept (a `javascript:` address): the field says so and stays open. */
+	let invalid = $state(false)
 	/** Copy image just worked: its icon is a check for a moment. */
 	let copied = $state(false)
 	let copiedTimer: ReturnType<typeof setTimeout> | undefined
@@ -43,12 +49,18 @@
 		if (!control.look().editable) return
 		draft = which === 'alt' ? look.alt : look.link
 		cancelled = false
+		invalid = false
 		flyout = which
 	}
+	/** The link as it would be saved: '' for none, null for one that can't be kept. */
+	const linkOf = (typed: string) => (typed.trim() ? safeHref(typed) : '')
 	function save(which: 'alt' | 'link') {
 		if (which === 'alt') {
 			if (draft.replace(/\s+/g, ' ').trim() !== look.alt) control.setAlt(draft)
-		} else if (draft.trim() !== look.link) control.setLink(draft.trim() || null)
+			return
+		}
+		const link = linkOf(draft)
+		if (link !== null && link !== look.link) control.setLink(link || null)
 	}
 	/** Enter or Done saves; Escape doesn't. Either way it's closed once. */
 	function close(keep: boolean) {
@@ -56,8 +68,17 @@
 		cancelled = true
 		flyout = null
 	}
+	/** Enter or Done: a link that can't be kept leaves the flyout open, saying so. */
+	function done(): void {
+		if (flyout === 'link' && linkOf(draft) === null) {
+			invalid = true
+			return
+		}
+		close(true)
+	}
 	function removeLink() {
 		cancelled = true
+		invalid = false
 		flyout = null
 		control.setLink(null)
 	}
@@ -76,7 +97,7 @@
 	const actions = $derived.by((): BarAction[] => {
 		const list: BarAction[] = []
 		if (!look.caption) list.push({ id: 'caption', label: 'Caption', icon: 'lucide:captions', enabled: () => look.editable, run: () => control.caption() })
-		list.push({ id: 'expand', label: 'Expand', icon: 'lucide:maximize-2', enabled: () => !!control.img().currentSrc, run: () => void openLightbox(control.img()) })
+		list.push({ id: 'expand', label: 'Expand', icon: 'lucide:maximize-2', enabled: () => !!look.file, run: () => void openLightbox(control.img()) })
 		list.push({ id: 'link', label: look.link ? 'Edit link' : 'Add link', icon: 'lucide:link', enabled: () => look.editable, run: () => openFlyout('link') })
 		list.push({ id: 'copy', label: copied ? 'Copied' : 'Copy image', icon: copied ? 'lucide:check' : 'lucide:copy', enabled: () => !!look.file, run: () => void copy() })
 		list.push({ id: 'download', label: 'Download', icon: 'lucide:download', enabled: () => !!look.file, run: () => void downloadPicture({ src: look.file, title: look.alt }) })
@@ -92,7 +113,7 @@
 <ActionBar label="Image" {actions} {more} menuAll data-testid="picture-bar">
 	{#snippet menuEnd()}
 		<DropdownMenu.Item disabled={!look.editable} onSelect={() => control.duplicate()} data-testid="picture-bar-duplicate"><ParasolIcon name="lucide:copy-plus" />Duplicate</DropdownMenu.Item>
-		<DropdownMenu.Item variant="destructive" disabled={!look.editable} onSelect={() => void control.remove(true)} data-testid="picture-bar-delete"><ParasolIcon name="lucide:trash-2" />Delete</DropdownMenu.Item>
+		<DropdownMenu.Item variant="destructive" disabled={!look.editable} onSelect={() => void control.remove()} data-testid="picture-bar-delete"><ParasolIcon name="lucide:trash-2" />Delete</DropdownMenu.Item>
 	{/snippet}
 </ActionBar>
 
@@ -123,11 +144,14 @@
 					bind:value={draft}
 					type="url"
 					placeholder="Paste a link"
+					aria-invalid={invalid || undefined}
+					aria-describedby={invalid ? `${uid}-link-error` : undefined}
 					data-testid="picture-link-field"
+					oninput={() => (invalid = false)}
 					onkeydown={(e: KeyboardEvent) => {
 						if (e.key === 'Enter' && !e.isComposing) {
 							e.preventDefault()
-							close(true)
+							done()
 						} else if (e.key === 'Escape') {
 							e.preventDefault()
 							close(false)
@@ -135,9 +159,10 @@
 					}}
 				/>
 			</label>
+			{#if invalid}<p id="{uid}-link-error" class="text-label text-destructive" data-testid="picture-link-error">Enter a web or email address.</p>{/if}
 			<div class="flex justify-end gap-2">
 				{#if look.link}<Button size="sm" variant="ghost" onclick={removeLink} data-testid="picture-link-remove">Remove link</Button>{/if}
-				<Button size="sm" onclick={() => close(true)} data-testid="picture-link-done">Done</Button>
+				<Button size="sm" onclick={done} data-testid="picture-link-done">Done</Button>
 			</div>
 		{:else}
 			<label class="flex flex-col gap-1.5">
@@ -161,7 +186,7 @@
 			</label>
 			<p class="text-label text-muted-foreground">Read out by screen readers, and shown when the image can't load.</p>
 			<div class="flex justify-end">
-				<Button size="sm" onclick={() => close(true)} data-testid="picture-alt-done">Done</Button>
+				<Button size="sm" onclick={done} data-testid="picture-alt-done">Done</Button>
 			</div>
 		{/if}
 	</Popover.Content>

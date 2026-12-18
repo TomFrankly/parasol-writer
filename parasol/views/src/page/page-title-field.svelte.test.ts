@@ -74,6 +74,23 @@ describe('PageTitleField', () => {
 		expect(el.value).toBe('one two')
 	})
 
+	it('a subtitle is a Heading 3 on one line unless size is body: the text’s size, wrapping, its keys the same', async () => {
+		const css = readFileSync(resolve(__dirname, 'PageTitleField.svelte'), 'utf8')
+		expect(css).toMatch(/\[data-variant='subtitle'\] \{[^}]*font-size: var\(--parasol-type-page-h3\);[^}]*white-space: nowrap/)
+		expect(css).toMatch(/\[data-variant='subtitle'\]\[data-size='body'\] \{[^}]*font-size: var\(--parasol-type-page-body\);[^}]*white-space: pre-wrap;\s*overflow-wrap: anywhere/)
+		const { unmount } = render(PageTitleField, { value: '', variant: 'subtitle' })
+		expect(field().dataset.size).toBe('h1')
+		unmount()
+		render(PageTitleField, { value: '', variant: 'subtitle', size: 'body', label: 'Preview text' })
+		const el = field()
+		expect(el.dataset.size).toBe('body')
+		const key = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+		el.dispatchEvent(key)
+		expect(key.defaultPrevented).toBe(true)
+		expect(paste(el, 'one\ntwo').defaultPrevented).toBe(true)
+		expect(el.value).toBe('one two')
+	})
+
 	it("is PageShell's title, sized by the page: a Heading 1 beside a view, a step over it as a whole page", () => {
 		const bar = createRawSnippet(() => ({ render: () => '<span>bar</span>' }))
 		const { unmount } = render(PageShell, { props: { title: 'A page', bar } })

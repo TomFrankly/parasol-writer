@@ -4,12 +4,13 @@
   the view toolbar's (ViewTabs), so every switcher in an app looks alike. It never wraps: the bar
   measures itself (fitBar) and the last tabs fold into an "N more" menu one by one (the tab you're
   on always keeps a tab, rule 105), then the labels go, then every tab folds into one menu.
+  A tab's `count` follows its name as a view tab's does (TabCount): `null` while it isn't known yet.
 -->
 <script lang="ts">
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
-	import { SegmentedControl, shellTooltip } from '@parasolui/ui/desktop'
+	import { SegmentedControl, TabCount, shellTooltip, tabCount, tabCountName, type TabCountValue } from '@parasolui/ui/desktop'
 	import { barEdges, fitBar } from '@parasolui/ui/toolbar'
 	import { Icon } from '@parasolui/ui/icon-picker'
 	import type { Snippet } from 'svelte'
@@ -29,8 +30,8 @@
 		value: string
 		/** Gets the id of the tab picked. */
 		onchange: (id: string) => void
-		/** A number after a tab's name (a relation's related rows), or nothing. */
-		count?: (tab: ShownTab) => number | null | undefined
+		/** A number after a tab's name (a relation's related rows): `null` while it isn't known yet (a placeholder holds two figures' room, so the tab doesn't move when it arrives), `undefined` for none. The number is part of the tab's name ("Orders, 3"). */
+		count?: (tab: ShownTab) => TabCountValue
 		/** Drawn after the tabs (the app's own buttons). */
 		end?: Snippet
 	} = $props()
@@ -49,7 +50,8 @@
 		rest.splice(room - 1, 0, tabs[at])
 		return rest
 	})
-	const options = $derived((collapsed ? tabs : order.slice(0, room)).map((t) => ({ value: t.id, label: t.name })))
+	const countOf = (t: ShownTab) => tabCount(count?.(t))
+	const options = $derived((collapsed ? tabs : order.slice(0, room)).map((t) => ({ value: t.id, label: t.name, name: tabCountName(t.name, countOf(t)), count: countOf(t) })))
 	const hidden = $derived(collapsed ? [] : order.slice(room))
 	const byId = $derived(new Map(tabs.map((t) => [t.id, t])))
 </script>
@@ -57,8 +59,7 @@
 <div class="dv-page-tabs" data-testid="page-tabs" {@attach barEdges()} {@attach fitBar({ steps: toFold + 2, step: () => fit, set: (n) => (fit = n) })}>
 	<SegmentedControl kind="tabs" label="Page tabs" {value} {options} labels={step >= 1 ? 'hide' : 'show'} {collapsed} fit={false} onchange={(id) => onchange(id)}>
 		{#snippet item(o)}
-			{@const n = count?.(byId.get(o.value)!)}
-			<Icon value={byId.get(o.value)?.icon} size="0.875rem" /><span class="parasol-seg-label" data-testid="page-tab-{o.value}">{o.label}</span>{#if n != null && step < 1}<span class="dv-page-tab-count" data-testid="page-tab-count-{o.value}">{n}</span>{/if}
+			<Icon value={byId.get(o.value)?.icon} size="0.875rem" /><span class="parasol-seg-label" data-testid="page-tab-{o.value}">{o.label}</span>{#if o.count !== undefined && step < 1}{' '}<TabCount count={o.count} data-testid="page-tab-count-{o.value}" />{/if}
 		{/snippet}
 	</SegmentedControl>
 	{#if hidden.length}
@@ -70,7 +71,7 @@
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="start" class="min-w-56">
 				{#each hidden as t (t.id)}
-					<DropdownMenu.Item onSelect={() => onchange(t.id)} data-testid="page-tabs-more-{t.id}"><Icon value={t.icon} size="1rem" /><DropdownMenu.ItemText text={t.name} /></DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={() => onchange(t.id)} data-testid="page-tabs-more-{t.id}"><Icon value={t.icon} size="1rem" /><DropdownMenu.ItemText text={t.name} />{#if typeof countOf(t) === 'number'}<DropdownMenu.Shortcut>{countOf(t)}</DropdownMenu.Shortcut>{/if}</DropdownMenu.Item>
 				{/each}
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
@@ -99,9 +100,5 @@
 		display: inline-flex;
 		align-items: center;
 		margin-inline-start: auto;
-	}
-	.dv-page-tab-count {
-		color: var(--muted-foreground);
-		font-variant-numeric: tabular-nums;
 	}
 </style>

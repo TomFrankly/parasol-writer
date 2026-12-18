@@ -56,7 +56,12 @@ Anything else in the package is private and can move.
 - `EditorHistory`
 - `type EditorMenuItem`
 - `type EditorOptions`
+- `type EmbedBar`
 - `type EmbedCard`
+- `type EmbedControl`
+- `type EmbedDress`
+- `type EmbedLook`
+- `EmbedView`
 - `type Embeds`
 - `type EmojiHit`
 - `type EmojiMenuHost`
@@ -174,6 +179,7 @@ Anything else in the package is private and can move.
 - `callout`
 - `calloutAt`
 - `calloutMarkdown`
+- `canTrash`
 - `caretFirst`
 - `chooseMedia`
 - `cleanExternalHtml`
@@ -201,6 +207,7 @@ Anything else in the package is private and can move.
 - `databaseViewPaste`
 - `databaseViews`
 - `deleteBlocks`
+- `deletePicture`
 - `describeChange`
 - `directive`
 - `directiveTitle`
@@ -385,6 +392,7 @@ Anything else in the package is private and can move.
 - `setMediaPaths`
 - `setMentionSource`
 - `setPictureAlt`
+- `setPictureLink`
 - `setPicturePixels`
 - `setPlayback`
 - `setPreviewExtensions`

@@ -76,3 +76,11 @@ export const isClipUrl = (href: string) => /^https?:\/\/[^?#]+\.(mp4|webm|mov)([
 export const isPictureUrl = (href: string) => /^https?:\/\/[^?#]+\.(png|jpe?g|gif|webp|avif)([?#].*)?$/i.test(href);
 
 defaults.embeds = { player: knownEmbedUrl };
+
+/**
+ * Whether Delete can move the picture at `src` to the app's trash: the app gives `trash`, and
+ * `src` is one of its own files (a path), not a web, data or blob address, which only leave the page.
+ */
+export function canTrash(src: string, paths: MediaPaths = defaults.mediaPaths): boolean {
+	return !!paths.trash && !!src.trim() && !/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(src.trim());
+}

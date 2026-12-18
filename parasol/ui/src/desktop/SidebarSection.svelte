@@ -69,8 +69,8 @@
 	/* A heading, not a row (as the Claude app, Mintlify and Vercel's docs draw theirs): one
 	   caption line, lighter than the rows (subtle, where they're muted), starting where their text
 	   does (the row's own 0.5rem). The space sits above it, setting the section off from the last
-	   row of the one before; under it, only a little, so it belongs to its own rows. As Linear's
-	   and Notion's sidebars do, that space is about twice the room under it (16px). */
+	   row of the one before (16px, as Notion's sidebar leaves it); under it, only a little, so it
+	   belongs to its own rows. */
 	.parasol-sidebar-section-head {
 		display: flex;
 		align-items: center;

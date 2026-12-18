@@ -11,7 +11,7 @@
  * Its styles load with it.
  */
 import { LIGHTBOX_ICONS, type LightboxIconName } from './icons'
-import { downloadName, rasterToPng } from '../picture/files'
+import { downloadName, rasterToPng, readPicture } from '../picture/files'
 import './lightbox.css'
 import { appHref } from '../components/value/fit'
 import { motionReduced } from '../motion/reduced'
@@ -925,7 +925,9 @@ class DomMediaLightbox implements MediaLightbox {
 		const src = this.imageUrl;
 		if (!src || typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return;
 		try {
-			const blob = await fetch(src).then((response) => response.blob());
+			// Read as what its bytes are (readPicture): anything but a picture isn't copied.
+			const { blob, picture } = await readPicture(src);
+			if (!picture) return;
 			const png = blob.type === 'image/png' ? blob : await rasterToPng(blob);
 			await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
 		} catch {
@@ -938,7 +940,8 @@ class DomMediaLightbox implements MediaLightbox {
 		if (!src) return;
 		const alt = this.imageEl.alt || '';
 		try {
-			const blob = await fetch(src).then((response) => response.blob());
+			// Typed by what its bytes are (readPicture), so its object URL never runs as a page.
+			const { blob } = await readPicture(src);
 			const url = URL.createObjectURL(blob);
 			const a = this.ownerDocument.createElement('a');
 			a.href = url;

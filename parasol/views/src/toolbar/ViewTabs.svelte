@@ -35,7 +35,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
 	import { Skeleton } from '@parasolui/ui/skeleton'
-	import { SegmentedControl, shellTooltip } from '@parasolui/ui/desktop'
+	import { SegmentedControl, TabCount, shellTooltip } from '@parasolui/ui/desktop'
 	import { tick, untrack } from 'svelte'
 	import type { ViewConfig, ViewKind } from '../core/view'
 	import type { IconName } from '@parasolui/ui/icon'
@@ -80,7 +80,7 @@
 	const optionOf = (v: ViewConfig) => {
 		const n = countOf(v)
 		// With the labels hidden the count goes with the name in the tooltip.
-		return { value: v.id, label: nameOf(v), name: spokenOf(v), icon: iconOf(v), title: typeof n === 'number' && labels === 'hide' ? `${nameOf(v)} (${n})` : undefined, count: n }
+		return { value: v.id, label: nameOf(v), name: spokenOf(v), icon: iconOf(v), title: typeof n === 'number' && labels === 'hide' ? `${nameOf(v)} (${n})` : undefined, count: n === 'wait' ? null : (n ?? undefined) }
 	}
 
 	/**
@@ -214,16 +214,17 @@
 </script>
 
 <!-- A view's count: the number, or while it isn't known a placeholder as wide as two figures, so
-     the tab is its width before the number arrives. Muted, in tabular figures, as a page's tabs count. -->
+     the tab is its width before the number arrives (the kit's TabCount, as a page's tabs count). -->
 {#snippet countMark(n: number | 'wait' | null)}
-	{#if n === 'wait'}<span class="dv-view-count" data-testid="view-count" data-wait><Skeleton class="dv-view-count-wait" /></span>{:else if n != null}<span class="dv-view-count" data-testid="view-count">{n}</span>{/if}
+	{#if n !== null}<TabCount count={n === 'wait' ? null : n} data-testid="view-count" />{/if}
 {/snippet}
 
 <!-- A tab with its count after the name (SavedViews' `count`). -->
-{#snippet tabItem(o: { value: string; label: string; icon?: IconName; count?: number | 'wait' | null })}
+{#snippet tabItem(o: { value: string; label: string; icon?: IconName; count?: number | null })}
 	{#if o.icon}<ParasolIcon name={o.icon} class="parasol-seg-icon size-(--parasol-icon-md)" />{/if}
 	<span class="parasol-seg-label">{o.label}</span>
-	{@render countMark(o.count ?? null)}
+	<!-- The space keeps the tab's text "Orders 2", so it matches its name "Orders, 2". -->
+	{#if o.count !== undefined}{' '}<TabCount count={o.count} data-testid="view-count" />{/if}
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -345,19 +346,7 @@
 	.dv-view-tabs :global(.dv-view-title) {
 		min-width: 0;
 	}
-	/* A view's count: after its name, muted, its digits one width (PageTabs' counts). Hidden with the labels. */
-	/* At least the placeholder's two figures wide, figures at the start: a one- or two-figure count
-	   arriving changes no tab's width (three or more may grow it). */
-	.dv-view-count {
-		display: inline-block;
-		min-width: 2ch;
-		text-align: start;
-		color: var(--muted-foreground);
-		font-variant-numeric: tabular-nums;
-		font-weight: 400;
-	}
-	/* Two figures' room, at the figures' height, so the tab doesn't move when a one- or two-figure count arrives. */
-	.dv-view-count[data-wait],
+	/* A count still loading in a menu row: two figures' room, at the figures' height (TabCount's in a tab). */
 	:global([data-wait]:has(> .dv-view-count-wait)) {
 		display: inline-flex;
 		align-items: center;
@@ -365,9 +354,6 @@
 	:global(.dv-view-count-wait) {
 		width: 2ch;
 		height: 0.75em;
-	}
-	.dv-view-tabs :global([data-labels='hide'] .dv-view-count) {
-		display: none;
 	}
 	.dv-view-name {
 		overflow: hidden;

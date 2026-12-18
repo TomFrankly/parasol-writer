@@ -17,6 +17,24 @@ describe('SegmentedControl', () => {
 		const { container } = render(SegmentedControl, { value: 'list', label: 'Layout', options: [options[0], { ...options[1], name: 'Table, 2' }] })
 		expect([...container.querySelectorAll('[role="radio"]')].map((e) => e.getAttribute('aria-label'))).toEqual(['List', 'Table, 2'])
 	})
+	it('shows a count after the label, in the name; null holds a placeholder and leaves the name alone', () => {
+		const { container } = render(SegmentedControl, {
+			value: 'inbox',
+			label: 'Mail',
+			kind: 'tabs',
+			options: [
+				{ value: 'inbox', label: 'Inbox', count: 4 },
+				{ value: 'sent', label: 'Sent', count: null },
+				{ value: 'drafts', label: 'Drafts' },
+			],
+		})
+		const tabs = [...container.querySelectorAll('[role="tab"]')]
+		expect(tabs.map((e) => e.getAttribute('aria-label'))).toEqual(['Inbox, 4', 'Sent', 'Drafts'])
+		expect(tabs.map((e) => e.querySelector('.parasol-tab-count')?.textContent ?? null)).toEqual(['4', '', null])
+		expect(tabs[1].querySelector('.parasol-tab-count')!.hasAttribute('data-wait')).toBe(true)
+		expect(tabs[1].querySelector('[data-slot="skeleton"]')).not.toBeNull()
+	})
+
 	it('keeps focus when it changes form while focused', async () => {
 		const { container, rerender } = render(SegmentedControl, { label: 'Layout', value: 'table', options, collapsed: true })
 		container.querySelector<HTMLElement>('[data-collapsed]')!.focus()

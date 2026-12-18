@@ -109,6 +109,17 @@ describe('a host’s own Markdown', () => {
 		expect(fromMarkdown('::answer[x]\n', schema).firstChild!.type.name).toBe('paragraph');
 	});
 
+	it('a later writer for a node gets the earlier one, for the nodes it leaves to it', () => {
+		// An app writing only some pictures its own way (a wiki embed kept as `wiki:Name`).
+		const wiki: Extension = {
+			name: 'wiki-pictures',
+			markdown: { write: { image: (node, md, before) => (String(node.attrs.src).startsWith('wiki:') ? `![[${String(node.attrs.src).slice(5)}]]` : before!(node, md)) } },
+		};
+		const s = buildSchema([...pageExtensions, wiki]);
+		const d = s.nodes.doc.create(null, [s.nodes.image.create({ src: 'wiki:Cat.png' }), s.nodes.image.create({ src: 'media/dog.png', alt: 'A dog', caption: 'Rex' })]);
+		expect(writeMarkdown(d)).toBe('![[Cat.png]]\n\n![A dog](media/dog.png "Rex")\n');
+	});
+
 	it('leaves what no extension reads as text', () => {
 		const plain = buildSchema(pageExtensions.filter((e) => e.name !== 'marks' && e.name !== 'heading'));
 		const d = fromMarkdown('# **not bold**\n', plain);

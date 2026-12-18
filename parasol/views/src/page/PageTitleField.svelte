@@ -17,7 +17,10 @@
 
   `variant="subtitle"` is a muted line under a title (a page's summary, a message's preheader):
   one line, Enter never breaks it, Escape leaves it, a paste of several lines comes in as one; it
-  never takes the page's keys.
+  never takes the page's keys. It's a Heading 3's size on one line; `size="body"` makes it the
+  text's size, wrapping onto as many lines as it needs (still one line of text: Enter never breaks it):
+
+    <PageTitleField bind:value={preheader} variant="subtitle" size="body" label="Preview text" />
 -->
 <script lang="ts">
 	import { TitleFlow, getTitleFlow } from '@parasolui/editor/title-flow'
@@ -43,8 +46,8 @@
 		el?: HTMLTextAreaElement
 		/** `title`: the page's heading, its biggest text. `subtitle`: a muted line under it. Default: 'title'. */
 		variant?: 'title' | 'subtitle'
-		/** A title's size: `h1`, a Heading 1's (a page beside a view), or `page`, a step over it (a whole page). Default: 'h1'. */
-		size?: 'h1' | 'page'
+		/** A title's size: `h1`, a Heading 1's (a page beside a view), or `page`, a step over it (a whole page). A subtitle's: a Heading 3's on one line, unless `body`, the text's size, wrapping (a message's preview text). Default: 'h1'. */
+		size?: 'h1' | 'page' | 'body'
 		/** What it shows while empty. Default: 'Untitled' for a title, none for a subtitle. */
 		placeholder?: string
 		/** Its accessible name. Default: 'Title' or 'Subtitle'. */
@@ -123,6 +126,13 @@
 		color: var(--muted-foreground);
 		white-space: nowrap;
 		overflow-wrap: normal;
+	}
+	/* A subtitle at the text's size, wrapping like the text under it (a message's preview text). */
+	.parasol-page-title-field[data-variant='subtitle'][data-size='body'] {
+		font-size: var(--parasol-type-page-body);
+		line-height: var(--parasol-leading-page-body);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
 	}
 	.parasol-page-title-field::placeholder {
 		color: var(--color-parasol-placeholder);

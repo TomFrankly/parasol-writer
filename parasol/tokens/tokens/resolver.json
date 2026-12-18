@@ -35,7 +35,8 @@
 				{ "$ref": "component/focus-ring.json" },
 				{ "$ref": "component/shadow.json" },
 				{ "$ref": "component/icon.json" },
-				{ "$ref": "component/resize-handle.json" }
+				{ "$ref": "component/resize-handle.json" },
+				{ "$ref": "component/settings.json" }
 			]
 		}
 	},

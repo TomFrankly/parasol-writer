@@ -20,13 +20,28 @@
  *
  * What counts as a glyph: text, an icon (an svg or img), a loading placeholder, and the whole box
  * of a control that draws one at rest (a filled or outline button, a text field), whose edge is
- * what the eye reads. A ghost button's hover fill doesn't count, so nothing moves on hover. It
+ * what the eye reads (a Select's trigger, a number field: BOXED below). A ghost button's hover fill doesn't count, so nothing moves on hover. It
  * measures again when the bar's size or content changes, before the browser paints.
  */
 import type { Attachment } from 'svelte/attachments'
 
-/** A control whose own box shows at rest: its box is its edge, not the glyph inside it. */
-const BOXED = "[data-slot='button']:not([data-variant='ghost'], [data-variant='link']), input:not([type='checkbox'], [type='radio'], [type='hidden']), textarea, select"
+/**
+ * A control whose own box shows at rest: its box is its edge, not the glyph inside it. That's a
+ * filled or outline button, a text field, a Select's and a Combobox's trigger, and a NumberField or
+ * TimeField (their border is on a label around the input). A SegmentedControl has no track, and its
+ * chosen option's fill is a tab's: it hangs like a ghost button's hover. A Select drawn by its caller
+ * (`look="parasol"`) is the caller's button, which this list already reads.
+ */
+const BOXED = [
+	"[data-slot='button']:not([data-variant='ghost'], [data-variant='link'])",
+	"input:not([type='checkbox'], [type='radio'], [type='hidden'])",
+	'textarea',
+	'select',
+	"[data-slot='select-trigger'][data-size]",
+	"[data-slot='combobox-trigger']",
+	'.parasol-number-field',
+	".parasol-time-field:not([data-look='quiet'])",
+].join(', ')
 
 /** The start and end (left and right on screen) of what a bar draws, clipped as it shows, or null when it draws nothing. */
 export function barInk(bar: HTMLElement): { left: number; right: number } | null {
@@ -95,7 +110,9 @@ export function barEdges(): Attachment<HTMLElement> {
 			const inRight = box.right - px(s.borderRightWidth) - px(s.paddingRight) - ink.right
 			const rtl = s.direction === 'rtl'
 			// Only a control's own padding hangs: a glyph far in (nothing at that end, centered content) is left alone.
-			const fits = (n: number) => (n > 0.25 && n < 16 ? n : null)
+			// One already pulled past the edge (a header's lead, pulled in for a ghost Back button, holding a
+			// boxed control) hangs the other way: the bar pads a little more, so its box still sits on the gutter.
+			const fits = (n: number) => (Math.abs(n) > 0.25 && n < 16 && n > -16 ? n : null)
 			set('--parasol-bar-hang-start', fits(rtl ? inRight : inLeft))
 			set('--parasol-bar-hang-end', fits(rtl ? inLeft : inRight))
 		}

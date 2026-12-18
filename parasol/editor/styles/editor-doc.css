@@ -226,8 +226,7 @@
 /* A quote is the page's text beside a bar, as Notion's and Google Docs' are: the bar marks it, so
    its words keep the text's color and read as well on paper as anywhere. Large (the block menu's
    Quote size) is a pull quote: bigger, a touch tighter. */
-/* A quote stands a little apart from the text around it (twice the paragraph gap, above and
-   below: its margins fold into the next block's gap). */
+/* A quote stands a little apart from the text around it. */
 :is(.pm-doc, .pm-toggle-content, .pm-callout-body) > blockquote {
 	margin-block: var(--parasol-space-5);
 }
@@ -1303,11 +1302,14 @@
 	-webkit-user-select: none;
 	user-select: none;
 }
+/* As Notion's caption. The gap above clears a selected picture's band; the padding keeps a selected video's ring off the text. */
 .pm-doc .ref-caption {
-	margin-top: var(--parasol-space-1);
+	margin-top: var(--parasol-space-2-5);
+	padding: 0 var(--parasol-space-0-5) var(--parasol-space-1-5);
 	color: var(--muted-foreground);
-	font-size: var(--parasol-type-label);
-	line-height: 1.4;
+	font-size: var(--parasol-type-body);
+	line-height: 1.5;
+	text-align: start;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 	cursor: text;
