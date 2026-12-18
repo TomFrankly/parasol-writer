@@ -1,12 +1,13 @@
 <!--
   A Block Tree's sidebar: its pages as a tree (PageTreeRow, the kit's nested SidebarItem, as
-  Notion's sidebar), one page menu for every row (right-click or ⋯), and Add a Page at the end for
+  Notion's sidebar), dragged to move (the kit's sidebarTree: onto a page's middle goes inside it, onto
+  its top or bottom edge goes before or after it; ↑ ↓ walk the rows), one page menu for every row (right-click or ⋯), and Add a Page at the end for
   a new top-level page. In a rail the rows are the kit's flyout tree.
 -->
 <script lang="ts">
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
-	import { SidebarItem, SidebarSection } from '@parasolui/ui/desktop'
+	import { SidebarItem, SidebarSection, sidebarTree } from '@parasolui/ui/desktop'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
 	import PageTreeRow from './PageTreeRow.svelte'
 
@@ -28,14 +29,16 @@
 </script>
 
 <ContextMenu.Root bind:value={() => menuFor, (v) => (menuFor = v as string | undefined)}>
-	<SidebarSection label="Pages">
-		{#each blockTree.children(null) as page (page.id)}
-			<PageTreeRow id={page.id} bind:renaming {onpick} />
-		{/each}
-		{#if !rail}
-			<SidebarItem icon="lucide:plus" label="Add a Page" onclick={pick(() => blockTree.add(null))} data-testid="page-add" />
-		{/if}
-	</SidebarSection>
+	<div class="contents" {@attach sidebarTree({ drop: (id, to, zone) => blockTree.move(id, to, zone), open: (id) => blockTree.setOpen(id, true) })} data-testid="page-tree">
+		<SidebarSection label="Pages">
+			{#each blockTree.children(null) as page (page.id)}
+				<PageTreeRow id={page.id} bind:renaming {onpick} />
+			{/each}
+			{#if !rail}
+				<SidebarItem icon="lucide:plus" label="Add a Page" onclick={pick(() => blockTree.add(null))} data-testid="page-add" />
+			{/if}
+		</SidebarSection>
+	</div>
 	<ContextMenu.Content class="min-w-52" data-testid="page-menu">
 		<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.go(menuFor))}><ParasolIcon name="lucide:file-text" />Open</ContextMenu.Item>
 		<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.add(menuFor))} data-testid="page-menu-add"><ParasolIcon name="lucide:plus" />Add a Page Inside</ContextMenu.Item>

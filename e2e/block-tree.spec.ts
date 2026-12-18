@@ -1,10 +1,10 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 /** The open page's text (the kit's PageEditor in the Block Tree's page). */
 const body = (page: Page) => page.getByTestId('block-page').locator('.ProseMirror').first()
 const row = (page: Page, title: string) => page.getByTestId('page-row').filter({ hasText: title }).first()
 
-test('a Block Tree workspace keeps pages inside pages, with their text, through a reload, and finds them by their text', async ({ page }) => {
+test('a Block Tree workspace keeps pages inside pages, with their text, through a reload, finds them by their text, and moves them by dragging', async ({ page }) => {
 	const errors: string[] = []
 	page.on('pageerror', (e) => errors.push(e.message))
 	await page.setViewportSize({ width: 1440, height: 900 })
@@ -70,7 +70,32 @@ test('a Block Tree workspace keeps pages inside pages, with their text, through 
 	await page.getByTestId('trash-restore').click()
 	await expect(page.getByTestId('trash-empty')).toBeVisible()
 	await page.keyboard.press('Escape')
+	await expect(page.getByTestId('trash-dialog')).toBeHidden()
 	await expect(row(page, 'Recipes')).toBeVisible()
+
+	// Dragged in the sidebar: onto Welcome's top edge it goes to the top level, above Welcome, and stays there.
+	await drag(page, row(page, 'Recipes'), row(page, 'Welcome'), 0.1)
+	await expect(page.getByTestId('page-row').first()).toContainText('Recipes')
+	await page.waitForTimeout(800)
+	await page.reload()
+	await expect(page.getByTestId('page-row').first()).toContainText('Recipes')
+	// Onto a page's middle, it goes inside it: Welcome's path, and a block on Welcome.
+	await drag(page, row(page, 'Recipes'), row(page, 'Welcome'), 0.5)
+	await row(page, 'Recipes').click()
+	await expect(page.getByTestId('page-path')).toContainText('Welcome')
+	await row(page, 'Welcome').click()
+	await expect(body(page)).toContainText('Recipes')
 
 	expect(errors).toEqual([])
 })
+
+/** Drags `from` by the mouse onto `to`, at `at` of its height (0 its top, 1 its bottom). */
+async function drag(page: Page, from: Locator, to: Locator, at: number) {
+	const a = (await from.boundingBox())!
+	const b = (await to.boundingBox())!
+	await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+	await page.mouse.down()
+	await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2 + 8, { steps: 4 })
+	await page.mouse.move(b.x + b.width / 2, b.y + b.height * at, { steps: 10 })
+	await page.mouse.up()
+}

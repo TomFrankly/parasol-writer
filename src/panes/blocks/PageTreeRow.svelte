@@ -50,6 +50,7 @@
 					empty="No pages inside"
 					add={{ label: 'Add a Page Inside', onclick: () => (blockTree.add(id), onpick?.()), testid: 'page-add-inside' }}
 					data-page-row={id}
+					data-tree-node={id}
 					data-testid="page-row"
 				>
 					{#snippet menu()}<ContextMenu.Grip label="Page menu" icon="lucide:ellipsis" value={id} />{/snippet}

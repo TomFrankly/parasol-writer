@@ -202,6 +202,18 @@ class BlockTree {
 	}
 	trashed = () => this.tree.trashed()
 
+	/**
+	 * A page dragged in the sidebar: before or after another page (beside it, under the same parent),
+	 * or inside it (last, its row opened). The tree refuses a page into itself or a page inside it.
+	 */
+	move(id: string, to: string, zone: 'before' | 'inside' | 'after') {
+		const target = this.tree.get(to)
+		if (!target || id === to) return
+		if (zone === 'inside') {
+			if (this.tree.move(id, to, {})) this.setOpen(to, true)
+		} else this.tree.move(id, target.parent, zone === 'before' ? { before: to } : { after: to })
+	}
+
 	/** Opens a page, showing it in the sidebar (its parents' rows open). */
 	go(id: string | null) {
 		this.current = id
