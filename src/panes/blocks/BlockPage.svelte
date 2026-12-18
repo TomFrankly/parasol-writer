@@ -5,7 +5,7 @@
   pages service). `@` finds other pages; a page's chip opens it.
 -->
 <script lang="ts">
-	import { onDestroy } from 'svelte'
+	import { onDestroy, untrack } from 'svelte'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
@@ -21,6 +21,8 @@
 		onadd,
 		id = null,
 		as = 'page',
+		active = true,
+		toggle = true,
 	}: {
 		/** Add a Page when there's none (every page in the trash). */
 		onadd?: () => void
@@ -28,7 +30,19 @@
 		id?: string | null
 		/** Where it shows: the main area, or a peek beside it (side) or over it (center). */
 		as?: 'page' | 'side' | 'center'
+		/** The active tab group's page (where `@` looks, and what gets focus); one of a split's other groups when false. */
+		active?: boolean
+		/** Shows the sidebar's button in the page's bar (the tab bar has it when it shows). */
+		toggle?: boolean
 	} = $props()
+
+	/** This editor's name: an edit from another one showing the same page (a split, a peek) loads the page again here. */
+	const me = crypto.randomUUID()
+	let outside = $state(0)
+	$effect(() => {
+		const e = node ? blockTree.edits[node.id] : undefined
+		if (e && e.by !== me) untrack(() => outside++)
+	})
 
 	const node = $derived(id ? (blockTree.tree.get(id) ?? null) : blockTree.page)
 	const peeked = $derived(as !== 'page')
@@ -40,7 +54,7 @@
 	// `@` finds pages by title through the tree's pages service; a page's chip opens it.
 	const PREFIX = 'page:'
 	$effect(() => {
-		if (peeked) return
+		if (peeked || !active) return
 		const svc = blockTree.service
 		setMentionSource({
 			search: (q) => svc.search(q).map((p) => ({ id: PREFIX + p.id, label: p.title || 'Untitled', group: 'Page', icon: lucideName(p.icon), hint: svc.path(p.id).at(-2)?.title })),
@@ -60,7 +74,7 @@
 			r.readAsDataURL(f)
 		})
 
-	onDestroy(() => !peeked && setMentionSource({ search: () => [], get: () => null }))
+	onDestroy(() => !peeked && active && setMentionSource({ search: () => [], get: () => null }))
 
 	/** Esc closes a side peek, as the kit's row pages: not from the text or the title (Esc there is theirs), nor one something took. */
 	function onkeydown(e: KeyboardEvent) {
@@ -88,13 +102,13 @@
 		ontitleinput={(e) => node && blockTree.rename(node.id, e.currentTarget.value)}
 		empty={node ? undefined : none}
 		label={node ? `${node.title || 'Untitled'} page` : 'Page'}
-		focusOnMount={!peeked}
+		focusOnMount={!peeked && active}
 		{onkeydown}
 		data-testid={peeked ? `${as}-peek-page` : 'block-page'}
 	>
 		{#snippet bar()}
 			{#if !peeked}
-				<SidebarToggle />
+				{#if toggle}<SidebarToggle />{/if}
 			{:else if node}
 				{#if as === 'side'}<Button variant="ghost" size="icon-sm" aria-label="Close" onclick={() => blockTree.closePeek()} data-testid="peek-close" {@attach shellTooltip('Close (Esc)')}><ParasolIcon name="lucide:panel-right-close" /></Button>{/if}
 				<Button variant="ghost" size="icon-sm" aria-label="Open as full page" onclick={() => blockTree.go(node.id)} data-testid="peek-full" {@attach shellTooltip('Open as full page')}><ParasolIcon name="lucide:maximize-2" class="pw-bp-mirror" /></Button>
@@ -109,6 +123,7 @@
 						{/snippet}
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Content align="end" class="min-w-56">
+						{#if peeked}<DropdownMenu.Item onSelect={() => blockTree.go(node.id, { newTab: true })} data-testid="block-page-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</DropdownMenu.Item>{/if}
 						<DropdownMenu.Item onSelect={() => blockTree.add(node.id)}><ParasolIcon name="lucide:plus" />Add a Page Inside</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => blockTree.service.duplicate(node.id)}><ParasolIcon name="lucide:copy" />Duplicate</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => void blockTree.exportMarkdown(node.id)} data-testid="block-page-export"><ParasolIcon name="lucide:download" />Export as Markdown</DropdownMenu.Item>
@@ -121,7 +136,7 @@
 		{/snippet}
 
 		{#if node}
-			{#key `${node.id}:${blockTree.rev}`}
+			{#key `${node.id}:${blockTree.rev}:${outside}`}
 				{#await blockTree.doc(node.id) then doc}
 					<div class="pw-bp-body" data-toc-content>
 						<PageEditor
@@ -133,8 +148,8 @@
 							tableTools
 							pictureBar
 							footnotes
-							onchange={(d, page) => blockTree.setDoc(page, d)}
-							onexit={(d, page) => blockTree.setDoc(page, d)}
+							onchange={(d, page) => blockTree.setDoc(page, d, me)}
+							onexit={(d, page) => blockTree.setDoc(page, d, me)}
 						/>
 					</div>
 				{/await}

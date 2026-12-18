@@ -6,7 +6,7 @@ import { unzip } from '../src/lib/export/unzip'
 const body = (page: Page) => page.getByTestId('block-page').locator('.ProseMirror').first()
 const row = (page: Page, title: string) => page.getByTestId('page-row').filter({ hasText: title }).first()
 
-test('a Block Tree workspace keeps pages inside pages, with their text, through a reload, finds them by their text, moves them by dragging, exports them as Markdown, and peeks them', async ({ page }) => {
+test('a Block Tree workspace keeps pages inside pages, with their text, through a reload, finds them by their text, moves them by dragging, exports them as Markdown, peeks them, and opens them in tabs and splits', async ({ page }) => {
 	const errors: string[] = []
 	page.on('pageerror', (e) => errors.push(e.message))
 	await page.setViewportSize({ width: 1440, height: 900 })
@@ -120,6 +120,25 @@ test('a Block Tree workspace keeps pages inside pages, with their text, through 
 	await expect(center).toBeHidden()
 	await expect(page.getByTestId('page-path')).toContainText('Recipes')
 	await expect(body(page)).toContainText('Pancakes need buttermilk.')
+
+	// Tabs: ⌘-click (Ctrl-click) a page in the sidebar opens it in a new tab; Split Right shows it twice,
+	// and an edit in one shows in the other; a reload keeps the tabs and the split.
+	const tabBar = page.getByTestId('page-tabs')
+	await row(page, 'Welcome').click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] })
+	await expect(tabBar.getByRole('tab')).toHaveCount(2)
+	await expect(page.getByTestId('page-path')).toContainText('Welcome')
+	await tabBar.getByRole('tab', { name: /Welcome/ }).click({ button: 'right' })
+	await page.getByRole('menuitem', { name: 'Split Right' }).click()
+	const both = page.getByTestId('block-page')
+	await expect(both).toHaveCount(2)
+	await both.nth(1).locator('.ProseMirror p').first().click()
+	await page.keyboard.press('End')
+	await page.keyboard.type(' Kept in step.')
+	await expect(both.nth(0).locator('.ProseMirror').first()).toContainText('Kept in step.')
+	await page.waitForTimeout(800)
+	await page.reload()
+	await expect(page.getByTestId('block-page')).toHaveCount(2)
+	await expect(page.getByTestId('page-tabs').getByRole('tab')).toHaveCount(3)
 
 	expect(errors).toEqual([])
 })

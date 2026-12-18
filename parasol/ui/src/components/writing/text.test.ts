@@ -27,7 +27,7 @@ describe('text settings', () => {
 	it('column variables: nothing for the page’s own width, the text plus its side room otherwise', () => {
 		expect(columnVars(null, false)).toEqual({})
 		expect(columnVars(700, false)).toEqual({ '--dv-column-max': 'calc(700px + 2 * var(--dv-column-pad))' })
-		expect(columnVars('full', false)).toEqual({ '--dv-column-max': '100%' })
+		expect(columnVars('full', false)).toEqual({ '--dv-column-max': '100%', '--dv-column-pad': 'clamp(var(--parasol-space-12), 7cqi, var(--parasol-space-16))' })
 		expect(columnVars(null, true)).toEqual({ '--parasol-paper-width': '850px' })
 		expect(columnVars(700, true)).toEqual({ '--parasol-paper-width': '820px' })
 		expect(columnVars('full', true)).toEqual({ '--parasol-paper-width': '100%' })

@@ -1079,3 +1079,13 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
 - `BlockPage` takes `id` and `as` (`page`, `side`, `center`); `PagePeek.svelte` holds the pane and the dialog. Only the main page sets the `@` source.
 - **kit gap**: the editor's pages service is told only which page to open (`open(id, { newTab })`), not whether ⌥ was held, and the page block doesn't pass on every click (one it takes to focus itself or select the block). Writer takes a ⌥-click on `.pm-doc [data-page]` and `[data-mention^="page:"]` itself, in a capture listener. Suggested: `how.peek` (⌥) next to `how.newTab`. Shared notes item 121.
 - Thomas added two items under Columns in his Wiki: Enter at the end of a list item continues the list, and the full-width editor's padding.
+
+## Round 47 (spike/vaults): tabs and splits for a Block Tree; full-width padding
+
+- **Tabs and split view for pages**, with the kit's `ContentTabs` and `DocGroups`, as the Markdown Files workspace has them. ⌘-click (Ctrl-click) a page in the sidebar, a page block or a page's `@` chip opens it in a new tab; a middle-click opens it in a tab behind; the sidebar's page menu has Open in New Tab, and a peek's ⋯ menu does too. **New Tab** (⌘T where the browser lets it through, the tab bar's +, or the command bar) opens the workspace's first page. The tab bar shows from the second tab or a split; the Tabs commands (Close Tab, Reopen Closed Tab, Next Tab, Go to Tab…, Split Right, Split Down) act on the pages. Tabs and splits are kept per workspace through a reload.
+- A page open in two places (a split, a peek) is kept in step: each editor names itself in `setDoc`, and the others showing that page load it again.
+- Peeks stay as they were, beside every split (side peek) or over them (center peek); "Open as full page" opens the page in the active tab.
+- `blockTree.current` is now the active tab's page. Moving a page to the Trash closes its tabs; with none left, its parent opens.
+- **kit change**: full width (`columnVars('full')`, `ui/src/components/writing/text.ts`) also sets `--dv-column-pad` to 48–64px (`clamp(var(--parasol-space-12), 7cqi, var(--parasol-space-16))`), not a normal page's 10% of the pane (up to 96px). That leaves room for the block grip and the table of contents and no more. Shared notes item 122.
+- Not done: Enter at the end of a bullet, numbered or to-do item already continues the list (checked in a new page and in the Wiki), so Thomas's case needs more detail. Typing lag: 38 keys one at a time showed no long tasks, no extra DOM changes and no remount of the editor; not reproduced yet.
+- Full suite: 190 passed, 1 failed: `history.spec.ts:89` (Markdown history), which then passed 21 of 21 alone.

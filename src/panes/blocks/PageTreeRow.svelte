@@ -44,7 +44,8 @@
 					icon={iconOf(node.icon) ?? 'lucide:file-text'}
 					{label}
 					active={blockTree.current === id}
-					onclick={() => (blockTree.go(id), onpick?.())}
+					onclick={(e) => (blockTree.go(id, { newTab: e.metaKey || e.ctrlKey }), onpick?.())}
+					onauxclick={(e: MouseEvent) => e.button === 1 && (e.preventDefault(), blockTree.go(id, { newTab: true, background: true }))}
 					bind:expanded={() => blockTree.isOpen(id), (on) => blockTree.setOpen(id, on)}
 					children={parent ? inside : undefined}
 					empty="No pages inside"

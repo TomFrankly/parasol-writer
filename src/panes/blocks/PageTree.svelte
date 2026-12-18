@@ -41,6 +41,7 @@
 	</div>
 	<ContextMenu.Content class="min-w-52" data-testid="page-menu">
 		<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.go(menuFor))}><ParasolIcon name="lucide:file-text" />Open</ContextMenu.Item>
+		<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.go(menuFor, { newTab: true }))} data-testid="page-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</ContextMenu.Item>
 		<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.add(menuFor))} data-testid="page-menu-add"><ParasolIcon name="lucide:plus" />Add a Page Inside</ContextMenu.Item>
 		<ContextMenu.Item onSelect={() => menuFor && (renaming = menuFor)} data-testid="page-menu-rename"><ParasolIcon name="lucide:pencil" />Rename</ContextMenu.Item>
 		<ContextMenu.Item onSelect={() => menuFor && blockTree.service.duplicate(menuFor)} data-testid="page-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</ContextMenu.Item>

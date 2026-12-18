@@ -156,7 +156,9 @@ export function columnVars(width: TextWidth, paper: boolean): Record<string, str
 		return { '--parasol-paper-width': sheet === 'full' ? '100%' : `${sheet}px` }
 	}
 	if (width === null) return {}
-	if (width === 'full') return { '--dv-column-max': '100%' }
+	// Full width keeps only the room its edges need: the block grip on one side, the table of contents
+	// on the other (64px at most of each in a wide pane, 48px at least), not a normal page's 10% (96px).
+	if (width === 'full') return { '--dv-column-max': '100%', '--dv-column-pad': 'clamp(var(--parasol-space-12), 7cqi, var(--parasol-space-16))' }
 	return { '--dv-column-max': `calc(${width}px + 2 * var(--dv-column-pad))` }
 }
 

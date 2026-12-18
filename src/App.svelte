@@ -13,7 +13,7 @@
 	import { persisted } from '@parasolui/ui/persisted'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { viewport } from '@parasolui/ui/viewport'
-	import { Breadcrumbs, CommandPalette, DesktopShell, DockPane, EmptyState, ListPane, MasterDetail, shellTooltip, Sidebar, SidebarItem, SidebarSection, type ShellTip, type SidebarButton, type SidebarMode } from '@parasolui/ui/desktop'
+	import { Breadcrumbs, CommandPalette, DesktopShell, DockPane, EmptyState, ListPane, MasterDetail, shellTooltip, Sidebar, SidebarItem, SidebarSection, SidebarToggle, type ShellTip, type SidebarButton, type SidebarMode } from '@parasolui/ui/desktop'
 	import { Toaster } from '@parasolui/ui/toast'
 	import { ActionRegistry, bindingKeys, hostPlatform, type Item } from '@parasolui/ui/actions'
 	import { createTheme, themeAction } from '@parasolui/ui/theme'
@@ -89,6 +89,7 @@
 	import { tooltips } from '@parasolui/ui/tooltip'
 	import { setMotion } from '@parasolui/ui/motion'
 	import { DocGroups } from '@parasolui/ui/tab-strip'
+	import type { IconName } from '@parasolui/ui/icon'
 	import { NoteViews, type NoteView } from './lib/editor/note-views.svelte'
 	import { followListSearch } from './lib/workspace/search-marks.svelte'
 	import { TreeFiles } from './lib/workspace/tree-files.svelte'
@@ -378,6 +379,15 @@
 		const n = ws.notes.find((x) => x.id === id)
 		return { label: (n ? n.title : tabs.titles[key]) || 'Untitled', icon: 'lucide:file-text' as const }
 	}
+	/** The tabs the Tabs commands act on: the open pages in a Block Tree, else the open notes. */
+	const T = blocks ? blockTree.tabs : tabs
+	/** How a page's tab shows: its title, and its icon when that's one of the app's icons. */
+	function pageTab(id: string) {
+		const icon = blockTree.get(id)?.icon
+		return { label: blockTree.title(id), icon: typeof icon === 'string' && icon.startsWith('lucide:') ? (icon as IconName) : ('lucide:file-text' as const) }
+	}
+	/** Whether the open pages' tab bar shows (a second tab or a split): the sidebar's button moves into it then. */
+	const pageTabBar = $derived(blocks && (blockTree.tabs.layout.groups.length > 1 || blockTree.tabs.layout.group.tabs.tabs.length > 1))
 	const corners = $derived(cornerGroups(tabs))
 	/** Whether the tab bar shows: a second tab or a split (DocGroups' `hideSingle`). The pane toggles move into it then. */
 	const tabBar = $derived(tabs.layout.groups.length > 1 || tabs.layout.group.tabs.tabs.length > 1)
@@ -992,15 +1002,16 @@
 
 	/** Go to Tab…'s rows: every open tab, in reading order, each previewed; the one in front checked. */
 	function tabRows(): Item[] {
-		const many = tabs.layout.groups.length > 1
-		return tabs.layout.groups.flatMap((g, gi) =>
+		const many = T.layout.groups.length > 1
+		return T.layout.groups.flatMap((g, gi) =>
 			g.tabs.tabs.map((t): Item => {
 				const go = () => {
 					g.tabs.select(t.id)
-					tabs.layout.focus(g.id)
+					T.layout.focus(g.id)
 				}
-				const current = g.id === tabs.layout.group.id && g.tabs.active === t.id
+				const current = g.id === T.layout.group.id && g.tabs.active === t.id
 				const hint = many ? `Group ${gi + 1}` : undefined
+				if (blocks) return { ...pageItem(t.doc), id: `${g.id}/${t.id}`, hint, current, run: go }
 				const id = noteOfTab(t.doc)
 				const n = id ? ws.notes.find((x) => x.id === id) : undefined
 				if (n) return { ...noteItem(n), id: `${g.id}/${t.id}`, hint, current, run: go }
@@ -1173,12 +1184,13 @@
 		},
 		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => (notesOpen ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => !treeOnly, run: () => (notesOpen = !notesOpen) },
 		{ id: 'view.side', label: 'Show or Hide Side Pane', labelNow: () => ((narrow ? sideSheet : sideOpen) ? 'Hide Side Pane' : 'Show Side Pane'), group: 'View', icon: 'lucide:panel-right', keys: ['Mod+Shift+\\'], inFields: true, run: () => (narrow ? (sideSheet = !sideSheet) : (sideOpen = !sideOpen)) },
-		{ id: 'tab.close', label: 'Close Tab', group: 'Tabs', icon: 'lucide:x', keys: ['Mod+W'], inFields: true, enabled: () => tabs.has, run: () => void tabs.close() },
-		{ id: 'tab.closeOthers', label: 'Close Other Tabs', group: 'Tabs', icon: 'lucide:x', enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => void tabs.closeOthers() },
-		{ id: 'tab.reopen', label: 'Reopen Closed Tab', group: 'Tabs', icon: 'lucide:rotate-ccw', enabled: () => tabs.closed.length > 0, run: () => void tabs.reopen() },
+		{ id: 'tab.new', label: 'New Tab', group: 'Tabs', icon: 'lucide:plus', keys: ['Mod+T'], inFields: true, enabled: () => blocks && blockTree.status === 'ready', run: () => blockTree.newTab() },
+		{ id: 'tab.close', label: 'Close Tab', group: 'Tabs', icon: 'lucide:x', keys: ['Mod+W'], inFields: true, enabled: () => T.has, run: () => void T.close() },
+		{ id: 'tab.closeOthers', label: 'Close Other Tabs', group: 'Tabs', icon: 'lucide:x', enabled: () => T.layout.group.tabs.tabs.length > 1, run: () => void T.closeOthers() },
+		{ id: 'tab.reopen', label: 'Reopen Closed Tab', group: 'Tabs', icon: 'lucide:rotate-ccw', enabled: () => T.closed.length > 0, run: () => void T.reopen() },
 		// Chrome's and VS Code's keys: ⌃Tab where the browser lets it through (the installed app), ⌘⌥→ too.
-		{ id: 'tab.next', label: 'Next Tab', group: 'Tabs', icon: 'lucide:arrow-right', keys: ['Ctrl+Tab', 'Mod+Alt+ArrowRight'], inFields: true, enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => tabs.step(1) },
-		{ id: 'tab.previous', label: 'Previous Tab', group: 'Tabs', icon: 'lucide:arrow-left', keys: ['Ctrl+Shift+Tab', 'Mod+Alt+ArrowLeft'], inFields: true, enabled: () => tabs.layout.group.tabs.tabs.length > 1, run: () => tabs.step(-1) },
+		{ id: 'tab.next', label: 'Next Tab', group: 'Tabs', icon: 'lucide:arrow-right', keys: ['Ctrl+Tab', 'Mod+Alt+ArrowRight'], inFields: true, enabled: () => T.layout.group.tabs.tabs.length > 1, run: () => T.step(1) },
+		{ id: 'tab.previous', label: 'Previous Tab', group: 'Tabs', icon: 'lucide:arrow-left', keys: ['Ctrl+Shift+Tab', 'Mod+Alt+ArrowLeft'], inFields: true, enabled: () => T.layout.group.tabs.tabs.length > 1, run: () => T.step(-1) },
 		{
 			id: 'tab.go',
 			label: 'Go to Tab…',
@@ -1187,13 +1199,13 @@
 			aliases: ['switch tab', 'open tabs', 'search tabs'],
 			keys: ['Mod+Shift+A'],
 			inFields: true,
-			enabled: () => tabs.count > 1,
+			enabled: () => T.count > 1,
 			page: (): Item[] => tabRows(),
 			pageSearched: false,
 			run: () => ((paletteAt = 'tab.go'), (paletteOpen = true)),
 		},
-		{ id: 'tab.splitRight', label: 'Split Right', group: 'Tabs', icon: 'lucide:columns-2', aliases: ['side by side', 'open to the side'], enabled: () => tabs.has, run: () => void tabs.split('right') },
-		{ id: 'tab.splitDown', label: 'Split Down', group: 'Tabs', icon: 'lucide:rows-2', enabled: () => tabs.has, run: () => void tabs.split('down') },
+		{ id: 'tab.splitRight', label: 'Split Right', group: 'Tabs', icon: 'lucide:columns-2', aliases: ['side by side', 'open to the side'], enabled: () => T.has, run: () => void T.split('right') },
+		{ id: 'tab.splitDown', label: 'Split Down', group: 'Tabs', icon: 'lucide:rows-2', enabled: () => T.has, run: () => void T.split('down') },
 		{ id: 'app.settings', label: 'Settings', group: 'App', icon: 'lucide:settings', keys: ['Mod+,'], inFields: true, run: () => openSettings() },
 		...settingsActions(SETTINGS_PAGES, (id) => openSettings(id)),
 		themeAction(theme, () => ((paletteAt = 'theme.set'), (paletteOpen = true))),
@@ -1419,7 +1431,16 @@
 					<EmptyState icon="lucide:database" title={workspaces.info.name} description={vaultError} />
 				</div>
 			{:else if blocks}
-				<BlockPage onadd={() => void blockTree.add(null)} />
+				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
+					<!-- One page shows no tab bar; a second tab (⌘-click, Open in New Tab, ⌘T) or a split brings it. -->
+					<DocGroups layout={blockTree.tabs.layout} item={pageTab} label="Open pages" hideSingle splitKey={false} canClose={blockTree.tabs.canClose} minWidth={320} onadd={() => blockTree.newTab()} addLabel="New Tab" testid="page-tabs">
+						{#snippet children({ doc, active })}
+							<BlockPage id={doc} {active} toggle={!pageTabBar} onadd={() => void blockTree.add(null)} />
+						{/snippet}
+						{#snippet empty()}<BlockPage onadd={() => void blockTree.add(null)} />{/snippet}
+						{#snippet start()}<SidebarToggle />{/snippet}
+					</DocGroups>
+				</main>
 				<PagePeek />
 			{:else if empty}
 				<Welcome title={workspaces.current === FIRST ? undefined : workspaces.info.name} top={workspaces.list.length > 1 ? welcomeSwitcher : undefined} onfolder={() => void addFolder()} onprivate={() => openPrivate(ws)} onsession={() => void openSession(ws).then(() => warnTemporary(ws))} />

@@ -14,6 +14,7 @@ import type { Picture } from '@parasolui/ui/picture'
 import type { CoverHeight } from '@parasolui/ui/cover'
 import { pagesService, type NodeIcon, type PagesService, type TreeNode } from '@parasolui/tree'
 import { ReactiveTree } from '@parasolui/tree/svelte'
+import { ContentTabs, keepTabs, keptTabs } from '@parasolui/ui/tab-strip'
 import { workspaceKey, workspaces } from '../workspace/workspaces.svelte'
 import { setBlockVault, vaultFile } from '../workspace/roots'
 import { blocksOf, type PageHit, type StoredPage } from './page-store'
@@ -34,6 +35,8 @@ export type PageNode = TreeNode & {
 type Vault = Awaited<ReturnType<typeof import('../fs/sqlite-vault').openVault>>
 
 const newPageId = () => crypto.randomUUID()
+const isPageId = (k: string) => /^[0-9a-f-]{36}$/.test(k)
+const TABS = workspaceKey('parasol-writer:page-tabs')
 
 export type PeekAs = 'side' | 'center'
 
@@ -43,27 +46,48 @@ if (typeof window !== 'undefined') {
 	window.addEventListener('pointerdown', (e) => (lastAlt = { alt: e.altKey, at: e.timeStamp }), true)
 	window.addEventListener('keydown', (e) => (lastAlt = { alt: false, at: e.timeStamp }), true)
 	// The editor doesn't pass on every click on a page link (one it takes to focus itself or select the
-	// block), so a ⌥-click on a page block or a page's `@` chip is taken here first.
+	// block), so a ⌥-click (peek), ⌘-click or Ctrl-click (new tab) or middle-click (new tab behind) on a
+	// page block or a page's `@` chip is taken here first.
+	const linked = (e: MouseEvent) => {
+		const el = (e.target as Element | null)?.closest?.('.pm-doc [data-page], .pm-doc [data-mention^="page:"]')
+		const id = el?.getAttribute('data-page') ?? el?.getAttribute('data-mention')?.slice('page:'.length)
+		return id && blockTree.status === 'ready' && blockTree.tree.has(id) ? id : null
+	}
 	window.addEventListener(
 		'click',
 		(e) => {
-			if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || blockTree.status !== 'ready') return
-			const el = (e.target as Element | null)?.closest?.('.pm-doc [data-page], .pm-doc [data-mention^="page:"]')
-			const id = el?.getAttribute('data-page') ?? el?.getAttribute('data-mention')?.slice('page:'.length)
-			if (!id || !blockTree.tree.has(id)) return
+			if (e.shiftKey || e.altKey === (e.metaKey || e.ctrlKey)) return
+			const id = linked(e)
+			if (!id) return
 			e.preventDefault()
-			blockTree.openPeek(id)
+			if (e.altKey) blockTree.openPeek(id)
+			else blockTree.go(id, { newTab: true })
 		},
 		true,
 	)
+	window.addEventListener('auxclick', (e) => {
+		const id = e.button === 1 ? linked(e) : null
+		if (!id) return
+		e.preventDefault()
+		blockTree.go(id, { newTab: true, background: true })
+	})
 }
 const altClick = () => lastAlt.alt && performance.now() - lastAlt.at < 1500
 
 class BlockTree {
 	status = $state<'idle' | 'loading' | 'ready' | 'failed'>('idle')
 	error = $state('')
-	/** The open page; null when there's none (every page in the trash). */
-	current = $state<string | null>(null)
+	/**
+	 * The open pages, as tabs that split side by side or stacked (the kit's ContentTabs, drawn by
+	 * DocGroups), each tab a page id. Kept per workspace, so a reload opens the same tabs.
+	 */
+	readonly tabs = new ContentTabs({ saved: keptTabs(TABS, isPageId, globalThis.localStorage) })
+	/** The open page: the active tab's; null when there's none (every page in the trash). */
+	get current(): string | null {
+		return this.status === 'ready' ? (this.tabs.doc ?? null) : null
+	}
+	/** Each page's last edit, and which editor made it: another editor showing that page reads it again. */
+	edits = $state<Record<string, { n: number; by: string }>>({})
 	/** Goes up by one when another tab changed the open page's text: its editor starts over from the vault. */
 	rev = $state(0)
 	/** Pages whose rows are open in the sidebar, and the page open last: kept per workspace. */
@@ -79,7 +103,7 @@ class BlockTree {
 	readonly service: PagesService = {
 		...pagesService(this.tree, {
 			// ⌥-click (Alt-click) a page link or chip: the page opens in a peek, as Notion's side peek.
-			open: (id) => (altClick() ? this.openPeek(id) : this.go(id)),
+			open: (id, how) => (altClick() ? this.openPeek(id) : this.go(id, how)),
 			copyBody: (from, to) => (this.copyDoc(from, to), to),
 		}),
 		// A page made from the editor (`/page`) gets its body and opens its parent's row, as one from the sidebar.
@@ -113,8 +137,13 @@ class BlockTree {
 					e.ids.flatMap((id) => (this.tree.has(id) ? [$state.snapshot(this.tree.get(id)!)] : [])),
 				)
 			})
-			const last = this.saved.current.last
-			this.current = last && this.tree.has(last) && !this.tree.isTrashed(last) ? last : (this.tree.children(null)[0]?.id ?? null)
+			keepTabs(this.tabs, TABS, globalThis.localStorage)
+			this.prune()
+			if (!this.tabs.has) {
+				const last = this.saved.current.last
+				const first = last && this.live(last) ? last : this.home()
+				if (first) this.tabs.show(first)
+			}
 			this.status = 'ready'
 		} catch (e) {
 			this.error = e instanceof Error ? e.message : String(e)
@@ -140,6 +169,7 @@ class BlockTree {
 			.filter((n) => !pages.some((p) => p.id === n.id))
 			.map((n) => n.id)
 		if (gone.length) this.tree.remove(gone)
+		this.prune()
 		this.docs.clear()
 		if (document.visibilityState !== 'visible') this.rev++
 	}
@@ -168,8 +198,10 @@ class BlockTree {
 		this.docs.set(id, doc)
 		return doc
 	}
-	setDoc(id: string, doc: unknown) {
+	/** A page's text from an editor (`by`, its own name); the page's other editors read it again. */
+	setDoc(id: string, doc: unknown, by = '') {
 		if (!this.tree.has(id)) return
+		if (by) this.edits[id] = { n: (this.edits[id]?.n ?? 0) + 1, by }
 		this.docs.set(id, doc)
 		void this.write('setDoc', id, doc, blocksOf(doc))
 	}
@@ -222,7 +254,7 @@ class BlockTree {
 		const parent = this.tree.get(id)?.parent ?? null
 		const title = this.title(id)
 		if (!this.tree.trash(id)) return
-		if (open) this.go(parent ?? this.tree.children(null)[0]?.id ?? null)
+		this.prune(parent)
 		toaster.success(`Moved “${title}” to the Trash`, { action: { label: 'Undo', undo: true, onClick: () => (this.restore(id), open && this.go(id)) } })
 	}
 	restore(id: string) {
@@ -273,11 +305,34 @@ class BlockTree {
 		this.peek = null
 	}
 
-	go(id: string | null) {
-		if (this.peek && this.peek.id === id) this.peek = null
-		this.current = id
+	/**
+	 * Opens a page in the active tab (or goes to its tab, if one has it), or in a new tab (`newTab`:
+	 * ⌘-click or Ctrl-click; `background` leaves the open tab in front). Its parents' rows open in the sidebar.
+	 */
+	go(id: string | null, how: { newTab?: boolean; background?: boolean } = {}) {
+		if (!id || !this.live(id)) return
+		if (this.peek && this.peek.id === id && !how.background) this.peek = null
+		if (how.newTab) this.tabs.openNew(id, how.background)
+		else this.tabs.show(id)
 		this.saved.current.last = id
-		if (id) for (const n of this.path(id).slice(0, -1)) this.setOpen(n.id, true)
+		for (const n of this.path(id).slice(0, -1)) this.setOpen(n.id, true)
+	}
+	/** New Tab: the workspace's first page in a new tab, as a browser's new tab opens its home page. */
+	newTab() {
+		const home = this.home()
+		if (home) this.tabs.openNew(home)
+	}
+	/** The page a new tab opens: the first one in the sidebar. */
+	private home = () => this.tree.children(null)[0]?.id ?? null
+	private live = (id: string) => this.tree.has(id) && !this.tree.isTrashed(id)
+	/** Closes the tabs of pages that are gone or in the trash; with none left, `to` (or the first page) opens. */
+	private prune(to: string | null = null) {
+		for (const k of new Set(this.tabs.keys)) if (!this.live(k)) this.tabs.forget(k)
+		if (this.peek && !this.live(this.peek.id)) this.peek = null
+		if (!this.tabs.has) {
+			const next = to && this.live(to) ? to : this.home()
+			if (next) this.tabs.show(next)
+		}
 	}
 
 	isOpen = (id: string) => this.saved.current.open.includes(id)
