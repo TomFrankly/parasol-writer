@@ -37,6 +37,15 @@
 			open: (m) => m.startsWith(PREFIX) && svc.open!(m.slice(PREFIX.length)),
 		})
 	})
+	/** An uploaded cover or icon, kept in the page as a `data:` address as the editor keeps its pictures, so it outlives a reload (the shell's own fallback is a `blob:` link that doesn't). */
+	const kept = (f: File) =>
+		new Promise<string>((done, fail) => {
+			const r = new FileReader()
+			r.onload = () => done(String(r.result))
+			r.onerror = () => fail(r.error)
+			r.readAsDataURL(f)
+		})
+
 	onDestroy(() => setMentionSource({ search: () => [], get: () => null }))
 </script>
 
@@ -46,10 +55,12 @@
 		cover={node?.picture ?? null}
 		coverEditable={!!node}
 		oncover={(p) => node && blockTree.setCover(node.id, p)}
+		oncoverupload={(f) => node && void kept(f).then((src) => blockTree.setCover(node.id, { src, title: f.name }))}
 		coverHeight={node?.coverHeight}
 		oncoverheight={(h) => node && blockTree.setCoverHeight(node.id, h)}
 		icon={node?.icon}
 		onicon={node ? (i) => blockTree.setIcon(node.id, i) : undefined}
+		oniconupload={(f) => node && void kept(f).then((src) => blockTree.setIcon(node.id, { type: 'picture', src, title: f.name }))}
 		iconSources={icons}
 		title={node?.title ?? ''}
 		ontitleinput={(e) => node && blockTree.rename(node.id, e.currentTarget.value)}

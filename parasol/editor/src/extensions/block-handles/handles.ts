@@ -237,7 +237,10 @@ class BlockHandles implements PluginView {
 		// A quote's lines line their grips up with the quote's, in the page's gutter.
 		const gutter = gutterBlock(state.doc, pos);
 		const edge = gutter === pos ? null : this.view.nodeDOM(gutter);
-		const left = edge instanceof HTMLElement ? edge.getBoundingClientRect().left : rect.left;
+		// A block pulled out into the gutter for its hover background (a page block's
+		// negative margin) keeps its grip at the text's edge, the same gap as every other block.
+		const pulled = Math.min(0, parseFloat(getComputedStyle(dom).marginLeft) || 0);
+		const left = edge instanceof HTMLElement ? edge.getBoundingClientRect().left : rect.left - pulled;
 		this.grip.hidden = false;
 		this.grip.classList.toggle('is-open', this.held === pos);
 		this.grip.setAttribute('aria-expanded', String(this.held === pos));

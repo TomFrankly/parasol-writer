@@ -3,15 +3,16 @@
  * inside it in a folder of the same name beside it (`Welcome.md`, `Welcome/Recipes.md`), as
  * Notion's Markdown export does. The text is written by the kit's Markdown writer, with the page
  * editor's own schema; page blocks and `@` page mentions become relative links to the pages'
- * files, so the export opens as linked notes in Obsidian or any Markdown app. A page's icon goes in
- * its front matter. Trashed pages are left out.
+ * files, so the export opens as linked notes in Obsidian or any Markdown app. A page's icon and
+ * cover go in its front matter, and its pictures, clips and cover are saved as files beside it.
+ * Trashed pages are left out.
  */
 import { pageSchemaWith, writeMarkdown } from '@parasolui/editor'
 import { zip, type ZipFile } from '../export/zip'
 
 /** What the exporter reads of the tree (block-tree.svelte.ts's). */
 export type PageSource = {
-	children: (id: string | null) => readonly { id: string; title: string; icon?: unknown }[]
+	children: (id: string | null) => readonly { id: string; title: string; icon?: unknown; picture?: { src?: string } | null }[]
 	doc: (id: string) => Promise<unknown>
 }
 
@@ -71,8 +72,11 @@ function findIn(src: Pick<PageSource, 'children'>, id: string): { id: string; ti
 	return walk(null)
 }
 
+/** What a page's front matter and first line say besides its text: its icon and its cover, as files in the export or as written. */
+export type PageExtras = { icon?: unknown; iconFile?: string; cover?: string }
+
 /** One page's Markdown, its links to pages in the export made relative, others left as written. */
-export function pageMarkdown(doc: unknown, path: string, paths: Map<string, string>, icon?: unknown): string {
+export function pageMarkdown(doc: unknown, path: string, paths: Map<string, string>, extras: PageExtras = {}): string {
 	let text = ''
 	if (doc && typeof doc === 'object') {
 		try {
@@ -91,29 +95,129 @@ export function pageMarkdown(doc: unknown, path: string, paths: Map<string, stri
 			const to = link(id)
 			return to ? `[${label}](${to})` : m
 		})
+	const icon = extras.icon
 	const emoji = icon && typeof icon === 'object' && (icon as { type?: string }).type === 'emoji' ? (icon as { emoji?: string }).emoji : typeof icon === 'string' ? icon : undefined
-	return (emoji ? `---\nicon: ${JSON.stringify(emoji)}\n---\n\n` : '') + text.replace(/\s*$/, '\n')
+	const front = [emoji ? `icon: ${JSON.stringify(emoji)}` : extras.iconFile ? `icon: ${JSON.stringify(extras.iconFile)}` : '', extras.cover ? `cover: ${JSON.stringify(extras.cover)}` : ''].filter(Boolean)
+	return (front.length ? `---\n${front.join('\n')}\n---\n\n` : '') + (extras.cover ? `![Cover](${extras.cover})\n\n` : '') + text.replace(/\s*$/, '\n')
 }
 
-/** The files of an export: the pages in `roots` (null: every page) and everything inside them. */
-export async function exportFiles(src: PageSource, roots: readonly string[] | null): Promise<ZipFile[]> {
+/** A file a page shows, fetched: its bytes and type, or null when it can't be had (a dead `blob:` link, a site that refuses). */
+export type LoadFile = (src: string) => Promise<{ data: Uint8Array; type: string } | null>
+
+/** Reads a `data:` address itself; fetches anything else, giving up after 20 seconds. */
+export const loadFile: LoadFile = async (src) => {
+	const data = dataUrl(src)
+	if (data) return data
+	if (!/^(https?|blob):/i.test(src)) return null
+	try {
+		const res = await fetch(src, { signal: AbortSignal.timeout(20_000) })
+		if (!res.ok) return null
+		return { data: new Uint8Array(await res.arrayBuffer()), type: res.headers.get('content-type') ?? '' }
+	} catch {
+		return null
+	}
+}
+
+/** A `data:` address's bytes and type, or null. */
+export function dataUrl(src: string): { data: Uint8Array; type: string } | null {
+	const m = /^data:([^;,]*)((?:;[^;,]*)*?)(;base64)?,(.*)$/is.exec(src)
+	if (!m) return null
+	try {
+		if (m[3]) {
+			const bin = atob(m[4].replace(/\s/g, ''))
+			const data = new Uint8Array(bin.length)
+			for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i)
+			return { data, type: m[1] }
+		}
+		return { data: new TextEncoder().encode(decodeURIComponent(m[4])), type: m[1] }
+	} catch {
+		return null
+	}
+}
+
+const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/avif': 'avif', 'image/svg+xml': 'svg', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' }
+/** The extension for a file: from its type, else from its address, else none. */
+function extension(type: string, src: string): string {
+	const t = EXT[type.split(';')[0].trim().toLowerCase()]
+	if (t) return t
+	const m = /\.([a-z0-9]{2,5})$/i.exec(src.split(/[?#]/)[0])
+	return m && !/^data:/i.test(src) ? m[1].toLowerCase() : 'bin'
+}
+
+/** The media nodes' addresses in a doc's JSON (pictures, clips and their posters), each once. */
+function mediaIn(doc: unknown, out = new Set<string>()): Set<string> {
+	if (!doc || typeof doc !== 'object') return out
+	const n = doc as { type?: string; attrs?: Record<string, unknown>; content?: unknown[] }
+	if (n.attrs && (n.type === 'image' || n.type === 'inline_image' || n.type === 'video')) {
+		for (const k of ['src', 'poster']) if (typeof n.attrs[k] === 'string' && n.attrs[k]) out.add(n.attrs[k] as string)
+	}
+	for (const c of n.content ?? []) mediaIn(c, out)
+	return out
+}
+/** A copy of a doc's JSON with media addresses swapped by `to`. */
+function swapMedia(doc: unknown, to: Map<string, string>): unknown {
+	if (!doc || typeof doc !== 'object') return doc
+	const n = doc as { type?: string; attrs?: Record<string, unknown>; content?: unknown[] }
+	const attrs = n.attrs && { ...n.attrs }
+	if (attrs) for (const k of ['src', 'poster']) if (typeof attrs[k] === 'string' && to.has(attrs[k] as string)) attrs[k] = to.get(attrs[k] as string)
+	return { ...n, ...(attrs && { attrs }), ...(n.content && { content: n.content.map((c) => swapMedia(c, to)) }) }
+}
+
+/**
+ * The files of an export: the pages in `roots` (null: every page) and everything inside them, and
+ * the pictures, clips and covers they show, each in its page's folder (`Welcome/cover.jpg`), as
+ * Notion's export. One that can't be fetched keeps its web address.
+ */
+export async function exportFiles(src: PageSource, roots: readonly string[] | null, load: LoadFile = loadFile): Promise<ZipFile[]> {
 	const paths = exportPaths(src, roots)
-	const icons = new Map<string, unknown>()
+	const nodes = new Map<string, { icon?: unknown; picture?: { src?: string } | null }>()
 	const walk = (parent: string | null) => {
 		for (const p of src.children(parent)) {
-			icons.set(p.id, p.icon)
+			nodes.set(p.id, p)
 			walk(p.id)
 		}
 	}
 	walk(null)
 	const files: ZipFile[] = []
-	for (const [id, path] of paths) files.push({ path, data: pageMarkdown(await src.doc(id), path, paths, icons.get(id)) })
+	const taken = new Set([...paths.values()].map((p) => p.toLowerCase()))
+	const fetched = new Map<string, Promise<{ data: Uint8Array; type: string } | null>>()
+	const fetchOnce = (s: string) => fetched.get(s) ?? (fetched.set(s, load(s)), fetched.get(s)!)
+	/** Saves `s` beside the page at `path` as `name.<ext>`; its path relative to the page's file, or null. */
+	const keep = async (s: string, path: string, name: string): Promise<string | null> => {
+		const got = await fetchOnce(s)
+		if (!got) return null
+		const dir = path.slice(0, -'.md'.length)
+		const ext = extension(got.type, s)
+		let file = `${dir}/${name}.${ext}`
+		for (let n = 2; taken.has(file.toLowerCase()); n++) file = `${dir}/${name} ${n}.${ext}`
+		taken.add(file.toLowerCase())
+		files.push({ path: file, data: got.data })
+		return relativePath(path, file)
+	}
+	for (const [id, path] of paths) {
+		const node = nodes.get(id)
+		const extras: PageExtras = { icon: node?.icon }
+		const cover = node?.picture?.src
+		if (cover) extras.cover = (await keep(cover, path, 'cover')) ?? (/^https?:/i.test(cover) ? cover : undefined)
+		const icon = node?.icon as { type?: string; src?: string } | undefined
+		if (icon && typeof icon === 'object' && icon.type === 'picture' && icon.src) extras.iconFile = (await keep(icon.src, path, 'icon')) ?? undefined
+		let doc = await src.doc(id)
+		const swaps = new Map<string, string>()
+		let i = 0
+		for (const m of mediaIn(doc)) {
+			const to = await keep(m, path, `${/^(data:video|.*\.(mp4|webm|mov)$)/i.test(m) ? 'clip' : 'picture'} ${++i}`)
+			if (to) swaps.set(m, to)
+		}
+		if (swaps.size) doc = swapMedia(doc, swaps)
+		files.push({ path, data: pageMarkdown(doc, path, paths, extras) })
+	}
 	return files
 }
 
-/** An export as one file to save: a lone page as its `.md`, more as a `.zip` named `name`. */
-export async function exportBlob(src: PageSource, roots: readonly string[] | null, name: string): Promise<{ blob: Blob; name: string; count: number }> {
-	const files = await exportFiles(src, roots)
-	if (files.length === 1) return { blob: new Blob([files[0].data as BlobPart], { type: 'text/markdown' }), name: files[0].path, count: 1 }
-	return { blob: zip(files), name: `${fileName(name)}.zip`, count: files.length }
+/** An export as one file to save: a lone page with nothing in it to save as its `.md`, more as a `.zip` named `name`. */
+export async function exportBlob(src: PageSource, roots: readonly string[] | null, name: string, load?: LoadFile): Promise<{ blob: Blob; name: string; count: number }> {
+	const files = await exportFiles(src, roots, load)
+	const count = files.filter((f) => f.path.endsWith('.md') && typeof f.data === 'string').length
+	if (files.length === 1) return { blob: new Blob([files[0].data as BlobPart], { type: 'text/markdown' }), name: files[0].path, count }
+	return { blob: zip(files), name: `${fileName(name)}.zip`, count }
 }

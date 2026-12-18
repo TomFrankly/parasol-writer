@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exportFiles, exportPaths, fileName, relativePath, type PageSource } from './export-pages'
+import { dataUrl, exportFiles, exportPaths, fileName, relativePath, type PageSource } from './export-pages'
 
 const tree: Record<string, { id: string; title: string; icon?: unknown }[]> = {
 	root: [
@@ -52,5 +52,31 @@ describe('Block Tree export', () => {
 		// A page not in the export stays as the editor wrote it.
 		expect(text('Welcome/Ideas/Untitled.md')).toContain('[Gone](page:gone)')
 		expect(text('Read-Me.md')).toBe('\n')
+	})
+
+	it('saves pictures, clips and the cover as files in the page’s folder, and links them', async () => {
+		const png = 'data:image/png;base64,iVBORw0KGgo='
+		const media: PageSource = {
+			children: (id) => (id ? [] : [{ id: 'p', title: 'Trip', picture: { src: 'https://example.com/a/sky.jpg?w=1200' } }]),
+			doc: async () => ({
+				type: 'doc',
+				content: [
+					{ type: 'image', attrs: { src: png, alt: 'Map' } },
+					{ type: 'image', attrs: { src: png, alt: 'Map again' } },
+					{ type: 'image', attrs: { src: 'blob:http://x/dead', alt: 'Gone' } },
+				],
+			}),
+		}
+		const load = async (src: string) => dataUrl(src) ?? (src.startsWith('https:') ? { data: new Uint8Array([1, 2]), type: 'image/jpeg' } : null)
+		const files = await exportFiles(media, null, load)
+		expect(files.map((f) => f.path)).toEqual(['Trip/cover.jpg', 'Trip/picture 1.png', 'Trip.md'])
+		expect(files[1].data).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+		const md = files[2].data as string
+		expect(md).toContain('cover: "Trip/cover.jpg"')
+		expect(md).toContain('![Cover](Trip/cover.jpg)')
+		expect(md).toContain('![Map](Trip/picture%201.png)')
+		expect(md).toContain('![Map again](Trip/picture%201.png)')
+		// One that can't be fetched keeps its address.
+		expect(md).toContain('blob:http://x/dead')
 	})
 })
