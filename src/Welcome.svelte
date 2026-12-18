@@ -3,6 +3,10 @@
   this browser's private storage. A browser with no folder picker (every phone, Safari, Firefox)
   keeps notes in the browser, and brings them in and out with Import and Export. A private window
   that refuses the browser's storage says so, and offers notes for this window only.
+
+  A first visit (`onkind`) starts one step earlier: what the workspace is built on, picked from the
+  cards New Workspace has. Markdown Files is picked to start, with this screen's two buttons under
+  it; Notes and Block Tree are made in this browser, so they have one button.
 -->
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte'
@@ -11,6 +15,8 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { canPickFolders } from './lib/fs/handle-fs'
 	import { canKeepNotes } from './lib/workspace/storage.svelte'
+	import WorkspaceKindCards from './panes/WorkspaceKindCards.svelte'
+	import type { WorkspaceKind } from './lib/workspace/workspaces.svelte'
 
 	let {
 		onfolder,
@@ -18,7 +24,10 @@
 		onsession,
 		title = 'Parasol Writer',
 		top,
+		onkind,
 	}: {
+		/** A first visit: the workspace's type is picked here too. Called with Notes or Block Tree; Markdown Files goes on with the buttons. */
+		onkind?: (kind: WorkspaceKind) => void
 		onfolder: () => void
 		onprivate: () => Promise<unknown>
 		onsession: () => void
@@ -28,6 +37,7 @@
 		top?: Snippet
 	} = $props()
 	const canPick = canPickFolders()
+	let kind = $state<WorkspaceKind>('markdown')
 	/** The browser refused its storage (a private window): known before a click when the check says so. */
 	let refused = $state(false)
 	onMount(() => {
@@ -54,6 +64,24 @@
 				<Button variant={canPick ? 'outline' : 'default'} onclick={onsession} data-testid="welcome-session"><ParasolIcon name="lucide:file-clock" class="size-4" />Try Without Saving</Button>
 			{/snippet}
 		</EmptyState>
+	{:else if onkind}
+		<div class="pw-welcome-first" data-testid="welcome-first">
+			<div class="pw-welcome-head">
+				<h1 class="pw-welcome-title">Welcome to {title}</h1>
+				<p class="pw-welcome-text">Choose what to build your first workspace on. Everything stays on this device, and you can add other workspaces later.</p>
+			</div>
+			<WorkspaceKindCards bind:kind label="Workspace type" />
+			<div class="pw-welcome-actions">
+				{#if kind === 'markdown'}
+					{#if canPick}
+						<Button onclick={onfolder} data-testid="welcome-open-folder"><ParasolIcon name="lucide:folder-open" class="size-4" />Open Folder…</Button>
+					{/if}
+					<Button variant={canPick ? 'outline' : 'default'} onclick={() => void keep()} data-testid="welcome-private"><ParasolIcon name="lucide:database" class="size-4" />Keep Notes in This Browser</Button>
+				{:else}
+					<Button onclick={() => onkind(kind)} data-testid="welcome-create">Create Workspace</Button>
+				{/if}
+			</div>
+		</div>
 	{:else}
 		<EmptyState icon="lucide:file-text" {title}>
 			{#if canPick}
@@ -76,6 +104,33 @@
 		position: absolute;
 		inset-block-start: var(--parasol-space-3);
 		inset-inline-start: var(--parasol-space-3);
+	}
+	.pw-welcome-first {
+		display: flex;
+		flex-direction: column;
+		gap: var(--parasol-space-6);
+		width: 100%;
+		max-width: var(--parasol-dialog-lg);
+	}
+	.pw-welcome-head {
+		display: flex;
+		flex-direction: column;
+		gap: var(--parasol-space-2);
+		text-align: center;
+	}
+	.pw-welcome-title {
+		font-size: var(--parasol-type-title);
+		font-weight: var(--parasol-font-weight-semibold);
+		color: var(--foreground-strong);
+	}
+	.pw-welcome-text {
+		color: var(--muted-foreground);
+	}
+	.pw-welcome-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--parasol-space-2);
 	}
 	.pw-welcome {
 		position: relative;

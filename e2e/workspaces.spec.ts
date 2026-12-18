@@ -304,3 +304,18 @@ test('Download Backup saves a database workspace as a .parasol file, and Restore
 	await expect(openNote(page)).toContainText('Kept in the backup.')
 	expect(errors).toEqual([])
 })
+
+test('a first visit picks what the workspace is built on: Notes is made in this browser, with no second step', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await page.goto('/')
+	// Markdown Files is picked to start, with its two ways to keep notes under the cards.
+	await expect(page.getByTestId('welcome-first')).toBeVisible()
+	await expect(page.getByTestId('workspace-kind-markdown')).toHaveAttribute('aria-checked', 'true')
+	await expect(page.getByTestId('welcome-private')).toBeVisible()
+	await page.getByTestId('workspace-kind-database').click()
+	await expect(page.getByTestId('welcome-private')).toHaveCount(0)
+	await page.getByTestId('welcome-create').click()
+	// The one workspace is now a Notes workspace: its list pane and welcome note.
+	await expect(page.getByTestId('notes-list')).toBeVisible({ timeout: 15000 })
+	await expect(page.getByTestId('workspace-switcher')).toContainText('My Notes')
+})

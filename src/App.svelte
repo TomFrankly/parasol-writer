@@ -848,6 +848,11 @@
 		workspaces.choose(id)
 		location.reload()
 	}
+	/** A first visit picked Notes or Block Tree: the one workspace becomes that, and the window reloads into it. */
+	function firstKind(kind: WorkspaceKind) {
+		workspaces.setKind(workspaces.current, kind)
+		location.reload()
+	}
 	function createWorkspace(name: string, kind: WorkspaceKind) {
 		void switchWorkspace(workspaces.add(name, kind).id)
 	}
@@ -1594,7 +1599,7 @@
 					<SidePane host={plugins} app={pluginApp} closeTip={tip('view.side')} onclose={() => (sideOpen = false)} />
 				</DockPane>
 			{:else if empty}
-				<Welcome title={workspaces.current === FIRST ? undefined : workspaces.info.name} top={workspaces.list.length > 1 ? welcomeSwitcher : undefined} onfolder={() => void addFolder()} onprivate={() => openPrivate(ws)} onsession={() => void openSession(ws).then(() => warnTemporary(ws))} />
+				<Welcome title={workspaces.current === FIRST ? undefined : workspaces.info.name} top={workspaces.list.length > 1 ? welcomeSwitcher : undefined} onkind={workspaces.list.length === 1 ? firstKind : undefined} onfolder={() => void addFolder()} onprivate={() => openPrivate(ws)} onsession={() => void openSession(ws).then(() => warnTemporary(ws))} />
 			{:else if narrow}
 				<!-- A phone: the notes list, and the open note over it (the kit's MasterDetail, stacked). No tabs or splits: one note at a time. -->
 				<MasterDetail bind:open={noteShown}>
