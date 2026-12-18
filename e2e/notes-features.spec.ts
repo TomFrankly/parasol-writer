@@ -394,6 +394,14 @@ test.describe('on a phone', () => {
 	const PHONE = { width: 390, height: 844 }
 	const shell = (page: Page) => page.locator('[data-parasol-desktop-shell]')
 	const noteOpen = (page: Page) => page.locator('.parasol-stack[data-open]')
+	/** From the note a visit starts on, back to its list, then home. */
+	async function home(page: Page) {
+		await expect(noteOpen(page)).toHaveCount(1)
+		await page.getByTestId('note-back').click()
+		await expect(noteOpen(page)).toHaveCount(0)
+		await page.locator('[data-stack-back]:visible').click()
+		await expect(shell(page)).toHaveAttribute('data-stack', 'home')
+	}
 	/** Nothing runs off the screen's side. */
 	async function fits(page: Page) {
 		await page.waitForTimeout(400) // past the screens' slide
@@ -416,8 +424,8 @@ test.describe('on a phone', () => {
 	test('home, a folder’s notes and a note, one screen at a time; Back goes up a level, and the side pane is a sheet', async ({ page }) => {
 		test.setTimeout(60_000)
 		const { errors } = await start(page, PHONE)
-		// Home is the sidebar.
-		await expect(shell(page)).toHaveAttribute('data-stack', 'home')
+		// A visit starts on the open note; Back goes to its list, then home (the sidebar).
+		await home(page)
 		await fits(page)
 		await page.screenshot({ path: `${SHOTS}/8-home.png` })
 		// A folder pushes its notes: the list's header has Back to home and its tools.
@@ -460,12 +468,20 @@ test.describe('on a phone', () => {
 		await expect(noteOpen(page)).toHaveCount(0)
 		await page.locator('[data-stack-back]:visible').click()
 		await expect(shell(page)).toHaveAttribute('data-stack', 'home')
+		// The next visit starts on the note that was open last; Back goes to its list.
+		await page.reload()
+		await expect(noteOpen(page)).toHaveCount(1)
+		await expect(page.getByTestId('phone-note').locator('.ProseMirror').last()).toContainText('kept in a database in this browser')
+		await page.getByTestId('note-back').click()
+		await expect(noteOpen(page)).toHaveCount(0)
+		await expect(listed(page)).toHaveCount(1)
 		expect(errors).toEqual([])
 	})
 
 	test('New Note, from home or the list, lands on the new note’s screen', async ({ page }) => {
 		test.setTimeout(60_000)
 		const { errors } = await start(page, PHONE)
+		await home(page)
 		await page.getByTestId('sidebar-new-page').click()
 		await expect(noteOpen(page)).toHaveCount(1)
 		const title = page.getByTestId('phone-note').getByTestId('page-title')

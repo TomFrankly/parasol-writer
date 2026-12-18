@@ -15,6 +15,7 @@
 	import { Breadcrumbs, EmptyState, PrevNext, SidebarToggle, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
 	import { formatOf } from '@parasolui/ui/text'
 	import { hasRow } from '@parasolui/views/core'
+	import { statusTimer } from '../../lib/blocks/status-timer.svelte'
 	import { FocusExitButton, TextMenu, WritingStatus, pageDesk, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import { reading } from '../../lib/reading.svelte'
 	import { pageDeskUi } from '../../lib/blocks/desk.svelte'
@@ -106,7 +107,7 @@
 </script>
 
 {#snippet status(s: { id: string; words: number; selected: number })}
-	<WritingStatus words={s.words} selected={s.selected} bind:wpm={reading.current} />
+	<WritingStatus words={s.words} selected={s.selected} bind:wpm={reading.current} timer={statusTimer.current} />
 {/snippet}
 
 {#snippet bar()}

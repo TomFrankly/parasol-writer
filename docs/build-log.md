@@ -1224,3 +1224,10 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **Drag a note to a folder** (`lib/blocks/note-drag.ts`, `NotesListPane.svelte`, `PageTree.svelte`, `PageTreeRow.svelte`): a note (or the selected notes) dragged from the list onto a sidebar folder moves there, onto Bookmarks it is bookmarked; the row under the pointer is ringed as the sidebar's own drops are. **kit gap** 165: the views' row drag can't leave the view, so the pane follows the press itself.
 - **Phone layout** (`App.svelte`, `NotesListPane.svelte`, `RowPage.svelte`): under 560px a Notes workspace is home (the sidebar) → the list → the note (the kit's `MasterDetail`), the note's Back says "Back to {list}", the side pane is a sheet, and there are no tabs or splits. **kit gap** 166 (the toolbar's sidebar button can't be turned off), 167 (`onopen` is silent for the row already open) and 168 (`addRow` always starts a rename) are worked around in the app.
 - Tests: `e2e/notes-features.spec.ts`; `page-store.test.ts` (Trash round trip, an old vault gains the column).
+
+### After round 60
+
+- **The writing timer shows in a note's status bar in a Notes workspace.** The Timer plugin was on and in Settings, but a row's page drew its own status bar without it. The app now shares the timer (`src/lib/blocks/status-timer.svelte.ts`) and `RowPage` passes it to `WritingStatus`.
+- **On a phone a visit starts on the note that was open last**, with its list and the sidebar behind it (Back, twice). It started on the sidebar before.
+- **Databases as sidebar sections is shelved.** Thomas: the app is about notes, folders and tags for now.
+

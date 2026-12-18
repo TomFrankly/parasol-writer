@@ -78,6 +78,7 @@
 	import { formulaAsk } from './lib/blocks/db-source.svelte'
 	import { rowClicks } from './lib/blocks/row-clicks'
 	import { pageDeskUi } from './lib/blocks/desk.svelte'
+	import { statusTimer } from './lib/blocks/status-timer.svelte'
 	import { blocksOf } from './lib/blocks/page-store'
 	import PageTrash from './panes/blocks/PageTrash.svelte'
 	import { BOOKMARKS, TAG, blockTree, rowOf } from './lib/blocks/block-tree.svelte'
@@ -242,10 +243,15 @@
 	$effect.pre(() => {
 		const now = blockTree.current
 		if (now === rowWas) return
-		// Not the note a visit starts on: that one waits behind home.
-		const first = rowWas === null
 		rowWas = now
-		if (notesShape && narrow && !first && rowOf(now)) untrack(showNote)
+		if (notesShape && narrow && rowOf(now)) untrack(showNote)
+	})
+	// A visit on a phone starts on the note that was open last, with its list and home behind it.
+	let phoneStarted = false
+	$effect.pre(() => {
+		if (phoneStarted || !notesShape || !narrow || blockTree.status !== 'ready') return
+		phoneStarted = true
+		if (rowOf(blockTree.current)) untrack(showNote)
 	})
 	// Home shows no note; a wide window has no sheet.
 	$effect.pre(() => {
@@ -1364,6 +1370,9 @@
 	)
 	const plugins = new PluginHost(notesShape ? NOTES_PLUGINS : blocks ? BLOCK_PLUGINS : BUILT_IN, commands, pluginApp)
 	const timerOn = $derived(plugins.on('timer'))
+	$effect.pre(() => {
+		statusTimer.current = timerOn && timerSetting.current.statusBar ? timer : undefined
+	})
 	/** Code Files: which open files show in the code editor. */
 	const codeOn = $derived(plugins.on('code'))
 	const codeExtra = $derived(parseExtensions(codeSettings.current.extra))
