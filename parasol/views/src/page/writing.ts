@@ -35,6 +35,10 @@ export type PageWriting = {
 		path: (id: string) => SectionStep[] | null
 		set: (id: string, path: SectionStep[] | null) => void
 	}
+	/** Paper mode's desk for row `id` (its own Paper Background, pageDesk.desk): PageShell `desk`. Default the app's. */
+	desk?: (id: string) => { color: string; image: string | null } | undefined
+	/** Paper mode: row `id`'s desk picture is being repositioned (PageShell `deskRepositioning`), and the page ending it. */
+	deskRepositioning?: { on: (id: string) => boolean; set: (id: string, on: boolean) => void }
 	/** In the page's bar before ⋯ (Exit focus mode, a pane's button). */
 	bar?: Snippet<[string]>
 	/** In the page's ⋯ menu, above Table of contents (the Writing submenu). */

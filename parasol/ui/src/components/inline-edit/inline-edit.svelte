@@ -43,6 +43,7 @@
 		textProps,
 		children,
 		look = 'field',
+		clickThrough = false,
 		...rest
 	}: Omit<HTMLInputAttributes, 'value' | 'class' | 'children' | 'placeholder' | 'select'> & {
 		/** The text as it stands. */
@@ -69,6 +70,8 @@
 		children?: Snippet
 		/** 'field': a field over the text while editing. 'quiet': no edge or fill ever; a click types where it lands. */
 		look?: 'field' | 'quiet'
+		/** A press outside keeps what was typed and still acts (clickAway's `through`), as a spreadsheet's cell does; off, the press only ends the edit. */
+		clickThrough?: boolean
 	} = $props()
 	const quiet = $derived(look === 'quiet')
 	/** Quiet: where in the text a press landed, so the caret opens there. */
@@ -140,7 +143,7 @@
 			else if (e.key === 'Escape') (e.preventDefault(), finish(false, true))
 		}}
 		onblur={(e) => finish(true, !e.relatedTarget)}
-		{@attach clickAway(() => finish(true, true))}
+		{@attach clickAway(() => finish(true, true), { through: clickThrough })}
 		onpointerdown={(e) => e.stopPropagation()}
 	/>
 {:else}

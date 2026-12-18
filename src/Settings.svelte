@@ -24,6 +24,7 @@
 	import { MATCH_THEME, SYNTAX_THEMES } from './lib/code/syntax-themes.palette'
 	import AboutSettings from './lib/about/AboutSettings.svelte'
 	import WorkspaceSettings from './panes/WorkspaceSettings.svelte'
+	import { blockTree } from './lib/blocks/block-tree.svelte'
 
 	let {
 		open = $bindable(false),
@@ -57,6 +58,8 @@
 	} = $props()
 
 	const s = appSettings.current
+	/** A Notes or Block Tree workspace: its notes aren't files, so the folder settings and Import don't apply. */
+	const inDatabase = $derived(blockTree.status === 'ready')
 	const SECTIONS: Record<string, WritingSection[]> = { editor: ['text', 'view', 'new'], focus: ['focus'], hemingway: ['hemingway'], paper: ['paper'], teleprompter: ['teleprompter'] }
 	/** Folders a note can be written to, each named by its path. */
 	const folders = $derived(ws.folders.filter((f) => ws.rootOf(f.id)?.fs).map((f) => ({ id: f.id, name: ws.pathTo(f.id).map((x) => x.name).join(' › ') })))
@@ -82,6 +85,7 @@
 <SettingsDialog bind:open bind:page pages={SETTINGS_PAGES}>
 	{#snippet content(p)}
 		{#if p.id === 'general'}
+			{#if !inDatabase}
 			<section class="pw-settings-section" aria-labelledby="pw-settings-notes">
 				<h2 class="pw-settings-heading" id="pw-settings-notes">Notes</h2>
 				<SettingRow label="Default folder" description="Where a new note goes when the list shows a tag, not a folder.">
@@ -100,6 +104,7 @@
 					<Switch bind:checked={s.subfolders} aria-label="Show subfolder contents" data-testid="settings-subfolders" />
 				</SettingRow>
 			</section>
+			{/if}
 			<section class="pw-settings-section" aria-labelledby="pw-settings-app">
 				<h2 class="pw-settings-heading" id="pw-settings-app">App</h2>
 				<SettingRow label="Show tooltips" description="Names and shortcuts when you hover over a button.">
@@ -131,16 +136,16 @@
 			{/if}
 			<section class="pw-settings-section" aria-labelledby="pw-settings-export">
 				<h2 class="pw-settings-heading" id="pw-settings-export">Import and Export</h2>
-				{#if onimport}
+				{#if onimport && !inDatabase}
 					<SettingRow label="Import notes" description="Markdown files, or a zip of them, into the folder shown.">
 						<Button variant="outline" size="sm" disabled={!ws.roots.some((r) => r.fs)} onclick={onimport} data-testid="settings-import">Import…</Button>
 					</SettingRow>
 				{/if}
 				<SettingRow label="Export note" description="The open note, as a Markdown file.">
-					<Button variant="outline" size="sm" disabled={!ws.note} onclick={onexport} data-testid="settings-export">Export</Button>
+					<Button variant="outline" size="sm" disabled={inDatabase ? !(blockTree.notes ? blockTree.isNote(blockTree.current) : blockTree.currentPage) : !ws.note} onclick={onexport} data-testid="settings-export">Export</Button>
 				</SettingRow>
 				<SettingRow label="Export all notes" description="Every note and image, in their folders, as one zip file.">
-					<Button variant="outline" size="sm" disabled={!ws.roots.some((r) => r.fs)} onclick={onexportall} data-testid="settings-export-all">Export All</Button>
+					<Button variant="outline" size="sm" disabled={!inDatabase && !ws.roots.some((r) => r.fs)} onclick={onexportall} data-testid="settings-export-all">Export All</Button>
 				</SettingRow>
 			</section>
 		{:else if p.id === 'workspace'}

@@ -110,5 +110,9 @@ describe('calendar placement', () => {
 		expect(calendarOf(v, withTeam)).toMatchObject({ color: { id: 'team' }, sidebar: true })
 		v.calendar = { color: 'due' }
 		expect(calendarOf(v, withTeam).color).toBeNull()
+		// Title lines: one unless the view says two or three.
+		expect(calendarOf(v, withTeam).titleLines).toBe(1)
+		v.calendar = { titleLines: 2 }
+		expect(calendarOf(v, withTeam).titleLines).toBe(2)
 	})
 })

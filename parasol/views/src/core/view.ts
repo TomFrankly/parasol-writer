@@ -237,18 +237,20 @@ export function rememberLayout(view: ViewConfig, kind: ViewKind): boolean {
  * property when unset), an optional End date property they run to (a row spans its days), the span
  * (Month, Week, 3 days or Day; all but Month show the hours), whether weeks start on Monday (else
  * Sunday), Show weekends (on unless turned off), Color by (a choice property whose option colours
- * the rows; the theme's colour when unset) and whether the sidebar listing the rows is open.
+ * the rows; the theme's colour when unset), whether the sidebar listing the rows is open, and
+ * Title lines: how many lines an event's title may take in the month and the All day strip (one
+ * unless set; every event is then that tall, so they stay in rows).
  */
-export type CalendarPrefs = { field?: string | null; end?: string | null; span?: 'month' | 'week' | '3day' | 'day'; mondays?: boolean; weekends?: boolean; color?: string | null; sidebar?: boolean }
+export type CalendarPrefs = { field?: string | null; end?: string | null; span?: 'month' | 'week' | '3day' | 'day'; mondays?: boolean; weekends?: boolean; color?: string | null; sidebar?: boolean; titleLines?: 2 | 3 }
 
 /** A calendar view's settings, with what's unset or gone filled in: the date and end properties as fields. */
-export function calendarOf(view: ViewConfig, fields: Field[]): { field: Field | null; end: Field | null; span: 'month' | 'week' | '3day' | 'day'; weekStart: 0 | 1; weekends: boolean; color: Field | null; sidebar: boolean } {
+export function calendarOf(view: ViewConfig, fields: Field[]): { field: Field | null; end: Field | null; span: 'month' | 'week' | '3day' | 'day'; weekStart: 0 | 1; weekends: boolean; color: Field | null; sidebar: boolean; titleLines: 1 | 2 | 3 } {
 	const c = view.calendar ?? {}
 	const dates = fields.filter((f) => f.type === 'date')
 	const field = dates.find((f) => f.id === c.field) ?? dates[0] ?? null
 	const end = c.end ? (dates.find((f) => f.id === c.end && f.id !== field?.id) ?? null) : null
 	const color = c.color ? (fields.find((f) => f.id === c.color && (f.type === 'choice' || f.type === 'multi')) ?? null) : null
-	return { field, end, span: c.span ?? 'month', weekStart: c.mondays ? 1 : 0, weekends: c.weekends !== false, color, sidebar: !!c.sidebar }
+	return { field, end, span: c.span ?? 'month', weekStart: c.mondays ? 1 : 0, weekends: c.weekends !== false, color, sidebar: !!c.sidebar, titleLines: c.titleLines === 2 || c.titleLines === 3 ? c.titleLines : 1 }
 }
 
 /**

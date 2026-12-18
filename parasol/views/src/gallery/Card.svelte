@@ -77,8 +77,8 @@
 	 * its content's own in a card that keeps its height, cut at a set height for a page.
 	 */
 	const coverHeight = $derived(preview.kind === 'content' ? (len.px ?? (own ? 'auto' : undefined)) : own ? 'auto' : undefined)
-	/** Whether the card draws a cover box: always in a grid (so cards line up), only with something in it when cards keep their own heights. */
-	const image = $derived(preview.kind === 'none' || preview.kind === 'content' ? undefined : own && !cover ? undefined : cover)
+	/** Whether the card draws a cover box: always in a grid (so cards line up), only with something in it when cards keep their own heights (Masonry, and a board's column, where cards stack and none has a neighbour to line up with). */
+	const image = $derived(preview.kind === 'none' || preview.kind === 'content' ? undefined : (own || flow) && !cover ? undefined : cover)
 	/** The app's own cover, in place of a picture preview (never a page's content, never with the preview off). */
 	const appCover = $derived(preview.kind === 'field' || preview.kind === 'image' ? vm.cardCover : null)
 	const lines = $derived(fields.filter((f) => !f.primary && f.id !== shownCover(vm.view)).map((f) => ({ f, d: vm.cell(id, f.id) })).filter(({ f, d }) => !isEmpty(d.value) && !(f.type === 'checkbox' && d.value !== true)))

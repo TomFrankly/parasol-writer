@@ -1,8 +1,9 @@
 <!--
   The calendar's hours, for Week, 3 days and Day: a column per day under its name, an All day strip
   for rows with no time (or running over days), and the day's hours, each timed row a block from
-  its time to its end's (an hour when it has none), side by side where they overlap. A red line marks
-  now. When the source can edit, a block drags to another time or day (quarter hours), its bottom
+  its time to its end's (an hour when it has none), side by side where they overlap. A block tall
+  enough shows the view's shown properties on a line under its title (in an hour's block they take
+  the time's line, which the block's place already says). A red line marks now. When the source can edit, a block drags to another time or day (quarter hours), its bottom
   edge drags its end (with an End date property), and a press or drag on an empty slot makes a new
   row there. Calendar.svelte owns the rows: this reports moves, ends and new rows to it.
 -->
@@ -12,6 +13,8 @@
 	import { dragFrom } from '@parasolui/ui/drag'
 	import { dayDate, formatTime, todayKey } from '@parasolui/ui/date-picker'
 	import type { ViewModel } from '../view-model.svelte'
+	import type { Field } from '../core/model'
+	import ItemFields from '../parts/ItemFields.svelte'
 	import ItemTitle from '../parts/ItemTitle.svelte'
 	import RowIcon from '../parts/RowIcon.svelte'
 	import { menuItem } from '../parts/items'
@@ -25,6 +28,8 @@
 		editable,
 		canAdd,
 		resizable,
+		lane = 24,
+		fields = [],
 		bar,
 		pick,
 		tone,
@@ -46,6 +51,10 @@
 		canAdd: boolean
 		/** A block's bottom edge sets its end (the view has an End date property). */
 		resizable: boolean
+		/** How tall a lane of the All day strip is, in px: a bar and its gap (taller with Title lines or shown properties). */
+		lane?: number
+		/** The properties the view shows: a line of values under a block's title, when the block is tall enough. */
+		fields?: Field[]
 		/** A row's bar in the All day strip (and its "+N more" list), as the month draws it. */
 		bar: Snippet<[CalEvent, boolean]>
 		/** A press on a block: true when it was a selection (⌘ or Shift) and nothing else should happen. */
@@ -65,7 +74,7 @@
 	const HOUR = 48
 	/** Room above the first hour shown for its label, which sits centred on the hour's line. */
 	const LABEL = 12
-	const LANE = 24
+	const LANE = $derived(lane)
 	const MAX_LANES = 3
 	const snap = (m: number, to = 15) => Math.round(m / to) * to
 
@@ -198,8 +207,14 @@
 		})
 	}
 
-	/** How many lines a block's title may take: what its height holds over the time line (one when short). */
-	const titleLines = (length: number) => (length < 45 ? 1 : Math.max(1, Math.min(4, Math.floor(((length / 60) * HOUR - 6) / 16) - 1)))
+	/** How many lines of text a block's height holds. */
+	const room = (length: number) => Math.floor(((length / 60) * HOUR - 6) / 16)
+	/** The shown properties get a line under the title once a block holds two lines (an hour). */
+	const showsFields = (length: number) => fields.length > 0 && room(length) >= 2
+	/** The time has its line unless the block is short, or the properties took the only line under the title. */
+	const showsWhen = (length: number) => length >= 45 && (!showsFields(length) || room(length) >= 3)
+	/** How many lines a block's title may take: what its height holds over the time and the properties (one when short). */
+	const titleLines = (length: number) => (length < 45 ? 1 : Math.max(1, Math.min(4, room(length) - (showsWhen(length) ? 1 : 0) - (showsFields(length) ? 1 : 0))))
 	const pos = (s: { top: number; length: number }) => `top: ${(s.top / 60) * HOUR}px; height: ${Math.max(18, (s.length / 60) * HOUR - 2)}px`
 </script>
 
@@ -266,9 +281,10 @@
 							onpointerdown={(e) => press(e, s)}
 							oncontextmenu={(e) => menuItem(e, vm, s.ev.id)}
 						>
-							<span class="dv-tg-head"><RowIcon {vm} id={s.ev.id} size="1.15em" place="card" toggle={false} class="dv-cal-icon" /><ItemTitle {vm} id={s.ev.id} lines={titleLines(length)} class="dv-cal-title" /></span>
+							<span class="dv-tg-title"><RowIcon {vm} id={s.ev.id} size="1.15em" place="card" toggle={false} class="dv-cal-icon" /><ItemTitle {vm} id={s.ev.id} lines={titleLines(length)} class="dv-cal-title" /></span>
 							<!-- A short block gives its line to the title; its time is still read out. -->
-							<span class={length < 45 ? 'sr-only' : 'dv-tg-when'}>{clock(s.top)} – {clock(s.top + length)}</span>
+							<span class={showsWhen(length) ? 'dv-tg-when' : 'sr-only'}>{clock(s.top)} – {clock(s.top + length)}</span>
+							{#if showsFields(length)}<span class="dv-cal-props" data-testid="calendar-item-fields"><ItemFields {vm} id={s.ev.id} {fields} line sets={false} /></span>{/if}
 							{#if editable && resizable}
 								<!-- svelte-ignore a11y_no_static_element_interactions -->
 								<div class="dv-tg-grip" data-tg-grip="" onpointerdown={(e) => grip(e, s)} data-testid="calendar-resize"></div>
@@ -356,7 +372,7 @@
 	.dv-tg-allday-day {
 		position: relative;
 		min-width: 0;
-		height: calc(var(--lanes) * 24px + var(--parasol-space-1));
+		height: calc(var(--lanes) * var(--dv-cal-lane, 24px) + var(--parasol-space-1));
 		background: var(--background);
 	}
 	.dv-tg-allday-day.weekend {
@@ -419,23 +435,24 @@
 		gap: var(--parasol-space-1);
 	}
 	/* The title (after its page icon) keeps its line over the time; in a short block the time (the start only) gives way. */
-	.dv-tg-head {
+	/* (Its own class: the day names' .dv-tg-head pads its block, which took 12px of every block's height.) */
+	.dv-tg-title {
 		display: flex;
 		align-items: flex-start;
 		gap: var(--parasol-space-1);
 		min-width: 0;
 	}
-	.dv-tg-head :global(.dv-cal-icon) {
+	.dv-tg-title :global(.dv-cal-icon) {
 		margin: 0.1em 0 0;
 	}
-	.dv-tg-head :global(.dv-cal-title) {
+	.dv-tg-title :global(.dv-cal-title) {
 		flex: 1;
 		min-width: 0;
 	}
-	.dv-tg-cols .dv-tg-col .dv-tg-ev .dv-tg-head {
+	.dv-tg-cols .dv-tg-col .dv-tg-ev .dv-tg-title {
 		flex: none;
 	}
-	.dv-tg-cols .dv-tg-col .dv-tg-ev.short .dv-tg-head {
+	.dv-tg-cols .dv-tg-col .dv-tg-ev.short .dv-tg-title {
 		flex: 1;
 		min-width: 0;
 	}

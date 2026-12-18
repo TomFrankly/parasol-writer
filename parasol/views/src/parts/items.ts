@@ -41,7 +41,12 @@ export function pressItem(e: PointerEvent, vm: ViewModel, id: string, root: HTML
 	// A click opens the item, as a page or an email opens: it isn't a selection. Selecting is ⌘ or
 	// Shift, a box dragged from empty space, or the arrows. Pressing one of several selected items
 	// drags them all; a click on it opens it and lets go of the rest.
-	const click = renames
+	// A press on a property's value that can be set (ItemFields and Card mark them): the click opens
+	// that property's editor over the value, as Notion's list rows and cards do. It still drags the item.
+	const value = (e.target as HTMLElement).closest<HTMLElement>('[data-set-field]')
+	const click = value
+		? () => vm.setProperty(value.dataset.setField!, [id], value.getBoundingClientRect(), true)
+		: renames
 		? rename
 		: () => {
 				vm.sel.clear()
@@ -92,7 +97,8 @@ export function menuItem(e: MouseEvent, vm: ViewModel, id: string) {
 
 /** Double-click opens the item; on its title it renames it. */
 export function openItem(e: MouseEvent, vm: ViewModel, id: string) {
-	if ((e.target as HTMLElement).closest('button, a, input')) return
+	// A value that a click sets: the second click of a double one is its editor's, never the row's page.
+	if ((e.target as HTMLElement).closest('button, a, input, [data-set-field]')) return
 	if ((e.target as HTMLElement).closest('[data-title]') && vm.canRename) vm.renaming = id
 	else vm.open(id)
 }

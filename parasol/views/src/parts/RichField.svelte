@@ -338,7 +338,7 @@
 <!-- Typed in place, its keys are its own: Enter that ends the edit mustn't also reach the view around it. A ⌘ key its keymap
      didn't take (its ⌘K makes a link) goes on to the app (keepEditorKey). -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div bind:this={box} class="dv-rich parasol-field-focus" class:wrap onkeydown={keepEditorKey} {@attach clickAway(() => commit(null))}>
+<div bind:this={box} class="dv-rich parasol-field-focus" class:wrap onkeydown={keepEditorKey} {@attach clickAway(() => commit(null), { through: true })}>
 	<div bind:this={host} class="dv-rich-host"></div>
 	{#if bar}
 		<div class="dv-rich-bar" class:below={bar.below} {@attach fixedAt(() => ({ left: bar!.x, top: bar!.y }))} role="toolbar" aria-label="Text formatting" data-testid="format-bar">

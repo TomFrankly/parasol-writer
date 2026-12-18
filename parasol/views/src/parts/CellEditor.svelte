@@ -2,8 +2,9 @@
   Typing into one value (or, with several selected, into all of them). Text, numbers and links
   get a field; dates the kit's date panel (a typed field over the month, Include time, Clear);
   choices get a list to pick from that a typed name filters, and a name that
-  isn't an option yet makes one. Enter keeps it and moves down, Tab moves across, Esc drops it; a press outside keeps it and does
-  nothing else (design rule 89). In a title (`title`), Shift+Enter keeps it and starts a new row below,
+  isn't an option yet makes one. Enter keeps it and moves down, Tab moves across, Esc drops it. A press outside a typed
+  field (text, a number, a link) keeps it and still acts (it selects the cell, presses the button), as Google Sheets and
+  Notion have it; a press outside a picker (a date, a choice) keeps it and does nothing else (design rule 89). In a title (`title`), Shift+Enter keeps it and starts a new row below,
   and ⌘Enter (Ctrl+Enter) keeps it and opens the row's page: a title is one line, so neither breaks it.
   It hands back text; the source reads it for the field's type.
 
@@ -222,16 +223,16 @@
 	<!-- A text field holds rich text: its own small field, handing back text like the rest. The title stays plain, as the page's title field and InlineEdit type it. -->
 	{#if RichField}<RichField {value} {seed} label={field.name} {wrap} {oncommit} {oncancel} {onlive} />{:else}{@render waiting()}{/if}
 {:else if wrap || field.type === 'text'}
-	<textarea class="dv-edit parasol-field-focus leading-snug" rows="1" bind:value={text} {@attach focus} {onkeydown} oninput={() => onlive?.(text)} onblur={() => commit(null)} {@attach clickAway(() => commit(null))} aria-label={field.name}></textarea>
+	<textarea class="dv-edit parasol-field-focus leading-snug" rows="1" bind:value={text} {@attach focus} {onkeydown} oninput={() => onlive?.(text)} onblur={() => commit(null)} {@attach clickAway(() => commit(null), { through: true })} aria-label={field.name}></textarea>
 {:else if unit}
 	<!-- The card is the box; the unit sits in it beside the field, muted as the value shows it. -->
 	<div class="dv-edit dv-edit-unit" class:end={align === 'end'} data-testid="unit-editor">
 		{#if unit.before}<span class="dv-edit-u" class:gap={unit.gap} data-testid="editor-unit">{unit.text}</span>{/if}
-		<input class="num" class:end={align === 'end'} type="text" inputmode="decimal" bind:value={text} {@attach focus} {onkeydown} oninput={() => onlive?.(text)} onblur={() => commit(null)} {@attach clickAway(() => commit(null))} aria-label={field.name} />
+		<input class="num" class:end={align === 'end'} type="text" inputmode="decimal" bind:value={text} {@attach focus} {onkeydown} oninput={() => onlive?.(text)} onblur={() => commit(null)} {@attach clickAway(() => commit(null), { through: true })} aria-label={field.name} />
 		{#if !unit.before}<span class="dv-edit-u" class:gap={unit.gap} data-testid="editor-unit">{unit.text}</span>{/if}
 	</div>
 {:else}
-	<input class="dv-edit parasol-field-focus" class:num={field.type === 'number'} class:end={align === 'end'} type="text" inputmode={field.type === 'number' ? 'decimal' : undefined} bind:value={text} {@attach focus} {onkeydown} oninput={() => onlive?.(text)} onblur={() => commit(null)} {@attach clickAway(() => commit(null))} aria-label={field.name} />
+	<input class="dv-edit parasol-field-focus" class:num={field.type === 'number'} class:end={align === 'end'} type="text" inputmode={field.type === 'number' ? 'decimal' : undefined} bind:value={text} {@attach focus} {onkeydown} oninput={() => onlive?.(text)} onblur={() => commit(null)} {@attach clickAway(() => commit(null), { through: true })} aria-label={field.name} />
 {/if}
 
 <style>

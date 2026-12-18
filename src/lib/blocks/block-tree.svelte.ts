@@ -270,6 +270,16 @@ class BlockTree {
 		}
 		return [...out.values()].sort((a, b) => a.label.localeCompare(b.label))
 	}
+	/** Every row of every folder and database read so far (its key), for Search. One not read yet is asked for, and adds its rows once it is. */
+	rowKeys = (): string[] => {
+		const out: string[] = []
+		for (const n of this.tree.all()) {
+			if (n.kind !== 'database' || this.tree.isTrashed(n.id)) continue
+			const db = this.dbs.get(n.id)
+			if (db.loaded) for (const row of db.source.rows) out.push(rowKey(n.id, row))
+		}
+		return out
+	}
 	/** Whether a row is a note: a row of a folder (not of a database such as Tasks). */
 	isNote = (key: string | null) => {
 		const r = rowOf(key)

@@ -80,7 +80,7 @@
 	import { pageDeskUi } from './lib/blocks/desk.svelte'
 	import { blocksOf } from './lib/blocks/page-store'
 	import PageTrash from './panes/blocks/PageTrash.svelte'
-	import { blockTree, rowOf } from './lib/blocks/block-tree.svelte'
+	import { BOOKMARKS, TAG, blockTree, rowOf } from './lib/blocks/block-tree.svelte'
 	import { movedInOrders } from './lib/workspace/note-sort.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
@@ -659,11 +659,25 @@
 	const paperOn = $derived(!!paperId && writingModes.on(paperId, 'paper'))
 	const hemingwayOn = $derived(!!paperId && writingModes.on(paperId, 'hemingway'))
 	/** The active pane's page (in a split, each pane has one). */
+	/** A Notes workspace's open row, as its page is drawn (the tab in front). */
+	const rowPage = () => (notesShape && rowOf(blockTree.current) ? (root?.querySelector<HTMLElement>(`[data-pw-row="${CSS.escape(blockTree.current!)}"]`) ?? null) : null)
+	/** A Notes workspace's open note (a folder's row), by its key. */
+	const noteRow = () => (notesShape && blockTree.isNote(blockTree.current) ? blockTree.current : null)
+	function deleteRow() {
+		const r = rowOf(blockTree.current)
+		if (r) blockTree.removeRow(r.db, r.row)
+	}
 	const activePage = () => root?.querySelector<HTMLElement>('[data-dgroup][data-active] [data-testid="page"]') ?? root?.querySelector<HTMLElement>('[data-testid="page"]') ?? null
 	// workaround: the writing modes' default keys aren't exported, so they're repeated here (as the Notes demo does).
 	// The Teleprompter: the open note's page, read-only, scrolling over the whole window.
 	let prompter = $state<{ content: HTMLElement; title: string } | null>(null)
 	function openPrompter() {
+		const row = rowPage()
+		if (row) {
+			const text = row.querySelector<HTMLElement>('.ProseMirror')
+			if (text) prompter = { content: text, title: blockTree.title(blockTree.current!) }
+			return
+		}
 		const page = activePage()?.querySelector<HTMLElement>('.ProseMirror')
 		if (page && note) prompter = { content: page, title: note.title || 'Untitled' }
 	}
@@ -922,6 +936,11 @@
 	}
 	/** Print / Save as PDF: the note's page alone (the kit's printPage), with its word count and reading time at the end. */
 	async function printNote() {
+		const row = rowPage()
+		if (row) {
+			await printPage({ host: row.querySelector<HTMLElement>('[data-print-page]') ?? undefined, footer: null })
+			return
+		}
 		await saveNow()
 		const page = activePage()
 		await printPage({ host: page?.querySelector<HTMLElement>('[data-print-page]') ?? undefined, footer: words ? { words: words.words, wpm: reading.current } : null })
@@ -1110,18 +1129,21 @@
 		{ id: 'page.newInside', label: 'New Page Inside', group: 'Pages', icon: 'lucide:file-plus-2', aliases: ['sub-page', 'subpage', 'child page'], enabled: () => blocks && !notesShape && !!blockTree.currentPage, run: () => void blockTree.add(blockTree.currentPage) },
 		{
 			id: 'page.open',
-			label: 'Search Pages',
+			label: notesShape ? 'Search Notes' : 'Search Pages',
 			group: 'Pages',
 			icon: 'lucide:search',
 			keys: ['Mod+P'],
 			inFields: true,
-			aliases: ['open page', 'find page', 'go to page', 'quick open'],
+			aliases: ['open page', 'find page', 'go to page', 'quick open', 'open note', 'find note'],
 			enabled: () => blocks && blockTree.status === 'ready',
-			page: (): Item[] => blockTree.tree.all().filter((n) => !blockTree.tree.isTrashed(n.id)).map((n) => pageItem(n.id)),
+			// A Notes workspace lists its notes and rows (what opens), then its folders and databases.
+			page: (): Item[] => [...(notesShape ? blockTree.rowKeys() : []), ...blockTree.tree.all().filter((n) => !blockTree.tree.isTrashed(n.id)).map((n) => n.id)].map((id) => pageItem(id)),
 			// Titles first (the tree), then pages whose text has it (the vault's blocks table), each once.
 			search: async (q: string): Promise<Item[]> => {
-				const titled = blockTree.service.search(q, 30).map((p) => p.id)
-				const inText = (await blockTree.search(q)).filter((h) => !titled.includes(h.id) && blockTree.tree.has(h.id) && !blockTree.tree.isTrashed(h.id))
+				const has = q.trim().toLowerCase()
+				const rows = notesShape ? blockTree.rowKeys().filter((k) => blockTree.title(k).toLowerCase().includes(has)).slice(0, 30) : []
+				const titled = [...rows, ...blockTree.service.search(q, 30).map((p) => p.id)]
+				const inText = (await blockTree.search(q)).filter((h) => !titled.includes(h.id) && (rowOf(h.id) ? notesShape : blockTree.tree.has(h.id) && !blockTree.tree.isTrashed(h.id)))
 				return [...titled.map((id) => pageItem(id)), ...inText.map((h) => pageItem(h.id, h.snippet))]
 			},
 			run: () => ((paletteAt = 'page.open'), (paletteOpen = true)),
@@ -1195,11 +1217,14 @@
 			group: 'Notes',
 			icon: 'lucide:folder-input',
 			aliases: ['move note'],
-			enabled: () => !!note && writable(note.id),
-			page: (): Item[] =>
-				ws.folders
+			enabled: () => (notesShape ? !!noteRow() : !!note && writable(note.id)),
+			page: (): Item[] => {
+				const key = noteRow()
+				if (key) return blockTree.folders().filter((f) => f.id !== rowOf(key)?.db).map((f) => ({ id: f.id, label: f.title || 'Untitled', icon: 'lucide:folder', hint: blockTree.path(f.id).slice(0, -1).map((n) => n.title || 'Untitled').join(' › '), run: () => void blockTree.moveNote(key, f.id) }))
+				return ws.folders
 					.filter((f) => note && f.root === note.root && f.id !== note.folder)
-					.map((f) => ({ id: f.id, label: f.name, icon: 'lucide:folder', hint: ws.pathTo(f.parent).map((x) => x.name).join(' › '), run: () => note && void moveNote(note.id, f.id) })),
+					.map((f) => ({ id: f.id, label: f.name, icon: 'lucide:folder', hint: ws.pathTo(f.parent).map((x) => x.name).join(' › '), run: () => note && void moveNote(note.id, f.id) }))
+			},
 			pageSearched: false,
 			run: () => ((paletteAt = 'note.move'), (paletteOpen = true)),
 		},
@@ -1209,7 +1234,7 @@
 		{ id: 'edit.redo', label: 'Redo', labelNow: () => history.redoLabel, group: 'Edit', icon: 'lucide:redo-2', keys: ['Mod+Shift+Z'], enabled: () => history.canRedo, run: () => history.redo() },
 		{ id: 'note.back', label: 'Back', group: 'Notes', icon: 'lucide:arrow-left', aliases: ['Previous note', 'History'], keys: ['Mod+['], inFields: true, enabled: () => nav.canBack(noteExists), run: () => walk('back') },
 		{ id: 'note.forward', label: 'Forward', group: 'Notes', icon: 'lucide:arrow-right', aliases: ['Next note', 'History'], keys: ['Mod+]'], inFields: true, enabled: () => nav.canForward(noteExists), run: () => walk('forward') },
-		{ id: 'note.print', label: 'Print…', group: 'Notes', icon: 'lucide:printer', aliases: ['Save as PDF', 'PDF', 'Export PDF'], enabled: () => !!session, run: () => void printNote() },
+		{ id: 'note.print', label: 'Print…', group: 'Notes', icon: 'lucide:printer', aliases: ['Save as PDF', 'PDF', 'Export PDF'], enabled: () => !!session || (notesShape && !!rowOf(blockTree.current)), run: () => void printNote() },
 		{ id: 'note.snapshot', label: 'Save Snapshot', group: 'Notes', icon: 'lucide:camera', aliases: ['Version', 'Checkpoint', 'History'], enabled: () => !!session, run: () => void saveSnapshot() },
 		{ id: 'note.save', label: 'Save', group: 'Notes', icon: 'lucide:save', keys: ['Mod+S'], inFields: true, enabled: () => !!session, run: () => void saveNow() },
 		{
@@ -1243,13 +1268,13 @@
 				deskOpen = true
 			},
 		},
-		{ id: 'mode.teleprompter', label: 'Teleprompter', group: 'Writing', icon: 'lucide:presentation', aliases: ['read aloud', 'script', 'autocue'], keys: [MODE_KEYS.teleprompter], inFields: true, enabled: () => !!session, run: () => openPrompter() },
-		{ id: 'note.delete', label: 'Move Note to Trash', group: 'Notes', icon: 'lucide:trash-2', noRecent: true, enabled: () => !!note && writable(note.id), run: () => note && void trashNote(note.id) },
-		{ id: 'folder.new', label: 'New Folder', group: 'Folders', icon: 'lucide:folder-plus', keys: ['Mod+Alt+Shift+N'], inFields: true, enabled: () => writable(ws.folder), run: () => void newFolder() },
-		{ id: 'note.bookmark', label: 'Bookmark', labelNow: () => (bookmarks.has(note?.id) ? 'Remove Bookmark' : 'Bookmark'), group: 'Notes', icon: 'lucide:bookmark', aliases: ['favorite', 'star', 'pin'], enabled: () => !!note, run: () => note && bookmarks.toggle(note.id) },
-		{ id: 'view.all', label: 'All Notes', group: 'View', icon: 'lucide:files', run: () => pickSpecial('all') },
-		{ id: 'view.bookmarks', label: 'Bookmarks', group: 'View', icon: 'lucide:bookmark', run: () => pickSpecial('bookmarks') },
-		{ id: 'trash.open', label: 'Open Trash', group: 'Notes', icon: 'lucide:trash', aliases: ['deleted', 'restore', 'recycle bin', 'bin'], enabled: () => ws.roots.some((r) => r.fs), run: () => (trashOpen = true) },
+		{ id: 'mode.teleprompter', label: 'Teleprompter', group: 'Writing', icon: 'lucide:presentation', aliases: ['read aloud', 'script', 'autocue'], keys: [MODE_KEYS.teleprompter], inFields: true, enabled: () => !!session || (notesShape && !!rowOf(blockTree.current)), run: () => openPrompter() },
+		{ id: 'note.delete', label: 'Move Note to Trash', group: 'Notes', icon: 'lucide:trash-2', noRecent: true, enabled: () => (notesShape ? !!rowOf(blockTree.current) : !!note && writable(note.id)), run: () => (notesShape ? deleteRow() : note && void trashNote(note.id)) },
+		{ id: 'folder.new', label: 'New Folder', group: 'Folders', icon: 'lucide:folder-plus', keys: ['Mod+Alt+Shift+N'], inFields: true, enabled: () => (notesShape ? blockTree.status === 'ready' : writable(ws.folder)), run: () => (notesShape ? blockTree.go(blockTree.newFolder()) : void newFolder()) },
+		{ id: 'note.bookmark', label: 'Bookmark', labelNow: () => ((notesShape ? blockTree.isBookmarked(noteRow()) : bookmarks.has(note?.id)) ? 'Remove Bookmark' : 'Bookmark'), group: 'Notes', icon: 'lucide:bookmark', aliases: ['favorite', 'star', 'pin'], enabled: () => (notesShape ? !!noteRow() : !!note), run: () => (notesShape ? noteRow() && blockTree.toggleBookmark(noteRow()!) : note && bookmarks.toggle(note.id)) },
+		{ id: 'view.all', label: 'All Notes', group: 'View', icon: 'lucide:files', enabled: () => !blocks || notesShape, run: () => (notesShape ? blockTree.go(blockTree.allNotes()) : pickSpecial('all')) },
+		{ id: 'view.bookmarks', label: 'Bookmarks', group: 'View', icon: 'lucide:bookmark', enabled: () => !blocks || notesShape, run: () => (notesShape ? blockTree.go(BOOKMARKS) : pickSpecial('bookmarks')) },
+		{ id: 'trash.open', label: 'Open Trash', group: 'Notes', icon: 'lucide:trash', aliases: ['deleted', 'restore', 'recycle bin', 'bin'], enabled: () => blocks || ws.roots.some((r) => r.fs), run: () => (blocks ? (pageTrashOpen = true) : (trashOpen = true)) },
 		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: () => canPickFolders() && !inVault(), run: () => void addFolder() },
 		{ id: 'folder.private', label: 'Keep Notes in This Browser', group: 'Folders', icon: 'lucide:database', enabled: () => !inVault() && !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws).catch(() => toaster.error(PRIVATE_WINDOW)) },
 		{ id: 'workspace.new', label: 'New Workspace…', group: 'Workspaces', icon: 'lucide:plus', aliases: ['vault', 'space'], run: () => (workspaceAsk = { mode: 'new' }) },
@@ -1264,7 +1289,11 @@
 			label: 'Go to Folder…',
 			group: 'Folders',
 			icon: 'lucide:folder',
-			page: (): Item[] => ws.folders.map((f) => ({ id: f.id, label: f.name, icon: 'lucide:folder', hint: ws.pathTo(f.parent).map((x) => x.name).join(' › '), current: f.id === ws.folder, run: () => goToFolder(f.id) })),
+			enabled: () => !blocks || notesShape,
+			page: (): Item[] =>
+				notesShape
+					? blockTree.folders().map((f) => ({ id: f.id, label: f.title || 'Untitled', icon: 'lucide:folder', hint: blockTree.path(f.id).slice(0, -1).map((n) => n.title || 'Untitled').join(' › '), current: f.id === blockTree.listShown(), run: () => blockTree.go(f.id) }))
+					: ws.folders.map((f) => ({ id: f.id, label: f.name, icon: 'lucide:folder', hint: ws.pathTo(f.parent).map((x) => x.name).join(' › '), current: f.id === ws.folder, run: () => goToFolder(f.id) })),
 			run: () => ((paletteAt = 'folder.go'), (paletteOpen = true)),
 		},
 		{
@@ -1272,8 +1301,11 @@
 			label: 'Go to Tag…',
 			group: 'Tags',
 			icon: 'lucide:hash',
-			enabled: () => ws.tags.length > 0,
-			page: (): Item[] => ws.tags.map((t) => ({ id: t.id, label: t.label, icon: 'lucide:hash', current: t.id === ws.tag, run: () => pickTag(t.id) })),
+			enabled: () => (notesShape ? blockTree.tags().length > 0 : ws.tags.length > 0),
+			page: (): Item[] =>
+				notesShape
+					? blockTree.tags().map((t) => ({ id: t.id, label: t.label, icon: 'lucide:hash', current: TAG + t.id === blockTree.listShown(), run: () => blockTree.go(TAG + t.id) }))
+					: ws.tags.map((t) => ({ id: t.id, label: t.label, icon: 'lucide:hash', current: t.id === ws.tag, run: () => pickTag(t.id) })),
 			run: () => ((paletteAt = 'tag.go'), (paletteOpen = true)),
 		},
 		{
@@ -1288,7 +1320,7 @@
 		},
 		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => ((notesShape ? blockTree.listOpen.current : notesOpen) ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => notesShape || (!blocks && !treeOnly), run: () => notesShape ? void (blockTree.listOpen.current = !blockTree.listOpen.current) : (notesOpen = !notesOpen) },
 		{ id: 'view.side', label: 'Show or Hide Side Pane', labelNow: () => ((narrow ? sideSheet : sideOpen) ? 'Hide Side Pane' : 'Show Side Pane'), group: 'View', icon: 'lucide:panel-right', keys: ['Mod+Shift+\\'], inFields: true, run: () => (narrow ? (sideSheet = !sideSheet) : (sideOpen = !sideOpen)) },
-		{ id: 'tab.new', label: 'New Tab', group: 'Tabs', icon: 'lucide:plus', keys: ['Mod+T'], inFields: true, enabled: () => blocks && blockTree.status === 'ready', run: () => blockTree.newTab() },
+		{ id: 'tab.new', label: 'New Tab', group: 'Tabs', icon: 'lucide:plus', keys: ['Mod+T'], inFields: true, enabled: () => blocks && !notesShape && blockTree.status === 'ready', run: () => blockTree.newTab() },
 		{ id: 'tab.close', label: 'Close Tab', group: 'Tabs', icon: 'lucide:x', keys: ['Mod+W'], inFields: true, enabled: () => T.has, run: () => void T.close() },
 		{ id: 'tab.closeOthers', label: 'Close Other Tabs', group: 'Tabs', icon: 'lucide:x', enabled: () => T.layout.group.tabs.tabs.length > 1, run: () => void T.closeOthers() },
 		{ id: 'tab.reopen', label: 'Reopen Closed Tab', group: 'Tabs', icon: 'lucide:rotate-ccw', enabled: () => T.closed.length > 0, run: () => void T.reopen() },
@@ -1512,7 +1544,7 @@
 			{#if blocks && formulaAsk.field}<DbFormula field={formulaAsk.field} close={() => (formulaAsk.field = null)} />{/if}
 			{#if blocks}<PageTrash bind:open={pageTrashOpen} />{:else}<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />{/if}
 			<SpellMenu {speller} onsettings={() => openSettings('spelling')} />
-			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void exportNote()} onexportall={() => void exportAllNotes()} onimport={() => void importNow(ws)} />{/await}{/if}
+			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void (blocks ? (notesShape ? blockTree.exportNotes(blockTree.current) : blockTree.exportMarkdown(blockTree.currentPage)) : exportNote())} onexportall={() => void (blocks ? (notesShape ? blockTree.exportNotes(null) : blockTree.exportMarkdown(null)) : exportAllNotes())} onimport={() => void importNow(ws)} />{/await}{/if}
 			{#if DEV}<MarkupMode app="Parasol Writer" />{/if}
 			{#if timerOn}<FloatingTimer {timer} paper={paperOn} />{/if}
 			{#if narrow}

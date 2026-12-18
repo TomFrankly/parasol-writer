@@ -2,7 +2,8 @@
   A row's shown properties as one wrapping line of values, for item layouts (list, board): the
   values alone (after their names, when the view shows names), never a type's glyph. A ticked
   checkbox is its property's icon (a bookmark), an unticked one isn't shown. Empty values are left
-  out; a value typed over its formula gets the amber mark. With `placeholder` (a list's Empty
+  out. A value that can be set is marked (`data-set-field`): a click on it opens its editor over it,
+  not the row (items.ts pressItem), as Notion's list rows and cards do; a value typed over its formula gets the amber mark. With `placeholder` (a list's Empty
   properties, ListRows.empty), an empty value the person can set shows a faint placeholder instead
   (its icon, its name or its own words), a button that opens that property's editor (`onplaceholder`).
 
@@ -31,6 +32,7 @@
 		columns = false,
 		placeholder,
 		onplaceholder,
+		sets = true,
 	}: {
 		vm: ViewModel
 		id: string
@@ -44,6 +46,8 @@
 		placeholder?: (f: Field) => { icon: boolean; text: string } | null
 		/** A placeholder was clicked: open `f`'s editor, hanging from the placeholder's box. */
 		onplaceholder?: (f: Field, at: DOMRect) => void
+		/** A click on a value that can be set opens its editor (a list row, a card; items.ts pressItem). Off where a press is the item's alone (a calendar event). */
+		sets?: boolean
 	} = $props()
 
 	const names = $derived(vm.view.gallery.showNames)
@@ -92,7 +96,7 @@
 				<!-- A column's slot with nothing in it: kept, so the values after it stay in their columns. -->
 				<span class="dv-field empty" data-field={f.id} data-type={f.type} aria-hidden="true"></span>
 			{:else}
-			<span class="dv-field" class:typed={isOverride(d)} data-field={f.id} data-type={f.type} {@attach hoverTip(names || f.type === 'checkbox' ? null : f.name)}>
+			<span class="dv-field" class:typed={isOverride(d)} data-field={f.id} data-type={f.type} data-set-field={sets && vm.canSet(f) ? f.id : undefined} {@attach hoverTip(names || f.type === 'checkbox' ? null : f.name)}>
 				{#if names}<span class="dv-name">{f.name}</span>{:else if f.type !== 'checkbox'}<span class="sr-only">{f.name}: </span>{/if}
 				{#if f.type === 'checkbox' && !vm.kind(f)?.cell}<ParasolIcon name={checkedIcon(f)} label={f.name} class="dv-checked size-3.5 shrink-0" />{:else if short}<span class="dv-text">{short}</span>{:else}<CellValue field={f} value={d.value} error={d.error} kinds={vm.kinds} row={id} muted={d.origin === 'formula' && f.type === 'text'} />{/if}
 				<SyncMark source={vm.source} row={id} field={f.id} />
@@ -177,8 +181,10 @@
 	}
 	/* Optical alignment: a pill's round end and its tint read as starting inside its box, so a line
 	   that opens with one (no name or icon before it) hangs it a little past the edge, and it lines
-	   up with the square-edged title above. A stack opens every line; a flow only its first. */
-	.dv-fields:not(.stack) > .dv-field:first-child:has(> :global(.parasol-tag-list)):not(:has(> .dv-name)),
+	   up with the square-edged title above. A stack opens every line and one line is its own start;
+	   values that wrap (a card, a list row on Auto) don't hang: only the first line could, and the
+	   lines under it would then start a few px in from it. */
+	.dv-fields.line > .dv-field:first-child:has(> :global(.parasol-tag-list)):not(:has(> .dv-name)),
 	.dv-fields.stack > .dv-field:has(> :global(.parasol-tag-list)):not(:has(> .dv-name)) {
 		translate: calc(-1 * var(--dv-pill-hang)) 0;
 	}
@@ -202,6 +208,21 @@
 		opacity: 1;
 		color: var(--foreground);
 		background: var(--accent);
+	}
+	/* A value a click sets (its editor opens over it): on hover a rounded background says so, drawn
+	   outside its box so nothing moves. */
+	.dv-field[data-set-field] {
+		border-radius: var(--parasol-radius-4);
+		cursor: pointer;
+		transition:
+			background-color var(--parasol-duration-fast),
+			box-shadow var(--parasol-duration-fast);
+	}
+	@media (hover: hover) {
+		.dv-field[data-set-field]:hover {
+			background: var(--accent);
+			box-shadow: 0 0 0 var(--parasol-space-0-5) var(--accent);
+		}
 	}
 	.dv-name {
 		flex-shrink: 0;

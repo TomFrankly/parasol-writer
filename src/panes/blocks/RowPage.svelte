@@ -15,7 +15,9 @@
 	import { Breadcrumbs, EmptyState, PrevNext, SidebarToggle, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
 	import { formatOf } from '@parasolui/ui/text'
 	import { hasRow } from '@parasolui/views/core'
-	import { FocusExitButton, TextMenu, writingModes, writingSetting } from '@parasolui/ui/writing'
+	import { FocusExitButton, TextMenu, WritingStatus, pageDesk, writingModes, writingSetting } from '@parasolui/ui/writing'
+	import { reading } from '../../lib/reading.svelte'
+	import { pageDeskUi } from '../../lib/blocks/desk.svelte'
 	import { blockTree, rowKey, rowOf } from '../../lib/blocks/block-tree.svelte'
 	import { toaster } from '../../toaster'
 	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
@@ -71,8 +73,25 @@
 		details: () => writingSetting.focus.details,
 		hemingway: (row) => (writingModes.on(key(row), 'hemingway') ? writingSetting.hemingway : null),
 		text: (row) => blockTree.text.text(key(row)),
+		// A note's status bar, as a Markdown workspace's (View › Status Bar): words, selected, reading time.
+		get status() {
+			return blockTree.notes && writingSetting.view.statusBar ? status : undefined
+		},
+		desk: (row) => pageDesk.desk(key(row)),
+		deskRepositioning: { on: (row) => pageDeskUi.edit === key(row), set: (row, on) => (pageDeskUi.edit = on ? key(row) : null) },
+	}
+	/** A right-click on Paper Mode's desk, outside the sheet, opens the desk's menu (the app's). */
+	function deskMenu(e: MouseEvent) {
+		const t = e.target as HTMLElement | null
+		if (!writingModes.on(id, 'paper') || !t?.closest('[data-parasol-paper], .dv-desk') || t.closest('[data-parasol-paper-sheet]')) return
+		e.preventDefault()
+		pageDeskUi.menu = { id, x: e.clientX, y: e.clientY }
 	}
 </script>
+
+{#snippet status(s: { id: string; words: number; selected: number })}
+	<WritingStatus words={s.words} selected={s.selected} bind:wpm={reading.current} />
+{/snippet}
 
 {#snippet bar()}
 	{#if toggle}<SidebarToggle />{/if}
@@ -146,7 +165,8 @@
 	{/if}
 {/snippet}
 
-<section class="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="{blockTree.title(id)} page" data-testid="row-page" data-pw-row={id}>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions (the desk's right-click menu: the page's own menus are its blocks') -->
+<section class="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="{blockTree.title(id)} page" data-testid="row-page" data-pw-row={id} oncontextmenu={deskMenu}>
 	{#if gone}
 		<div class="pw-row-bar">{@render bar()}</div>
 		<EmptyState icon="lucide:file-x" title="This page was deleted" description="Its row is no longer in the database.">

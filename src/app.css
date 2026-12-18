@@ -59,10 +59,11 @@ html[data-pw-syntax] .pm-doc .pm-code-block :is(.hljs-tag, .hljs-name, .hljs-sel
 
 /* Settings › Appearance › Covers: Inset. A page's cover is a card with rounded corners and a margin
    round it, not a band from edge to edge. (The page shell pulls the cover out by the scrollbar's
-   gutter, so the margin takes that back.) In Paper Mode the card is inside the sheet, at its top, the
+   gutter, so the margin takes that back; at the end the scrollbar's own room counts toward the
+   margin, so both sides measure the same from the pane's edges.) In Paper Mode the card is inside the sheet, at its top, the
    paper showing round it. */
 html[data-pw-covers='inset'] .dv-page:not(.paper) .dv-scroll > .dv-hero {
-	width: calc(100% + var(--parasol-end-gutter, 0px) - 2 * var(--parasol-space-4));
+	width: calc(100% + var(--parasol-end-gutter, 0px) - var(--parasol-space-4) - max(0px, var(--parasol-space-4) - var(--parasol-end-gutter, 0px)));
 	margin-block-start: var(--parasol-space-4);
 	margin-inline-start: calc(var(--parasol-space-4) - var(--parasol-end-gutter, 0px));
 	border-radius: var(--parasol-radius-12);

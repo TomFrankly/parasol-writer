@@ -437,6 +437,8 @@
 	after={body && !bodyFlows ? hostBody : undefined}
 	afterWide={bodyWide}
 	paper={paperOn}
+	desk={paperOn ? writing?.desk?.(id) : undefined}
+	bind:deskRepositioning={() => !!writing?.deskRepositioning?.on(id), (on) => writing?.deskRepositioning?.set(id, on)}
 	focus={focusOn}
 	barHidden={!!writing?.barHidden?.()}
 	text={writing?.text?.(id)}

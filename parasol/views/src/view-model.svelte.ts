@@ -1295,6 +1295,15 @@ export class ViewModel {
 		this.refocus()
 	}
 
+	/**
+	 * Whether a property's value can be set from where it shows in a list row or on a card: a click
+	 * on the value opens its editor there (as Notion's cards and list rows do) in place of the row.
+	 * Not a formula's or a created/edited time's, nor anything in a view or source that's read-only.
+	 */
+	canSet(f: Field | undefined): boolean {
+		return !!f && !!this.source.can.edit && !f.readOnly && !f.computed && !f.primary && f.type !== 'image'
+	}
+
 	/** The fields a value can be set in from a menu or the bulk bar: the ones that show first, in the view's order, then the hidden ones. */
 	get settableFields(): Field[] {
 		if (!this.source.can.edit) return []

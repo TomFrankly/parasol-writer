@@ -156,7 +156,8 @@
 		align-items: center;
 		gap: var(--parasol-space-2);
 		min-height: var(--parasol-space-10);
-		padding: 0 var(--parasol-space-1) 0 var(--parasol-space-3);
+		/* The cards' own inset (Board.svelte): the name starts at their left edge, Collapse ends at their right. */
+		padding: 0 var(--dv-column-inset, var(--parasol-space-2));
 		white-space: nowrap;
 	}
 	/* A Tag keeps its width elsewhere (flex: none); here the name is what gives way. */

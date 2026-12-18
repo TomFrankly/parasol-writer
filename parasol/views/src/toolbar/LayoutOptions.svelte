@@ -1,5 +1,5 @@
 <!--
-  Layout settings: Layout type (the view's layout, a searchable dropdown of cards), then that layout's own options, each a SettingRow with a
+  Layout settings: Layout type (the view's layout, a searchable dropdown of cards), then that layout's own options (a calendar's: Show calendar by, End date, Color by, Title lines for the month's events, Start week on Monday, Show weekends), each a SettingRow with a
   dropdown or a Switch (rule 83), saved in the view. A table: Row height (Compact, Normal, Roomy), Row style (Lines, Alternating colors, None) and Vertical lines. A list:
   Picture, Picture side, Initials (with the picture at the start: the property whose first letter a
   row with no picture shows), Fit, Beside title (a property at the end of the title line, e.g. a date)
@@ -122,6 +122,9 @@
 	const NO_COLOR: ColorProp = { id: '', name: 'None' }
 	const colorBys = $derived([NO_COLOR, ...vm.source.fields.filter((f) => f.type === 'choice' || f.type === 'multi').map((f): ColorProp => ({ id: f.id, name: f.name }))])
 	const setCal = (p: Partial<NonNullable<typeof vm.view.calendar>>) => (vm.view.calendar = { ...(vm.view.calendar ?? {}), ...p })
+	/** Title lines (CalendarPrefs.titleLines): how many lines an event's title may take in the month. */
+	const CAL_LINES: Pick[] = LINES.slice(1)
+	const calLinesNow = $derived(CAL_LINES.find((o) => o.id === String(cal.titleLines)) ?? CAL_LINES[0])
 	// A graph: the ref property its arrows come from.
 	type RefProp = { id: string; name: string }
 	const graph = $derived(graphOf(vm.view, vm.source.fields))
@@ -161,6 +164,9 @@
 			{/if}
 			<SettingRow size="sm" label="Color by">
 				<PanelPick items={colorBys} key={(d: ColorProp) => d.id} label={(d: ColorProp) => d.name} selected={(d: ColorProp) => d.id === (cal.color?.id ?? '')} onSelect={(d: ColorProp) => setCal({ color: d.id || null })} search={colorBys.length > 8} listLabel="Color by" align="end" name="Color by" value={cal.color?.name ?? 'None'} testid="calendar-color" itemTestid={(d: ColorProp) => `calendar-color-${d.id || 'none'}`} />
+			</SettingRow>
+			<SettingRow size="sm" label="Title lines">
+				<PanelPick items={CAL_LINES} key={(o: Pick) => o.id} label={(o: Pick) => o.name} selected={(o: Pick) => o.id === calLinesNow.id} onSelect={(o: Pick) => setCal({ titleLines: o.id === '2' ? 2 : o.id === '3' ? 3 : undefined })} search={false} listLabel="Title lines" align="end" name="Title lines" value={calLinesNow.name} testid="calendar-title-lines" itemTestid={(o: Pick) => `calendar-title-lines-${o.id}`} />
 			</SettingRow>
 			<SettingRow size="sm" label="Start week on Monday">
 				<Switch checked={cal.weekStart === 1} onCheckedChange={(v) => setCal({ mondays: v || undefined })} aria-label="Start week on Monday" data-testid="calendar-mondays" />

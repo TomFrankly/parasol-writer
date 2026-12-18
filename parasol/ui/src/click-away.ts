@@ -11,10 +11,17 @@
  * then the popover). A press inside another layer that's open above the page (a menu or list
  * the element opened, a toast) is that layer's own. Mark anything else a press may reach with
  * `data-parasol-click-through`.
+ *
+ * `through`: for a field typed into in place (a cell's text, a row's name), as Google Sheets and
+ * Notion have it: the press outside keeps what was typed (`onAway`) and still does what it was
+ * for (selects the next cell, presses the button, opens the folder). Pickers and popups that
+ * float over the page keep the default: the press only closes them.
+ *
+ *   <input {@attach clickAway(() => commit(), { through: true })} />
  */
 import type { Attachment } from 'svelte/attachments'
 
-type Entry = { el: HTMLElement; onAway: (event: PointerEvent) => void }
+type Entry = { el: HTMLElement; onAway: (event: PointerEvent) => void; through: boolean }
 const stack: Entry[] = []
 let installed = false
 /** A press was taken: its click (and the rest of that gesture) is taken too. */
@@ -47,6 +54,8 @@ function onPointerDown(event: PointerEvent) {
 	if (event.button !== 0 && event.button !== 2) return
 	const target = event.target instanceof Element ? event.target : null
 	if (!target || inside(top, target)) return
+	// A field typed into in place: what was typed is kept, and the press goes on to what it landed on.
+	if (top.through) return top.onAway(event)
 	event.preventDefault()
 	event.stopImmediatePropagation()
 	// Its click is taken too; a press that never makes one stops being taken at the next press.
@@ -62,11 +71,11 @@ function install() {
 		window.addEventListener(type, swallow, true)
 }
 
-/** While on an element, a press outside it only closes it (`onAway`). Off with `false`. */
-export function clickAway(onAway: ((event: PointerEvent) => void) | false): Attachment<HTMLElement> {
+/** While on an element, a press outside it only closes it (`onAway`); with `through` it closes it and still acts. Off with `false`. */
+export function clickAway(onAway: ((event: PointerEvent) => void) | false, options: { through?: boolean } = {}): Attachment<HTMLElement> {
 	return (el) => {
 		if (!onAway) return
-		const entry: Entry = { el, onAway }
+		const entry: Entry = { el, onAway, through: !!options.through }
 		stack.push(entry)
 		install()
 		return () => {

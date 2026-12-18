@@ -50,6 +50,16 @@ afterEach(() => {
 })
 
 describe('clickAway', () => {
+	it('with `through`, calls onAway and lets the press and its click go on', () => {
+		const onAway = vi.fn()
+		const off = clickAway(onAway, { through: true })(editor)
+		if (typeof off === 'function') cleanups.push(off)
+		expect(press(row)).toEqual(['pointerdown', 'mousedown', 'mouseup', 'click'])
+		expect(onAway).toHaveBeenCalledOnce()
+		expect(press(document.getElementById('field')!)).toEqual(['pointerdown', 'mousedown', 'mouseup', 'click'])
+		expect(onAway).toHaveBeenCalledOnce()
+	})
+
 	it('takes the first press outside: calls onAway, and the press and its click go no further', () => {
 		const onAway = vi.fn()
 		on(editor, onAway)

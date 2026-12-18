@@ -219,6 +219,22 @@ test('a Notes workspace keeps notes as records in folders: a notes list pane bes
 	await page.getByTestId('page-tree').getByText('Ideas').click()
 	await expect.poll(paneWidth).toBeLessThan(400)
 
+	// Search Notes (⌘P) finds a note by its name and opens it; the note has a status bar with its word count.
+	await page.keyboard.press('ControlOrMeta+p')
+	await page.keyboard.type('welc')
+	await page.getByRole('option').filter({ hasText: 'Welcome' }).first().click()
+	const note = page.getByTestId('row-page')
+	await expect(note.getByTestId('page-title')).toHaveValue('Welcome')
+	await expect(note.getByText(/\d+ words/)).toBeVisible()
+	// Paper Mode's desk, right-clicked beside the sheet, has the desk's menu, as a Markdown note's.
+	await page.keyboard.press('ControlOrMeta+Alt+p')
+	await expect(note.locator('.dv-desk')).toHaveCount(1)
+	const sheet = (await note.locator('.dv-page').boundingBox())!
+	await page.mouse.click(sheet.x + 10, sheet.y + 300, { button: 'right' })
+	await expect(page.getByTestId('desk-menu-background')).toBeVisible()
+	await page.getByTestId('desk-menu-off').click()
+	await expect(note.locator('.dv-desk')).toHaveCount(0)
+
 	// A second tab has the same vault, through the first.
 	await page.waitForTimeout(1000)
 	const other = await context.newPage()
