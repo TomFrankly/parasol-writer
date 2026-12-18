@@ -957,3 +957,20 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
   - Copy image, Download and the lightbox read the picture's bytes through `readPicture`.
   - Writer had nothing that depended on the old behavior.
 - **setup problem** (as before): the kit's DOM tests (`extensions/media`) can't run in the copy; its Markdown tests do (86 passed).
+
+## Round 36: links follow a renamed or moved note
+
+- **What changes:** renaming or moving a note, a folder or a file (from the notes list, the title, the path bar, the folder tree or a drag) now updates the links that pointed at it in every note of that folder, as Obsidian does. `[[Note]]`, `[[Note#Heading|Name]]`, `![[picture.png]]` and Markdown links (`[x](Folder/Note.md)`, `![](attachments/a%20b.png)`) are all followed. A note that moves keeps its own relative links working (its pictures in `attachments/`).
+- **What stays:**
+  - a link is rewritten only if it found its file before the move and wouldn't after, so a link by name or by the end of a path that still resolves stays as written;
+  - broken links, web links and anything in code are left alone;
+  - a rewritten wiki link keeps its heading and shown name, and is written as a name when that's unique, else as a path, as Obsidian's "shortest path when possible" does;
+  - a Markdown link stays relative (or from the top) and encoded as it was.
+- **Undo:**
+  - one Undo puts back the name and the links, in notes no one has changed since; redo writes them again;
+  - the rename's toast says "Updated links in N notes".
+- **Saving:**
+  - open notes save their typing before links change;
+  - an open note whose links changed reads its file again (`NoteSession.checkAfterHold`, which waits for the renamed note's hold to end; a held session is skipped when saving, since its save would wait on the hold);
+  - the trash and other hidden folders aren't followed.
+- Files: `src/lib/workspace/relink.ts` (+ test), `workspace.svelte.ts` (move, undo, redo; `FileStep` move has `links`), `note-session.svelte.ts`, `App.svelte`, `e2e/rename-links.spec.ts`.

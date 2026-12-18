@@ -368,6 +368,15 @@
 	// A rename or move (here or by an undo) takes the open note, and the history's entries, with it.
 	// Text Width is one setting for every note (Settings › Editor): widths notes kept from before go.
 	for (const [id, own] of Object.entries(pageText.saved())) if (own.width !== undefined) pageText.set(id, { width: undefined })
+	// A rename or move changed links in notes: typing is saved first, and open notes read the new text.
+	ws.onbeforerelink = async () => {
+		views.flush()
+		// A held note (the one being renamed) saved as its hold began; waiting on it here would never end.
+		await Promise.all(views.sessions.filter((s) => !s.held).map((s) => s.save()))
+	}
+	ws.onrelinked = (ids) => {
+		for (const s of views.sessions) if (ids.includes(s.id)) void s.checkAfterHold()
+	}
 	ws.onrekey = (move) => {
 		// A note's own text settings and writing modes are kept under its id: they follow it.
 		for (const [id, own] of Object.entries(pageText.saved())) {
@@ -484,10 +493,20 @@
 		if (open) return renameNote(open.session, title)
 		try {
 			const r = await ws.renameNote(id, title)
-			if (r) history.file(`Renamed to ${title}`, r.step)
+			if (r) linksToast(history.file(`Renamed to ${title}`, r.step), r.step)
 		} catch (e) {
 			toaster.error((e as Error).message)
 		}
+	}
+	/** What a move's link changes say in its toast: "Updated links in 3 notes", or nothing. */
+	function linksSaid(step: FileStep, lead = '') {
+		const n = step.kind === 'move' ? (step.links?.length ?? 0) : 0
+		return n ? `${lead}Updated links in ${n} ${n === 1 ? 'note' : 'notes'}` : ''
+	}
+	/** A rename (which has no toast of its own) that changed links says so, with Undo. */
+	function linksToast(entry: Entry, step: FileStep) {
+		const said = linksSaid(step)
+		if (said) toaster.success(said, { action: { label: 'Undo', undo: true, onClick: () => history.undoEntry(entry) } })
 	}
 	async function duplicateNote(id: string) {
 		try {
@@ -504,7 +523,7 @@
 		try {
 			await saveCodeFiles()
 			const r = await ws.renameFile(id, name)
-			if (r) history.file(`Renamed to ${name}`, r.step)
+			if (r) linksToast(history.file(`Renamed to ${name}`, r.step), r.step)
 		} catch (e) {
 			toaster.error((e as Error).message)
 		}
@@ -513,7 +532,7 @@
 		if (!s) return
 		try {
 			const r = await s.hold(() => ws.renameNote(s.id, title))
-			if (r) history.file(`Renamed to ${title}`, r.step)
+			if (r) linksToast(history.file(`Renamed to ${title}`, r.step), r.step)
 		} catch (e) {
 			toaster.error((e as Error).message)
 		}
@@ -664,7 +683,7 @@
 			if (!done) return
 			const { step, message } = done
 			const entry: Entry = history.file(message, step)
-			toaster.success(message, { action: { label: 'Undo', undo: true, onClick: () => history.undoEntry(entry) } })
+			toaster.success(message + linksSaid(step, '. '), { action: { label: 'Undo', undo: true, onClick: () => history.undoEntry(entry) } })
 		} catch (e) {
 			toaster.error((e as Error).message ?? String(e))
 		}

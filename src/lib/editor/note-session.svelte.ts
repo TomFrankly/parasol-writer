@@ -173,6 +173,9 @@ export class NoteSession {
 		return null
 	}
 
+	/** True while `hold` runs: saved just before, and saving waits for it. */
+	held = false
+
 	/**
 	 * Runs a change to the note's file (a rename, a move) with saving held: what's typed is saved
 	 * first, and no save starts until it's done, so none writes to a path that's moving.
@@ -182,9 +185,11 @@ export class NoteSession {
 		while (this.saving) await this.saving
 		let done = (): void => {}
 		this.saving = new Promise<void>((r) => (done = r))
+		this.held = true
 		try {
 			return await fn()
 		} finally {
+			this.held = false
 			this.saving = null
 			done()
 			if (this.pending) this.queue()
@@ -285,6 +290,12 @@ export class NoteSession {
 		this.take(text, modified)
 		this.onwrite(this, before, text, 'outside')
 		return 'reloaded'
+	}
+
+	/** `check`, once a held change (a rename, a move) is done: the file it wrote comes in. */
+	async checkAfterHold() {
+		while (this.saving) await this.saving
+		return this.check()
 	}
 
 	/** In a conflict: their version wins, this note's unsaved edits go. */

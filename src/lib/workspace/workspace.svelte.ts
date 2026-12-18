@@ -12,6 +12,8 @@ import { freeName, safeName } from '../fs/names'
 import { baseName, isNote, join, parentOf, stem, type Entry, type RootFS } from '../fs/types'
 import { plainLines, snippetOf, tagsOf } from './tags'
 import { CreatedIndex, frontCreated } from './created'
+import { filesOf } from '../editor/find-file'
+import { isNoteFile, mover, relinked } from './relink'
 
 export type Root = {
 	id: string
@@ -46,8 +48,11 @@ export type Trashed = { root: string; stamp: string; at: number; path: string; t
 export type FileStep =
 	| { kind: 'create'; root: string; path: string; text: string }
 	| { kind: 'mkdir'; root: string; path: string }
-	| { kind: 'move'; root: string; from: string; to: string; what: 'note' | 'folder' | 'file' }
+	| { kind: 'move'; root: string; from: string; to: string; what: 'note' | 'folder' | 'file'; links?: Relink[] }
 	| { kind: 'trash'; root: string; path: string; trashed: string; what: 'note' | 'folder' | 'file' }
+
+/** A note whose links a move changed: its path after the move, and its text before and after. */
+export type Relink = { path: string; was: string; now: string }
 
 /** The app's own folder in each root: the trash and revisions. Hidden from the tree. */
 export const APP_DIR = '.parasol'
@@ -493,8 +498,53 @@ export class Workspace {
 		await moveRevisions(this.fsOf(id), path, to).catch(() => {})
 		await this.bornMoved(root, path, to)
 		this.rekey(root, path, to)
+		const links = await this.relink(root, path, to)
 		await this.refresh(root)
-		return { id: idOf(root, to), step: { kind: 'move', root, from: path, to, what } as FileStep }
+		return { id: idOf(root, to), step: { kind: 'move', root, from: path, to, what, ...(links.length ? { links } : {}) } as FileStep }
+	}
+
+	/**
+	 * After a move: links to what moved, in every note of its folder, and the moved notes' own relative
+	 * links, are changed to find it again (see relink.ts). Nothing in the app's own or another hidden
+	 * folder (the trash) is followed.
+	 */
+	private async relink(root: string, from: string, to: string): Promise<Relink[]> {
+		const hidden = (p: string) => p.split('/').some((s) => s.startsWith('.'))
+		if (hidden(from) || hidden(to)) return []
+		const fs = this.fsOf(idOf(root, ''))
+		await this.onbeforerelink?.()
+		const now = await filesOf(fs, true)
+		const back = mover(to, from)
+		const before = now.map(back)
+		const moved = mover(from, to)
+		const notes = now.filter(isNoteFile)
+		const out: Relink[] = []
+		for (let i = 0; i < notes.length; i += 16)
+			await Promise.all(
+				notes.slice(i, i + 16).map(async (p) => {
+					const was = await fs.read(p).then((f) => f.text, (): null => null)
+					if (was === null) return
+					const next = relinked(was, back(p), p, before, moved)
+					if (next === null) return
+					await fs.write(p, next)
+					out.push({ path: p, was, now: next })
+				}),
+			)
+		if (out.length) this.onrelinked?.(out.map((l) => idOf(root, l.path)))
+		return out
+	}
+	/** A move undone or done again: its link changes go back or come back, in notes no one has changed since. */
+	private async putLinks(root: string, fs: RootFS, links: Relink[] | undefined, back: boolean, at: (path: string) => string) {
+		if (!links?.length) return
+		const ids: string[] = []
+		for (const l of links) {
+			const path = at(l.path)
+			const cur = await fs.read(path).then((f) => f.text, (): null => null)
+			if (cur !== (back ? l.now : l.was)) continue
+			await fs.write(path, back ? l.was : l.now)
+			ids.push(idOf(root, path))
+		}
+		if (ids.length) this.onrelinked?.(ids)
 	}
 
 	/** A note or folder moved: its Created entries (and those of the notes in it) follow. */
@@ -559,6 +609,10 @@ export class Workspace {
 	}
 	/** Told when ids change under a move, so open tabs and editors follow. */
 	onrekey?: (move: (id: string | null) => string | null) => void
+	/** Before a move changes links in notes: what's typed in open notes is saved first. */
+	onbeforerelink?: () => Promise<void>
+	/** Notes whose text a move's link changes wrote (open ones read it again). */
+	onrelinked?: (ids: string[]) => void
 
 	/** What's in a folder, all the way down: its notes, its folders, and other files (the app doesn't show those). */
 	async contents(id: string): Promise<{ notes: number; folders: number; other: number }> {
@@ -709,6 +763,8 @@ export class Workspace {
 		} else if (s.kind === 'move') {
 			if (!(await fs.stat(s.to))) throw new Error(`“${baseName(s.to)}” has moved since`)
 			if (await fs.stat(s.from)) throw new Error(`Something else is at “${s.from}” now`)
+			await this.onbeforerelink?.()
+			await this.putLinks(s.root, fs, s.links, true, (p) => p)
 			await fs.rename(s.to, s.from)
 			await moveRevisions(fs, s.to, s.from).catch(() => {})
 			await this.bornMoved(s.root, s.to, s.from)
@@ -738,6 +794,8 @@ export class Workspace {
 			await moveRevisions(fs, s.from, s.to).catch(() => {})
 			await this.bornMoved(s.root, s.from, s.to)
 			this.rekey(s.root, s.from, s.to)
+			await this.onbeforerelink?.()
+			await this.putLinks(s.root, fs, s.links, false, (p) => p)
 		} else {
 			if (!(await fs.stat(s.path))) throw new Error('It’s gone since')
 			await fs.rename(s.path, s.trashed)
