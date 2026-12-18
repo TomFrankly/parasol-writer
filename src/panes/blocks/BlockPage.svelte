@@ -10,7 +10,7 @@
 	import { Button } from '@parasolui/ui/button'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { TableOfContentsMenu } from '@parasolui/ui/table-of-contents'
-	import { Breadcrumbs, EmptyState, SidebarToggle, shellTooltip } from '@parasolui/ui/desktop'
+	import { Breadcrumbs, EmptyState, SidebarToggle, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
 	import { iconSources } from '@parasolui/ui/icon-value'
 	import PageEditor from '@parasolui/editor/page-editor'
 	import { PageShell } from '@parasolui/views'
@@ -23,6 +23,8 @@
 		as = 'page',
 		active = true,
 		toggle = true,
+		onside,
+		tip,
 	}: {
 		/** Add a Page when there's none (every page in the trash). */
 		onadd?: () => void
@@ -34,7 +36,12 @@
 		active?: boolean
 		/** Shows the sidebar's button in the page's bar (the tab bar has it when it shows). */
 		toggle?: boolean
+		/** Shows the side pane's button at the end of the bar (while the pane is shut). */
+		onside?: () => void
+		/** A command's tooltip (its name and keys), for the bar's buttons. */
+		tip?: (command: string) => ShellTip
 	} = $props()
+	const sideTip = $derived(tip?.('view.side'))
 
 	/** This editor's name: an edit from another one showing the same page (a split, a peek) loads the page again here. */
 	const me = crypto.randomUUID()
@@ -85,7 +92,7 @@
 	}
 </script>
 
-<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+<div class="flex min-h-0 min-w-0 flex-1 flex-col" onfocusin={() => (blockTree.focused = peeked ? (node?.id ?? null) : null)}>
 	<PageShell
 		full
 		cover={node?.picture ?? null}
@@ -109,6 +116,8 @@
 		{#snippet bar()}
 			{#if !peeked}
 				{#if toggle}<SidebarToggle />{/if}
+				<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Back" disabled={!active || !blockTree.canGo(-1)} onclick={() => blockTree.travel(-1)} data-testid="page-back" {@attach shellTooltip(tip?.('page.back') ?? 'Back')}><ParasolIcon name="lucide:arrow-left" /></Button>
+				<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Forward" disabled={!active || !blockTree.canGo(1)} onclick={() => blockTree.travel(1)} data-testid="page-forward" {@attach shellTooltip(tip?.('page.forward') ?? 'Forward')}><ParasolIcon name="lucide:arrow-right" /></Button>
 			{:else if node}
 				{#if as === 'side'}<Button variant="ghost" size="icon-sm" aria-label="Close" onclick={() => blockTree.closePeek()} data-testid="peek-close" {@attach shellTooltip('Close (Esc)')}><ParasolIcon name="lucide:panel-right-close" /></Button>{/if}
 				<Button variant="ghost" size="icon-sm" aria-label="Open as full page" onclick={() => blockTree.go(node.id)} data-testid="peek-full" {@attach shellTooltip('Open as full page')}><ParasolIcon name="lucide:maximize-2" class="pw-bp-mirror" /></Button>
@@ -116,6 +125,8 @@
 			{/if}
 			{#if node}<Breadcrumbs items={crumbs} onnavigate={(to) => (peeked ? blockTree.openPeek(to, as === 'center' ? 'center' : 'side') : blockTree.go(to))} testid={peeked ? 'peek-path' : 'page-path'} />{:else}<span class="pw-bp-spacer"></span>{/if}
 			{#if node}
+				{@const fav = blockTree.isFavorite(node.id)}
+				<Button variant="ghost" size="icon-sm" class={fav ? 'pw-bp-fav' : 'text-muted-foreground'} aria-label={fav ? 'Remove from Favorites' : 'Add to Favorites'} aria-pressed={fav} onclick={() => blockTree.setFavorite(node.id, !fav)} data-testid="page-favorite" {@attach shellTooltip(fav ? 'Remove from Favorites' : 'Add to Favorites')}><ParasolIcon name="lucide:star" /></Button>
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger>
 						{#snippet child({ props })}
@@ -126,12 +137,16 @@
 						{#if peeked}<DropdownMenu.Item onSelect={() => blockTree.go(node.id, { newTab: true })} data-testid="block-page-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</DropdownMenu.Item>{/if}
 						<DropdownMenu.Item onSelect={() => blockTree.add(node.id)}><ParasolIcon name="lucide:plus" />Add a Page Inside</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => blockTree.service.duplicate(node.id)}><ParasolIcon name="lucide:copy" />Duplicate</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => blockTree.askMove(node.id)} data-testid="block-page-move"><ParasolIcon name="lucide:corner-up-right" />Move to…</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => void blockTree.exportMarkdown(node.id)} data-testid="block-page-export"><ParasolIcon name="lucide:download" />Export as Markdown</DropdownMenu.Item>
 						<TableOfContentsMenu />
 						<DropdownMenu.Separator />
 						<DropdownMenu.Item onSelect={() => blockTree.trash(node.id)} data-testid="block-page-trash"><ParasolIcon name="lucide:trash-2" />Move to Trash</DropdownMenu.Item>
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
+			{/if}
+			{#if onside && sideTip && !peeked}
+				<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label={sideTip.text} onclick={onside} data-testid="side-open" {@attach shellTooltip(sideTip)}><ParasolIcon name="lucide:panel-right" /></Button>
 			{/if}
 		{/snippet}
 
@@ -168,6 +183,10 @@
 	/* At the page's top-left, so its arrows point up-left and down-right, as the kit's row pages. */
 	:global(.pw-bp-mirror) {
 		transform: scaleX(-1);
+	}
+	/* A favorite's star is filled. */
+	:global(.pw-bp-fav svg) {
+		fill: currentColor;
 	}
 	.pw-bp-spacer {
 		flex: 1;

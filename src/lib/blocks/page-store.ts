@@ -34,7 +34,7 @@ export type BlockRow = { id: string; type: string; text: string }
 /** A search match: the page, and the text around what matched. */
 export type PageHit = { id: string; snippet: string }
 
-const COLUMNS = new Set(['id', 'parent', 'order', 'kind', 'title', 'trashed'])
+const COLUMNS = new Set(['id', 'parent', 'order', 'kind', 'title', 'trashed', 'created', 'modified'])
 
 export class PageStore {
 	constructor(
@@ -65,6 +65,7 @@ export class PageStore {
 				PRIMARY KEY (page, pos)
 			);
 			CREATE INDEX IF NOT EXISTS blocks_id ON blocks (id);
+			CREATE TABLE IF NOT EXISTS kept (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 		`)
 		if (!this.meta('vault')) {
 			this.setMeta('vault', crypto.randomUUID())
@@ -86,7 +87,7 @@ export class PageStore {
 
 	/** Every page, trashed ones too, without their text: the whole tree, read once when the vault opens. */
 	pages(): StoredPage[] {
-		const rows = this.db.selectObjects('SELECT id, parent, ord, kind, title, trashed, extra FROM pages') as {
+		const rows = this.db.selectObjects('SELECT id, parent, ord, kind, title, trashed, extra, created, modified FROM pages') as {
 			id: string
 			parent: string | null
 			ord: string
@@ -94,6 +95,8 @@ export class PageStore {
 			title: string
 			trashed: number | null
 			extra: string
+			created: number
+			modified: number
 		}[]
 		return rows.map((r) => ({
 			...JSON.parse(r.extra),
@@ -102,6 +105,8 @@ export class PageStore {
 			order: r.ord,
 			kind: r.kind,
 			title: r.title,
+			created: r.created,
+			modified: r.modified,
 			...(r.trashed !== null && { trashed: r.trashed }),
 		}))
 	}
@@ -129,6 +134,19 @@ export class PageStore {
 				this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [id] })
 			}
 		})
+	}
+
+	/**
+	 * A value kept under a key, as JSON: a database's rows, properties and row pages
+	 * (`db:<id>`) and its saved views (`views:<id>`), saved whole by the kit's own stores.
+	 */
+	kept(key: string): unknown {
+		const raw = this.db.selectValue('SELECT value FROM kept WHERE key = ?', [key]) as string | undefined
+		return raw ? JSON.parse(raw) : null
+	}
+	keep(key: string, value: unknown) {
+		if (value === null || value === undefined) this.db.exec({ sql: 'DELETE FROM kept WHERE key = ?', bind: [key] })
+		else this.db.exec({ sql: 'INSERT INTO kept (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', bind: [key, JSON.stringify(value)] })
 	}
 
 	/** A page's text: the editor's JSON, or null when it has none yet. */

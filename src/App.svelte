@@ -41,7 +41,7 @@
 	import { FloatingTimer, FocusExitButton, TextMenu, pageDesk, pageText, PaperMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import type { EditorMenuItem, WordCount } from '@parasolui/editor'
 	import { PluginHost, type PluginApp } from './lib/plugins/plugin.svelte'
-	import { BUILT_IN } from './plugins'
+	import { BLOCK_PLUGINS, BUILT_IN } from './plugins'
 	import { makeTimer, timerSetting } from './plugins/timer/timer'
 	import { reading } from './lib/reading.svelte'
 	import { NoteSession, type WriteReason } from './lib/editor/note-session.svelte'
@@ -72,7 +72,8 @@
 	import TrashDialog from './panes/TrashDialog.svelte'
 	import PageTree from './panes/blocks/PageTree.svelte'
 	import BlockPage from './panes/blocks/BlockPage.svelte'
-	import PagePeek from './panes/blocks/PagePeek.svelte'
+	import PageGroup from './panes/blocks/PageGroup.svelte'
+	import { blocksOf } from './lib/blocks/page-store'
 	import PageTrash from './panes/blocks/PageTrash.svelte'
 	import { blockTree } from './lib/blocks/block-tree.svelte'
 	import { movedInOrders } from './lib/workspace/note-sort.svelte'
@@ -1000,6 +1001,38 @@
 		return { id, label: blockTree.title(id), icon: 'lucide:file-text', hint: where, current: id === blockTree.current, ...(excerpt && { preview: { title: blockTree.title(id), icon: 'lucide:file-text', where, text: excerpt } }), run: () => blockTree.go(id) }
 	}
 
+	/** A page's row with its text previewed (Recent Pages…, Favorites…), as Search's rows. */
+	const previews = $state<Record<string, string>>({})
+	function pagePreviewItem(id: string): Item {
+		if (!(id in previews)) {
+			previews[id] = ''
+			void blockTree.doc(id).then((doc) => (previews[id] = blocksOf(doc).map((b) => b.text).filter(Boolean).join('\n').slice(0, 600)))
+		}
+		return pageItem(id, previews[id] || ' ')
+	}
+	/** The page Move to… moves: the one its menu asked for, else the page in front. */
+	let moving = $state<string | null>(null)
+	blockTree.askMove = (id) => ((moving = id), commands.run('page.moveTo'))
+	$effect(() => {
+		if (!paletteOpen) moving = null
+	})
+	/** Move to…'s rows: the top level, then every page the page can go inside (not itself, nor a page inside it). */
+	function moveRows(): Item[] {
+		const id = moving ?? blockTree.active
+		if (!id) return []
+		const done = (to: string | null) => {
+			if (blockTree.moveInto(id, to)) toaster.success(`Moved “${blockTree.title(id)}” to ${to ? `“${blockTree.title(to)}”` : 'the top level'}`)
+		}
+		const inside = (p: string) => blockTree.path(p).some((n) => n.id === id)
+		return [
+			{ id: 'move:top', label: 'Top Level', icon: 'lucide:list-tree', hint: 'Not inside any page', current: blockTree.get(id)?.parent === null, run: () => done(null) },
+			...blockTree.tree
+				.all()
+				.filter((n) => !blockTree.tree.isTrashed(n.id) && !inside(n.id))
+				.map((n): Item => ({ ...pageItem(n.id), id: `move:${n.id}`, current: blockTree.get(id)?.parent === n.id, run: () => done(n.id) })),
+		]
+	}
+
 	/** Go to Tab…'s rows: every open tab, in reading order, each previewed; the one in front checked. */
 	function tabRows(): Item[] {
 		const many = T.layout.groups.length > 1
@@ -1034,7 +1067,7 @@
 	/** What leads the command bar with nothing typed, under Suggested (Raycast's): those that can run now. */
 	// The command bar's Suggested rows, for where you are: Go to Tab… only with tabs to go to, and
 	// Change Paper Background… only on a note in Paper Mode.
-	const suggested = $derived(blocks ? ['page.open', 'page.new', 'page.newInside'] : [
+	const suggested = $derived(blocks ? ['page.open', ...(blockTree.recents(1).length ? ['page.recent'] : []), ...(blockTree.favorites().length ? ['page.favorites'] : []), 'page.new', 'page.newInside'] : [
 		'note.open',
 		...(tabs.count > 1 ? ['tab.go'] : []),
 		'note.new',
@@ -1064,6 +1097,47 @@
 				return [...titled.map((id) => pageItem(id)), ...inText.map((h) => pageItem(h.id, h.snippet))]
 			},
 			run: () => ((paletteAt = 'page.open'), (paletteOpen = true)),
+		},
+		{ id: 'page.back', label: 'Back', group: 'Pages', icon: 'lucide:arrow-left', keys: ['Mod+['], inFields: true, enabled: () => blocks && blockTree.canGo(-1), run: () => blockTree.travel(-1) },
+		{ id: 'page.forward', label: 'Forward', group: 'Pages', icon: 'lucide:arrow-right', keys: ['Mod+]'], inFields: true, enabled: () => blocks && blockTree.canGo(1), run: () => blockTree.travel(1) },
+		{
+			id: 'page.recent',
+			label: 'Recent Pages…',
+			group: 'Pages',
+			icon: 'lucide:clock',
+			aliases: ['recents', 'history', 'last opened'],
+			enabled: () => blocks && blockTree.recents(1).length > 0,
+			page: (): Item[] => blockTree.recents(30).map((id) => pagePreviewItem(id)),
+			run: () => ((paletteAt = 'page.recent'), (paletteOpen = true)),
+		},
+		{
+			id: 'page.favorites',
+			label: 'Favorites…',
+			group: 'Pages',
+			icon: 'lucide:star',
+			aliases: ['starred', 'pinned'],
+			enabled: () => blocks && blockTree.favorites().length > 0,
+			page: (): Item[] => blockTree.favorites().map((n) => pagePreviewItem(n.id)),
+			run: () => ((paletteAt = 'page.favorites'), (paletteOpen = true)),
+		},
+		{
+			id: 'page.favorite',
+			label: 'Add to Favorites',
+			labelNow: () => (blockTree.active && blockTree.isFavorite(blockTree.active) ? 'Remove from Favorites' : 'Add to Favorites'),
+			group: 'Pages',
+			icon: 'lucide:star',
+			enabled: () => blocks && !!blockTree.active,
+			run: () => blockTree.active && blockTree.setFavorite(blockTree.active, !blockTree.isFavorite(blockTree.active)),
+		},
+		{
+			id: 'page.moveTo',
+			label: 'Move to…',
+			group: 'Pages',
+			icon: 'lucide:corner-up-right',
+			aliases: ['move page', 'change parent'],
+			enabled: () => blocks && !!(moving ?? blockTree.active),
+			page: (): Item[] => moveRows(),
+			run: () => ((moving ??= blockTree.active), (paletteAt = 'page.moveTo'), (paletteOpen = true)),
 		},
 		{ id: 'page.export', label: 'Export Page', group: 'Pages', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => blocks && !!blockTree.current, run: () => void blockTree.exportMarkdown(blockTree.current) },
 		{ id: 'page.exportAll', label: 'Export All Pages', group: 'Pages', icon: 'lucide:archive', aliases: ['Download', 'Markdown', 'Zip'], enabled: () => blocks && blockTree.status === 'ready', run: () => void blockTree.exportMarkdown(null) },
@@ -1211,7 +1285,7 @@
 		themeAction(theme, () => ((paletteAt = 'theme.set'), (paletteOpen = true))),
 		...devActions(() => (plainOn ? null : editor)),
 	)
-	const plugins = new PluginHost(BUILT_IN, commands, pluginApp)
+	const plugins = new PluginHost(blocks ? BLOCK_PLUGINS : BUILT_IN, commands, pluginApp)
 	const timerOn = $derived(plugins.on('timer'))
 	/** Code Files: which open files show in the code editor. */
 	const codeOn = $derived(plugins.on('code'))
@@ -1434,14 +1508,17 @@
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
 					<!-- One page shows no tab bar; a second tab (⌘-click, Open in New Tab, ⌘T) or a split brings it. -->
 					<DocGroups layout={blockTree.tabs.layout} item={pageTab} label="Open pages" hideSingle splitKey={false} canClose={blockTree.tabs.canClose} minWidth={320} onadd={() => blockTree.newTab()} addLabel="New Tab" testid="page-tabs">
-						{#snippet children({ doc, active })}
-							<BlockPage id={doc} {active} toggle={!pageTabBar} onadd={() => void blockTree.add(null)} />
+						{#snippet children({ doc, group, active })}
+							<PageGroup id={doc} group={group.id} {active} toggle={!pageTabBar} {tip} onside={!sideOpen && !pageTabBar ? () => (sideOpen = true) : undefined} onadd={() => void blockTree.add(null)} />
 						{/snippet}
 						{#snippet empty()}<BlockPage onadd={() => void blockTree.add(null)} />{/snippet}
 						{#snippet start()}<SidebarToggle />{/snippet}
+						{#snippet end()}{#if !sideOpen}{@render sideToggle()}{/if}{/snippet}
 					</DocGroups>
 				</main>
-				<PagePeek />
+				<DockPane side="end" id="pw-side-pane" bind:open={sideOpen} collapse defaultSize={260} min={200} max={420} room={320} label="Side pane width">
+					<SidePane host={plugins} app={pluginApp} closeTip={tip('view.side')} onclose={() => (sideOpen = false)} />
+				</DockPane>
 			{:else if empty}
 				<Welcome title={workspaces.current === FIRST ? undefined : workspaces.info.name} top={workspaces.list.length > 1 ? welcomeSwitcher : undefined} onfolder={() => void addFolder()} onprivate={() => openPrivate(ws)} onsession={() => void openSession(ws).then(() => warnTemporary(ws))} />
 			{:else if narrow}

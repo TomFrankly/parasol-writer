@@ -1,0 +1,71 @@
+<!--
+  Page Info, for a Block Tree: where the page in front is, when it was made and last edited, its
+  words, characters and reading time, and how many pages are inside it. The page in front is the
+  open page, or a peeked page while it has focus.
+-->
+<script lang="ts">
+	import { DetailFields, EmptyState, type DetailField } from '@parasolui/ui/desktop'
+	import { countWords, pageSchemaWith } from '@parasolui/editor'
+	import { readingText } from '@parasolui/ui/writing'
+	import { reading } from '../../lib/reading.svelte'
+	import { shortDate } from '../../lib/dates'
+	import type { PluginApp } from '../../lib/plugins/plugin.svelte'
+	import { blockTree } from '../../lib/blocks/block-tree.svelte'
+
+	// The app's state for plugins is the notes'; a Block Tree's pages come from its own tree.
+	let { app: _app }: { app: PluginApp } = $props()
+	const schema = pageSchemaWith({ footnotes: true })
+	const node = $derived(blockTree.active ? (blockTree.get(blockTree.active) ?? null) : null)
+	/** The page's text and word count, read again after each edit. */
+	let counts = $state<{ words: number; characters: number } | null>(null)
+	$effect(() => {
+		const id = node?.id
+		void blockTree.edits[id ?? '']?.n
+		void blockTree.rev
+		if (!id) return void (counts = null)
+		let stale = false
+		void blockTree.doc(id).then((doc) => {
+			if (stale) return
+			try {
+				const page = doc ? schema.nodeFromJSON(doc) : null
+				counts = { words: page ? countWords(page) : 0, characters: page ? page.textBetween(0, page.content.size, '\n', ' ').length : 0 }
+			} catch {
+				counts = { words: 0, characters: 0 }
+			}
+		})
+		return () => (stale = true)
+	})
+	const inside = (id: string): number => blockTree.children(id).reduce((n, c) => n + 1 + inside(c.id), 0)
+	const facts = $derived.by<DetailField[]>(() => {
+		if (!node) return []
+		const where = blockTree.path(node.id).slice(0, -1).map((n) => n.title || 'Untitled').join(' › ')
+		const { created, modified } = blockTree.times(node.id)
+		const pages = inside(node.id)
+		const n = (v: number) => v.toLocaleString('en-US')
+		return [
+			{ key: 'in', label: 'Inside', icon: 'lucide:folder', value: where || 'Top level' },
+			...(created ? [{ key: 'created', label: 'Created', icon: 'lucide:calendar' as const, value: shortDate(created), copy: '' }] : []),
+			...(modified ? [{ key: 'modified', label: 'Last edited', icon: 'lucide:clock' as const, value: shortDate(modified), copy: '' }] : []),
+			{ key: 'words', label: 'Words', icon: 'lucide:hash', value: n(counts?.words ?? 0), copy: '' },
+			{ key: 'characters', label: 'Characters', icon: 'lucide:type', value: n(counts?.characters ?? 0), copy: '' },
+			{ key: 'reading', label: 'Reading time', icon: 'lucide:book-open', value: readingText(counts?.words ?? 0, reading.current), copy: '' },
+			{ key: 'pages', label: 'Pages inside', icon: 'lucide:files', value: n(pages), copy: '' },
+		]
+	})
+</script>
+
+{#if node}
+	<div class="pw-page-info" data-testid="page-info">
+		<DetailFields fields={facts} />
+	</div>
+{:else}
+	<EmptyState icon="lucide:info" title="No page open" />
+{/if}
+
+<style>
+	.pw-page-info {
+		min-height: 0;
+		overflow-y: auto;
+		padding: var(--parasol-space-3);
+	}
+</style>

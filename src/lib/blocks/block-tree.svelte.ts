@@ -30,6 +30,11 @@ export type PageNode = TreeNode & {
 	coverHeight?: CoverHeight
 	/** Where its text is: the page's own id (a duplicate's text is copied to its own). */
 	body?: string
+	/** When it was made a favorite (ms): favorites list in that order. Left out when it isn't one. */
+	favorite?: number
+	/** When it was made and last changed (ms), from the vault. */
+	created?: number
+	modified?: number
 }
 
 type Vault = Awaited<ReturnType<typeof import('../fs/sqlite-vault').openVault>>
@@ -91,7 +96,11 @@ class BlockTree {
 	/** Goes up by one when another tab changed the open page's text: its editor starts over from the vault. */
 	rev = $state(0)
 	/** Pages whose rows are open in the sidebar, and the page open last: kept per workspace. */
-	private saved = persisted<{ open: string[]; last: string | null }>(workspaceKey('parasol-writer:pages'), { open: [], last: null })
+	private saved = persisted<{ open: string[]; last: string | null; recent?: string[] }>(workspaceKey('parasol-writer:pages'), { open: [], last: null, recent: [] })
+	/** Each tab's pages in the order they were opened, and where in that the tab is: Back and Forward. Not kept through a reload. */
+	private trail = $state<Record<string, { pages: string[]; at: number }>>({})
+	/** When pages were changed in this session (ms), over what the vault said when it opened. */
+	private stamps = $state<Record<string, number>>({})
 
 	private vault: Vault | null = null
 	/** Page texts read so far, by page id. */
@@ -110,8 +119,22 @@ class BlockTree {
 		create: (parent, init = {}) => this.make(parent, init),
 	}
 
-	/** A page open beside the open one (side peek) or over it (center peek); null when none. */
-	peek = $state<{ id: string; as: PeekAs } | null>(null)
+	/**
+	 * Each tab group's peek: a page open beside that group's page (side peek, inside the group's own
+	 * pane, so it stays with the tab that opened it) or over the window (center peek).
+	 */
+	peeks = $state<Record<string, { id: string; as: PeekAs }>>({})
+	/** The active group's peek; null when none. */
+	get peek(): { id: string; as: PeekAs } | null {
+		return this.peeks[this.tabs.layout.activeId] ?? null
+	}
+	/** The page that had focus last, when it's a peeked one: the side pane shows that page. */
+	focused = $state<string | null>(null)
+	/** The page the side pane and the page commands act on: the peeked page while it has focus, else the open page. */
+	get active(): string | null {
+		const f = this.focused
+		return f && this.live(f) && Object.values(this.peeks).some((p) => p.id === f) ? f : this.current
+	}
 	/** The peek ⌥-click opens: the one used last, for every workspace. */
 	private peekAs = persisted<PeekAs>('parasol-writer:peek-as', 'side')
 
@@ -201,7 +224,8 @@ class BlockTree {
 	/** A page's text from an editor (`by`, its own name); the page's other editors read it again. */
 	setDoc(id: string, doc: unknown, by = '') {
 		if (!this.tree.has(id)) return
-		if (by) this.edits[id] = { n: (this.edits[id]?.n ?? 0) + 1, by }
+		this.edits[id] = { n: (this.edits[id]?.n ?? 0) + 1, by }
+		this.stamps[id] = Date.now()
 		this.docs.set(id, doc)
 		void this.write('setDoc', id, doc, blocksOf(doc))
 	}
@@ -296,13 +320,14 @@ class BlockTree {
 
 	/** Opens a page, showing it in the sidebar (its parents' rows open). */
 	/** Opens a page in a peek (`as`, else the one used last). The open page itself just stays. */
-	openPeek(id: string, as: PeekAs = this.peekAs.current) {
-		if (id === this.current) return this.closePeek()
+	openPeek(id: string, as: PeekAs = this.peekAs.current, group = this.tabs.layout.activeId) {
+		if (id === this.tabs.layout.groupOf(group)?.tabs.doc) return this.closePeek(group)
 		this.peekAs.current = as
-		this.peek = { id, as }
+		this.peeks[group] = { id, as }
 	}
-	closePeek() {
-		this.peek = null
+	closePeek(group = this.tabs.layout.activeId) {
+		if (this.focused === this.peeks[group]?.id) this.focused = null
+		delete this.peeks[group]
 	}
 
 	/**
@@ -313,15 +338,77 @@ class BlockTree {
 	 */
 	go(id: string | null, how: { newTab?: boolean; background?: boolean } = {}) {
 		if (!id || !this.live(id)) return
-		if (this.peek && this.peek.id === id && !how.background) this.peek = null
-		this.tabs.layout.open(id, !how.newTab || !this.tabs.has ? 'here' : how.background ? 'background' : 'new')
+		if (this.peek && this.peek.id === id && !how.background) this.closePeek()
+		const here = !how.newTab || !this.tabs.has
+		const from = here ? this.tabs.doc : undefined
+		this.tabs.layout.open(id, here ? 'here' : how.background ? 'background' : 'new')
+		if (!how.background) this.visit(id, from)
+		this.saved.current.recent = [id, ...(this.saved.current.recent ?? []).filter((r) => r !== id)].slice(0, 30)
 		this.saved.current.last = id
 		for (const n of this.path(id).slice(0, -1)) this.setOpen(n.id, true)
 	}
+	/** The tab in front (its id), for its trail. */
+	private get tab(): string | undefined {
+		return this.tabs.layout.group.tabs.active
+	}
+	/** A page opened in the tab in front: it goes on the tab's trail, after where the tab is (what was ahead is dropped). */
+	private visit(id: string, from?: string) {
+		const tab = this.tab
+		if (!tab) return
+		const t = (this.trail[tab] ??= { pages: from && from !== id ? [from] : [], at: from && from !== id ? 0 : -1 })
+		if (t.pages[t.at] === id) return
+		t.pages = [...t.pages.slice(0, t.at + 1), id]
+		t.at = t.pages.length - 1
+	}
+	/** The page Back (-1) or Forward (1) would open in the tab in front: the nearest one that still exists. */
+	private step(by: 1 | -1): number {
+		const t = this.tab ? this.trail[this.tab] : undefined
+		if (!t) return -1
+		for (let i = t.at + by; i >= 0 && i < t.pages.length; i += by) if (this.live(t.pages[i]!)) return i
+		return -1
+	}
+	canGo = (by: 1 | -1) => this.step(by) >= 0
+	/** Back (-1) or Forward (1) in the tab in front, as a browser's. */
+	travel(by: 1 | -1) {
+		const at = this.step(by)
+		const t = this.tab ? this.trail[this.tab] : undefined
+		if (at < 0 || !t) return
+		t.at = at
+		this.tabs.layout.open(t.pages[at]!, 'here')
+	}
+	/** The pages opened last, newest first, without the open one. */
+	recents = (limit = 10): string[] => (this.saved.current.recent ?? []).filter((id) => id !== this.current && this.live(id)).slice(0, limit)
+	/** The favorites, in the order they were added. */
+	favorites = (): PageNode[] =>
+		this.tree
+			.all()
+			.filter((n) => n.favorite && !this.tree.isTrashed(n.id))
+			.sort((a, b) => a.favorite! - b.favorite!)
+	isFavorite = (id: string) => !!this.tree.get(id)?.favorite
+	setFavorite(id: string, on: boolean) {
+		this.tree.update(id, { favorite: on ? Date.now() : undefined })
+	}
+	/** Move to…: a page goes inside another (last, its row opened), or to the top level (null). False when the tree refuses (into itself or a page inside it). */
+	moveInto(id: string, to: string | null): boolean {
+		if (id === to || (to && this.path(to).some((n) => n.id === id))) return false
+		if (!this.tree.move(id, to, {})) return false
+		if (to) this.setOpen(to, true)
+		return true
+	}
+	/** Move to… for a page: the app shows its picker (the command bar's page list). Set by the app. */
+	askMove: (id: string) => void = () => {}
+	/** When a page was made and last changed (ms). */
+	times = (id: string) => {
+		const n = this.tree.get(id)
+		return { created: n?.created, modified: this.stamps[id] ?? n?.modified }
+	}
+
 	/** New Tab: the workspace's first page in a new tab, as a browser's new tab opens its home page. */
 	newTab() {
 		const home = this.home()
-		if (home) this.tabs.layout.open(home, this.tabs.has ? 'new' : 'here')
+		if (!home) return
+		this.tabs.layout.open(home, this.tabs.has ? 'new' : 'here')
+		this.visit(home)
 	}
 	/** The page a new tab opens: the first one in the sidebar. */
 	private home = () => this.tree.children(null)[0]?.id ?? null
@@ -329,7 +416,7 @@ class BlockTree {
 	/** Closes the tabs of pages that are gone or in the trash; with none left, `to` (or the first page) opens. */
 	private prune(to: string | null = null) {
 		for (const k of new Set(this.tabs.keys)) if (!this.live(k)) this.tabs.forget(k)
-		if (this.peek && !this.live(this.peek.id)) this.peek = null
+		for (const [g, p] of Object.entries(this.peeks)) if (!this.live(p.id) || !this.tabs.layout.groupOf(g)) delete this.peeks[g]
 		if (!this.tabs.has) {
 			const next = to && this.live(to) ? to : this.home()
 			if (next) this.tabs.show(next)

@@ -121,6 +121,29 @@ test('a Block Tree workspace keeps pages inside pages, with their text, through 
 	await expect(page.getByTestId('page-path')).toContainText('Recipes')
 	await expect(body(page)).toContainText('Pancakes need buttermilk.')
 
+	// Back and Forward walk the tab's pages; a favorite and the recents list in the sidebar; Move to…
+	// puts a page inside another; the side pane's Page Info counts the page's words.
+	await page.getByTestId('page-back').click()
+	await expect(page.getByTestId('page-path')).toContainText('Welcome')
+	await page.getByTestId('page-forward').click()
+	await expect(page.getByTestId('page-path')).toContainText('Recipes')
+	await page.getByTestId('page-favorite').click()
+	await expect(page.getByTestId('favorite-row')).toContainText('Recipes')
+	await expect(page.getByTestId('recent-row').first()).toBeVisible()
+	await page.getByTestId('page-favorite').click()
+	await expect(page.getByTestId('favorite-row')).toHaveCount(0)
+	await page.getByTestId('block-page-menu').click()
+	await page.getByTestId('block-page-move').click()
+	await page.getByRole('option').filter({ hasText: 'A page inside a page' }).click()
+	await expect(page.getByTestId('page-path')).toContainText('A page inside a page')
+	await page.getByTestId('block-page-menu').click()
+	await page.getByTestId('block-page-move').click()
+	await page.getByRole('option').filter({ hasText: 'Top Level' }).click()
+	await expect(page.getByTestId('page-path')).not.toContainText('A page inside a page')
+	if (!(await page.getByTestId('page-info').isVisible())) await page.getByTestId('side-open').click()
+	await expect(page.getByTestId('page-info')).toContainText('Words')
+	await expect(page.getByTestId('page-info')).toContainText('Reading time')
+
 	// Tabs: ⌘-click (Ctrl-click) a page in the sidebar opens it in a new tab; Split Right shows it twice,
 	// and an edit in one shows in the other; a reload keeps the tabs and the split.
 	const tabBar = page.getByTestId('page-tabs')
