@@ -929,3 +929,21 @@ A note written in Obsidian read as one wall of text. Obsidian's Strict line brea
   - Opening and saving with no edit still gives the same bytes; `obsidian-lines.test.ts` checks that on a scene written in Obsidian, plus an edited line, a new line, a removed line, a new note and the vault detection.
 - Known edge: a line ending in two spaces or `\` (a Markdown line break) is already its own paragraph in this mode, so the break isn't shown; it's written back unchanged.
 - The kit has no setext headings (`Title` over `===`), in either mode; Obsidian shows one. That's unchanged here.
+
+## Round 34: an Obsidian vault, safe to use
+
+Before Writer goes to Obsidian users: what does it change in a vault they open?
+
+- **Opening changes nothing.** A headless pass opened 20 notes full of Obsidian's syntax in a vault (callouts, tasks with `[/]` and `[-]`, tab-indented lists, embeds, block refs, front matter, comments, highlights, math, dataview and mermaid blocks, footnotes, HTML, CRLF, a BOM, no final newline), in the editor and in Plain Text Mode with Note Info open. Every file kept its bytes and no file was added. Writer writes a note only after an edit; its own files (`.parasol/`) appear only after a save, a delete or a new note.
+- **An edit changes only what was edited** (`note-file.ts` `patched`). Before, an edited block was written in the kit's style, and in a block that only reads right with the lines around it (a tab-indented list row), everything to the end of the note was too: ticking one box turned `[/]` into `\[/\]`, tabs into spaces, `*` and `+` bullets into `-` and `1)` into `1.`. Now:
+  - the change is found between the kit's Markdown for the block before and after the edit, and spliced into the source where the two line up, a word wider at a time if it must be; a splice is used only when it reads back as the kit's own Markdown does;
+  - a table, list or quote is spliced line by line: lines the kit only re-spaced (a table's padding) keep the source's, and rows added with Enter are indented as the source indents (tabs);
+  - a chunk that reads into nothing on its own (a closing `</details>`) goes with the unit before it, so it's kept; before, any edit dropped it;
+  - a chunk that only reads right with the one before (a tab-indented row) joins it, rather than making the rest of the note one unit.
+  - New paragraphs, quote lines and list rows in an Obsidian note are written without blank lines between them where they read the same without, as Obsidian writes them.
+  - `obsidian-edits.test.ts` types at the end of every line, presses Enter and Backspace in every block, bolds, deletes each block and ticks each box in 16 such notes, and checks only the touched lines change. The known exceptions: `_em_Q` is written `*em*Q` (that word only: Markdown can't write it with underscores), and joining a row that goes on under a line break writes the break as `\`.
+- **A list row's next line reads as a line break** in an Obsidian note (**kit change**, item 117): `- item` then `more` on the next line is one row in Markdown, which Obsidian shows on two lines; Writer joined them with a space.
+- Still to do:
+  - renaming a note doesn't update `[[links]]` to it in other notes, as Obsidian does;
+  - Obsidian's callouts beyond GitHub's five kinds, a title after `[!note]`, and folding (`-`, `+`) read as quotes (**kit change** to come: they're kept as written, but don't show as callouts);
+  - HTML blocks show as text; setext headings don't read as headings.

@@ -117,6 +117,8 @@ export function readNote(raw: string, schema: Schema, lineBreaks: LineBreaks = '
 	const units: Unit[] = []
 	const afterOf = (j: number) => body.slice(parts[j].end, j + 1 < parts.length ? parts[j + 1].start : body.length)
 	let at = 0
+	/** Each unit's first chunk and first block, to join a unit to the one before. */
+	const starts: { part: number; at: number }[] = []
 	for (let i = 0; i < parts.length; ) {
 		let j = i
 		let found: Node[] | null = null
@@ -125,6 +127,23 @@ export function readNote(raw: string, schema: Schema, lineBreaks: LineBreaks = '
 			if (same(nodes, all.slice(at, at + nodes.length))) {
 				found = nodes
 				break
+			}
+		}
+		// Nothing from here reads alone (a list row indented under the row before): join the unit before, then the one before that.
+		for (let back = 1; !found && back <= 3 && units.length >= back; back++) {
+			const from = starts[starts.length - back]
+			for (j = i; j < parts.length; j++) {
+				const nodes = blocksOf(body.slice(parts[from.part].start, parts[j].end), schema, options)
+				if (same(nodes, all.slice(from.at, from.at + nodes.length))) {
+					found = nodes
+					break
+				}
+			}
+			if (found) {
+				units.splice(units.length - back, back)
+				starts.splice(starts.length - back, back)
+				i = from.part
+				at = from.at
 			}
 		}
 		if (!found) {
@@ -136,9 +155,17 @@ export function readNote(raw: string, schema: Schema, lineBreaks: LineBreaks = '
 			break
 		}
 		units.push({ text: body.slice(parts[i].start, parts[j].end), after: afterOf(j), nodes: found })
+		starts.push({ part: i, at })
 		at += found.length
 		i = j + 1
 	}
+	// Text that reads into no block of its own (a closing `</details>`, a link reference) goes with the unit
+	// before it, so it's kept, and written as it was, with that unit.
+	for (let i = units.length - 1; i > 0; i--)
+		if (!units[i].nodes.length) {
+			const was = units[i - 1]
+			units.splice(i - 1, 2, { text: was.text + was.after + units[i].text, after: units[i].after, nodes: was.nodes })
+		}
 	// An empty body reads as one empty paragraph: no unit holds it.
 	return { bom, eol, frontMatter, lead, units, doc, raw, lineBreaks }
 }
@@ -170,10 +197,38 @@ function written(nodes: Node[], schema: Schema, lineBreaks: LineBreaks): string 
 	// Runs cut where one paragraph follows another; each run is the kit's, and the runs are joined by one line break.
 	const runs: Node[][] = []
 	nodes.forEach((n, i) => (i && isLine(nodes[i - 1]) && isLine(n) ? runs.push([n]) : (runs[runs.length - 1] ?? runs[runs.push([]) - 1]).push(n)))
-	const texts = runs.map((run) => kitWritten(run, schema))
+	const texts = runs.map((run) => tight(kitWritten(run, schema), schema))
 	while (texts.length && !texts[0]) texts.shift()
 	while (texts.length && !texts[texts.length - 1]) texts.pop()
 	return texts.join('\n')
+}
+
+const QUOTED = /^\s*>/
+const ROW = /^\s*(?:[-*+]|\d+[.)])(?:\s|$)|^\s+\S/
+/** Two lines in the same quote, or list rows (or a row and what's indented under it). */
+const inside = (above: string, below: string) => (QUOTED.test(above) && QUOTED.test(below)) || (ROW.test(above) && ROW.test(below))
+
+/**
+ * The kit's Markdown for `nodes` without the blank lines it puts between blocks in a quote (`>`) or
+ * between list rows, where the blocks read the same without them: an Obsidian note has none there.
+ */
+function tight(text: string, schema: Schema): string {
+	const lines = text.split('\n')
+	if (lines.length < 3 || lines.length > 400) return text
+	const keysOf = (t: string) =>
+		blocksOf(t, schema, { lineBreaks: 'paragraph' })
+			.map((n) => keyOf(n, schema))
+			.join('\n\n')
+	const want = keysOf(text)
+	const reads = (t: string) => keysOf(t) === want
+	let fence = false
+	for (let i = lines.length - 2; i > 0; i--) {
+		if (/^\s*(>\s*)*(`{3,}|~{3,})/.test(lines[i])) fence = !fence
+		if (fence || !/^\s*(>\s*)*$/.test(lines[i]) || !inside(lines[i - 1], lines[i + 1])) continue
+		const without = [...lines.slice(0, i), ...lines.slice(i + 1)]
+		if (reads(without.join('\n'))) lines.splice(i, 1)
+	}
+	return lines.join('\n')
 }
 
 const keys = new WeakMap<Node, string>()
@@ -249,7 +304,7 @@ export function writeNote(file: NoteFile, doc: Node): string {
 	let body = ''
 	let prev: (typeof pieces)[number] | undefined
 	for (const p of pieces) {
-		const text = 'unit' in p ? file.units[p.unit].text : written(p.nodes, schema, mode)
+		const text = 'unit' in p ? file.units[p.unit].text : p.first !== undefined && p.last !== undefined ? patched(file, p.first, p.last, p.nodes, schema) : written(p.nodes, schema, mode)
 		if (!text) continue
 		if (prev) {
 			// Two pieces that stood together in the file keep what was between them; new neighbors get a
@@ -269,6 +324,210 @@ export function writeNote(file: NoteFile, doc: Node): string {
 	let text = file.frontMatter + (body ? file.lead : '') + body
 	if (file.eol === '\r\n') text = text.replace(/\n/g, '\r\n')
 	return (file.bom ? '\uFEFF' : '') + text
+}
+
+/**
+ * The new text for units `first`..`last` of `file`, edited into `nodes`: the units' own text with only
+ * the part that changed written new, so what wasn't touched keeps its spelling (`*` bullets, `[/]`
+ * task marks, `2.` numbers, a table's spacing, line breaks) even where the kit would write it
+ * differently. The change is found between the kit's Markdown for the old blocks and for the new
+ * ones, and laid onto the source where the two line up. The result must read back into the same
+ * blocks as the kit's own; if no splice does, the kit's Markdown is used.
+ */
+function patched(file: NoteFile, first: number, last: number, nodes: Node[], schema: Schema): string {
+	const mode = file.lineBreaks
+	const units = file.units.slice(first, last + 1)
+	const fresh = written(nodes, schema, mode)
+	let src = ''
+	units.forEach((u, i) => (src += u.text + (i < units.length - 1 ? u.after : '')))
+	const old = written(units.flatMap((u) => u.nodes), schema, mode)
+	if (old === src) return fresh
+	// The change, between the kit's old Markdown and its new.
+	let pre = 0
+	while (pre < old.length && pre < fresh.length && old[pre] === fresh[pre]) pre++
+	let suf = 0
+	while (suf < old.length - pre && suf < fresh.length - pre && old[old.length - 1 - suf] === fresh[fresh.length - 1 - suf]) suf++
+	// The standard: what the kit's own Markdown reads back as (Markdown can't keep everything a page holds, a trailing space say).
+	const keysOf = (text: string) =>
+		blocksOf(text, schema, { lineBreaks: mode })
+			.map((n) => keyOf(n, schema))
+			.join('\n\n')
+	const want = keysOf(fresh)
+	const reads = (text: string) => keysOf(text) === want
+	const byLine = byLines(old, fresh, src, reads)
+	if (byLine !== null) return byLine
+	const aligned = [align(old, src), alignFromEnd(old, src)]
+	// The change as small as it is, then widened a word at a time on each side: a word the kit writes
+	// another way (`_em_Q` can't be written with `_`) is written the kit's way, and only that word.
+	for (let widen = 0; widen < 4; widen++) {
+		const mid = fresh.slice(pre, fresh.length - suf)
+		// Lined up from the start, then from the end: a mark written another way (`_em_`, `*em*`) can line up either way.
+		for (const at of aligned) {
+			if (!at) continue
+			const got = splices(old, src, at, pre, old.length - suf, mid).find(reads)
+			if (got !== undefined) return got
+		}
+		if (pre === 0 && suf === 0) break
+		while (pre > 0 && !/\s/.test(old[pre - 1])) pre--
+		if (widen && pre > 0) pre--
+		while (suf > 0 && !/\s/.test(old[old.length - suf])) suf--
+		if (widen && suf > 0) suf--
+	}
+	return fresh
+}
+
+/**
+ * When the kit's old Markdown and the source have the same lines (a list, a table, a quote), the
+ * kit's old and new lines are lined up and only the lines the edit changed are written:
+ *
+ * - a line the kit writes the same (or only spaced differently: a table's padding, its delimiter
+ *   row's dashes) keeps the source's;
+ * - a changed line is spliced into its source line;
+ * - lines added (Enter in a list item) are the kit's, indented as the source indents (tabs, say).
+ *
+ * Null when the lines don't match up or the result doesn't read right.
+ */
+function byLines(old: string, fresh: string, src: string, reads: (text: string) => boolean): string | null {
+	const o = old.split('\n')
+	const f = fresh.split('\n')
+	const s = src.split('\n')
+	if (o.length < 2 || o.length !== s.length) return null
+	// Spacing, and a table's delimiter row growing with its column, don't count as a change.
+	const squash = (t: string) => t.replace(/\s+/g, '').replace(/-+/g, '-')
+	const same = (a: string, b: string) => a === b || squash(a) === squash(b)
+	// How the source indents what the kit indents with spaces, learned from the lines they share.
+	const indent = new Map<string, string>()
+	o.forEach((line, i) => {
+		const k = /^\s*/.exec(line)![0]
+		if (k && !indent.has(k)) indent.set(k, /^\s*/.exec(s[i])![0])
+	})
+	const reindent = (line: string) => {
+		const k = /^\s*/.exec(line)![0]
+		return k && indent.has(k) ? indent.get(k)! + line.slice(k.length) : line
+	}
+	// The kit's old and new lines, lined up (longest common run, spacing aside).
+	const L: number[][] = Array.from({ length: o.length + 1 }, () => new Array<number>(f.length + 1).fill(0))
+	for (let i = o.length - 1; i >= 0; i--) for (let j = f.length - 1; j >= 0; j--) L[i][j] = same(o[i], f[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1])
+	const out: string[] = []
+	let i = 0
+	let j = 0
+	const spliceLine = (k: number, line: string) => {
+		let pre = 0
+		while (pre < o[k].length && pre < line.length && o[k][pre] === line[pre]) pre++
+		let suf = 0
+		while (suf < o[k].length - pre && suf < line.length - pre && o[k][o[k].length - 1 - suf] === line[line.length - 1 - suf]) suf++
+		const at = align(o[k], s[k])
+		return at ? splices(o[k], s[k], at, pre, o[k].length - suf, line.slice(pre, line.length - suf))[0] : reindent(line)
+	}
+	while (i < o.length || j < f.length) {
+		if (i < o.length && j < f.length && same(o[i], f[j])) {
+			out.push(o[i] === f[j] ? s[i] : s[i])
+			i++
+			j++
+			continue
+		}
+		// A run of changed lines: old o[i..a), new f[j..b).
+		let a = i
+		let b = j
+		while ((a < o.length || b < f.length) && !(a < o.length && b < f.length && same(o[a], f[b]) && L[a][b] === L[a + 1][b + 1] + 1)) {
+			if (b < f.length && (a >= o.length || L[a][b + 1] >= L[a + 1][b])) b++
+			else a++
+		}
+		// The first new line takes the place of the first old one (an edit in it, Enter in it); the rest are new.
+		for (let k = j; k < b; k++) out.push(k === j && a > i ? spliceLine(i, f[k]) : reindent(f[k]))
+		i = a
+		j = b
+	}
+	const text = out.join('\n')
+	return text !== src && reads(text) ? text : null
+}
+
+/** The ways to lay `mid` over the source where `old[pre..oldEnd)` lines up with it (`at`), best first. */
+function splices(old: string, src: string, at: Int32Array, pre: number, oldEnd: number, mid: string): string[] {
+	// The source around the change: up to the last character that lines up before it, from the first after it.
+	let start = 0
+	for (let i = pre - 1; i >= 0; i--)
+		if (at[i] >= 0) {
+			start = at[i] + 1
+			break
+		}
+	let end = src.length
+	for (let i = oldEnd; i < old.length; i++)
+		if (at[i] >= 0) {
+			end = at[i]
+			break
+		}
+	// Within it, the source of the old text that changed, if any lines up, and what's on either side.
+	let inFirst = -1
+	let inLast = -1
+	for (let i = pre; i < oldEnd; i++)
+		if (at[i] >= 0) {
+			if (inFirst < 0) inFirst = at[i]
+			inLast = at[i]
+		}
+	const left = inFirst >= 0 ? src.slice(start, inFirst) : src.slice(start, end)
+	const right = inFirst >= 0 ? src.slice(inLast + 1, end) : ''
+	const head = src.slice(0, start)
+	const tail = src.slice(end)
+	const around = src.slice(start, end)
+	// Text the source has and the kit doesn't (trailing spaces, a dropped mark) is kept when the result still reads right.
+	const tries = inFirst >= 0 ? [head + left + mid + right + tail, head + mid + right + tail, head + left + mid + tail, head + mid + tail] : [head + mid + left + tail, head + left + mid + tail, head + mid + tail]
+	// The source's own spacing around what changed (a table cell's), kept.
+	if (inFirst >= 0 && mid.trim()) {
+		const was = src.slice(inFirst, inLast + 1)
+		tries.unshift(head + left + /^\s*/.exec(was)![0] + mid.trim() + /\s*$/.exec(was)![0] + right + tail)
+	}
+	// Only spacing changed in the kit's old text (a table's padding): add to the source's spacing rather than replace it.
+	if (!old.slice(pre, oldEnd).trim()) tries.unshift(head + mid + around + tail, head + around + mid + tail)
+	return tries
+}
+
+/** As `align`, but lined up from the end. */
+function alignFromEnd(a: string, b: string): Int32Array | null {
+	const rev = align([...a].reverse().join(''), [...b].reverse().join(''))
+	if (!rev) return null
+	const out = new Int32Array(a.length).fill(-1)
+	for (let i = 0; i < a.length; i++) {
+		const j = rev[a.length - 1 - i]
+		out[i] = j < 0 ? -1 : b.length - 1 - j
+	}
+	return out
+}
+
+/**
+ * For each character of `a`, the index of the same character in `b` on a longest common
+ * subsequence, or -1. Null when the two are too far apart to line up cheaply.
+ */
+function align(a: string, b: string): Int32Array | null {
+	const out = new Int32Array(a.length).fill(-1)
+	let pre = 0
+	while (pre < a.length && pre < b.length && a[pre] === b[pre]) out[pre] = pre++
+	let suf = 0
+	while (suf < a.length - pre && suf < b.length - pre && a[a.length - 1 - suf] === b[b.length - 1 - suf]) {
+		out[a.length - 1 - suf] = b.length - 1 - suf
+		suf++
+	}
+	const n = a.length - pre - suf
+	const m = b.length - pre - suf
+	if (n === 0 || m === 0) return out
+	if (n * m > 4_000_000) return null
+	// Lengths of the longest common subsequence of the suffixes, row by row.
+	const w = m + 1
+	const L = new Uint16Array((n + 1) * w)
+	for (let i = n - 1; i >= 0; i--)
+		for (let j = m - 1; j >= 0; j--)
+			L[i * w + j] = a[pre + i] === b[pre + j] ? L[(i + 1) * w + j + 1] + 1 : Math.max(L[(i + 1) * w + j], L[i * w + j + 1])
+	let i = 0
+	let j = 0
+	while (i < n && j < m) {
+		if (a[pre + i] === b[pre + j]) {
+			out[pre + i] = pre + j
+			i++
+			j++
+		} else if (L[(i + 1) * w + j] >= L[i * w + j + 1]) i++
+		else j++
+	}
+	return out
 }
 
 /** The page of a new, empty note. */

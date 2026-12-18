@@ -32,7 +32,7 @@ function reader(schema: Schema, rules: Rules, options: ReadOptions = {}): Markdo
 		schema,
 		blocks: (lines) => readBlocks(lines, md, rules, eachLine),
 		inline: (text, marks = []) => readInline(text, marks, md, rules),
-		text: (lines) => md.inline(joinLines(lines)),
+		text: (lines) => md.inline(joinLines(lines, eachLine)),
 		blockAt: (lines, at) => rules.blocks.find((r) => r.starts(lines, at))?.name ?? null,
 		link: linkAt,
 		bracketClose,
@@ -42,7 +42,8 @@ function reader(schema: Schema, rules: Rules, options: ReadOptions = {}): Markdo
 }
 
 /** The lines of one paragraph (or list row) as one line: `\` or two spaces at a line's end is a `<br>`. */
-function joinLines(lines: string[]): string {
+/** A block's text lines as one: joined by a space, or with `eachLine` by a line break (a list row's lazy continuation, as Obsidian shows it). */
+function joinLines(lines: string[], eachLine = false): string {
 	let joined = '';
 	lines.forEach((raw, k) => {
 		const line = raw.replace(/^\s+/, '');
@@ -50,7 +51,7 @@ function joinLines(lines: string[]): string {
 		const slashes = /\\+$/.exec(line)?.[0].length ?? 0;
 		if (slashes % 2 === 1) joined += line.slice(0, -1) + '<br>';
 		else if (/ {2,}$/.test(line)) joined += line.replace(/\s+$/, '') + '<br>';
-		else joined += line.replace(/\s+$/, '') + ' ';
+		else joined += line.replace(/\s+$/, '') + (eachLine ? '<br>' : ' ');
 	});
 	return joined;
 }
