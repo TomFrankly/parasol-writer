@@ -10,6 +10,10 @@
  * - `blocks`: every block of every page, by its id, with its plain text: for search now, and for
  *   links to a block and backlinks later. A page's rows are rewritten each time it's saved.
  *
+ * - `versions`: earlier copies of a page's text (Page History), each with when it was taken. One
+ *   taken on purpose (a snapshot) has a name ("" for none) and is kept until deleted; the rest are
+ *   kept to a limit.
+ *
  * The vault has an id of its own (`meta`), as a Notes vault does, for sync later.
  */
 import type { Database } from '@sqlite.org/sqlite-wasm'
@@ -30,6 +34,12 @@ export type StoredPage = {
 
 /** One block of a page, for the `blocks` table. */
 export type BlockRow = { id: string; type: string; text: string }
+
+/** An earlier copy of a page's text. `label` is set (maybe to "") for a snapshot. */
+export type PageVersion = { at: number; title: string; label?: string }
+/** A page keeps this many versions that aren't snapshots, none older than this many days. */
+export const VERSION_LIMIT = 100
+export const VERSION_DAYS = 60
 
 /** A search match: the page, and the text around what matched. */
 export type PageHit = { id: string; snippet: string }
@@ -66,6 +76,14 @@ export class PageStore {
 			);
 			CREATE INDEX IF NOT EXISTS blocks_id ON blocks (id);
 			CREATE TABLE IF NOT EXISTS kept (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+			CREATE TABLE IF NOT EXISTS versions (
+				page TEXT NOT NULL,
+				at INTEGER NOT NULL,
+				title TEXT NOT NULL DEFAULT '',
+				label TEXT,
+				doc TEXT NOT NULL,
+				PRIMARY KEY (page, at)
+			);
 		`)
 		if (!this.meta('vault')) {
 			this.setMeta('vault', crypto.randomUUID())
@@ -132,8 +150,42 @@ export class PageStore {
 			for (const id of ids) {
 				this.db.exec({ sql: 'DELETE FROM pages WHERE id = ?', bind: [id] })
 				this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [id] })
+				this.db.exec({ sql: 'DELETE FROM versions WHERE page = ?', bind: [id] })
 			}
 		})
+	}
+
+	/** A page's versions, newest first, without their text. */
+	versions(page: string): PageVersion[] {
+		const rows = this.db.selectObjects('SELECT at, title, label FROM versions WHERE page = ? ORDER BY at DESC', [page]) as { at: number; title: string; label: string | null }[]
+		return rows.map((r) => ({ at: r.at, title: r.title, ...(r.label !== null && { label: r.label }) }))
+	}
+	/** A version's text (the editor's JSON); null when there's no such version. */
+	version(page: string, at: number): unknown {
+		const raw = this.db.selectValue('SELECT doc FROM versions WHERE page = ? AND at = ?', [page, at]) as string | undefined
+		return raw ? JSON.parse(raw) : null
+	}
+	/**
+	 * Keeps `doc` as a version of the page, taken at `at` (a snapshot when `label` is given, "" for an
+	 * unnamed one), then drops the page's versions past the limits. Returns when it was taken (a
+	 * millisecond on when the page already has one at `at`).
+	 */
+	saveVersion(page: string, at: number, doc: unknown, title: string, label?: string): number {
+		while (this.db.selectValue('SELECT 1 FROM versions WHERE page = ? AND at = ?', [page, at])) at++
+		this.db.exec({ sql: 'INSERT INTO versions (page, at, title, label, doc) VALUES (?, ?, ?, ?, ?)', bind: [page, at, title, label ?? null, JSON.stringify(doc)] })
+		this.db.exec({ sql: 'DELETE FROM versions WHERE page = ?1 AND label IS NULL AND at < ?2', bind: [page, this.now() - VERSION_DAYS * 86_400_000] })
+		this.db.exec({
+			sql: 'DELETE FROM versions WHERE page = ?1 AND label IS NULL AND at NOT IN (SELECT at FROM versions WHERE page = ?1 AND label IS NULL ORDER BY at DESC LIMIT ?2)',
+			bind: [page, VERSION_LIMIT],
+		})
+		return at
+	}
+	/** Names a version, which makes it a snapshot ("" leaves a snapshot unnamed). */
+	nameVersion(page: string, at: number, label: string) {
+		this.db.exec({ sql: 'UPDATE versions SET label = ? WHERE page = ? AND at = ?', bind: [label.trim(), page, at] })
+	}
+	dropVersion(page: string, at: number) {
+		this.db.exec({ sql: 'DELETE FROM versions WHERE page = ? AND at = ?', bind: [page, at] })
 	}
 
 	/**

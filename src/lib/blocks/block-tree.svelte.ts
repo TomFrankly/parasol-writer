@@ -17,7 +17,7 @@ import { ReactiveTree } from '@parasolui/tree/svelte'
 import { ContentTabs, keepTabs, keptTabs } from '@parasolui/ui/tab-strip'
 import { workspaceKey, workspaces } from '../workspace/workspaces.svelte'
 import { setBlockVault, vaultFile } from '../workspace/roots'
-import { blocksOf, type PageHit, type StoredPage } from './page-store'
+import { blocksOf, type PageHit, type PageVersion, type StoredPage } from './page-store'
 import { firstPages } from './first-pages'
 import { Databases, type DbSeed } from './databases.svelte'
 import { hasRow, primaryField, type ViewKind } from '@parasolui/views/core'
@@ -61,6 +61,8 @@ const nodeOf = (key: string) => rowOf(key)?.db ?? key
 /** The view pinned to the browse pane: a database's saved view, and whether the pane shows. */
 export type Pinned = { db: string; view: string; open: boolean }
 const TABS = workspaceKey('parasol-writer:page-tabs')
+/** Typing keeps a version of a page at most this often. */
+const VERSION_EVERY = 10 * 60_000
 
 export type PeekAs = 'side' | 'center'
 
@@ -258,10 +260,45 @@ class BlockTree {
 	/** A page's text from an editor (`by`, its own name); the page's other editors read it again. */
 	setDoc(id: string, doc: unknown, by = '') {
 		if (!this.tree.has(id)) return
+		// Page History: the text as it was is kept before the first change, then at most every 10 minutes.
+		const before = this.docs.get(id)
+		const now = Date.now()
+		if (before && now - (this.versioned[id] ?? 0) > VERSION_EVERY) {
+			this.versioned[id] = now
+			void this.write('saveVersion', id, now, before, this.title(id)).then(() => this.versionsRev++)
+		}
 		this.edits[id] = { n: (this.edits[id]?.n ?? 0) + 1, by }
 		this.stamps[id] = Date.now()
 		this.docs.set(id, doc)
 		void this.write('setDoc', id, doc, blocksOf(doc))
+	}
+	/** When each page's last version was taken in this session (ms). */
+	private versioned: Record<string, number> = {}
+	/** Goes up when a version is kept, named or deleted: the Page History tab reads again. */
+	versionsRev = $state(0)
+	/** A page's earlier versions, newest first. */
+	versions = async (id: string): Promise<PageVersion[]> => (this.vault ? (await this.flush(), this.vault.call<PageVersion[]>('versions', id)) : [])
+	version = async (id: string, at: number): Promise<unknown> => this.vault?.call('version', id, at) ?? null
+	/** Save Snapshot: the page as it is now, kept until it's deleted, with a name if given. */
+	async snapshot(id: string, label = '') {
+		const doc = await this.doc(id)
+		if (!doc) return
+		await this.write('saveVersion', id, Date.now(), doc, this.title(id), label.trim())
+		this.versionsRev++
+	}
+	/** Restores a version: the page as it is now is kept as a version first, so the restore can be taken back. */
+	async restoreVersion(id: string, at: number) {
+		const [doc, now] = [await this.version(id, at), await this.doc(id)]
+		if (!doc) return
+		if (now) await this.write('saveVersion', id, Date.now(), now, this.title(id))
+		this.versioned[id] = Date.now()
+		this.docs.delete(id) // no second copy of the text just kept
+		this.setDoc(id, doc, 'history')
+		this.versionsRev++
+	}
+	async dropVersion(id: string, at: number) {
+		await this.write('dropVersion', id, at)
+		this.versionsRev++
 	}
 	private async copyDoc(from: string, to: string) {
 		const doc = await this.doc(from)
