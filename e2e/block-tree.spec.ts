@@ -7,6 +7,7 @@ const body = (page: Page) => page.getByTestId('block-page').locator('.ProseMirro
 const row = (page: Page, title: string) => page.getByTestId('page-row').filter({ hasText: title }).first()
 
 test('a Block Tree workspace keeps pages inside pages, with their text, through a reload, finds them by their text, moves them by dragging, exports them as Markdown, peeks them, and opens them in tabs and splits', async ({ page }) => {
+	test.setTimeout(60_000) // a long walk: 18s alone, more beside other tests
 	const errors: string[] = []
 	page.on('pageerror', (e) => errors.push(e.message))
 	await page.setViewportSize({ width: 1440, height: 900 })
@@ -314,11 +315,10 @@ test('a Block Tree pins a database view beside its pages, links databases with r
 
 	// A relation's picker: the related database's rows, found by name; the other side follows.
 	const lisbon = db.locator('tr, [role="row"]').filter({ hasText: 'Lisbon trip' }).first()
-	const cell = lisbon.getByRole('gridcell').filter({ hasText: 'Renew the passport' })
-	const box = (await cell.boundingBox())!
-	await cell.dblclick({ position: { x: box.width - 48, y: box.height - 4 } }) // beside the chips and the Copy button
+	// A click on a linked page's chip opens the picker, which lists the linked pages first.
+	await lisbon.getByText('Renew the passport').click()
 	const picker = page.getByTestId('relation-picker')
-	await expect(picker).toBeVisible()
+	await expect(picker.getByTestId('relation-linked')).toHaveCount(2)
 	await page.waitForTimeout(350)
 	await page.keyboard.type('chapter')
 	await expect(picker.getByTestId('relation-option')).toHaveCount(1)
@@ -327,6 +327,31 @@ test('a Block Tree pins a database view beside its pages, links databases with r
 	await expect(picker).toHaveCount(0)
 	await expect(lisbon).toContainText('Read chapter 4')
 	await expect(lisbon).toContainText('3')
+
+	// A linked page opens from the picker, in the tab's peek.
+	await lisbon.getByText('Read chapter 4').click()
+	await page.waitForTimeout(350)
+	await picker.getByTestId('relation-linked').filter({ hasText: 'Read chapter 4' }).click()
+	await expect(page.getByTestId('side-peek-database')).toContainText('Read chapter 4')
+	await page.getByTestId('side-peek-database').getByTestId('peek-close').click()
+
+	// A rollup's value is a button to its editor.
+	await launch.getByTestId('formula-value').first().click()
+	await expect(rollup).toBeVisible()
+	await rollup.getByRole('button', { name: 'Cancel' }).click()
+
+	// Open as a page (the row's menu) goes to the row's page in the tab; Back comes back to the database.
+	await lisbon.getByText('Planned').click({ button: 'right' })
+	await page.getByRole('menuitem', { name: 'Open as a page' }).click()
+	await expect(page.getByTestId('row-page').getByTestId('page-path')).toContainText('Lisbon trip')
+	await page.getByTestId('row-page').getByTestId('page-back').click()
+	await expect(db).toContainText('Home repairs')
+	// Open in New Tab, from the same menu.
+	await lisbon.getByText('Planned').click({ button: 'right' })
+	await page.getByTestId('row-menu-new-tab').click()
+	await expect(page.getByTestId('row-page').getByTestId('page-path')).toContainText('Lisbon trip')
+	await page.keyboard.press('ControlOrMeta+w')
+	await expect(db).toBeVisible()
 
 	// Pin to Pane, from the database's row in the sidebar: its list view docks beside the pages.
 	await row(page, 'Tasks').click({ button: 'right' })
@@ -346,6 +371,13 @@ test('a Block Tree pins a database view beside its pages, links databases with r
 	await expect(rowPage).toContainText('Lisbon trip')
 	await pane.getByText('Outline the first three issues').click()
 	await expect(rowPage.getByTestId('row-next')).toBeEnabled()
+
+	// ⌘-click a row in the pane: its page in a new tab.
+	const tabs = page.getByRole('tab').filter({ hasText: /Book the dentist|Outline the first/ })
+	await pane.getByText('Book the dentist').click({ modifiers: ['ControlOrMeta'] })
+	await expect(page.getByTestId('row-page').getByTestId('page-path')).toContainText('Book the dentist')
+	await expect(tabs).toHaveCount(2)
+	await page.keyboard.press('ControlOrMeta+w')
 
 	// The sidebar goes on opening pages in the tab; the pinned view stays, and hides and shows.
 	await row(page, 'Welcome').click()
@@ -374,6 +406,19 @@ test('a Block Tree pins a database view beside its pages, links databases with r
 	await page.getByTestId('page-version-restore').click()
 	await expect(body(page)).not.toContainText('ZZZ history')
 	await expect(history.getByTestId('page-version')).toHaveCount(2)
+
+	// A press on a to-do's first letter is the text's, not the box's.
+	const todo = body(page).locator('.flat-list-item[data-kind="todo"]').first()
+	const was = await todo.getAttribute('data-checked')
+	await todo.click({ position: { x: 26, y: 10 } })
+	expect(await todo.getAttribute('data-checked')).toBe(was)
+	await todo.click({ position: { x: 10, y: 10 } })
+	expect(await todo.getAttribute('data-checked')).not.toBe(was)
+
+	// Add a Database, from the sidebar: one at the top level.
+	await page.getByTestId('database-add').click()
+	await expect(page.getByTestId('database-page')).toBeVisible()
+	await expect(page.getByTestId('page-path')).toContainText('Untitled Database')
 
 	// Duplicate: the copy has its own databases, with their rows.
 	await row(page, 'Sample Databases').click({ button: 'right' })

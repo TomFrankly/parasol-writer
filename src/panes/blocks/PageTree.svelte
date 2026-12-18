@@ -53,6 +53,7 @@
 			{/each}
 			{#if !rail}
 				<SidebarItem icon="lucide:plus" label="Add a Page" onclick={pick(() => blockTree.add(null))} data-testid="page-add" />
+				<SidebarItem icon="lucide:database" label="Add a Database" onclick={pick(() => blockTree.go(blockTree.newDatabase(null, { title: 'Untitled Database' })))} data-testid="database-add" />
 			{/if}
 		</SidebarSection>
 	</div>

@@ -15,7 +15,7 @@
 import '@parasolui/formula'
 import { formulaRunner } from '@parasolui/formula/views'
 import type { Component } from 'svelte'
-import { MemorySource, fieldKinds, type FieldEditorProps, type MemoryRow } from '@parasolui/views'
+import { MemorySource, fieldKinds, type FieldCellProps, type FieldEditorProps, type MemoryRow } from '@parasolui/views'
 import { formatValue, hasRow, primaryField, refKind, type Edit, type Field, type FieldType, type FormulaRunner, type RelationTarget, type Value } from '@parasolui/views/core'
 
 /** What a source needs to know of the other databases. */
@@ -122,6 +122,13 @@ function runner(world: DbWorld): FormulaRunner {
 
 /** Set by the app: the picker a relation's value is edited with. */
 let relationEditor: Component<FieldEditorProps> | undefined
+let formulaCell: Component<FieldCellProps> | undefined
+/** Set by the app: how a formula's or a rollup's value is drawn (a click on it opens its editor). */
+export function setFormulaCell(c: Component<FieldCellProps>): void {
+	formulaCell = c
+}
+/** The property whose formula or rollup editor is asked for (a click on one of its values); the app draws the editor. */
+export const formulaAsk = $state<{ field: Field | null }>({ field: null })
 export function setRelationEditor(c: Component<FieldEditorProps>): void {
 	relationEditor = c
 }
@@ -129,8 +136,8 @@ export function setRelationEditor(c: Component<FieldEditorProps>): void {
 export const dbKinds = () =>
 	fieldKinds([
 		{ id: 'relation', type: 'ref', label: 'Relation', icon: 'lucide:arrow-up-right', addable: true, field: { many: true }, ...(relationEditor && { editor: relationEditor }) },
-		{ id: 'rollup', type: 'text', label: 'Rollup', icon: 'lucide:search', addable: true, field: { readOnly: true, formula: rollupFormula({ via: '', prop: '', fn: 'show' }), computed: 'Worked out from a relation’s rows.' } },
-		{ id: 'formula', type: 'text', label: 'Formula', icon: 'lucide:sigma', addable: true, field: { readOnly: true, formula: '""' } }, // not '': the kit's column menu lists "Edit formula…" only for a formula with text
+		{ id: 'rollup', type: 'text', label: 'Rollup', icon: 'lucide:search', addable: true, field: { readOnly: true, formula: rollupFormula({ via: '', prop: '', fn: 'show' }), computed: 'Worked out from a relation’s rows.' }, ...(formulaCell && { cell: formulaCell, live: true }) },
+		{ id: 'formula', type: 'text', label: 'Formula', icon: 'lucide:sigma', addable: true, field: { readOnly: true, formula: '""' }, ...(formulaCell && { cell: formulaCell, live: true }) }, // not '': the kit's column menu lists "Edit formula…" only for a formula with text
 	])
 
 // ── The source ───────────────────────────────────────────────────────────────

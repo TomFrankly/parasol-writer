@@ -2,11 +2,11 @@
   The browse pane: a database's saved view pinned between the sidebar and the open pages, as the
   notes list is in a Notes workspace. It stays put whatever the sidebar or the tabs open: its
   header names the view, and it marks a row only while the tab in front is that row's page. A row
-  opens as the tab's own page (⌘-click: a new tab; ⌥-click: a peek). Pinned from a database's menu;
+  opens as the tab's own page (⌘-click: a new tab; ⌥-click: a peek, both row-clicks.ts). Pinned from a database's menu;
   its header switches the view, opens the database as a full page, and unpins it.
 -->
 <script lang="ts">
-	import { ViewHost, layoutOf } from '@parasolui/views'
+	import { ViewHost, layoutOf, type RowMenuFor } from '@parasolui/views'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
@@ -27,18 +27,14 @@
 		return r && r.db === pinned.db ? r.row : null
 	})
 
-	/** How the last click was made: the view says only which row it opened. */
-	let keys = { meta: false, alt: false, at: 0 }
-	const press = (e: MouseEvent) => (keys = { meta: e.metaKey || e.ctrlKey, alt: e.altKey, at: performance.now() })
-	function open(row: string) {
-		const k = performance.now() - keys.at < 1500 ? keys : { meta: false, alt: false }
-		if (k.alt) blockTree.openRow(pinned.db, row)
-		else blockTree.goRow(pinned.db, row, { newTab: k.meta })
-	}
+	const open = (row: string) => blockTree.goRow(pinned.db, row)
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions (reads the click's ⌘ and ⌥ for the view's own open; the rows are the view's controls) -->
-<section class="pw-browse flex min-h-0 min-w-0 flex-1 flex-col" aria-label="{node?.title || 'Untitled'}, pinned view" data-testid="browse-pane" onclickcapture={press} onkeydowncapture={() => (keys.at = 0)}>
+{#snippet rowMenu(m: RowMenuFor)}
+	<DropdownMenu.Item onSelect={() => m.rows.forEach((r, i) => blockTree.goRow(pinned.db, r, { newTab: true, background: i > 0 }))} data-testid="row-menu-new-tab"><ParasolIcon name="lucide:external-link" />Open in New Tab</DropdownMenu.Item>
+{/snippet}
+
+<section class="pw-browse flex min-h-0 min-w-0 flex-1 flex-col" aria-label="{node?.title || 'Untitled'}, pinned view" data-testid="browse-pane" data-pw-db={pinned.db}>
 	<div class="pw-browse-bar">
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
@@ -69,7 +65,7 @@
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if view}
 			{#key `${pinned.db}:${view.id}`}
-				<ViewHost source={db.source} loading={!db.loaded} {view} rowIn="app" toolbar="compact" bind:opened={() => here, () => {}} onopen={open} history="none" paneId="" strayKeys={false} formulaEditor={dbFormulaEditor} {toaster} />
+				<ViewHost source={db.source} loading={!db.loaded} {view} rowIn="app" toolbar="compact" bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} formulaEditor={dbFormulaEditor} {toaster} />
 			{/key}
 		{/if}
 	</div>

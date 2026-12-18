@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte'
-	import { ViewHost } from '@parasolui/views'
+	import { ViewHost, type OpenAs, type RowMenuFor } from '@parasolui/views'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { iconOf } from '@parasolui/ui/icon-value'
@@ -53,9 +53,20 @@
 		opened = ask.row
 		blockTree.rowAsk = null
 	})
+	/** A row opened as a full page (Open as full page, or a view set to open pages that way) is the tab's own page, so Back comes back here. */
+	function rowOpened(row: string, how: OpenAs) {
+		if (how !== 'page') return
+		opened = null
+		if (peeked) blockTree.closePeek()
+		blockTree.goRow(id, row)
+	}
 </script>
 
-<section class="pw-db flex min-h-0 min-w-0 flex-1 flex-col" aria-label="{node?.title || 'Untitled'} database" data-testid={peeked ? `${as}-peek-database` : 'database-page'}>
+{#snippet rowMenu(m: RowMenuFor)}
+	<DropdownMenu.Item onSelect={() => m.rows.forEach((r, i) => blockTree.goRow(id, r, { newTab: true, background: i > 0 }))} data-testid="row-menu-new-tab"><ParasolIcon name="lucide:external-link" />Open in New Tab</DropdownMenu.Item>
+{/snippet}
+
+<section class="pw-db flex min-h-0 min-w-0 flex-1 flex-col" aria-label="{node?.title || 'Untitled'} database" data-testid={peeked ? `${as}-peek-database` : 'database-page'} data-pw-db={id}>
 	<div class="pw-db-bar">
 		{#if !peeked}
 			{#if toggle}<SidebarToggle />{/if}
@@ -100,7 +111,7 @@
 	</div>
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="database-view">
 		{#key id}
-			<ViewHost source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} bind:opened stackBelow={peeked ? 100000 : 720} history="none" paneId="pw-db-row" strayKeys={false} formulaEditor={dbFormulaEditor} {toaster} />
+			<ViewHost source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} bind:opened onopen={rowOpened} menu={rowMenu} stackBelow={peeked ? 100000 : 720} history="none" paneId="pw-db-row" strayKeys={false} formulaEditor={dbFormulaEditor} {toaster} />
 		{/key}
 	</div>
 </section>

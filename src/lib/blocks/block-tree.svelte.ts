@@ -20,7 +20,8 @@ import { setBlockVault, vaultFile } from '../workspace/roots'
 import { blocksOf, type PageHit, type PageVersion, type StoredPage } from './page-store'
 import { firstPages } from './first-pages'
 import { Databases, type DbSeed } from './databases.svelte'
-import { setRelationEditor } from './db-source.svelte'
+import { setFormulaCell, setRelationEditor } from './db-source.svelte'
+import FormulaCell from '../../panes/blocks/FormulaCell.svelte'
 import RelationPicker from '../../panes/blocks/RelationPicker.svelte'
 import { hasRow, primaryField, type ViewKind } from '@parasolui/views/core'
 import { pageText, pageTextOver, pageTextValue, withPageText, type PageText, type PageTextStore } from '@parasolui/ui/writing'
@@ -512,7 +513,6 @@ class BlockTree {
 						.filter((n) => n.kind === 'database' && !this.tree.isTrashed(n.id))
 						.map((n) => ({ id: n.id, name: n.title || 'Untitled', ...(typeof n.icon === 'string' && n.icon.startsWith('lucide:') && { icon: n.icon }) }))
 				: [],
-		(db, row) => this.openRow(db, row),
 	)
 	isDatabase = (id: string) => this.tree.get(id)?.kind === 'database'
 	/** A new database: a page of its own (inside `parent`, or at the top level), or an inline one of `parent`. */
@@ -681,5 +681,6 @@ class BlockTree {
 }
 
 setRelationEditor(RelationPicker)
+setFormulaCell(FormulaCell)
 
 export const blockTree = new BlockTree()

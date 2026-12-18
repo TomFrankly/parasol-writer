@@ -56,8 +56,6 @@ export class Databases {
 		private call: () => Call | null,
 		/** Every database that isn't in the trash, from the tree. */
 		private nodes: () => { id: string; name: string; icon?: string }[] = () => [],
-		/** Opens a row's page (a click on a relation's chip). */
-		openRow: (db: string, row: string) => void = () => {},
 	) {
 		// Relations: the kit asks one resolver what a ref is called, opens it and finds rows to link.
 		const title = (s: DbSource, row: string) => {
@@ -84,10 +82,7 @@ export class Databases {
 				const pic = icon ? s.cell(at.row, icon.id).value : null
 				return { name: title(s, at.row) || 'Untitled', kind: dbKind(at.db), ...(typeof pic === 'string' && pic && { icon: pic }) }
 			},
-			open: (id) => {
-				const at = refParts(id)
-				if (at) openRow(at.db, at.row)
-			},
+			// No `open`: a click on a relation's chip is a click on the value, which opens the picker (the linked pages open from there).
 			search: hits,
 			groupList: (kinds) => hits('', kinds).map((h) => h.id),
 			kindInfo: (kind) => {

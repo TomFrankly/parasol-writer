@@ -3,6 +3,7 @@
  * there are, one's rows and saved views, a new inline one, and where a row's page opens.
  */
 import type { DatabaseBlockHost } from '@parasolui/views/embed'
+import { openIn } from '@parasolui/views/core'
 import { blockTree } from './block-tree.svelte'
 import { toaster } from '../../toaster'
 import { dbFormulaEditor } from '../../panes/blocks/DbFormulaSnippet.svelte'
@@ -41,7 +42,8 @@ export const databaseHost: DatabaseBlockHost = {
 	},
 	// A database made from a page's `/` menu is an inline one of that page.
 	createDatabase: async (name, kind) => blockTree.newDatabase(blockTree.active, { title: name, inline: true, kind }),
-	openRow: (database, _view, row) => blockTree.openRow(database, row),
+	// A view set to open pages as full pages goes to the row's page in the tab (Back returns here); else the tab's peek.
+	openRow: (database, view, row) => (openIn(view) === 'page' ? blockTree.goRow(database, row) : blockTree.openRow(database, row)),
 	toaster,
 	canCreate: () => true,
 	linked: (database) => !blockTree.get(database)?.inline,

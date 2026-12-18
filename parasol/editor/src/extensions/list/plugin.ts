@@ -50,7 +50,8 @@ function toggleTodoFromClick(view: EditorView, event: MouseEvent): boolean {
 	const el = target.closest('.flat-list-item');
 	if (!(el instanceof HTMLElement) || el.dataset.kind !== 'todo') return false;
 	const rect = el.getBoundingClientRect();
-	if (event.clientX > rect.left + 28) return false;
+	// The box ends where the text starts (the row's padding): a press on the first letter is the text's.
+	if (event.clientX > rect.left + (parseFloat(getComputedStyle(el).paddingLeft) || 24) - 2) return false;
 
 	const inside = view.posAtDOM(el, 0);
 	const $pos = view.state.doc.resolve(inside);

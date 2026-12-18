@@ -1129,3 +1129,12 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
 - **kit gap**: the column menu's "Edit formula…" is hidden while a formula is empty, and is always called "Edit formula…" (a rollup's editor opens from it too). A new Formula property starts as `""` so its editor can be reached. Item 133.
 - **kit gap**: no picker for a ref field: a field kind's `editor` has to bring its own (search, list, floating surface). Item 134.
 - **setup problem**: `@parasolui/formula` wasn't in Writer's kit copy; added as a workspace (it needs `re2js`).
+
+## Round 52 (spike/vaults): Thomas's "More Issues"
+
+- **Add a Database** in the sidebar, under Add a Page: a database at the top level (the command was the only way before).
+- **kit bug**: a press on the first letter of a to-do checked it. The box's hit zone was 28px from the row's edge and the text starts at 24px (`editor/src/extensions/list/plugin.ts` `toggleTodoFromClick`). Patched: the zone ends 2px before the row's padding. Shared notes item 136.
+- **Rows open in tabs** (`row-clicks.ts`, one listener for the pinned view, a database's page and database blocks): ⌘-click a row in a new tab, middle-click in a tab behind, ⌥-click in a peek. In a table only the name cell and Open do this. The row menu has Open in New Tab (not in a database block: **kit gap**, item 137).
+- **Open as full page goes to the row's page**: from a database's page (`onopen` with `page`), its peek, and a block whose view opens pages as full pages (`openIn(view)`). The tab's Back returns to the database.
+- **A click on a relation opens its picker**, which lists the linked pages first (a click opens one in the peek, ⌘-click in a new tab, a button unlinks) and then the pages to link. The resolver has no `open` now, so a chip isn't a link of its own.
+- **A click on a formula's or a rollup's value opens its editor**, in a table, a card and a row's page: a field kind `cell` (`FormulaCell.svelte`, `live`), with the editor drawn once by the app (`formulaAsk`).

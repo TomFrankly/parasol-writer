@@ -74,6 +74,9 @@
 	import BlockPage from './panes/blocks/BlockPage.svelte'
 	import PageGroup from './panes/blocks/PageGroup.svelte'
 	import BrowsePane from './panes/blocks/BrowsePane.svelte'
+	import DbFormula from './panes/blocks/DbFormula.svelte'
+	import { formulaAsk } from './lib/blocks/db-source.svelte'
+	import { rowClicks } from './lib/blocks/row-clicks'
 	import { pageDeskUi } from './lib/blocks/desk.svelte'
 	import { blocksOf } from './lib/blocks/page-store'
 	import PageTrash from './panes/blocks/PageTrash.svelte'
@@ -127,6 +130,7 @@
 	let pageTrashOpen = $state(false)
 	/** A database workspace whose vault didn't open (open in another tab): what its screen says. */
 	let vaultError = $state<string | null>(null)
+	onMount(() => (blocks ? rowClicks() : undefined))
 	onMount(() => {
 		const restored = (blocks ? blockTree.open().then(() => (blockTree.status === 'failed' ? blockTree.error : null)) : restoreRoots(ws)).then((err) => {
 			vaultError = err
@@ -1499,6 +1503,7 @@
 						{/if}{/if}
 				</Dialog.Content>
 			</Dialog.Root>
+			{#if blocks && formulaAsk.field}<DbFormula field={formulaAsk.field} close={() => (formulaAsk.field = null)} />{/if}
 			{#if blocks}<PageTrash bind:open={pageTrashOpen} />{:else}<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />{/if}
 			<SpellMenu {speller} onsettings={() => openSettings('spelling')} />
 			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void exportNote()} onexportall={() => void exportAllNotes()} onimport={() => void importNow(ws)} />{/await}{/if}
