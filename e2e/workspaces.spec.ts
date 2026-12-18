@@ -226,10 +226,6 @@ test('a Notes workspace keeps notes as records in folders: a notes list pane bes
 	const note = page.getByTestId('row-page')
 	await expect(note.getByTestId('page-title')).toHaveValue('Welcome')
 	await expect(note.getByText(/\d+ words/)).toBeVisible()
-	// The writing timer starts from the status bar, as in a Markdown workspace.
-	await note.getByTestId('status-timer-start').click()
-	await expect(note.getByTestId('status-timer-start')).toHaveCount(0)
-	await expect(note.getByTestId('status-timer')).toBeVisible()
 	// Paper Mode's desk, right-clicked beside the sheet, has the desk's menu, as a Markdown note's.
 	await page.keyboard.press('ControlOrMeta+Alt+p')
 	await expect(note.locator('.dv-desk')).toHaveCount(1)
@@ -253,6 +249,10 @@ test('a Notes workspace keeps notes as records in folders: a notes list pane bes
 	await other.getByTestId('workspace-item').filter({ hasText: 'My Notes' }).click()
 	await expect(other.getByTestId('workspace-switcher')).toContainText('My Notes')
 	await expect(activePage(other)).toContainText('plain Markdown files')
+	// The writing timer starts from the status bar, as in a Markdown workspace (last: a running timer asks a tab opened after it whether to continue).
+	await note.getByTestId('status-timer-start').click()
+	await expect(note.getByTestId('status-timer-start')).toHaveCount(0)
+	await expect(note.getByTestId('status-timer')).toBeVisible()
 	expect(errors).toEqual([])
 })
 
