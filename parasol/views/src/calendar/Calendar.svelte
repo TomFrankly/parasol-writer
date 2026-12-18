@@ -717,9 +717,7 @@
 		overflow: hidden;
 		cursor: pointer;
 	}
-	.dv-cal :global(.dv-cal-item.draggable) {
-		cursor: grab;
-	}
+	/* A press on an item opens it, so it keeps the pointer; the grabbing hand shows once it's dragged. */
 	.dv-cal :global(.before .dv-cal-item) {
 		border-inline-start: 1px solid transparent;
 		border-start-start-radius: 0;

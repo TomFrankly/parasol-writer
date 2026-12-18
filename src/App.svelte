@@ -411,7 +411,7 @@
 	}
 	// A rename or move (here or by an undo) takes the open note, and the history's entries, with it.
 	// Text Width is one setting for every note (Settings › Editor): widths notes kept from before go.
-	for (const [id, own] of Object.entries(pageText.saved())) if (own.width !== undefined) pageText.set(id, { width: undefined })
+	if (!blocks) for (const [id, own] of Object.entries(pageText.saved())) if (own.width !== undefined) pageText.set(id, { width: undefined })
 	// A rename or move changed links in notes: typing is saved first, and open notes read the new text.
 	ws.onbeforerelink = async () => {
 		views.flush()
@@ -1526,7 +1526,7 @@
 					<!-- One page shows no tab bar; a second tab (⌘-click, Open in New Tab, ⌘T) or a split brings it. -->
 					<DocGroups layout={blockTree.tabs.layout} item={pageTab} label="Open pages" hideSingle splitKey={false} canClose={blockTree.tabs.canClose} minWidth={320} onadd={() => blockTree.newTab()} addLabel="New Tab" testid="page-tabs">
 						{#snippet children({ doc, group, active })}
-							<PageGroup id={doc} group={group.id} {active} toggle={!pageTabBar} {tip} onside={!sideOpen && !pageTabBar ? () => (sideOpen = true) : undefined} onadd={() => void blockTree.add(null)} />
+							<PageGroup id={doc} group={group.id} {active} toggle={!pageTabBar} {tip} modes={pageModes} onside={!sideOpen && !pageTabBar ? () => (sideOpen = true) : undefined} onadd={() => void blockTree.add(null)} />
 						{/snippet}
 						{#snippet empty()}<BlockPage onadd={() => void blockTree.add(null)} />{/snippet}
 						{#snippet start()}<SidebarToggle />{/snippet}
@@ -1698,6 +1698,34 @@
 		{@render sideButton()}
 	{:else if !tabBar && !sideOpen && group === corners.last}
 		{@render sideToggle()}
+	{/if}
+{/snippet}
+
+<!-- The writing modes in a Block Tree page's ⋯ menu, as a note's. -->
+{#snippet pageModes(id: string)}
+	{@const paperHere = writingModes.on(id, 'paper')}
+	<DropdownMenu.Separator />
+	<DropdownMenu.CheckboxItem bind:checked={() => writingModes.focus, (on) => setMode('focus', on)} data-testid="writing-focus">
+		<ParasolIcon name="lucide:scan" />Focus Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.focus, mac)} />
+	</DropdownMenu.CheckboxItem>
+	<DropdownMenu.CheckboxItem bind:checked={() => writingModes.on(id, 'hemingway'), (on) => setMode('hemingway', on, { id })} data-testid="writing-hemingway">
+		<ParasolIcon name="lucide:feather" />Hemingway Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.hemingway, mac)} />
+	</DropdownMenu.CheckboxItem>
+	<DropdownMenu.CheckboxItem bind:checked={() => paperHere, (on) => setMode('paper', on, { id })} data-testid="writing-paper">
+		<ParasolIcon name="lucide:file-text" />Paper Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.paper, mac)} />
+	</DropdownMenu.CheckboxItem>
+	{#if paperHere}
+		<DropdownMenu.Sub>
+			<DropdownMenu.SubTrigger data-testid="paper-options"><ParasolIcon name="lucide:sliders-horizontal" />Paper Mode Options</DropdownMenu.SubTrigger>
+			<DropdownMenu.SubContent class="min-w-60">
+				<PaperMenu page={id} onmore={() => ((deskFor = id), (deskOpen = true))} />
+			</DropdownMenu.SubContent>
+		</DropdownMenu.Sub>
+	{/if}
+	{#if fullScreen.can}
+		<DropdownMenu.Item onSelect={() => void fullScreen.toggle()} data-testid="full-screen">
+			<ParasolIcon name={fullScreen.on ? 'lucide:minimize' : 'lucide:maximize'} />{fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen'}<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.fullScreen, mac)} />
+		</DropdownMenu.Item>
 	{/if}
 {/snippet}
 

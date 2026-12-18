@@ -21,6 +21,7 @@ import { blocksOf, type PageHit, type StoredPage } from './page-store'
 import { firstPages } from './first-pages'
 import { Databases, type DbSeed } from './databases.svelte'
 import type { ViewKind } from '@parasolui/views/core'
+import { pageText, pageTextOver, pageTextValue, withPageText, type PageText, type PageTextStore } from '@parasolui/ui/writing'
 import { toaster } from '../../toaster'
 import { deliver } from '../export/export'
 import { sent } from '../export/transfer'
@@ -37,6 +38,8 @@ export type PageNode = TreeNode & {
 	/** When it was made and last changed (ms), from the vault. */
 	created?: number
 	modified?: number
+	/** The page's own Font Size, Font Style and Text Width, over the app's (Settings › Writing). */
+	text?: PageText
 	/** A database that lives inside its parent page, shown by a database block there (not a page of its own in the sidebar's sense). */
 	inline?: boolean
 }
@@ -452,6 +455,21 @@ class BlockTree {
 	times = (id: string) => {
 		const n = this.tree.get(id)
 		return { created: n?.created, modified: this.stamps[id] ?? n?.modified }
+	}
+
+	/**
+	 * Each page's own Font Size, Font Style and Text Width (the kit's TextMenu), kept on the page in
+	 * the vault, as Notion keeps a page's width and font. A page that sets none follows the app's.
+	 * A database row's page keeps its own in this browser (the kit's pageText).
+	 */
+	readonly text: PageTextStore = {
+		of: (id) => (this.tree.has(id) ? pageTextValue(this.tree.get(id)!.text) : pageText.of(id)),
+		text: (id) => (id && this.tree.has(id) ? pageTextOver(pageTextValue(this.tree.get(id)!.text)) : pageText.text(id)),
+		set: (id, change) => {
+			if (!this.tree.has(id)) return pageText.set(id, change)
+			const next = withPageText(pageTextValue(this.tree.get(id)!.text), change)
+			this.tree.update(id, { text: Object.keys(next).length ? next : undefined })
+		},
 	}
 
 	/** New Tab: the workspace's first page in a new tab, as a browser's new tab opens its home page. */

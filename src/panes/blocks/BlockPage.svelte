@@ -5,7 +5,7 @@
   pages service). `@` finds other pages; a page's chip opens it.
 -->
 <script lang="ts">
-	import { onDestroy, untrack } from 'svelte'
+	import { onDestroy, untrack, type Snippet } from 'svelte'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
@@ -15,7 +15,7 @@
 	import PageEditor from '@parasolui/editor/page-editor'
 	import { PageShell } from '@parasolui/views'
 	import { setMentionSource } from '@parasolui/editor'
-	import { pageDesk, writingModes, writingSetting } from '@parasolui/ui/writing'
+	import { FocusExitButton, TextMenu, pageDesk, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
 	import { databaseBlocks } from '@parasolui/views/embed'
 	import { databaseHost } from '../../lib/blocks/db-host'
@@ -29,6 +29,7 @@
 		toggle = true,
 		onside,
 		tip,
+		modes,
 	}: {
 		/** Add a Page when there's none (every page in the trash). */
 		onadd?: () => void
@@ -44,6 +45,8 @@
 		onside?: () => void
 		/** A command's tooltip (its name and keys), for the bar's buttons. */
 		tip?: (command: string) => ShellTip
+		/** The writing modes' rows for the page's ⋯ menu (the app's: Hemingway, Paper, Focus, Full Screen), for the page given. */
+		modes?: Snippet<[string]>
 	} = $props()
 	const sideTip = $derived(tip?.('view.side'))
 
@@ -124,8 +127,9 @@
 		empty={node ? undefined : none}
 		label={node ? `${node.title || 'Untitled'} page` : 'Page'}
 		focusOnMount={!peeked && active}
+		text={node ? blockTree.text.text(node.id) : undefined}
 		{paper}
-		focus={writingModes.focus}
+		focus={!peeked && writingModes.focus}
 		desk={node && paper ? pageDesk.desk(node.id) : undefined}
 		bind:deskRepositioning={() => !!node && pageDeskUi.edit === node.id, (on) => (pageDeskUi.edit = on && node ? node.id : null)}
 		{onkeydown}
@@ -145,6 +149,7 @@
 			<span class="pw-bp-spacer"></span>
 			{#if node}
 				{@const fav = blockTree.isFavorite(node.id)}
+				{#if writingModes.focus && !peeked}<FocusExitButton shortcut="Mod+Shift+M" />{/if}
 				<Button variant="ghost" size="icon-sm" class={fav ? 'pw-bp-fav' : 'text-muted-foreground'} aria-label={fav ? 'Remove from Favorites' : 'Add to Favorites'} aria-pressed={fav} onclick={() => blockTree.setFavorite(node.id, !fav)} data-testid="page-favorite" {@attach shellTooltip(fav ? 'Remove from Favorites' : 'Add to Favorites')}><ParasolIcon name="lucide:star" /></Button>
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger>
@@ -154,7 +159,9 @@
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Content align="end" class="min-w-56">
 						{#if peeked}<DropdownMenu.Item onSelect={() => blockTree.go(node.id, { newTab: true })} data-testid="block-page-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</DropdownMenu.Item>{/if}
-						<DropdownMenu.Item onSelect={() => blockTree.add(node.id)}><ParasolIcon name="lucide:plus" />Add a Page Inside</DropdownMenu.Item>
+						<TextMenu id={node.id} store={blockTree.text} />
+						{#if modes && !peeked}{@render modes(node.id)}{/if}
+						<DropdownMenu.Separator />
 						<DropdownMenu.Item onSelect={() => blockTree.service.duplicate(node.id)}><ParasolIcon name="lucide:copy" />Duplicate</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => blockTree.askMove(node.id)} data-testid="block-page-move"><ParasolIcon name="lucide:corner-up-right" />Move to…</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => void blockTree.exportMarkdown(node.id)} data-testid="block-page-export"><ParasolIcon name="lucide:download" />Export as Markdown</DropdownMenu.Item>
