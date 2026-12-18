@@ -13,7 +13,24 @@
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
 	import Self from './PageTreeRow.svelte'
 
-	let { id, renaming = $bindable(), onpick }: { id: string; renaming: string | null; onpick?: () => void } = $props()
+	let {
+		id,
+		renaming = $bindable(),
+		onpick,
+		place = 'pages',
+		top = true,
+	}: {
+		id: string
+		renaming: string | null
+		onpick?: () => void
+		/** Which list the row is in. A row under Favorites or Recents opens and shuts on its own (not with its row under Pages), isn't dragged, and is renamed under Pages. */
+		place?: 'pages' | 'favorites' | 'recents'
+		/** The list's own row, not a page inside one. */
+		top?: boolean
+	} = $props()
+	const listed = $derived(place === 'pages')
+	/** Open under Favorites or Recents: kept for this visit. */
+	let openHere = $state(false)
 
 	const node = $derived(blockTree.get(id))
 	const parent = $derived(blockTree.hasChildren(id))
@@ -27,12 +44,12 @@
 
 {#snippet inside()}
 	{#each blockTree.children(id) as kid (kid.id)}
-		<Self id={kid.id} bind:renaming {onpick} />
+		<Self id={kid.id} bind:renaming {onpick} {place} top={false} />
 	{/each}
 {/snippet}
 
 {#if node}
-	{#if renaming === id}
+	{#if renaming === id && listed}
 		<li>
 			<InlineEdit editing value={node.title} label="Name of {label}" placeholder="Untitled" fieldClass="m-0 h-7 w-full px-2 py-0" oncommit={rename} oncancel={() => (renaming = null)} data-testid="page-rename" />
 		</li>
@@ -41,18 +58,18 @@
 			{#snippet child({ props })}
 				<SidebarItem
 					{...props}
-					icon={iconOf(node.icon) ?? 'lucide:file-text'}
+					icon={iconOf(node.icon) ?? (node.kind === 'database' ? 'lucide:database' : 'lucide:file-text')}
 					{label}
-					active={blockTree.current === id}
+					active={blockTree.current === id && (listed || top)}
 					onclick={(e) => (blockTree.go(id, { newTab: e.metaKey || e.ctrlKey }), onpick?.())}
 					onauxclick={(e: MouseEvent) => e.button === 1 && (e.preventDefault(), blockTree.go(id, { newTab: true, background: true }))}
-					bind:expanded={() => blockTree.isOpen(id), (on) => blockTree.setOpen(id, on)}
+					bind:expanded={() => (listed ? blockTree.isOpen(id) : openHere), (on) => (listed ? blockTree.setOpen(id, on) : (openHere = on))}
 					children={parent ? inside : undefined}
 					empty="No pages inside"
-					add={{ label: 'Add a Page Inside', onclick: () => (blockTree.add(id), onpick?.()), testid: 'page-add-inside' }}
-					data-page-row={id}
-					data-tree-node={id}
-					data-testid="page-row"
+					add={node.kind === 'database' ? undefined : { label: 'Add a Page Inside', onclick: () => ((openHere = true), blockTree.add(id), onpick?.()), testid: 'page-add-inside' }}
+					data-page-row={listed ? id : undefined}
+					data-tree-node={listed ? id : undefined}
+					data-testid={listed ? 'page-row' : top ? (place === 'favorites' ? 'favorite-row' : 'recent-row') : 'page-row-inside'}
 				>
 					{#snippet menu()}<ContextMenu.Grip label="Page menu" icon="lucide:ellipsis" value={id} />{/snippet}
 				</SidebarItem>

@@ -224,3 +224,52 @@ test("a block's grip stays beside its first line when the block is indented, out
 	}
 	expect(at.y).toBeLessThanOrEqual(1)
 })
+
+test('a Block Tree has databases: an inline one in a page and one of its own, their rows pages, kept through a reload', async ({ page }) => {
+	const errors: string[] = []
+	page.on('pageerror', (e) => errors.push(e.message))
+	await page.setViewportSize({ width: 1440, height: 900 })
+	await page.goto('/')
+	await page.getByTestId('welcome-private').click()
+	await page.getByTestId('workspace-switcher').click()
+	await page.getByTestId('workspace-new').click()
+	const dialog = page.getByTestId('workspace-dialog')
+	await dialog.getByTestId('workspace-name').fill('Wiki')
+	await dialog.getByTestId('workspace-kind-blocks').click()
+	await dialog.getByTestId('workspace-done').click()
+	await expect(row(page, 'Welcome')).toBeVisible()
+
+	// Add Sample Databases: a page with an inline Tasks database and a linked view of Pokémon.
+	await page.keyboard.press('ControlOrMeta+k')
+	await page.keyboard.type('Add Sample Databases')
+	await page.keyboard.press('Enter')
+	await expect(page.getByTestId('page-path')).toContainText('Sample Databases')
+	const tasks = page.locator('[data-database-block]').first()
+	await expect(tasks).toContainText('Write the welcome email')
+	await expect(page.locator('[data-database-block]').nth(1)).toContainText('Bulbasaur')
+
+	// A row of the inline database opens as a page in the tab's side peek, the database behind it.
+	await tasks.getByText('Write the welcome email').hover()
+	await tasks.getByTestId('open-row').first().click()
+	const peek = page.getByTestId('side-peek-database')
+	await expect(peek).toContainText('Keep it short')
+	// A view of another layout, from the block's tabs.
+	await peek.getByTestId('peek-close').click()
+	await expect(peek).toHaveCount(0)
+	await tasks.getByText('Board', { exact: true }).first().click()
+	await expect(tasks).toContainText('Doing')
+
+	// The database of its own fills its pane: no page title or margins, its views as tabs.
+	await row(page, 'Pokémon').click()
+	const db = page.getByTestId('database-page')
+	await expect(db).toContainText('Charizard')
+	await expect(db.getByText('By type', { exact: true }).first()).toBeVisible()
+
+	// Kept: after a reload the database and the page's blocks are as they were.
+	await page.waitForTimeout(800)
+	await page.reload()
+	await expect(page.getByTestId('database-page')).toContainText('Charizard')
+	await row(page, 'Sample Databases').click()
+	await expect(page.locator('[data-database-block]').first()).toContainText('Write the welcome email')
+	expect(errors).toEqual([])
+})

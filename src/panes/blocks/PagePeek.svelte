@@ -10,7 +10,7 @@
 	import { DockPane } from '@parasolui/ui/desktop'
 	import * as Dialog from '@parasolui/ui/dialog'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
-	import BlockPage from './BlockPage.svelte'
+	import PageView from './PageView.svelte'
 
 	/** The tab group this peek belongs to: its side peek docks inside that group's pane. */
 	let { group, narrow = false }: { group: string; /** The group has no room for a side peek: it shows as a center peek. */ narrow?: boolean } = $props()
@@ -29,13 +29,13 @@
 </script>
 
 <DockPane id="pw-page-peek" side="end" defaultSize={520} min={360} max={1000} room={420} label="Peek width" onclosed={() => (side = peek?.as === 'side' ? peek.id : null)} bind:open={() => peek?.as === 'side', (v) => !v && blockTree.closePeek(group)}>
-	{#if side}{#key side}<BlockPage id={side} as="side" />{/key}{/if}
+	{#if side}{#key side}<PageView id={side} as="side" />{/key}{/if}
 </DockPane>
 
 {#if peek?.as === 'center'}
 	<Dialog.Root open onOpenChange={(o) => !o && blockTree.closePeek(group)}>
 		<Dialog.Content look="surface" size="lg" growCard={false} motionMs={0} showCloseButton={false} class="pw-center-peek" aria-label={blockTree.tree.get(peek.id)?.title || 'Untitled'} data-testid="center-peek">
-			{#key peek.id}<BlockPage id={peek.id} as="center" />{/key}
+			{#key peek.id}<PageView id={peek.id} as="center" />{/key}
 		</Dialog.Content>
 	</Dialog.Root>
 {/if}

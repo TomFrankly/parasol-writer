@@ -8,7 +8,6 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
 	import { SidebarItem, SidebarSection, sidebarTree } from '@parasolui/ui/desktop'
-	import { iconOf } from '@parasolui/ui/icon-value'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
 	import PageTreeRow from './PageTreeRow.svelte'
 
@@ -23,7 +22,6 @@
 		if (!id || blockTree.status !== 'ready') return
 		requestAnimationFrame(() => document.querySelector(`[data-page-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }))
 	})
-	const flatIcon = (icon: unknown) => iconOf(icon as never) ?? 'lucide:file-text'
 	const favorites = $derived(blockTree.favorites())
 	/** The last few pages opened, under Favorites, as Notion's Recents. */
 	const recents = $derived(blockTree.recents(4))
@@ -38,14 +36,14 @@
 		{#if favorites.length}
 			<SidebarSection label="Favorites">
 				{#each favorites as page (page.id)}
-					<SidebarItem icon={flatIcon(page.icon)} label={page.title || 'Untitled'} active={blockTree.current === page.id} onclick={(e) => (blockTree.go(page.id, { newTab: e.metaKey || e.ctrlKey }), onpick?.())} data-testid="favorite-row" />
+					<PageTreeRow id={page.id} bind:renaming {onpick} place="favorites" />
 				{/each}
 			</SidebarSection>
 		{/if}
 		{#if recents.length && !rail}
 			<SidebarSection label="Recents">
 				{#each recents as id (id)}
-					<SidebarItem icon={flatIcon(blockTree.get(id)?.icon)} label={blockTree.title(id)} onclick={(e) => (blockTree.go(id, { newTab: e.metaKey || e.ctrlKey }), onpick?.())} data-testid="recent-row" />
+					<PageTreeRow {id} bind:renaming {onpick} place="recents" />
 				{/each}
 			</SidebarSection>
 		{/if}

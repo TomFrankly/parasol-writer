@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
 	import type { ShellTip } from '@parasolui/ui/desktop'
-	import BlockPage from './BlockPage.svelte'
+	import PageView from './PageView.svelte'
 	import PagePeek from './PagePeek.svelte'
 
 	let { id, group, active, toggle, tip, onside, onadd }: { id: string; group: string; active: boolean; toggle: boolean; tip?: (command: string) => ShellTip; onside?: () => void; onadd?: () => void } = $props()
@@ -14,6 +14,6 @@
 </script>
 
 <div class="flex min-h-0 min-w-0 flex-1" bind:clientWidth={width}>
-	<BlockPage {id} {active} {toggle} {tip} {onside} {onadd} />
+	<PageView {id} {active} {toggle} {tip} {onside} {onadd} />
 	<PagePeek {group} narrow={width > 0 && width < ROOM} />
 </div>

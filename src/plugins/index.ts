@@ -9,4 +9,4 @@ export const BUILT_IN = [headings, noteInfo, writingTimer, editHistory, codeFile
 
 import { pageInfo } from './page-info'
 /** A Block Tree's plugins: its pages aren't files, so the notes' tabs (file, tags, versions) don't apply. */
-export const BLOCK_PLUGINS = [pageInfo]
+export const BLOCK_PLUGINS = [pageInfo, writingTimer]

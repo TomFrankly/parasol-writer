@@ -15,8 +15,10 @@
 	import PageEditor from '@parasolui/editor/page-editor'
 	import { PageShell } from '@parasolui/views'
 	import { setMentionSource } from '@parasolui/editor'
-	import { pageDesk, writingModes } from '@parasolui/ui/writing'
+	import { pageDesk, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
+	import { databaseBlocks } from '@parasolui/views/embed'
+	import { databaseHost } from '../../lib/blocks/db-host'
 	import { pageDeskUi } from '../../lib/blocks/desk.svelte'
 
 	let {
@@ -123,6 +125,7 @@
 		label={node ? `${node.title || 'Untitled'} page` : 'Page'}
 		focusOnMount={!peeked && active}
 		{paper}
+		focus={writingModes.focus}
 		desk={node && paper ? pageDesk.desk(node.id) : undefined}
 		bind:deskRepositioning={() => !!node && pageDeskUi.edit === node.id, (on) => (pageDeskUi.edit = on && node ? node.id : null)}
 		{onkeydown}
@@ -138,7 +141,8 @@
 				<Button variant="ghost" size="icon-sm" aria-label="Open as full page" onclick={() => blockTree.go(node.id)} data-testid="peek-full" {@attach shellTooltip('Open as full page')}><ParasolIcon name="lucide:maximize-2" class="pw-bp-mirror" /></Button>
 				<Button variant="ghost" size="icon-sm" aria-label="Open in {otherPeek} peek" onclick={() => blockTree.openPeek(node.id, otherPeek)} data-testid="peek-switch" {@attach shellTooltip(`Open in ${otherPeek} peek`)}><ParasolIcon name={otherPeek === 'side' ? 'lucide:panel-right' : 'lucide:app-window'} /></Button>
 			{/if}
-			{#if node}<Breadcrumbs items={crumbs} onnavigate={(to) => (peeked ? blockTree.openPeek(to, as === 'center' ? 'center' : 'side') : blockTree.go(to))} testid={peeked ? 'peek-path' : 'page-path'} />{:else}<span class="pw-bp-spacer"></span>{/if}
+			{#if node}<Breadcrumbs items={crumbs} onnavigate={(to) => (peeked ? blockTree.openPeek(to, as === 'center' ? 'center' : 'side') : blockTree.go(to))} testid={peeked ? 'peek-path' : 'page-path'} />{/if}
+			<span class="pw-bp-spacer"></span>
 			{#if node}
 				{@const fav = blockTree.isFavorite(node.id)}
 				<Button variant="ghost" size="icon-sm" class={fav ? 'pw-bp-fav' : 'text-muted-foreground'} aria-label={fav ? 'Remove from Favorites' : 'Add to Favorites'} aria-pressed={fav} onclick={() => blockTree.setFavorite(node.id, !fav)} data-testid="page-favorite" {@attach shellTooltip(fav ? 'Remove from Favorites' : 'Add to Favorites')}><ParasolIcon name="lucide:star" /></Button>
@@ -178,6 +182,9 @@
 							tableTools
 							pictureBar
 							footnotes
+							toggleHeadings
+							extensions={[databaseBlocks(databaseHost)]}
+							hemingway={!peeked && writingModes.on(node.id, 'hemingway') ? writingSetting.hemingway : null}
 							onchange={(d, page) => blockTree.setDoc(page, d, me)}
 							onexit={(d, page) => blockTree.setDoc(page, d, me)}
 						/>

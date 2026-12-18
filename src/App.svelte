@@ -398,7 +398,7 @@
 	/** How a page's tab shows: its title, and its icon when that's one of the app's icons. */
 	function pageTab(id: string) {
 		const icon = blockTree.get(id)?.icon
-		return { label: blockTree.title(id), icon: typeof icon === 'string' && icon.startsWith('lucide:') ? (icon as IconName) : ('lucide:file-text' as const) }
+		return { label: blockTree.title(id), icon: typeof icon === 'string' && icon.startsWith('lucide:') ? (icon as IconName) : blockTree.isDatabase(id) ? ('lucide:database' as const) : ('lucide:file-text' as const) }
 	}
 	/** Whether the open pages' tab bar shows (a second tab or a split): the sidebar's button moves into it then. */
 	const pageTabBar = $derived(blocks && (blockTree.tabs.layout.groups.length > 1 || blockTree.tabs.layout.group.tabs.tabs.length > 1))
@@ -646,7 +646,7 @@
 	/** The page Paper Mode's commands act on: a Block Tree's open page, else the open note. */
 	const paperId = $derived(blocks ? blockTree.current : (session?.id ?? null))
 	const paperOn = $derived(!!paperId && writingModes.on(paperId, 'paper'))
-	const hemingwayOn = $derived(!!session && writingModes.on(session.id, 'hemingway'))
+	const hemingwayOn = $derived(!!paperId && writingModes.on(paperId, 'hemingway'))
 	/** The active pane's page (in a split, each pane has one). */
 	const activePage = () => root?.querySelector<HTMLElement>('[data-dgroup][data-active] [data-testid="page"]') ?? root?.querySelector<HTMLElement>('[data-testid="page"]') ?? null
 	// workaround: the writing modes' default keys aren't exported, so they're repeated here (as the Notes demo does).
@@ -669,7 +669,7 @@
 
 	// Plugins: the side pane's tabs, and their commands and settings.
 	const timer = makeTimer(
-		() => session?.id ?? null,
+		() => paperId,
 		() => toaster.success('Time’s up. Nice work.'),
 	)
 	// Compare: a version of the open note beside it, in the note's pane (CompareView), till it's
@@ -1013,7 +1013,7 @@
 	/** Search Pages' rows (a Block Tree): each page, with the pages above it. */
 	function pageItem(id: string, excerpt?: string): Item {
 		const where = blockTree.path(id).slice(0, -1).map((n) => n.title || 'Untitled').join(' › ')
-		return { id, label: blockTree.title(id), icon: 'lucide:file-text', hint: where, current: id === blockTree.current, ...(excerpt && { preview: { title: blockTree.title(id), icon: 'lucide:file-text', where, text: excerpt } }), run: () => blockTree.go(id) }
+		return { id, label: blockTree.title(id), icon: blockTree.isDatabase(id) ? 'lucide:database' : 'lucide:file-text', hint: where, current: id === blockTree.current, ...(excerpt && { preview: { title: blockTree.title(id), icon: 'lucide:file-text', where, text: excerpt } }), run: () => blockTree.go(id) }
 	}
 
 	/** A page's row with its text previewed (Recent Pages…, Favorites…), as Search's rows. */
@@ -1113,6 +1113,8 @@
 			},
 			run: () => ((paletteAt = 'page.open'), (paletteOpen = true)),
 		},
+		{ id: 'page.newDatabase', label: 'New Database', group: 'Pages', icon: 'lucide:database', aliases: ['table', 'board'], enabled: () => blocks && blockTree.status === 'ready', run: () => blockTree.go(blockTree.newDatabase(null, { title: 'Untitled Database' })) },
+		{ id: 'page.samples', label: 'Add Sample Databases', group: 'Pages', icon: 'lucide:flask-conical', aliases: ['tasks', 'pokemon', 'demo', 'example'], enabled: () => blocks && blockTree.status === 'ready', run: () => void blockTree.addSamples() },
 		{ id: 'page.back', label: 'Back', group: 'Pages', icon: 'lucide:arrow-left', keys: ['Mod+['], inFields: true, enabled: () => blocks && blockTree.canGo(-1), run: () => blockTree.travel(-1) },
 		{ id: 'page.forward', label: 'Forward', group: 'Pages', icon: 'lucide:arrow-right', keys: ['Mod+]'], inFields: true, enabled: () => blocks && blockTree.canGo(1), run: () => blockTree.travel(1) },
 		{
@@ -1211,7 +1213,7 @@
 		},
 		{ id: 'view.fullscreen', label: 'Enter Full Screen', labelNow: () => (fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen'), group: 'View', icon: 'lucide:maximize', aliases: ['fullscreen', 'full screen', 'present'], keys: [MODE_KEYS.fullScreen], inFields: true, enabled: () => fullScreen.can, run: () => void fullScreen.toggle() },
 		{ id: 'mode.focus', label: 'Focus Mode', labelNow: () => (writingModes.focus ? 'Turn Off Focus Mode' : 'Focus Mode'), group: 'Writing', icon: 'lucide:focus', keys: [MODE_KEYS.focus], inFields: true, run: () => setMode('focus', !writingModes.focus) },
-		{ id: 'mode.hemingway', label: 'Hemingway Mode', labelNow: () => (hemingwayOn ? 'Turn Off Hemingway Mode' : 'Hemingway Mode'), group: 'Writing', icon: 'lucide:feather', aliases: ['no backspace', 'forward only'], keys: [MODE_KEYS.hemingway], inFields: true, enabled: () => !!session && !plainOn, run: () => setMode('hemingway', !hemingwayOn) },
+		{ id: 'mode.hemingway', label: 'Hemingway Mode', labelNow: () => (hemingwayOn ? 'Turn Off Hemingway Mode' : 'Hemingway Mode'), group: 'Writing', icon: 'lucide:feather', aliases: ['no backspace', 'forward only'], keys: [MODE_KEYS.hemingway], inFields: true, enabled: () => !!paperId && !plainOn, run: () => setMode('hemingway', !hemingwayOn) },
 		{ id: 'mode.paper', label: 'Paper Mode', labelNow: () => (paperOn ? 'Turn Off Paper Mode' : 'Paper Mode'), group: 'Writing', icon: 'lucide:file-text', aliases: ['sheet', 'desk'], keys: [MODE_KEYS.paper], inFields: true, enabled: () => !!paperId, run: () => setMode('paper', !paperOn) },
 		{
 			id: 'paper.background',

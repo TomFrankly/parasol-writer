@@ -19,6 +19,8 @@ import { workspaceKey, workspaces } from '../workspace/workspaces.svelte'
 import { setBlockVault, vaultFile } from '../workspace/roots'
 import { blocksOf, type PageHit, type StoredPage } from './page-store'
 import { firstPages } from './first-pages'
+import { Databases, type DbSeed } from './databases.svelte'
+import type { ViewKind } from '@parasolui/views/core'
 import { toaster } from '../../toaster'
 import { deliver } from '../export/export'
 import { sent } from '../export/transfer'
@@ -35,6 +37,8 @@ export type PageNode = TreeNode & {
 	/** When it was made and last changed (ms), from the vault. */
 	created?: number
 	modified?: number
+	/** A database that lives inside its parent page, shown by a database block there (not a page of its own in the sidebar's sense). */
+	inline?: boolean
 }
 
 type Vault = Awaited<ReturnType<typeof import('../fs/sqlite-vault').openVault>>
@@ -154,7 +158,10 @@ class BlockTree {
 			this.tree.load(pages as PageNode[])
 			this.tree.subscribe((e) => {
 				if (e.type === 'load') return
-				if (e.type === 'purge' || e.type === 'remove') return void this.write('drop', e.ids)
+				if (e.type === 'purge' || e.type === 'remove') {
+					for (const id of e.ids) this.dbs.drop(id)
+					return void this.write('drop', e.ids)
+				}
 				this.write(
 					'put',
 					e.ids.flatMap((id) => (this.tree.has(id) ? [$state.snapshot(this.tree.get(id)!)] : [])),
@@ -394,6 +401,50 @@ class BlockTree {
 		if (!this.tree.move(id, to, {})) return false
 		if (to) this.setOpen(to, true)
 		return true
+	}
+	/** The workspace's databases: each a node of kind `database`, its rows and views in the vault. */
+	readonly dbs = new Databases(() => (this.vault ? (op, ...args) => this.vault!.call(op, ...args) : null))
+	isDatabase = (id: string) => this.tree.get(id)?.kind === 'database'
+	/** A new database: a page of its own (inside `parent`, or at the top level), or an inline one of `parent`. */
+	newDatabase(parent: string | null, init: { title?: string; inline?: boolean; kind?: ViewKind; seed?: DbSeed; icon?: NodeIcon } = {}): string {
+		const id = newPageId()
+		this.tree.create({ id, title: init.title ?? '', kind: 'database', ...(init.icon !== undefined && { icon: init.icon }), ...(init.inline && { inline: true }) }, { parent })
+		this.dbs.get(id, init.seed, init.kind).source // opened now, so its seed is what's saved
+		this.dbs.get(id).views.all // its first views are made
+		if (parent && !init.inline) this.setOpen(parent, true)
+		return id
+	}
+	/** A row to open in a database's page, asked for from a database block: the database opens in the tab's peek with the row's page showing. */
+	rowAsk = $state<{ db: string; row: string } | null>(null)
+	openRow(db: string, row: string) {
+		this.rowAsk = { db, row }
+		const group = this.tabs.layout.activeId
+		if (this.peeks[group]?.id !== db) this.peeks[group] = { id: db, as: this.peekAs.current }
+	}
+	/** The sample databases: a page with an inline Tasks database and a linked view of Pokémon, and the Pokémon database inside it. */
+	async addSamples() {
+		const { tasksSeed, pokemonSeed } = await import('./samples')
+		const page = this.make(null, { title: 'Sample Databases', icon: '🗃️' })
+		const tasks = this.newDatabase(page, { title: 'Tasks', inline: true, seed: tasksSeed() })
+		const pokemon = this.newDatabase(page, { title: 'Pokémon', icon: '⚡', seed: await pokemonSeed() })
+		const block = (db: string, title: string, only?: number) => {
+			const views = this.dbs.get(db).views.all.slice(0, only)
+			return { type: 'database', attrs: { database: db, title, default: views[0]?.id ?? '', pending: '' }, content: views.map((v) => ({ type: 'database_tab', attrs: { view: v.id, name: v.name } })) }
+		}
+		const text = (t: string) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] })
+		const h = (t: string) => ({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: t }] })
+		this.setDoc(page, {
+			type: 'doc',
+			content: [
+				text('Two databases to try. Tasks is an inline database: it lives in this page. Pokémon is a database of its own, in the sidebar under this page; the block below is a linked view of it.'),
+				h('Tasks'),
+				block(tasks, 'Tasks'),
+				h('Pokémon'),
+				text('The first 151, from PokéAPI. Each row is a page with its sprite as its icon and its artwork as its cover.'),
+				block(pokemon, 'Pokémon', 1),
+			],
+		}, 'samples')
+		this.go(page)
 	}
 	/** Move to… for a page: the app shows its picker (the command bar's page list). Set by the app. */
 	askMove: (id: string) => void = () => {}
