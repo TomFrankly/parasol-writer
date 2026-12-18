@@ -130,7 +130,7 @@ export const dbKinds = () =>
 	fieldKinds([
 		{ id: 'relation', type: 'ref', label: 'Relation', icon: 'lucide:arrow-up-right', addable: true, field: { many: true }, ...(relationEditor && { editor: relationEditor }) },
 		{ id: 'rollup', type: 'text', label: 'Rollup', icon: 'lucide:search', addable: true, field: { readOnly: true, formula: rollupFormula({ via: '', prop: '', fn: 'show' }), computed: 'Worked out from a relation’s rows.' } },
-		{ id: 'formula', type: 'text', label: 'Formula', icon: 'lucide:sigma', addable: true, field: { readOnly: true, formula: '' } },
+		{ id: 'formula', type: 'text', label: 'Formula', icon: 'lucide:sigma', addable: true, field: { readOnly: true, formula: '""' } }, // not '': the kit's column menu lists "Edit formula…" only for a formula with text
 	])
 
 // ── The source ───────────────────────────────────────────────────────────────

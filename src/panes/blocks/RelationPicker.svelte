@@ -7,8 +7,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte'
 	import { ParasolIcon } from '@parasolui/ui/icon'
-	import { Input } from '@parasolui/ui/input'
-	import { clickAway } from '@parasolui/ui/pointer'
+	import { SearchField } from '@parasolui/ui/desktop'
+	import { clickAway, pointerIntent } from '@parasolui/ui/pointer'
 	import { refResolver } from '@parasolui/views/core'
 	import type { FieldEditorMove, FieldEditorProps } from '@parasolui/views'
 
@@ -19,7 +19,7 @@
 	let at = $state(0)
 	let done = false
 	const hits = $derived(refResolver()?.search?.(query, field.refKinds) ?? [])
-	const shown = $derived(hits.slice(0, 200))
+	const shown = $derived(hits.slice(0, 100))
 	const named = $derived(!!field.refKinds?.length)
 
 	function keep(move: FieldEditorMove = null) {
@@ -32,6 +32,9 @@
 		done = true
 		oncancel()
 	}
+	// The double-click that opened the picker ends over it: its second click isn't a pick.
+	const opened = Date.now()
+	const pick = (id: string) => Date.now() - opened > 300 && toggle(id)
 	function toggle(id: string) {
 		if (!field.many) {
 			picked = picked.includes(id) ? [] : [id]
@@ -51,6 +54,17 @@
 		else return
 		e.preventDefault()
 	}
+	// The field takes the keys from the start, and again once the click that opened the picker has finished (its mouseup puts focus back on the cell).
+	function focusField(node: HTMLElement) {
+		const go = () => node.querySelector('input')?.focus()
+		go()
+		const frame = requestAnimationFrame(go)
+		const later = setTimeout(go, 120)
+		return () => {
+			cancelAnimationFrame(frame)
+			clearTimeout(later)
+		}
+	}
 	$effect(() => {
 		void query
 		at = 0
@@ -58,15 +72,18 @@
 </script>
 
 <div class="pw-rel" {@attach clickAway(() => keep())} {onkeydown} role="dialog" aria-label={field.name} tabindex="-1" data-testid="relation-picker">
-	<Input bind:value={query} placeholder="Find a page" aria-label="Find a page to link" autofocus data-testid="relation-search" />
+	<div {@attach focusField} data-testid="relation-search">
+		<SearchField bind:value={query} placeholder="Find a page" label="Find a page to link" />
+	</div>
 	{#if !named}
 		<p class="pw-rel-note">Pick the database in Edit property › Related to.</p>
 	{:else if shown.length}
-		<ul role="listbox" aria-label="Pages" aria-multiselectable={!!field.many}>
+		<!-- At most 100 rows are drawn; the field narrows a longer list. -->
+		<ul role="listbox" aria-label="Pages" aria-multiselectable={!!field.many} {@attach pointerIntent({ onhover: (row) => (at = Number((row as HTMLElement).dataset.index)), resetOn: () => shown })}>
 			{#each shown as h, i (h.id)}
 				{@const on = picked.includes(h.id)}
 				<!-- svelte-ignore a11y_click_events_have_key_events (the keys are the field's above: ↑ ↓ and Enter) -->
-				<li role="option" aria-selected={on} class:at={i === at} onclick={() => toggle(h.id)} onpointermove={() => (at = i)} data-testid="relation-option">
+				<li role="option" aria-selected={on} class:at={i === at} data-index={i} onclick={() => pick(h.id)} data-testid="relation-option">
 					<span class="pw-rel-tick">{#if on}<ParasolIcon name="lucide:check" class="size-3.5" />{/if}</span>
 					<span class="pw-rel-name">{h.name}</span>
 				</li>
@@ -75,6 +92,7 @@
 	{:else}
 		<p class="pw-rel-note">{query ? 'No pages match.' : 'No pages yet.'}</p>
 	{/if}
+	{#if hits.length > shown.length}<p class="pw-rel-note">Showing the first {shown.length}. Type to find the rest.</p>{/if}
 	{#if count > 1}<p class="pw-rel-note">Sets {count} values</p>{/if}
 </div>
 
@@ -107,7 +125,7 @@
 		cursor: pointer;
 	}
 	li.at {
-		background: var(--accent);
+		background: var(--color-parasol-menu-highlight);
 	}
 	.pw-rel-tick {
 		display: inline-flex;

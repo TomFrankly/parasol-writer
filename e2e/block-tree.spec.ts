@@ -301,6 +301,33 @@ test('a Block Tree pins a database view beside its pages, links databases with r
 	const launch = db.locator('[data-row="p1"], [data-row-id="p1"], tr').filter({ hasText: 'Newsletter launch' }).first()
 	await expect(launch).toContainText('5')
 
+	// A rollup's "Edit formula…" opens its three choices; a new count shows once it's changed.
+	await db.getByText('Task count', { exact: true }).first().click({ button: 'right' })
+	await page.getByRole('menuitem', { name: 'Edit formula…' }).click()
+	const rollup = page.getByTestId('rollup-editor')
+	await expect(rollup.getByTestId('rollup-relation')).toContainText('Tasks')
+	await rollup.getByTestId('rollup-calculate').click()
+	await page.getByRole('option', { name: 'Count unique values' }).click()
+	await rollup.getByTestId('rollup-done').click()
+	await expect(rollup).toHaveCount(0)
+	await expect(launch).toContainText('5')
+
+	// A relation's picker: the related database's rows, found by name; the other side follows.
+	const lisbon = db.locator('tr, [role="row"]').filter({ hasText: 'Lisbon trip' }).first()
+	const cell = lisbon.getByRole('gridcell').filter({ hasText: 'Renew the passport' })
+	const box = (await cell.boundingBox())!
+	await cell.dblclick({ position: { x: box.width - 48, y: box.height - 4 } }) // beside the chips and the Copy button
+	const picker = page.getByTestId('relation-picker')
+	await expect(picker).toBeVisible()
+	await page.waitForTimeout(350)
+	await page.keyboard.type('chapter')
+	await expect(picker.getByTestId('relation-option')).toHaveCount(1)
+	await page.keyboard.press('Enter')
+	await page.keyboard.press('Tab')
+	await expect(picker).toHaveCount(0)
+	await expect(lisbon).toContainText('Read chapter 4')
+	await expect(lisbon).toContainText('3')
+
 	// Pin to Pane, from the database's row in the sidebar: its list view docks beside the pages.
 	await row(page, 'Tasks').click({ button: 'right' })
 	await page.getByTestId('page-menu-pin').click()
@@ -314,6 +341,10 @@ test('a Block Tree pins a database view beside its pages, links databases with r
 	await expect(rowPage.getByTestId('page-path')).toContainText('Outline the first three issues')
 	await expect(rowPage).toContainText('Newsletter launch')
 	await expect(rowPage).toContainText('Urgent')
+	// The task linked from Projects a moment ago shows its project.
+	await pane.getByText('Read chapter 4').click()
+	await expect(rowPage).toContainText('Lisbon trip')
+	await pane.getByText('Outline the first three issues').click()
 	await expect(rowPage.getByTestId('row-next')).toBeEnabled()
 
 	// The sidebar goes on opening pages in the tab; the pinned view stays, and hides and shows.

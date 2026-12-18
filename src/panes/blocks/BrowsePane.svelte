@@ -94,7 +94,7 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-weight: 500;
+		font-weight: var(--parasol-font-weight-medium);
 	}
 	.pw-browse-view {
 		flex: none;
