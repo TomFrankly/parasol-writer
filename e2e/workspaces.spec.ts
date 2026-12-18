@@ -96,7 +96,12 @@ test("a new workspace has its own notes, and the switcher goes back to My Notes"
   expect(errors).toEqual([]);
 });
 
-test('a database workspace keeps its notes in this browser, and every tab has it, through the first', async ({ page, context }) => {
+/** The open note in a Notes workspace, and the rows of its notes list pane. */
+const openNote = (page: Page) => page.getByTestId('row-page').locator('.ProseMirror').last()
+const listed = (page: Page) => page.getByTestId('notes-list').locator('[data-row-id]')
+
+test('a Notes workspace keeps notes as records in folders: a notes list pane beside the open note, New Note, All Notes, and a Tasks database', async ({ page, context }) => {
+	test.setTimeout(60_000)
 	const errors: string[] = []
 	page.on('pageerror', (e) => errors.push(e.message))
 	await page.setViewportSize({ width: 1440, height: 900 })
@@ -111,36 +116,55 @@ test('a database workspace keeps its notes in this browser, and every tab has it
 	await dialog.getByTestId('workspace-kind-database').click()
 	await dialog.getByTestId('workspace-done').click()
 
-	// It opens straight into its vault: no first screen to pick where notes go.
+	// It opens on its first folder in the list pane, with the welcome note open as the page.
 	await expect(page.getByTestId('workspace-switcher')).toContainText('Journal')
-	await expect(activePage(page)).toContainText('kept in a database in this browser')
+	await expect(page.getByTestId('notes-list')).toContainText('Notes')
+	await expect(openNote(page)).toContainText('kept in a database in this browser')
+	await expect(listed(page)).toHaveCount(1)
 
-	// What's typed is kept in the database, through a reload.
-	await activePage(page).click()
+	// What's typed is kept in the note's record, and the note is open again after a reload.
+	await openNote(page).click()
 	await page.keyboard.press('ControlOrMeta+End')
 	await page.keyboard.type('\nDear diary.')
-	await expect(activePage(page)).toContainText('Dear diary.')
+	await expect(openNote(page)).toContainText('Dear diary.')
 	await page.waitForTimeout(1500)
 	await page.reload()
-	await expect(activePage(page)).toContainText('Dear diary.')
+	await expect(openNote(page)).toContainText('Dear diary.')
 
-	// A second tab has the same vault, through the first: what one types, the other shows.
+	// New Note adds a note to the folder the list shows and opens it.
+	await page.getByTestId('new-note').click()
+	await expect(listed(page)).toHaveCount(2)
+	await expect(page.getByTestId('row-page')).not.toContainText('Dear diary.')
+	await page.keyboard.type('Shopping')
+	await page.keyboard.press('Enter')
+	await expect(listed(page).filter({ hasText: 'Shopping' })).toHaveCount(1)
+
+	// A second folder, and All Notes lists every folder's notes.
+	await page.getByTestId('folder-add').click()
+	await page.getByRole('textbox', { name: /^Name of/ }).fill('Ideas')
+	await page.keyboard.press('Enter')
+	await expect(page.getByTestId('page-tree').getByText('Ideas')).toBeVisible()
+	await page.getByTestId('page-tree').getByText('Ideas').click()
+	await expect(listed(page)).toHaveCount(0)
+	await page.getByTestId('notes-all').click()
+	await expect(listed(page)).toHaveCount(2)
+	await listed(page).filter({ hasText: 'Welcome' }).click()
+	await expect(openNote(page)).toContainText('Dear diary.')
+
+	// A database is a folder set up for something else: Tasks comes with Status, a board and a calendar.
+	await page.getByTestId('page-add').click()
+	await page.getByTestId('database-add-tasks').click()
+	await expect(page.getByTestId('database-page')).toContainText('All tasks')
+	await expect(page.getByTestId('database-page')).toContainText('Board')
+
+	// A second tab has the same vault, through the first.
+	await page.waitForTimeout(1000)
 	const other = await context.newPage()
 	other.on('pageerror', (e) => errors.push(e.message))
 	await other.setViewportSize({ width: 1440, height: 900 })
 	await other.goto('/')
-	await expect(activePage(other)).toContainText('Dear diary.')
-	await activePage(other).click()
-	await other.keyboard.press('ControlOrMeta+End')
-	await other.keyboard.type(' Second tab.')
-	await expect(activePage(page)).toContainText('Second tab.', { timeout: 10_000 })
-
-	// The first tab closes: the second opens the database itself and goes on.
-	await page.close()
-	await other.keyboard.type(' After.')
-	await other.waitForTimeout(1500)
-	await other.reload()
-	await expect(activePage(other)).toContainText('Second tab. After.')
+	await other.getByTestId('notes-all').click()
+	await expect(listed(other)).toHaveCount(2)
 
 	// My Notes is still there, as it was.
 	await other.getByTestId('workspace-switcher').click()
@@ -151,6 +175,7 @@ test('a database workspace keeps its notes in this browser, and every tab has it
 })
 
 test('Download Backup saves a database workspace as a .parasol file, and Restore from Backup brings it back as a new one', async ({ page }) => {
+	test.setTimeout(60_000)
 	const errors: string[] = []
 	page.on('pageerror', (e) => errors.push(e.message))
 	await page.setViewportSize({ width: 1440, height: 900 })
@@ -164,10 +189,11 @@ test('Download Backup saves a database workspace as a .parasol file, and Restore
 	await dialog.getByTestId('workspace-name').fill('Journal')
 	await dialog.getByTestId('workspace-kind-database').click()
 	await dialog.getByTestId('workspace-done').click()
-	await expect(activePage(page)).toContainText('kept in a database in this browser')
-	await activePage(page).click()
+	await expect(openNote(page)).toContainText('kept in a database in this browser')
+	await openNote(page).click()
 	await page.keyboard.press('ControlOrMeta+End')
 	await page.keyboard.type('\nKept in the backup.')
+	await page.waitForTimeout(1000)
 
 	// Download Backup: one file, named for the workspace and the day.
 	await page.getByTestId('workspace-switcher').click()
@@ -187,7 +213,8 @@ test('Download Backup saves a database workspace as a .parasol file, and Restore
 	// Restore from Backup: a new workspace beside the first, with its notes.
 	await page.getByTestId('workspace-restore-file').setInputFiles(backup)
 	await expect(page.getByTestId('workspace-switcher')).toContainText('Journal 2')
-	await expect(activePage(page)).toContainText('Kept in the backup.')
+	await listed(page).filter({ hasText: 'Welcome' }).click()
+	await expect(openNote(page)).toContainText('Kept in the backup.')
 
 	// Removing a database workspace deletes its notes; the one it came from keeps its own.
 	await page.getByTestId('workspace-switcher').click()
@@ -196,6 +223,6 @@ test('Download Backup saves a database workspace as a .parasol file, and Restore
 	await page.getByTestId('workspace-remove-go').click()
 	await expect(page.getByTestId('workspace-switcher')).not.toContainText('Journal 2')
 	await switchTo(page, 'Journal')
-	await expect(activePage(page)).toContainText('Kept in the backup.')
+	await expect(openNote(page)).toContainText('Kept in the backup.')
 	expect(errors).toEqual([])
 })

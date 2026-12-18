@@ -16,9 +16,10 @@ import { pagesService, type NodeIcon, type PagesService, type TreeNode } from '@
 import { ReactiveTree } from '@parasolui/tree/svelte'
 import { ContentTabs, keepTabs, keptTabs } from '@parasolui/ui/tab-strip'
 import { workspaceKey, workspaces } from '../workspace/workspaces.svelte'
-import { setBlockVault, vaultFile } from '../workspace/roots'
+import { isNotes, setBlockVault, vaultFile } from '../workspace/roots'
 import { blocksOf, type PageHit, type PageVersion, type StoredPage } from './page-store'
 import { firstPages } from './first-pages'
+import { firstFolder, folderSeed } from './notes'
 import { Databases, type DbSeed } from './databases.svelte'
 import { setFormulaCell, setRelationEditor } from './db-source.svelte'
 import FormulaCell from '../../panes/blocks/FormulaCell.svelte'
@@ -43,6 +44,8 @@ export type PageNode = TreeNode & {
 	modified?: number
 	/** The page's own Font Size, Font Style and Text Width, over the app's (Settings › Writing). */
 	text?: PageText
+	/** A database that is a folder of notes (a Notes workspace): listed under Folders, opened as a list with the note beside it. */
+	folder?: boolean
 	/** A database that lives inside its parent page, shown by a database block there (not a page of its own in the sidebar's sense). */
 	inline?: boolean
 }
@@ -176,8 +179,9 @@ class BlockTree {
 			this.vault = await openVault(vaultFile(workspaces.current), () => void this.reload(), 'blocks')
 			setBlockVault(this.vault)
 			void navigator.storage?.persist?.().catch(() => {})
+			this.notes = (await this.vault.call<string>('shape', isNotes() ? 'notes' : 'tree')) === 'notes'
 			let pages = await this.vault.call<StoredPage[]>('pages')
-			if (!pages.length) pages = await this.plant()
+			if (!pages.length && !this.notes) pages = await this.plant()
 			this.tree.load(pages as PageNode[])
 			this.tree.subscribe((e) => {
 				if (e.type === 'load') return
@@ -191,6 +195,7 @@ class BlockTree {
 				)
 			})
 			keepTabs(this.tabs, TABS, globalThis.localStorage)
+			if (this.notes && !pages.length) this.plantNotes()
 			this.prune()
 			if (!this.tabs.has) {
 				const last = this.saved.current.last
@@ -202,6 +207,54 @@ class BlockTree {
 			this.error = e instanceof Error ? e.message : String(e)
 			this.status = 'failed'
 		}
+	}
+
+	/** A Notes workspace: folders of notes, no pages inside pages. Set when the vault opens. */
+	notes = $state(false)
+	/** A new Notes workspace: All Notes, and a first folder with a welcome note. */
+	private plantNotes() {
+		this.tree.create({ id: newPageId(), title: 'All Notes', kind: 'all-notes', icon: 'lucide:files' }, { parent: null })
+		const id = newPageId()
+		this.tree.create({ id, title: 'Notes', kind: 'database', folder: true }, { parent: null })
+		this.dbs.get(id, firstFolder(), 'list').views.all
+		this.shown.current = id
+		this.tabs.show(rowKey(id, 'welcome'))
+	}
+	/** What a Notes workspace's list pane shows: a folder, or All Notes. Kept on this device. */
+	private readonly shown = persisted<string>(workspaceKey('parasol-writer:notes-shown'), '')
+	/** In a Notes workspace a folder (and All Notes) is shown by the list pane, never as a tab's page. */
+	private listed = (id: string) => this.notes && (this.tree.get(id)?.kind === 'all-notes' || !!this.tree.get(id)?.folder)
+	listShown = (): string | null => {
+		if (!this.notes || this.status !== 'ready') return null
+		const s = this.shown.current
+		return s && this.listed(s) && !this.tree.isTrashed(s) ? s : (this.allNotes() ?? this.folders()[0]?.id ?? null)
+	}
+	/** The notes list pane, open or closed (the pane's own toggle, kept on this device). */
+	readonly listOpen = persisted<boolean>(workspaceKey('parasol-writer:notes-list-open'), true)
+	/** The folders of a Notes workspace, as the sidebar lists them. */
+	folders = (): PageNode[] => this.tree.children(null).filter((n) => n.kind === 'database' && n.folder)
+	/** All Notes' page (a Notes workspace has one). */
+	allNotes = (): string | null => this.tree.children(null).find((n) => n.kind === 'all-notes')?.id ?? null
+	newFolder(title = 'Untitled Folder'): string {
+		const id = newPageId()
+		this.tree.create({ id, title, kind: 'database', folder: true }, { parent: null })
+		this.dbs.get(id, folderSeed(), 'list').views.all
+		return id
+	}
+	/** The Tasks database (Status, Due, Priority, a board and a calendar), for a Notes workspace's + beside Databases. */
+	async newTasks() {
+		const { tasksSeed } = await import('./samples')
+		this.go(this.newDatabase(null, { title: 'Tasks', icon: '✅', seed: tasksSeed() }))
+	}
+	/** The folder whose page should add a note and open it beside its list (New Note). */
+	noteAsk = $state<string | null>(null)
+	/** New Note: in the folder the list pane shows (the first folder, from All Notes); the pane's view adds it and it opens. */
+	newNote(): void {
+		const shown = this.listShown()
+		const folder = (shown && this.tree.get(shown)?.folder ? shown : null) ?? this.folders()[0]?.id ?? this.newFolder('Notes')
+		this.shown.current = folder
+		this.listOpen.current = true
+		this.noteAsk = folder
 	}
 
 	/** The first pages of a new Block Tree: a welcome page with one page inside it. */
@@ -224,7 +277,11 @@ class BlockTree {
 		if (gone.length) this.tree.remove(gone)
 		this.prune()
 		this.docs.clear()
-		if (document.visibilityState !== 'visible') this.rev++
+		// A tab that isn't in front reads its open pages and databases again; the one being typed in keeps its own.
+		if (document.visibilityState !== 'visible') {
+			this.dbs.clear()
+			this.rev++
+		}
 	}
 
 	/** A write to the vault, after the ones before it. A failure is said once, not thrown. */
@@ -443,6 +500,11 @@ class BlockTree {
 	 * tab that has the page instead, as an editor's do, so the layout is asked directly.)
 	 */
 	go(id: string | null, how: { newTab?: boolean; background?: boolean } = {}) {
+		if (id && this.listed(id) && !this.tree.isTrashed(id)) {
+			this.shown.current = id
+			this.listOpen.current = true
+			return
+		}
 		if (!id || !this.live(id)) return
 		if (this.peek && this.peek.id === id && !how.background) this.closePeek()
 		const here = !how.newTab || !this.tabs.has
@@ -618,10 +680,10 @@ class BlockTree {
 		this.visit(home)
 	}
 	/** The page a new tab opens: the first one in the sidebar. */
-	private home = () => this.tree.children(null)[0]?.id ?? null
+	private home = () => (this.notes ? null : (this.tree.children(null)[0]?.id ?? null))
 	private live = (id: string): boolean => {
 		const r = rowOf(id)
-		if (!r) return this.tree.has(id) && !this.tree.isTrashed(id)
+		if (!r) return this.tree.has(id) && !this.tree.isTrashed(id) && !this.listed(id)
 		if (!this.isDatabase(r.db) || this.tree.isTrashed(r.db)) return false
 		// A row of a database still being read counts: its page says so if it turns out to be gone.
 		const db = this.dbs.get(r.db)

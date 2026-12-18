@@ -1150,3 +1150,16 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
 - **Settings › Workspace's icon is the button**: a press on it opens the picker (the kit's `EditableIcon`); no Choose button.
 - **kit change**: a setting's description stops well short of its control (`ui/src/desktop/SettingRow.svelte`: `max-width: min(32rem, 75%)`, `text-wrap: pretty`). Item 141.
 - **kit gap**: a radio row's own leading mark isn't read as its icon (`ui/styles/app.css` knows `[data-slot$='-indicator']:first-child + svg` but not `+ [data-menu-icon]`), so the row is inset a column. Worked around with `indicator="none"` and a check of Writer's own. Item 142.
+
+## Round 54 (spike/vaults): Notes rebuilt on the Block Tree's store
+
+Thomas: a Notes workspace shouldn't keep Markdown files in a database; it should be able to hold databases (Tasks) too, and keep the Markdown workspaces' layout (sidebar, notes list pane, the note at full height).
+
+- **Records.** `PageStore` (schema 2) has a `records` table: one row per database row, with its property values (JSON), its page (the editor's JSON), its position, and when it was made and last changed. The kit's `persistSource` still saves a database whole under `db:<id>`; `kept`/`keep` turn that into per-record writes (only changed records are written, their blocks indexed for search under `<database>/<row>`). A database saved whole before is turned into records the first time it's read. Tests: `src/lib/blocks/page-store.test.ts`.
+- **Shape.** A vault says which shape it holds (`meta.shape`: `tree` or `notes`). A Notes workspace (`kind: 'database'`) opens on the Block Tree's store with `blockTree.notes` on: a folder is a database node with `folder`, a note one of its records. `src/lib/blocks/notes.ts` has a folder's properties (Name, Tags, Created, Last edited, icon, cover) and first views (a list, a table).
+- **Layout.** `NotesListPane.svelte` is docked between the sidebar and the tabs: the folder picked in the sidebar (or All Notes), drawn by the kit's ViewHost (`rowIn="app"`, compact toolbar) under the kit's `ListHeader` with New Note. A note opens as the tab's own page (`RowPage`). Folders and All Notes are never a tab's page (`blockTree.go` hands them to the pane).
+- **All Notes** is a read-only `MemorySource` rebuilt from every folder's rows (`all-notes.svelte.ts`).
+- **Databases** sit beside Folders in the sidebar; the + adds an empty one or Tasks (the Tasks sample's seed). A folder moves to Databases and back from its menu.
+- **Fixed on the way:** a tab restored on a row's page showed the view's list, and in a Block Tree went to the database (`RowPage`: the view lets go of a row it hasn't read yet; that's not a close). A tab that isn't in front now reads its databases again when another tab changes the vault.
+- **Not done:** notes of an older Markdown-based Notes vault aren't brought over (its `entries` table is left in the file, unread); folders inside folders; a Tags section in the sidebar; history, Favorites and Recents for notes; moving a note between folders; Markdown export from Notes. `SqliteStore`, `SqliteFS` and `openDatabase` are no longer reached by the app.
+- **kit gap (unverified):** with a new row's empty title focused in a row page, the first click elsewhere seemed to do nothing in a test (New Folder after New Note); naming the note first avoids it.

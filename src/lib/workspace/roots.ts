@@ -54,8 +54,10 @@ async function rootFrom(saved: SavedRoot, ask = false): Promise<Root> {
 
 /** A database workspace: its one vault, a SQLite database in this browser (sqlite-vault.ts). */
 export const isDatabase = () => workspaces.info.kind === 'database'
-/** The workspace is a Block Tree: pages in a database here, shown by BlockTree.svelte, not the note panes. */
-export const isBlocks = () => workspaces.info.kind === 'blocks'
+/** The workspace runs on the Block Tree's store (a Block Tree, or Notes): pages and databases in a vault here, shown by src/panes/blocks, not the Markdown panes. */
+export const isBlocks = () => workspaces.info.kind === 'blocks' || workspaces.info.kind === 'database'
+/** A Notes workspace: the Block Tree's store in another shape, folders of notes (src/lib/blocks/notes.ts). */
+export const isNotes = () => workspaces.info.kind === 'database'
 /** The workspace's notes or pages are in a database vault in this browser (Notes, Block Tree). */
 export const inVault = () => isDatabase() || isBlocks()
 

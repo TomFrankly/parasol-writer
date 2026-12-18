@@ -46,7 +46,7 @@
 	const gone = $derived(db.loaded && !hasRow(db.source, at.row))
 	const sideTip = $derived(tip?.('view.side'))
 	const crumbs = $derived([
-		...blockTree.path(at.db).map((n) => ({ id: n.id, label: n.title || 'Untitled', icon: iconOf(n.icon) ?? (n.kind === 'database' ? 'lucide:database' : 'lucide:file-text') })),
+		...blockTree.path(at.db).map((n) => ({ id: n.id, label: n.title || 'Untitled', icon: iconOf(n.icon) ?? (n.kind === 'database' ? (n.folder ? 'lucide:folder' : 'lucide:database') : 'lucide:file-text') })),
 		{ id, label: blockTree.title(id), icon: 'lucide:file-text' },
 	])
 	let host = $state<ViewHost | null>(null)
@@ -56,6 +56,8 @@
 	function opened(row: string | null) {
 		if (row === at.row) return
 		if (row) return blockTree.goRow(at.db, row)
+		// Not a close: the view let go of a row it hasn't read yet (a reload), or one that's still there.
+		if (!db.loaded || hasRow(db.source, at.row)) return
 		if (blockTree.canGo(-1)) blockTree.travel(-1)
 		else blockTree.go(at.db)
 	}
@@ -106,7 +108,8 @@
 			{#snippet actions()}<Button variant="outline" onclick={() => blockTree.go(at.db)}>Open Database</Button>{/snippet}
 		</EmptyState>
 	{:else}
-		{#key at.db}
+		<!-- Drawn again once the database is read, so a tab restored on a row opens its page. -->
+		{#key `${at.db}:${db.loaded}`}
 			<ViewHost
 				bind:this={host}
 				source={db.source}

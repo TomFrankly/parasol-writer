@@ -27,7 +27,7 @@
 	import { toaster } from './toaster'
 	import { LOOK_KEY, THEME } from './theme-options'
 	import { Workspace, type FileStep, type Note, type Trashed } from './lib/workspace/workspace.svelte'
-	import { PRIVATE_WINDOW, backupVault, closeRoot, deleteDatabase, inVault, isBlocks, isDatabase, restoreBackup, onVaultChange, openFolder, openPrivate, openSession, restoreRoots, unlockRoot } from './lib/workspace/roots'
+	import { PRIVATE_WINDOW, backupVault, closeRoot, deleteDatabase, inVault, isBlocks, isDatabase, isNotes, restoreBackup, onVaultChange, openFolder, openPrivate, openSession, restoreRoots, unlockRoot } from './lib/workspace/roots'
 	import { canPickFolders } from './lib/fs/handle-fs'
 	import { baseName } from './lib/fs/types'
 	import NotePage from './NotePage.svelte'
@@ -73,6 +73,7 @@
 	import PageTree from './panes/blocks/PageTree.svelte'
 	import BlockPage from './panes/blocks/BlockPage.svelte'
 	import PageGroup from './panes/blocks/PageGroup.svelte'
+	import NotesListPane from './panes/blocks/NotesListPane.svelte'
 	import DbFormula from './panes/blocks/DbFormula.svelte'
 	import { formulaAsk } from './lib/blocks/db-source.svelte'
 	import { rowClicks } from './lib/blocks/row-clicks'
@@ -126,6 +127,9 @@
 	let started = $state(false)
 	/** A Block Tree workspace: its page tree and pages replace the folders, notes list and note (src/panes/blocks). */
 	const blocks = isBlocks()
+	/** A Notes workspace: the same store, as folders of notes (New Note in place of New Page). */
+	const notesShape = isNotes()
+	const newPage = () => (notesShape ? blockTree.newNote() : void blockTree.add(null))
 	let pageTrashOpen = $state(false)
 	/** A database workspace whose vault didn't open (open in another tab): what its screen says. */
 	let vaultError = $state<string | null>(null)
@@ -1098,8 +1102,8 @@
 		{ id: 'app.palette', label: 'Search commands', group: 'App', keys: ['Mod+K'], hidden: true, inFields: true, run: () => ((paletteAt = null), (paletteOpen = !paletteOpen)) },
 		{ id: 'note.new', label: 'New Note', group: 'Notes', icon: 'lucide:file-plus', keys: ['Mod+Alt+N'], inFields: true, enabled: () => !!newNoteFolder(), run: () => void newNote() },
 		// A Block Tree's pages (src/panes/blocks): their own commands, on the notes' keys.
-		{ id: 'page.new', label: 'New Page', group: 'Pages', icon: 'lucide:file-plus', keys: ['Mod+Alt+N'], inFields: true, enabled: () => blocks && blockTree.status === 'ready', run: () => void blockTree.add(null) },
-		{ id: 'page.newInside', label: 'New Page Inside', group: 'Pages', icon: 'lucide:file-plus-2', aliases: ['sub-page', 'subpage', 'child page'], enabled: () => blocks && !!blockTree.currentPage, run: () => void blockTree.add(blockTree.currentPage) },
+		{ id: 'page.new', label: notesShape ? 'New Note' : 'New Page', group: 'Pages', icon: 'lucide:file-plus', keys: ['Mod+Alt+N'], inFields: true, enabled: () => blocks && blockTree.status === 'ready', run: newPage },
+		{ id: 'page.newInside', label: 'New Page Inside', group: 'Pages', icon: 'lucide:file-plus-2', aliases: ['sub-page', 'subpage', 'child page'], enabled: () => blocks && !notesShape && !!blockTree.currentPage, run: () => void blockTree.add(blockTree.currentPage) },
 		{
 			id: 'page.open',
 			label: 'Search Pages',
@@ -1384,7 +1388,7 @@
 	})
 	const sideButtons = $derived<SidebarButton[]>(blocks ? [
 		...(wco ? [] : [{ icon: 'lucide:search', label: 'Search', keys: 'Mod+P', testid: 'search', onclick: () => commands.run('page.open') } satisfies SidebarButton]),
-		{ icon: 'lucide:square-pen', label: 'New Page', keys: 'Mod+Alt+N', testid: 'sidebar-new-page', disabled: blockTree.status !== 'ready', onclick: () => commands.run('page.new') },
+		{ icon: 'lucide:square-pen', label: notesShape ? 'New Note' : 'New Page', keys: 'Mod+Alt+N', testid: 'sidebar-new-page', disabled: blockTree.status !== 'ready', onclick: () => commands.run('page.new') },
 	] : [
 		// The title strip's field searches instead, while it shows.
 		...(wco ? [] : [{ icon: 'lucide:search', label: 'Search', keys: 'Mod+P', testid: 'search', onclick: () => commands.run('note.open') } satisfies SidebarButton]),
@@ -1528,13 +1532,24 @@
 					<EmptyState icon="lucide:database" title={workspaces.info.name} description={vaultError} />
 				</div>
 			{:else if blocks}
+				{#if notesShape && blockTree.status === 'ready'}
+					<DockPane side="start" id="pw-notes-list" bind:open={blockTree.listOpen.current} defaultSize={300} min={240} max={900} room={320} label="Notes width">
+						<NotesListPane newTip={tip('page.new')} />
+					</DockPane>
+				{/if}
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
 					<!-- One page shows no tab bar; a second tab (⌘-click, Open in New Tab, ⌘T) or a split brings it. -->
 					<DocGroups layout={blockTree.tabs.layout} item={pageTab} label="Open pages" hideSingle splitKey={false} canClose={blockTree.tabs.canClose} minWidth={320} onadd={() => blockTree.newTab()} addLabel="New Tab" testid="page-tabs">
 						{#snippet children({ doc, group, active })}
-							<PageGroup id={doc} group={group.id} {active} toggle={!pageTabBar} {tip} modes={pageModes} onside={!sideOpen && !pageTabBar ? () => (sideOpen = true) : undefined} onadd={() => void blockTree.add(null)} />
+							<PageGroup id={doc} group={group.id} {active} toggle={!pageTabBar} {tip} modes={pageModes} onside={!sideOpen && !pageTabBar ? () => (sideOpen = true) : undefined} onadd={newPage} />
 						{/snippet}
-						{#snippet empty()}<BlockPage onadd={() => void blockTree.add(null)} />{/snippet}
+						{#snippet empty()}
+							{#if notesShape}
+								<EmptyState icon="lucide:file-text" title="No note open" description="Pick a note in the list, or make a new one.">
+									{#snippet actions()}<Button variant="outline" onclick={newPage} data-testid="empty-new-note">New Note</Button>{/snippet}
+								</EmptyState>
+							{:else}<BlockPage onadd={newPage} />{/if}
+						{/snippet}
 						{#snippet start()}<SidebarToggle />{/snippet}
 						{#snippet end()}{#if !sideOpen}{@render sideToggle()}{/if}{/snippet}
 					</DocGroups>

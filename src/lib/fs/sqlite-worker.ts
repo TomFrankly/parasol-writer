@@ -62,13 +62,15 @@ async function restore(file: string, bytes: Uint8Array): Promise<VaultKind> {
 		const pages = tables.includes('pages')
 		if (!(tables.includes('entries') || pages) || !(schema >= 1)) throw new Error(NOT_A_BACKUP)
 		if (schema > (pages ? PAGES_SCHEMA : SCHEMA)) throw new Error('This backup is from a newer version of Parasol Writer. Reload to update, then try again.')
+		const shape = db.selectValue("SELECT value FROM meta WHERE key = 'shape'") as string | undefined
 		const from = db.selectValue("SELECT value FROM meta WHERE key = 'vault'") as string | undefined
 		const set = (key: string, value: string) => db.exec({ sql: 'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', bind: [key, value] })
 		set('vault', crypto.randomUUID())
 		set('restored', String(Date.now()))
 		if (from) set('restored-from', from)
 		db.close()
-		return pages ? 'blocks' : 'notes'
+		// A Notes workspace's backup holds pages too: its shape says which it is.
+		return pages && shape !== 'notes' ? 'blocks' : 'notes'
 	} catch (e) {
 		db.close()
 		pool.unlink(name)

@@ -106,7 +106,7 @@
 		justify-content: flex-start;
 		gap: var(--parasol-space-2);
 		/* The mark is 4px wider than a sidebar row's icon: it sits centered on the icons' column, and the name starts where the rows' names do. */
-		padding-inline: calc(var(--parasol-space-2) - 2px) var(--parasol-space-2);
+		padding-inline: var(--parasol-space-1-5) var(--parasol-space-2);
 		border: 0;
 		font-size: inherit;
 		font-weight: var(--parasol-font-weight-semibold);

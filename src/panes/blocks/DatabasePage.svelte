@@ -40,7 +40,7 @@
 	const peeked = $derived(as !== 'page')
 	const node = $derived(blockTree.get(id))
 	const db = $derived(blockTree.dbs.get(id))
-	const crumbs = $derived(blockTree.path(id).map((n) => ({ id: n.id, label: n.title || 'Untitled', icon: iconOf(n.icon) ?? (n.kind === 'database' ? 'lucide:database' : 'lucide:file-text') })))
+	const crumbs = $derived(blockTree.path(id).map((n) => ({ id: n.id, label: n.title || 'Untitled', icon: iconOf(n.icon) ?? (n.kind === 'database' ? (n.folder ? 'lucide:folder' : 'lucide:database') : 'lucide:file-text') })))
 	const sideTip = $derived(tip?.('view.side'))
 	const otherPeek = $derived(as === 'side' ? 'center' : 'side')
 	let renaming = $state(false)

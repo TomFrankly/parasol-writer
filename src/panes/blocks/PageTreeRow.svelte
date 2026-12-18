@@ -58,9 +58,9 @@
 			{#snippet child({ props })}
 				<SidebarItem
 					{...props}
-					icon={iconOf(node.icon) ?? (node.kind === 'database' ? 'lucide:database' : 'lucide:file-text')}
+					icon={iconOf(node.icon) ?? (node.kind === 'database' ? (node.folder ? 'lucide:folder' : 'lucide:database') : 'lucide:file-text')}
 					{label}
-					active={blockTree.current === id && (listed || top)}
+					active={(blockTree.current === id || blockTree.listShown() === id) && (listed || top)}
 					onclick={(e) => (blockTree.go(id, { newTab: e.metaKey || e.ctrlKey }), onpick?.())}
 					onauxclick={(e: MouseEvent) => e.button === 1 && (e.preventDefault(), blockTree.go(id, { newTab: true, background: true }))}
 					bind:expanded={() => (listed ? blockTree.isOpen(id) : openHere), (on) => (listed ? blockTree.setOpen(id, on) : (openHere = on))}

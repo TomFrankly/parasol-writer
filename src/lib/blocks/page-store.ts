@@ -14,12 +14,24 @@
  *   taken on purpose (a snapshot) has a name ("" for none) and is kept until deleted; the rest are
  *   kept to a limit.
  *
- * The vault has an id of its own (`meta`), as a Notes vault does, for sync later.
+ * - `records`: a database's rows, one record each: its property values as JSON, its page's text
+ *   (the editor's JSON, as a page's), where it sits in the database, and when it was made and last
+ *   changed. A Notes workspace's notes are these: a folder there is a database, a note a record.
+ *   The database's own properties are kept under `db:<id>` (`kept`). A record's blocks are in
+ *   `blocks` too, under `<database id>/<record id>`, so search finds notes as it finds pages.
+ *
+ * The vault has an id of its own (`meta`), for sync later, and says which shape of workspace it
+ * holds (`shape`: a tree of pages, or notes in folders).
  */
 import type { Database } from '@sqlite.org/sqlite-wasm'
 
 /** The schema's version, kept in `meta`. */
-export const PAGES_SCHEMA = 1
+export const PAGES_SCHEMA = 2
+/** What a workspace on this store looks like: a tree of pages (Block Tree), or folders of notes (Notes). */
+export type VaultShape = 'tree' | 'notes'
+/** A database as the kit's persistSource saves it: its properties, its rows, and each row's page. */
+type SavedDb = { v?: number; fields?: unknown[]; rows: { id: string; values: Record<string, unknown> }[]; bodies?: Record<string, unknown> }
+type FieldLike = { id: string; auto?: string }
 
 /** A page in the tree, as the app's tree (@parasolui/tree) has it: what's stored besides its text. */
 export type StoredPage = {
@@ -76,6 +88,16 @@ export class PageStore {
 			);
 			CREATE INDEX IF NOT EXISTS blocks_id ON blocks (id);
 			CREATE TABLE IF NOT EXISTS kept (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+			CREATE TABLE IF NOT EXISTS records (
+				db TEXT NOT NULL,
+				id TEXT NOT NULL,
+				pos INTEGER NOT NULL,
+				vals TEXT NOT NULL,
+				doc TEXT,
+				created INTEGER NOT NULL,
+				modified INTEGER NOT NULL,
+				PRIMARY KEY (db, id)
+			);
 			CREATE TABLE IF NOT EXISTS versions (
 				page TEXT NOT NULL,
 				at INTEGER NOT NULL,
@@ -101,6 +123,14 @@ export class PageStore {
 			sql: 'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
 			bind: [key, value],
 		})
+	}
+
+	/** The workspace's shape, set once when its vault is first opened. */
+	shape(set?: VaultShape): VaultShape {
+		const have = this.meta('shape') as VaultShape | undefined
+		if (have) return have
+		this.setMeta('shape', set ?? 'tree')
+		return set ?? 'tree'
 	}
 
 	/** Every page, trashed ones too, without their text: the whole tree, read once when the vault opens. */
@@ -193,12 +223,83 @@ export class PageStore {
 	 * (`db:<id>`) and its saved views (`views:<id>`), saved whole by the kit's own stores.
 	 */
 	kept(key: string): unknown {
+		if (key.startsWith('db:')) return this.loadDb(key.slice(3))
 		const raw = this.db.selectValue('SELECT value FROM kept WHERE key = ?', [key]) as string | undefined
 		return raw ? JSON.parse(raw) : null
 	}
 	keep(key: string, value: unknown) {
+		if (key.startsWith('db:')) return this.saveDb(key.slice(3), value as SavedDb | null)
 		if (value === null || value === undefined) this.db.exec({ sql: 'DELETE FROM kept WHERE key = ?', bind: [key] })
 		else this.db.exec({ sql: 'INSERT INTO kept (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', bind: [key, JSON.stringify(value)] })
+	}
+
+	/** A database as it was saved: its properties from `kept`, its rows and their pages from `records`. */
+	private loadDb(db: string): SavedDb | null {
+		const raw = this.db.selectValue('SELECT value FROM kept WHERE key = ?', [`db:${db}`]) as string | undefined
+		if (!raw) return null
+		const head = JSON.parse(raw) as SavedDb
+		// Saved whole before there were records: its rows become records now.
+		if (Array.isArray(head.rows)) this.saveDb(db, head)
+		const rows = this.db.selectObjects('SELECT id, vals, doc, created, modified FROM records WHERE db = ? ORDER BY pos', [db]) as { id: string; vals: string; doc: string | null; created: number; modified: number }[]
+		const edited = ((head.fields ?? []) as FieldLike[]).filter((f) => f.auto === 'edited')
+		const bodies: Record<string, unknown> = {}
+		return {
+			v: head.v,
+			fields: head.fields,
+			rows: rows.map((r) => {
+				const values = JSON.parse(r.vals) as Record<string, unknown>
+				// Last edited follows the record: typing in a note's page changes it too.
+				for (const f of edited) values[f.id] = new Date(r.modified).toISOString()
+				if (r.doc) bodies[r.id] = JSON.parse(r.doc)
+				return { id: r.id, values }
+			}),
+			bodies,
+		}
+	}
+	/** Saves a database: only the records that changed are written (and their blocks, for search); null deletes it. */
+	private saveDb(db: string, saved: SavedDb | null) {
+		const now = this.now()
+		this.db.transaction(() => {
+			if (!saved) {
+				this.db.exec({ sql: 'DELETE FROM kept WHERE key = ?', bind: [`db:${db}`] })
+				this.db.exec({ sql: 'DELETE FROM records WHERE db = ?', bind: [db] })
+				this.db.exec({ sql: "DELETE FROM blocks WHERE page LIKE ? || '/%'", bind: [db] })
+				return
+			}
+			const head = JSON.stringify({ v: saved.v, fields: saved.fields })
+			this.db.exec({ sql: 'INSERT INTO kept (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', bind: [`db:${db}`, head] })
+			const edited = new Set(((saved.fields ?? []) as FieldLike[]).filter((f) => f.auto === 'edited').map((f) => f.id))
+			const had = new Map((this.db.selectObjects('SELECT id, pos, vals, doc FROM records WHERE db = ?', [db]) as { id: string; pos: number; vals: string; doc: string | null }[]).map((r) => [r.id, r]))
+			saved.rows.forEach((row, pos) => {
+				const vals = JSON.stringify(edited.size ? Object.fromEntries(Object.entries(row.values).filter(([k]) => !edited.has(k))) : row.values)
+				const body = saved.bodies?.[row.id]
+				const doc = body == null ? null : JSON.stringify(body)
+				const was = had.get(row.id)
+				had.delete(row.id)
+				if (was && was.vals === vals && was.doc === doc) {
+					if (was.pos !== pos) this.db.exec({ sql: 'UPDATE records SET pos = ? WHERE db = ? AND id = ?', bind: [pos, db, row.id] })
+					return
+				}
+				this.db.exec({
+					sql: `INSERT INTO records (db, id, pos, vals, doc, created, modified) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+						ON CONFLICT (db, id) DO UPDATE SET pos = ?3, vals = ?4, doc = ?5, modified = ?6`,
+					bind: [db, row.id, pos, vals, doc, now],
+				})
+				if (was?.doc === doc) return
+				const key = `${db}/${row.id}`
+				this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [key] })
+				blocksOf(body).forEach((b, at) => this.db.exec({ sql: 'INSERT INTO blocks (id, page, pos, type, text) VALUES (?, ?, ?, ?, ?)', bind: [b.id, key, at, b.type, b.text] }))
+			})
+			for (const id of had.keys()) {
+				this.db.exec({ sql: 'DELETE FROM records WHERE db = ? AND id = ?', bind: [db, id] })
+				this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [`${db}/${id}`] })
+			}
+		})
+	}
+	/** How many records each database has, and when one last changed: for a sidebar's counts. */
+	recordCounts(): Record<string, number> {
+		const rows = this.db.selectObjects('SELECT db, count(*) AS n FROM records GROUP BY db') as { db: string; n: number }[]
+		return Object.fromEntries(rows.map((r) => [r.db, r.n]))
 	}
 
 	/** A page's text: the editor's JSON, or null when it has none yet. */
@@ -229,8 +330,12 @@ export class PageStore {
 		const q = query.trim().toLowerCase()
 		if (!q) return []
 		const rows = this.db.selectObjects(
-			`SELECT b.page AS id, b.text AS text FROM blocks b JOIN pages p ON p.id = b.page
-			 WHERE p.trashed IS NULL AND instr(lower(b.text), ?) > 0 ORDER BY p.modified DESC LIMIT ?`,
+			`SELECT b.page AS id, b.text AS text FROM blocks b
+			 LEFT JOIN pages p ON p.id = b.page
+			 LEFT JOIN records r ON r.db || '/' || r.id = b.page
+			 LEFT JOIN pages d ON d.id = r.db
+			 WHERE ((p.id IS NOT NULL AND p.trashed IS NULL) OR (r.id IS NOT NULL AND d.id IS NOT NULL AND d.trashed IS NULL))
+			 AND instr(lower(b.text), ?) > 0 ORDER BY coalesce(p.modified, r.modified) DESC LIMIT ?`,
 			[q, limit * 4],
 		) as { id: string; text: string }[]
 		const hits = new Map<string, PageHit>()

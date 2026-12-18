@@ -10,7 +10,7 @@
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { Button } from '@parasolui/ui/button'
 	import { persisted } from '@parasolui/ui/persisted'
-	import { SidebarSection, shellTooltip, sidebarTree } from '@parasolui/ui/desktop'
+	import { SidebarItem, SidebarSection, shellTooltip, sidebarTree } from '@parasolui/ui/desktop'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
 	import PageTreeRow from './PageTreeRow.svelte'
 
@@ -31,6 +31,13 @@
 	/** The sidebar's sections that are closed, kept on this device. */
 	const shut = persisted<string[]>('parasol-writer:block-sections-closed', [])
 	const fold = (id: string, open: boolean) => (shut.current = open ? shut.current.filter((s) => s !== id) : [...shut.current.filter((s) => s !== id), id])
+	/** New Folder: made, shown in the list pane, and named in place once the click that made it is over. */
+	function newFolder() {
+		fold('folders', true)
+		const id = blockTree.newFolder()
+		blockTree.go(id)
+		setTimeout(() => (renaming = id), 50)
+	}
 	const pick = (fn: () => void) => () => {
 		fn()
 		onpick?.()
@@ -53,6 +60,36 @@
 				{/each}
 			</SidebarSection>
 		{/if}
+		{#if blockTree.notes}
+			{@const all = blockTree.allNotes()}
+			{#if all}<SidebarItem icon="lucide:files" label="All Notes" active={blockTree.listShown() === all} onclick={pick(() => blockTree.go(all))} data-testid="notes-all" />{/if}
+			<SidebarSection label="Folders" collapsible bind:open={() => !shut.current.includes('folders'), (o) => fold('folders', o)}>
+				{#snippet actions()}
+					<Button variant="ghost" size="icon-xs" aria-label="New Folder" onclick={pick(newFolder)} data-testid="folder-add" {@attach shellTooltip('New Folder')}><ParasolIcon name="lucide:plus" /></Button>
+				{/snippet}
+				{#each blockTree.folders() as page (page.id)}
+					<PageTreeRow id={page.id} bind:renaming {onpick} />
+				{/each}
+			</SidebarSection>
+			<SidebarSection label="Databases" collapsible bind:open={() => !shut.current.includes('databases'), (o) => fold('databases', o)}>
+				{#snippet actions()}
+					<DropdownMenu.Root>
+						<DropdownMenu.Trigger>
+							{#snippet child({ props })}
+								<Button {...props} variant="ghost" size="icon-xs" aria-label="New Database" data-testid="page-add" {@attach shellTooltip('New Database')}><ParasolIcon name="lucide:plus" /></Button>
+							{/snippet}
+						</DropdownMenu.Trigger>
+						<DropdownMenu.Content align="start" class="min-w-44">
+							<DropdownMenu.Item onSelect={pick(() => (fold('databases', true), blockTree.go(blockTree.newDatabase(null, { title: 'Untitled Database' }))))} data-testid="database-add"><ParasolIcon name="lucide:database" />Empty Database</DropdownMenu.Item>
+							<DropdownMenu.Item onSelect={pick(() => (fold('databases', true), void blockTree.newTasks()))} data-testid="database-add-tasks"><ParasolIcon name="lucide:circle-check" />Tasks</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Root>
+				{/snippet}
+				{#each blockTree.children(null).filter((n) => n.kind === 'database' && !n.folder) as page (page.id)}
+					<PageTreeRow id={page.id} bind:renaming {onpick} />
+				{/each}
+			</SidebarSection>
+		{:else}
 		<SidebarSection label="Pages" collapsible bind:open={() => !shut.current.includes('pages'), (o) => fold('pages', o)}>
 			{#snippet actions()}
 				<DropdownMenu.Root>
@@ -71,9 +108,14 @@
 				<PageTreeRow id={page.id} bind:renaming {onpick} />
 			{/each}
 		</SidebarSection>
+		{/if}
 	</div>
 	<ContextMenu.Content class="min-w-52" data-testid="page-menu">
 		<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.go(menuFor))}><ParasolIcon name="lucide:file-text" />Open</ContextMenu.Item>
+		{#if menuFor && blockTree.notes && blockTree.isDatabase(menuFor)}
+			{@const folder = !!blockTree.get(menuFor)?.folder}
+			<ContextMenu.Item onSelect={() => menuFor && blockTree.tree.update(menuFor, { folder: folder ? undefined : true })} data-testid="page-menu-folder"><ParasolIcon name={folder ? 'lucide:database' : 'lucide:folder'} />{folder ? 'Move to Databases' : 'Move to Folders'}</ContextMenu.Item>
+		{/if}
 		<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.go(menuFor, { newTab: true }))} data-testid="page-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</ContextMenu.Item>
 		<ContextMenu.Item onSelect={() => menuFor && (renaming = menuFor)} data-testid="page-menu-rename"><ParasolIcon name="lucide:pencil" />Rename</ContextMenu.Item>
 		<ContextMenu.Item onSelect={() => menuFor && blockTree.duplicate(menuFor)} data-testid="page-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</ContextMenu.Item>
