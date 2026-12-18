@@ -19,6 +19,8 @@ export class Db {
 		readonly source: MemorySource,
 		readonly views: PersistedViews,
 		ready: Promise<void>,
+		/** Writes the rows and properties to the vault now (they're otherwise saved a moment after a change). */
+		readonly save: () => Promise<void> | void = () => {},
 	) {
 		void ready.then(() => (this.loaded = true))
 	}
@@ -64,11 +66,24 @@ export class Databases {
 			() => seed?.views?.(source.fields) ?? [makeView(source.fields, { name: VIEW_NAMES[kind], kind })],
 			call ? { store: { load: () => call<ViewConfig[] | null>('kept', `views:${id}`), save: (all) => call<void>('keep', `views:${id}`, all) } } : {},
 		)
-		const db = new Db(id, source, views, ready)
+		const db = new Db(id, source, views, ready, () => kept.save())
 		// A reader that opened it (a derived) doesn't depend on state made while it ran, so it's told this way.
 		void ready.then(() => this.#rev++)
 		this.#open.set(id, db)
 		return db
+	}
+	/** Copies a database's rows, properties, row pages and views to another id (Duplicate). */
+	async copy(from: string, to: string) {
+		const call = this.call()
+		if (!call) return
+		const open = this.#open.get(from)
+		if (open?.loaded) {
+			open.save()
+			// The save is handed to the vault a moment later; the vault answers in the order it was asked.
+			await new Promise((r) => setTimeout(r, 30))
+		}
+		await call('keep', `db:${to}`, await call('kept', `db:${from}`))
+		await call('keep', `views:${to}`, open?.loaded ? $state.snapshot(open.views.saved) : await call('kept', `views:${from}`))
 	}
 	/** Forgets what's open (the vault changed in another tab). */
 	clear() {

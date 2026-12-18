@@ -10,12 +10,36 @@
 	import { reading } from '../../lib/reading.svelte'
 	import { shortDate } from '../../lib/dates'
 	import type { PluginApp } from '../../lib/plugins/plugin.svelte'
-	import { blockTree } from '../../lib/blocks/block-tree.svelte'
+	import { blockTree, rowOf } from '../../lib/blocks/block-tree.svelte'
 
 	// The app's state for plugins is the notes'; a Block Tree's pages come from its own tree.
 	let { app: _app }: { app: PluginApp } = $props()
 	const schema = pageSchemaWith({ footnotes: true })
 	const node = $derived(blockTree.active ? (blockTree.get(blockTree.active) ?? null) : null)
+	/** A database row's page in front (opened from the pinned view): its database and its text's counts. */
+	const row = $derived(blockTree.active ? null : rowOf(blockTree.current))
+	const rowCounts = $derived.by(() => {
+		if (!row) return null
+		const db = blockTree.dbs.get(row.db)
+		void db.source.cell(row.row, db.source.fields[0]?.id ?? '') // read again after an edit
+		try {
+			const doc = db.loaded ? db.source.body(row.row) : null
+			const page = doc ? schema.nodeFromJSON(doc) : null
+			return { words: page ? countWords(page) : 0, characters: page ? page.textBetween(0, page.content.size, '\n', ' ').length : 0 }
+		} catch {
+			return { words: 0, characters: 0 }
+		}
+	})
+	const rowFacts = $derived.by<DetailField[]>(() => {
+		if (!row || !rowCounts) return []
+		const n = (v: number) => v.toLocaleString('en-US')
+		return [
+			{ key: 'in', label: 'Database', icon: 'lucide:database', value: blockTree.path(row.db).map((p) => p.title || 'Untitled').join(' › ') },
+			{ key: 'words', label: 'Words', icon: 'lucide:hash', value: n(rowCounts.words), copy: '' },
+			{ key: 'characters', label: 'Characters', icon: 'lucide:type', value: n(rowCounts.characters), copy: '' },
+			{ key: 'reading', label: 'Reading time', icon: 'lucide:book-open', value: readingText(rowCounts.words, reading.current), copy: '' },
+		]
+	})
 	/** The page's text and word count, read again after each edit. */
 	let counts = $state<{ words: number; characters: number } | null>(null)
 	$effect(() => {
@@ -54,9 +78,9 @@
 	})
 </script>
 
-{#if node}
+{#if node || row}
 	<div class="pw-page-info" data-testid="page-info">
-		<DetailFields fields={facts} />
+		<DetailFields fields={node ? facts : rowFacts} />
 	</div>
 {:else}
 	<EmptyState icon="lucide:info" title="No page open" />

@@ -73,10 +73,11 @@
 	import PageTree from './panes/blocks/PageTree.svelte'
 	import BlockPage from './panes/blocks/BlockPage.svelte'
 	import PageGroup from './panes/blocks/PageGroup.svelte'
+	import BrowsePane from './panes/blocks/BrowsePane.svelte'
 	import { pageDeskUi } from './lib/blocks/desk.svelte'
 	import { blocksOf } from './lib/blocks/page-store'
 	import PageTrash from './panes/blocks/PageTrash.svelte'
-	import { blockTree } from './lib/blocks/block-tree.svelte'
+	import { blockTree, rowOf } from './lib/blocks/block-tree.svelte'
 	import { movedInOrders } from './lib/workspace/note-sort.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
@@ -1012,7 +1013,8 @@
 
 	/** Search Pages' rows (a Block Tree): each page, with the pages above it. */
 	function pageItem(id: string, excerpt?: string): Item {
-		const where = blockTree.path(id).slice(0, -1).map((n) => n.title || 'Untitled').join(' › ')
+		const row = rowOf(id)
+		const where = (row ? blockTree.path(row.db) : blockTree.path(id).slice(0, -1)).map((n) => n.title || 'Untitled').join(' › ')
 		return { id, label: blockTree.title(id), icon: blockTree.isDatabase(id) ? 'lucide:database' : 'lucide:file-text', hint: where, current: id === blockTree.current, ...(excerpt && { preview: { title: blockTree.title(id), icon: 'lucide:file-text', where, text: excerpt } }), run: () => blockTree.go(id) }
 	}
 
@@ -1094,7 +1096,7 @@
 		{ id: 'note.new', label: 'New Note', group: 'Notes', icon: 'lucide:file-plus', keys: ['Mod+Alt+N'], inFields: true, enabled: () => !!newNoteFolder(), run: () => void newNote() },
 		// A Block Tree's pages (src/panes/blocks): their own commands, on the notes' keys.
 		{ id: 'page.new', label: 'New Page', group: 'Pages', icon: 'lucide:file-plus', keys: ['Mod+Alt+N'], inFields: true, enabled: () => blocks && blockTree.status === 'ready', run: () => void blockTree.add(null) },
-		{ id: 'page.newInside', label: 'New Page Inside', group: 'Pages', icon: 'lucide:file-plus-2', aliases: ['sub-page', 'subpage', 'child page'], enabled: () => blocks && !!blockTree.current, run: () => void blockTree.add(blockTree.current) },
+		{ id: 'page.newInside', label: 'New Page Inside', group: 'Pages', icon: 'lucide:file-plus-2', aliases: ['sub-page', 'subpage', 'child page'], enabled: () => blocks && !!blockTree.currentPage, run: () => void blockTree.add(blockTree.currentPage) },
 		{
 			id: 'page.open',
 			label: 'Search Pages',
@@ -1156,9 +1158,9 @@
 			page: (): Item[] => moveRows(),
 			run: () => ((moving ??= blockTree.active), (paletteAt = 'page.moveTo'), (paletteOpen = true)),
 		},
-		{ id: 'page.export', label: 'Export Page', group: 'Pages', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => blocks && !!blockTree.current, run: () => void blockTree.exportMarkdown(blockTree.current) },
+		{ id: 'page.export', label: 'Export Page', group: 'Pages', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => blocks && !!blockTree.currentPage, run: () => void blockTree.exportMarkdown(blockTree.currentPage) },
 		{ id: 'page.exportAll', label: 'Export All Pages', group: 'Pages', icon: 'lucide:archive', aliases: ['Download', 'Markdown', 'Zip'], enabled: () => blocks && blockTree.status === 'ready', run: () => void blockTree.exportMarkdown(null) },
-		{ id: 'page.trash', label: 'Move Page to Trash', group: 'Pages', icon: 'lucide:trash-2', enabled: () => blocks && !!blockTree.current, run: () => blockTree.current && blockTree.trash(blockTree.current) },
+		{ id: 'page.trash', label: 'Move Page to Trash', group: 'Pages', icon: 'lucide:trash-2', enabled: () => blocks && !!blockTree.currentPage, run: () => blockTree.currentPage && blockTree.trash(blockTree.currentPage) },
 		{ id: 'note.export', label: 'Export Note', group: 'Notes', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => !!ws.note, run: () => void exportNote() },
 		{ id: 'note.import', label: 'Import Notes…', group: 'Notes', icon: 'lucide:file-up', aliases: ['Upload', 'Markdown', 'Zip', 'Open file'], enabled: () => ws.roots.some((r) => r.fs), run: () => void importNow(ws) },
 		{ id: 'note.exportAll', label: 'Export All Notes', group: 'Notes', icon: 'lucide:archive', aliases: ['Download', 'Zip', 'Backup'], enabled: () => ws.roots.some((r) => r.fs), run: () => void exportAllNotes() },
@@ -1273,7 +1275,8 @@
 			inFields: true,
 			run: () => (sidebarMode = sidebarMode === 'open' ? 'rail' : 'open'),
 		},
-		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => (notesOpen ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => !treeOnly, run: () => (notesOpen = !notesOpen) },
+		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => (notesOpen ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => !blocks && !treeOnly, run: () => (notesOpen = !notesOpen) },
+		{ id: 'view.browse', label: 'Show or Hide Pinned View', labelNow: () => (blockTree.pinned?.open ? 'Hide Pinned View' : 'Show Pinned View'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => blocks && !!blockTree.pinned, run: () => blockTree.setPinnedOpen(!blockTree.pinned?.open) },
 		{ id: 'view.side', label: 'Show or Hide Side Pane', labelNow: () => ((narrow ? sideSheet : sideOpen) ? 'Hide Side Pane' : 'Show Side Pane'), group: 'View', icon: 'lucide:panel-right', keys: ['Mod+Shift+\\'], inFields: true, run: () => (narrow ? (sideSheet = !sideSheet) : (sideOpen = !sideOpen)) },
 		{ id: 'tab.new', label: 'New Tab', group: 'Tabs', icon: 'lucide:plus', keys: ['Mod+T'], inFields: true, enabled: () => blocks && blockTree.status === 'ready', run: () => blockTree.newTab() },
 		{ id: 'tab.close', label: 'Close Tab', group: 'Tabs', icon: 'lucide:x', keys: ['Mod+W'], inFields: true, enabled: () => T.has, run: () => void T.close() },
@@ -1522,14 +1525,21 @@
 					<EmptyState icon="lucide:database" title={workspaces.info.name} description={vaultError} />
 				</div>
 			{:else if blocks}
+				<!-- The browse pane: a database's view pinned beside the pages, outside the tabs. There only while a view is pinned. -->
+				{#if blockTree.pinned}
+					{@const pinned = blockTree.pinned}
+					<DockPane side="start" id="pw-browse-pane" bind:open={() => pinned.open, (on) => blockTree.setPinnedOpen(on)} defaultSize={300} min={240} max={900} room={320} label="Pinned view width">
+						<BrowsePane {pinned} {tip} />
+					</DockPane>
+				{/if}
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
 					<!-- One page shows no tab bar; a second tab (⌘-click, Open in New Tab, ⌘T) or a split brings it. -->
 					<DocGroups layout={blockTree.tabs.layout} item={pageTab} label="Open pages" hideSingle splitKey={false} canClose={blockTree.tabs.canClose} minWidth={320} onadd={() => blockTree.newTab()} addLabel="New Tab" testid="page-tabs">
 						{#snippet children({ doc, group, active })}
-							<PageGroup id={doc} group={group.id} {active} toggle={!pageTabBar} {tip} modes={pageModes} onside={!sideOpen && !pageTabBar ? () => (sideOpen = true) : undefined} onadd={() => void blockTree.add(null)} />
+							<PageGroup id={doc} group={group.id} {active} toggle={!pageTabBar} {tip} modes={pageModes} lead={pageTabBar ? undefined : browseToggle} onside={!sideOpen && !pageTabBar ? () => (sideOpen = true) : undefined} onadd={() => void blockTree.add(null)} />
 						{/snippet}
 						{#snippet empty()}<BlockPage onadd={() => void blockTree.add(null)} />{/snippet}
-						{#snippet start()}<SidebarToggle />{/snippet}
+						{#snippet start()}<SidebarToggle />{@render browseToggle()}{/snippet}
 						{#snippet end()}{#if !sideOpen}{@render sideToggle()}{/if}{/snippet}
 					</DocGroups>
 				</main>
@@ -1633,6 +1643,15 @@
 	{#if !treeOnly}<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
 		<ParasolIcon name="lucide:panel-left" class="size-4" />
 	</Button>{/if}
+{/snippet}
+
+<!-- Shows the pinned view's pane again while it's hidden. -->
+{#snippet browseToggle()}
+	{#if blockTree.pinned && !blockTree.pinned.open}
+		<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.browse')} onclick={() => commands.run('view.browse')} data-testid="browse-toggle" {@attach shellTooltip(tip('view.browse'))}>
+			<ParasolIcon name="lucide:panel-left" class="size-4" />
+		</Button>
+	{/if}
 {/snippet}
 
 {#snippet sideToggle()}

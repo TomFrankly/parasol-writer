@@ -20,7 +20,7 @@ import { setBlockVault, vaultFile } from '../workspace/roots'
 import { blocksOf, type PageHit, type StoredPage } from './page-store'
 import { firstPages } from './first-pages'
 import { Databases, type DbSeed } from './databases.svelte'
-import type { ViewKind } from '@parasolui/views/core'
+import { hasRow, primaryField, type ViewKind } from '@parasolui/views/core'
 import { pageText, pageTextOver, pageTextValue, withPageText, type PageText, type PageTextStore } from '@parasolui/ui/writing'
 import { toaster } from '../../toaster'
 import { deliver } from '../export/export'
@@ -47,7 +47,19 @@ export type PageNode = TreeNode & {
 type Vault = Awaited<ReturnType<typeof import('../fs/sqlite-vault').openVault>>
 
 const newPageId = () => crypto.randomUUID()
-const isPageId = (k: string) => /^[0-9a-f-]{36}$/.test(k)
+const isPageId = (k: string) => /^[0-9a-f-]{36}(\/.+)?$/.test(k)
+
+/**
+ * A database row's page as a tab's document: the database's id, a slash, the row's id. A row isn't
+ * a node of the tree (its database keeps it), so its tab is named this way.
+ */
+export const rowKey = (db: string, row: string) => `${db}/${row}`
+export const rowOf = (key: string | null | undefined) => (key && key.length > 37 && key[36] === '/' ? { db: key.slice(0, 36), row: key.slice(37) } : null)
+/** The tree's node for a tab's document: the page itself, or a row's database. */
+const nodeOf = (key: string) => rowOf(key)?.db ?? key
+
+/** The view pinned to the browse pane: a database's saved view, and whether the pane shows. */
+export type Pinned = { db: string; view: string; open: boolean }
 const TABS = workspaceKey('parasol-writer:page-tabs')
 
 export type PeekAs = 'side' | 'center'
@@ -98,6 +110,11 @@ class BlockTree {
 	get current(): string | null {
 		return this.status === 'ready' ? (this.tabs.doc ?? null) : null
 	}
+	/** The open page when it's one of the tree's (not a database row's page); null otherwise. */
+	get currentPage(): string | null {
+		const c = this.current
+		return c && !rowOf(c) ? c : null
+	}
 	/** Each page's last edit, and which editor made it: another editor showing that page reads it again. */
 	edits = $state<Record<string, { n: number; by: string }>>({})
 	/** Goes up by one when another tab changed the open page's text: its editor starts over from the vault. */
@@ -140,12 +157,12 @@ class BlockTree {
 	/** The page the side pane and the page commands act on: the peeked page while it has focus, else the open page. */
 	get active(): string | null {
 		const f = this.focused
-		return f && this.live(f) && Object.values(this.peeks).some((p) => p.id === f) ? f : this.current
+		return f && this.live(f) && Object.values(this.peeks).some((p) => p.id === f) ? f : this.currentPage
 	}
 	/** The peek ⌥-click opens: the one used last, for every workspace. */
 	private peekAs = persisted<PeekAs>('parasol-writer:peek-as', 'side')
 
-	readonly page = $derived(this.current ? (this.tree.get(this.current) ?? null) : null)
+	readonly page = $derived(this.currentPage ? (this.tree.get(this.currentPage) ?? null) : null)
 
 	/** Opens the workspace's vault, with a first page in it the first time. */
 	async open() {
@@ -222,7 +239,14 @@ class BlockTree {
 	hasChildren = (id: string) => this.tree.hasChildren(id)
 	get = (id: string) => this.tree.get(id)
 	path = (id: string) => this.tree.path(id)
-	title = (id: string) => this.tree.get(id)?.title || 'Untitled'
+	title = (id: string) => {
+		const r = rowOf(id)
+		if (!r) return this.tree.get(id)?.title || 'Untitled'
+		const { source } = this.dbs.get(r.db)
+		const f = primaryField(source)
+		const v = f && hasRow(source, r.row) ? source.cell(r.row, f.id).value : ''
+		return (typeof v === 'string' && v) || 'Untitled'
+	}
 
 	/** A page's text, read from the vault the first time it's asked for. */
 	async doc(id: string): Promise<unknown> {
@@ -282,9 +306,43 @@ class BlockTree {
 		return id
 	}
 
+	/**
+	 * Duplicate: a copy of a page or a database after it, with everything inside it. Each copied
+	 * database gets its own rows and views, and the copies' text points at the copies: a page block,
+	 * a link or a database block that named one of the copied pages names its copy.
+	 */
+	duplicate(id: string): string | null {
+		const top = this.tree.get(id)
+		if (!top) return null
+		const made = new Map<string, string>()
+		const copy = (from: string, parent: string | null, place: { after?: string }) => {
+			const { id: _i, parent: _p, order: _o, trashed: _t, favorite: _f, created: _c, modified: _m, body, ...fields } = $state.snapshot(this.tree.get(from)!) as PageNode
+			const to = newPageId()
+			made.set(from, to)
+			this.tree.create({ ...fields, id: to, ...(body !== undefined && { body: to }) }, { parent, ...place })
+			for (const k of this.tree.children(from)) copy(k.id, to, {})
+		}
+		copy(id, top.parent, { after: id })
+		const renamed = (doc: unknown) => {
+			let json = JSON.stringify(doc)
+			for (const [from, to] of made) json = json.replaceAll(from, to)
+			return JSON.parse(json)
+		}
+		void (async () => {
+			await this.flush()
+			for (const [from, to] of made) if (this.isDatabase(from)) await this.dbs.copy(from, to)
+			for (const [from, to] of made) {
+				if (this.isDatabase(from)) continue
+				const doc = await this.doc(from)
+				if (doc) this.setDoc(to, renamed(doc), 'duplicate')
+			}
+		})().catch((e) => toaster.error(e instanceof Error ? e.message : String(e)))
+		return made.get(id)!
+	}
+
 	/** Moves a page to the trash (with the pages inside it); another page opens if it was the open one. The toast's Undo (or ⌘Z) puts it back. */
 	trash(id: string) {
-		const open = this.current !== null && (this.current === id || this.path(this.current).some((n) => n.id === id))
+		const open = this.current !== null && (this.current === id || this.path(nodeOf(this.current)).some((n) => n.id === id))
 		const parent = this.tree.get(id)?.parent ?? null
 		const title = this.title(id)
 		if (!this.tree.trash(id)) return
@@ -353,9 +411,9 @@ class BlockTree {
 		const from = here ? this.tabs.doc : undefined
 		this.tabs.layout.open(id, here ? 'here' : how.background ? 'background' : 'new')
 		if (!how.background) this.visit(id, from)
-		this.saved.current.recent = [id, ...(this.saved.current.recent ?? []).filter((r) => r !== id)].slice(0, 30)
+		if (!rowOf(id)) this.saved.current.recent = [id, ...(this.saved.current.recent ?? []).filter((r) => r !== id)].slice(0, 30)
 		this.saved.current.last = id
-		for (const n of this.path(id).slice(0, -1)) this.setOpen(n.id, true)
+		for (const n of this.path(nodeOf(id)).slice(0, -1)) this.setOpen(n.id, true)
 	}
 	/** The tab in front (its id), for its trail. */
 	private get tab(): string | undefined {
@@ -481,7 +539,46 @@ class BlockTree {
 	}
 	/** The page a new tab opens: the first one in the sidebar. */
 	private home = () => this.tree.children(null)[0]?.id ?? null
-	private live = (id: string) => this.tree.has(id) && !this.tree.isTrashed(id)
+	private live = (id: string): boolean => {
+		const r = rowOf(id)
+		if (!r) return this.tree.has(id) && !this.tree.isTrashed(id)
+		if (!this.isDatabase(r.db) || this.tree.isTrashed(r.db)) return false
+		// A row of a database still being read counts: its page says so if it turns out to be gone.
+		const db = this.dbs.get(r.db)
+		return !db.loaded || hasRow(db.source, r.row)
+	}
+
+	/** The view pinned to the browse pane, kept per workspace; null when there's none (or its database is gone). */
+	private pin = persisted<Pinned | null>(workspaceKey('parasol-writer:pinned-view'), null)
+	get pinned(): Pinned | null {
+		const p = this.pin.current
+		return p && this.status === 'ready' && this.isDatabase(p.db) && !this.tree.isTrashed(p.db) ? p : null
+	}
+	/** Pins a database's view (its first List view, else its first view) to the browse pane, and shows the pane. */
+	pinView(db: string, view?: string) {
+		const all = this.dbs.get(db).views.all
+		const v = (view && all.find((x) => x.id === view)) || all.find((x) => x.kind === 'list') || all[0]
+		this.pin.current = { db, view: v?.id ?? '', open: true }
+	}
+	unpin() {
+		this.pin.current = null
+	}
+	setPinnedOpen(open: boolean) {
+		if (this.pin.current) this.pin.current = { ...this.pin.current, open }
+	}
+	isPinned = (db: string, view?: string) => this.pinned?.db === db && (view === undefined || this.pinned.view === view)
+	/** Deletes a database row (its page too); the toast's Undo puts it back. */
+	removeRow(db: string, row: string) {
+		const { source } = this.dbs.get(db)
+		const title = this.title(rowKey(db, row))
+		source.removeRows([row])
+		this.prune()
+		toaster.success(`Deleted “${title}”`, { action: { label: 'Undo', undo: true, onClick: () => source.undo() } })
+	}
+	/** A database row's page, opened as the tab's own page (the browse pane's rows open this way). */
+	goRow(db: string, row: string, how: { newTab?: boolean; background?: boolean } = {}) {
+		this.go(rowKey(db, row), how)
+	}
 	/** Closes the tabs of pages that are gone or in the trash; with none left, `to` (or the first page) opens. */
 	private prune(to: string | null = null) {
 		for (const k of new Set(this.tabs.keys)) if (!this.live(k)) this.tabs.forget(k)

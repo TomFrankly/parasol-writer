@@ -5,6 +5,7 @@
   page), or in place of it when the pane is narrow, as in a peek.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte'
 	import { ViewHost } from '@parasolui/views'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
@@ -22,6 +23,7 @@
 		toggle = true,
 		onside,
 		tip,
+		lead,
 	}: {
 		id: string
 		as?: 'page' | 'side' | 'center'
@@ -30,6 +32,8 @@
 		onside?: () => void
 		tip?: (command: string) => ShellTip
 		onadd?: () => void
+		modes?: Snippet<[string]>
+		lead?: Snippet
 	} = $props()
 
 	const peeked = $derived(as !== 'page')
@@ -54,6 +58,7 @@
 	<div class="pw-db-bar">
 		{#if !peeked}
 			{#if toggle}<SidebarToggle />{/if}
+			{@render lead?.()}
 			<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Back" disabled={!active || !blockTree.canGo(-1)} onclick={() => blockTree.travel(-1)} data-testid="page-back" {@attach shellTooltip(tip?.('page.back') ?? 'Back')}><ParasolIcon name="lucide:arrow-left" /></Button>
 			<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Forward" disabled={!active || !blockTree.canGo(1)} onclick={() => blockTree.travel(1)} data-testid="page-forward" {@attach shellTooltip(tip?.('page.forward') ?? 'Forward')}><ParasolIcon name="lucide:arrow-right" /></Button>
 		{:else}
@@ -79,7 +84,10 @@
 				<DropdownMenu.Content align="end" class="min-w-56">
 					{#if peeked}<DropdownMenu.Item onSelect={() => blockTree.go(id, { newTab: true })}><ParasolIcon name="lucide:app-window" />Open in New Tab</DropdownMenu.Item>{/if}
 					<DropdownMenu.Item onSelect={() => (renaming = true)} data-testid="database-menu-rename"><ParasolIcon name="lucide:pencil" />Rename</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={() => blockTree.duplicate(id)} data-testid="database-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</DropdownMenu.Item>
 					<DropdownMenu.Item onSelect={() => blockTree.askMove(id)}><ParasolIcon name="lucide:corner-up-right" />Move to…</DropdownMenu.Item>
+					{@const pinned = blockTree.isPinned(id, db.views.current)}
+					<DropdownMenu.Item onSelect={() => (pinned ? blockTree.unpin() : blockTree.pinView(id, db.views.current))} data-testid="database-menu-pin"><ParasolIcon name={pinned ? 'lucide:pin-off' : 'lucide:pin'} />{pinned ? 'Unpin from Pane' : 'Pin View to Pane'}</DropdownMenu.Item>
 					<DropdownMenu.Separator />
 					<DropdownMenu.Item onSelect={() => blockTree.trash(id)} data-testid="database-menu-trash"><ParasolIcon name="lucide:trash-2" />Move to Trash</DropdownMenu.Item>
 				</DropdownMenu.Content>

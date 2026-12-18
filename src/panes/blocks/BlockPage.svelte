@@ -30,6 +30,7 @@
 		onside,
 		tip,
 		modes,
+		lead,
 	}: {
 		/** Add a Page when there's none (every page in the trash). */
 		onadd?: () => void
@@ -47,6 +48,8 @@
 		tip?: (command: string) => ShellTip
 		/** The writing modes' rows for the page's ⋯ menu (the app's: Hemingway, Paper, Focus, Full Screen), for the page given. */
 		modes?: Snippet<[string]>
+		/** After the sidebar's button in the bar (the browse pane's button, while there's no tab bar). */
+		lead?: Snippet
 	} = $props()
 	const sideTip = $derived(tip?.('view.side'))
 
@@ -138,6 +141,7 @@
 		{#snippet bar()}
 			{#if !peeked}
 				{#if toggle}<SidebarToggle />{/if}
+				{@render lead?.()}
 				<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Back" disabled={!active || !blockTree.canGo(-1)} onclick={() => blockTree.travel(-1)} data-testid="page-back" {@attach shellTooltip(tip?.('page.back') ?? 'Back')}><ParasolIcon name="lucide:arrow-left" /></Button>
 				<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Forward" disabled={!active || !blockTree.canGo(1)} onclick={() => blockTree.travel(1)} data-testid="page-forward" {@attach shellTooltip(tip?.('page.forward') ?? 'Forward')}><ParasolIcon name="lucide:arrow-right" /></Button>
 			{:else if node}
@@ -162,7 +166,7 @@
 						<TextMenu id={node.id} store={blockTree.text} />
 						{#if modes && !peeked}{@render modes(node.id)}{/if}
 						<DropdownMenu.Separator />
-						<DropdownMenu.Item onSelect={() => blockTree.service.duplicate(node.id)}><ParasolIcon name="lucide:copy" />Duplicate</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => blockTree.duplicate(node.id)}><ParasolIcon name="lucide:copy" />Duplicate</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => blockTree.askMove(node.id)} data-testid="block-page-move"><ParasolIcon name="lucide:corner-up-right" />Move to…</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => void blockTree.exportMarkdown(node.id)} data-testid="block-page-export"><ParasolIcon name="lucide:download" />Export as Markdown</DropdownMenu.Item>
 						<TableOfContentsMenu />
