@@ -65,8 +65,11 @@
 		{/if}
 		{#if blockTree.notes}
 			{@const all = blockTree.allNotes()}
-			{#if all}<SidebarItem icon="lucide:files" label="All Notes" active={blockTree.listShown() === all} onclick={pick(() => blockTree.go(all))} data-testid="notes-all" />{/if}
-			<SidebarItem icon="lucide:bookmark" label="Bookmarks" active={blockTree.listShown() === BOOKMARKS} onclick={pick(() => blockTree.go(BOOKMARKS))} data-testid="notes-bookmarks" />
+			<!-- One section, so the two rows sit as close as a section's rows do. -->
+			<SidebarSection>
+				{#if all}<SidebarItem icon="lucide:files" label="All Notes" active={blockTree.listShown() === all} onclick={pick(() => blockTree.go(all))} data-testid="notes-all" />{/if}
+				<SidebarItem icon="lucide:bookmark" label="Bookmarks" active={blockTree.listShown() === BOOKMARKS} onclick={pick(() => blockTree.go(BOOKMARKS))} data-testid="notes-bookmarks" />
+			</SidebarSection>
 			<SidebarSection label="Folders" collapsible bind:open={() => !shut.current.includes('folders'), (o) => fold('folders', o)}>
 				{#snippet actions()}
 					<Button variant="ghost" size="icon-xs" aria-label="New Folder" onclick={pick(() => newFolder())} data-testid="folder-add" {@attach shellTooltip('New Folder')}><ParasolIcon name="lucide:plus" /></Button>
@@ -84,7 +87,7 @@
 							{/snippet}
 						</DropdownMenu.Trigger>
 						<DropdownMenu.Content align="start" class="min-w-44">
-							<DropdownMenu.Item onSelect={pick(() => (fold('databases', true), blockTree.go(blockTree.newDatabase(null, { title: 'Untitled Database' }))))} data-testid="database-add"><ParasolIcon name="lucide:database" />Empty Database</DropdownMenu.Item>
+							<DropdownMenu.Item onSelect={pick(() => (fold('databases', true), blockTree.go(blockTree.newDatabase(null, { title: 'Untitled Database', kind: 'list' }))))} data-testid="database-add"><ParasolIcon name="lucide:database" />Empty Database</DropdownMenu.Item>
 							<DropdownMenu.Item onSelect={pick(() => (fold('databases', true), void blockTree.newTasks()))} data-testid="database-add-tasks"><ParasolIcon name="lucide:circle-check" />Tasks</DropdownMenu.Item>
 						</DropdownMenu.Content>
 					</DropdownMenu.Root>
@@ -133,7 +136,7 @@
 			<ContextMenu.Item onSelect={() => menuFor && blockTree.tree.update(menuFor, { folder: folder ? undefined : true })} data-testid="page-menu-folder"><ParasolIcon name={folder ? 'lucide:database' : 'lucide:folder'} />{folder ? 'Move to Databases' : 'Move to Folders'}</ContextMenu.Item>
 			{/if}
 		{/if}
-		{#if !(menuFor && blockTree.get(menuFor)?.folder)}
+		{#if !(menuFor && blockTree.notes && blockTree.isDatabase(menuFor))}
 			<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.go(menuFor, { newTab: true }))} data-testid="page-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</ContextMenu.Item>
 		{/if}
 		<ContextMenu.Item onSelect={() => menuFor && (renaming = menuFor)} data-testid="page-menu-rename"><ParasolIcon name="lucide:pencil" />Rename</ContextMenu.Item>

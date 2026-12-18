@@ -139,7 +139,7 @@
 	{/if}
 {/snippet}
 
-<section class="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="{blockTree.title(id)} page" data-testid="row-page">
+<section class="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="{blockTree.title(id)} page" data-testid="row-page" data-pw-row={id}>
 	{#if gone}
 		<div class="pw-row-bar">{@render bar()}</div>
 		<EmptyState icon="lucide:file-x" title="This page was deleted" description="Its row is no longer in the database.">

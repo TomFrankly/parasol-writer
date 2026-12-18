@@ -1180,3 +1180,18 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **Inset cover in Paper Mode** is inside the sheet: the sheet grows a strip of its own paper up round the cover, placed with CSS anchors on the cover and the sheet (`app.css`; the cover is the sheet's sibling, so it can't simply be padded). A browser without anchor positioning shows the cover on the desk above the sheet.
 - **kit bug** 143: a list row's icon wasn't centered on its title line (patched in `parasol/views/src/list/List.svelte`).
 - **Not done:** dragging a note onto a folder (Move to is a menu), a note in several folders' tag colors unified, Plain Text Mode (not offered here: a note is blocks and properties, there's no file to show).
+
+## Round 56 (spike/vaults): kit copy up to kit main (01762ffd, PR 428, the kit's round 9)
+
+- A three-way sync from 5328b86d: 67 files taken, 7 added, 14 that Writer had patched taken in the kit’s form. What the kit now has, so Writer's patches are gone: items 116–117, 119–121, 123, 124, 126–130, 133, 135, 136, 139–142.
+- Still Writer's own in the copy: 122 (`ui/src/components/writing/text.ts`, full width's side room) and 143 (`views/src/list/List.svelte`, a list icon's place on its line).
+- What changed for Writer: a numbered list that gains or loses a row in an Obsidian note is numbered again from that row (the kit's writer), and a deleted callout takes the blank line before it along. `obsidian-edits.test.ts` says so.
+
+## Round 57 (spike/vaults): Notes workspace, third pass
+
+- **A database shows in the list pane, as a folder does** (`blockTree.listed`: every database of a Notes workspace, not only folders). Its views are tabs in the pane's bar (ViewHost `tabs` with the compact toolbar), + adds a row, and a row opens beside it as a note does. A tab that had a database as its page closes. In the sidebar a database has no rows under it, and a folder opens only while it has folders inside. A new empty database starts as a list.
+- **Focus Mode** shuts the notes list pane too (`App.svelte`, `focusWindow`'s `onchange`), and brings it back.
+- **Headings** in the side pane (`src/plugins/note-headings/`): the open note's headings from its row; a click scrolls its page to the heading. No zoom into a section: a row's page is the kit's.
+- **All Notes and Bookmarks** are one sidebar section, so they sit as close as any two rows.
+- **kit change** 147, **Title lines** (`views/src/toolbar/LayoutOptions.svelte`, `list/List.svelte`, `core/view.ts`): with a list's Lines on Auto, how many lines a title may take (Auto, 1, 2, 3). `ListRows.titleLines` takes 3.
+- **kit bug** 148, the view settings' pages had different edges (`views/src/toolbar/ViewSettings.svelte`): the first page's rows start at `--g + --p`, the others at their popover padding (8–14px). Every page now keeps the first page's edges, the Close button lines up with the toolbar's Settings button, and Filter's and Sort's foot has no rule above it.

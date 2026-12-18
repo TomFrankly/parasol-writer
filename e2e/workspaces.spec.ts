@@ -183,11 +183,25 @@ test('a Notes workspace keeps notes as records in folders: a notes list pane bes
 	await page.keyboard.press('Enter')
 	await expect(page.getByTestId('page-tree').getByText('Later')).toBeVisible()
 
+	// Focus Mode: the notes list steps away with the sidebar, and comes back.
+	await page.getByTestId('focus-button').click()
+	// (A shut pane keeps what's in it, inert, at no width.)
+	await expect(page.locator('[inert] [data-testid="notes-list"]')).toHaveCount(1)
+	await page.keyboard.press('ControlOrMeta+Shift+M')
+	await expect(page.locator('[inert] [data-testid="notes-list"]')).toHaveCount(0)
+	await expect(page.getByTestId('notes-list')).toBeInViewport()
+
 	// A database is a folder set up for something else: Tasks comes with Status, a board and a calendar.
+	// It shows in the list pane as a folder does, with its views as tabs, and a row opens beside it.
 	await page.getByTestId('page-add').click()
 	await page.getByTestId('database-add-tasks').click()
-	await expect(page.getByTestId('database-page')).toContainText('All tasks')
-	await expect(page.getByTestId('database-page')).toContainText('Board')
+	await expect(page.getByTestId('notes-list')).toContainText('Tasks')
+	await expect(page.getByTestId('notes-list').getByTestId('view-tabs')).toBeVisible()
+	await expect(page.getByTestId('database-page')).toHaveCount(0)
+	await expect(openNote(page)).toContainText('Dear diary.')
+	await page.getByTestId('new-note').click()
+	await expect(page.getByTestId('row-page')).toBeVisible()
+	await expect(page.getByTestId('row-page').getByTestId('bookmark')).toHaveCount(0)
 
 	// A second tab has the same vault, through the first.
 	await page.waitForTimeout(1000)

@@ -228,8 +228,11 @@ class BlockTree {
 	}
 	/** What a Notes workspace's list pane shows: a folder, or All Notes. Kept on this device. */
 	private readonly shown = persisted<string>(workspaceKey('parasol-writer:notes-shown'), '')
-	/** In a Notes workspace a folder (and All Notes) is shown by the list pane, never as a tab's page. */
-	private listed = (id: string) => this.notes && (this.tree.get(id)?.kind === 'all-notes' || !!this.tree.get(id)?.folder)
+	/** In a Notes workspace a folder, a database and All Notes are shown by the list pane, never as a tab's page. */
+	private listed = (id: string) => {
+		const n = this.notes ? this.tree.get(id) : undefined
+		return !!n && (n.kind === 'all-notes' || (n.kind === 'database' && !n.inline))
+	}
 	/** The list pane's other lists: Bookmarks, and one tag's notes (`tag:<its name, lower case>`). */
 	private special = (id: string) => this.notes && (id === BOOKMARKS || id.startsWith(TAG))
 	listShown = (): string | null => {
@@ -350,10 +353,10 @@ class BlockTree {
 	}
 	/** The folder whose page should add a note and open it beside its list (New Note). */
 	noteAsk = $state<string | null>(null)
-	/** New Note: in the folder the list pane shows (the first folder, from All Notes); the pane's view adds it and it opens. */
-	newNote(): void {
+	/** New Note: in the folder the list pane shows (the first folder, from All Notes); the pane's view adds it and it opens. `here` adds to whatever the pane shows, a database's row too. */
+	newNote(here = false): void {
 		const shown = this.listShown()
-		const folder = (shown && this.tree.get(shown)?.folder ? shown : null) ?? this.folders()[0]?.id ?? this.newFolder('Notes')
+		const folder = (shown && (here ? this.isDatabase(shown) : this.tree.get(shown)?.folder) ? shown : null) ?? this.folders()[0]?.id ?? this.newFolder('Notes')
 		this.shown.current = folder
 		this.listOpen.current = true
 		this.noteAsk = folder

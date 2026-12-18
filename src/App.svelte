@@ -41,7 +41,7 @@
 	import { FloatingTimer, FocusExitButton, TextMenu, pageDesk, pageText, PaperMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import type { EditorMenuItem, WordCount } from '@parasolui/editor'
 	import { PluginHost, type PluginApp } from './lib/plugins/plugin.svelte'
-	import { BLOCK_PLUGINS, BUILT_IN } from './plugins'
+	import { BLOCK_PLUGINS, BUILT_IN, NOTES_PLUGINS } from './plugins'
 	import { makeTimer, timerSetting } from './plugins/timer/timer'
 	import { reading } from './lib/reading.svelte'
 	import { NoteSession, type WriteReason } from './lib/editor/note-session.svelte'
@@ -631,7 +631,7 @@
 
 	// The writing modes, the kit's: Focus for the window (the sidebar and the panes step away, and
 	// come back as they were), Paper and Hemingway for each note.
-	let paneWas: { notes: boolean; side: boolean } | null = null
+	let paneWas: { notes: boolean | undefined; side: boolean; list: boolean } | null = null
 	// Focus Mode on <html>, for the installed app's title strip (window-controls.css drops its line).
 	$effect(() => {
 		document.documentElement.toggleAttribute('data-focus-mode', writingModes.focus)
@@ -642,10 +642,13 @@
 			// The page fills the window, edge to edge: the inset (or floating) frame goes for now.
 			look.hold(on ? { layout: 'flush' } : null)
 			if (on) {
-				paneWas = { notes: notesOpen, side: sideOpen }
+				paneWas = { notes: notesOpen, side: sideOpen, list: blockTree.listOpen.current }
 				notesOpen = sideOpen = false
+				// A Notes workspace's list pane steps away too.
+				if (notesShape) blockTree.listOpen.current = false
 			} else if (paneWas) {
 				notesOpen = paneWas.notes
+				if (notesShape) blockTree.listOpen.current = paneWas.list
 				sideOpen = paneWas.side
 				paneWas = null
 			}
@@ -1312,7 +1315,7 @@
 		themeAction(theme, () => ((paletteAt = 'theme.set'), (paletteOpen = true))),
 		...devActions(() => (plainOn ? null : editor)),
 	)
-	const plugins = new PluginHost(blocks ? BLOCK_PLUGINS : BUILT_IN, commands, pluginApp)
+	const plugins = new PluginHost(notesShape ? NOTES_PLUGINS : blocks ? BLOCK_PLUGINS : BUILT_IN, commands, pluginApp)
 	const timerOn = $derived(plugins.on('timer'))
 	/** Code Files: which open files show in the code editor. */
 	const codeOn = $derived(plugins.on('code'))

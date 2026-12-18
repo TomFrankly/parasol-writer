@@ -34,6 +34,8 @@
 
 	const node = $derived(blockTree.get(id))
 	const parent = $derived(blockTree.hasChildren(id))
+	/** In a Notes workspace a folder opens only while it has folders inside, and a database never: its rows are in the list pane. */
+	const leaf = $derived(blockTree.notes && node?.kind === 'database' && !(node.folder && parent))
 	const label = $derived(node?.title || 'Untitled')
 
 	function rename(title: string) {
@@ -64,8 +66,8 @@
 					onclick={(e) => (blockTree.go(id, { newTab: e.metaKey || e.ctrlKey }), onpick?.())}
 					onauxclick={(e: MouseEvent) => e.button === 1 && (e.preventDefault(), blockTree.go(id, { newTab: true, background: true }))}
 					bind:expanded={() => (listed ? blockTree.isOpen(id) : openHere), (on) => (listed ? blockTree.setOpen(id, on) : (openHere = on))}
-					children={parent ? inside : undefined}
-					empty={node.folder ? 'No folders inside' : 'No pages inside'}
+					children={parent && !leaf ? inside : undefined}
+					empty={leaf ? undefined : node.folder ? 'No folders inside' : 'No pages inside'}
 					add={node.kind === 'database' ? undefined : { label: 'Add a Page Inside', onclick: () => ((openHere = true), blockTree.add(id), onpick?.()), testid: 'page-add-inside' }}
 					data-page-row={listed ? id : undefined}
 					data-tree-node={listed ? id : undefined}

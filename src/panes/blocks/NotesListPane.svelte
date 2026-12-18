@@ -29,9 +29,11 @@
 	const marked = $derived(shown === BOOKMARKS)
 	const everything = $derived(node?.kind === 'all-notes' || tag !== null || marked)
 	const head = $derived(
-		marked ? { title: 'Bookmarks', icon: 'lucide:bookmark' } : tag !== null ? { title: blockTree.tags().find((t) => t.id === tag)?.label ?? tag, icon: 'lucide:tag' } : { title: node?.title || 'Untitled', icon: iconOf(node?.icon) ?? (everything ? 'lucide:files' : 'lucide:folder') },
+		marked ? { title: 'Bookmarks', icon: 'lucide:bookmark' } : tag !== null ? { title: blockTree.tags().find((t) => t.id === tag)?.label ?? tag, icon: 'lucide:tag' } : { title: node?.title || 'Untitled', icon: iconOf(node?.icon) ?? (everything ? 'lucide:files' : node?.folder ? 'lucide:folder' : 'lucide:database') },
 	)
 	const db = $derived(shown && node?.kind === 'database' ? blockTree.dbs.get(shown) : null)
+	/** A database such as Tasks (not a folder of notes): its rows aren't notes, and its views are its own. */
+	const custom = $derived(node?.kind === 'database' && !node.folder)
 
 	// All Notes: every folder's notes, read again as they change.
 	const all = new AllNotes()
@@ -91,9 +93,9 @@
 	{#if m.rows.length === 1}
 		{@const key = keyOf(m.rows[0]!)}
 		{@const on = blockTree.isBookmarked(key)}
-		<DropdownMenu.Item onSelect={() => blockTree.toggleBookmark(key)} data-testid="row-menu-bookmark"><ParasolIcon name={on ? 'lucide:bookmark-minus' : 'lucide:bookmark'} />{on ? 'Remove Bookmark' : 'Bookmark'}</DropdownMenu.Item>
+		{#if !custom}<DropdownMenu.Item onSelect={() => blockTree.toggleBookmark(key)} data-testid="row-menu-bookmark"><ParasolIcon name={on ? 'lucide:bookmark-minus' : 'lucide:bookmark'} />{on ? 'Remove Bookmark' : 'Bookmark'}</DropdownMenu.Item>{/if}
 	{/if}
-	{@const to = targets(m.rows[0]!)}
+	{@const to = custom ? [] : targets(m.rows[0]!)}
 	{#if to.length}
 		<DropdownMenu.Sub>
 			<DropdownMenu.SubTrigger data-testid="row-menu-move"><ParasolIcon name="lucide:folder-input" />Move to</DropdownMenu.SubTrigger>
@@ -106,13 +108,13 @@
 	{/if}
 {/snippet}
 
-<section class="pw-notes-list flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label="Notes" data-testid="notes-list" data-pw-db={everything ? undefined : (shown ?? undefined)}>
+<section class="pw-notes-list flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={custom ? head.title : 'Notes'} data-testid="notes-list" data-pw-db={everything ? undefined : (shown ?? undefined)}>
 	<ListHeader title={head.title} count={count === undefined ? undefined : String(count)}>
 		{#snippet leading()}
 			<span class="pw-notes-list-icon"><Icon value={head.icon} size="1rem" /></span>
 		{/snippet}
 		{#snippet actions()}
-			<Button size="icon-sm" aria-label="New Note" onclick={() => blockTree.newNote()} data-testid="new-note" {@attach shellTooltip(newTip ?? 'New Note')}>
+			<Button size="icon-sm" aria-label={custom ? 'New Row' : 'New Note'} onclick={() => blockTree.newNote(custom)} data-testid="new-note" {@attach shellTooltip(custom ? 'New Row' : (newTip ?? 'New Note'))}>
 				<ParasolIcon name="lucide:plus" class="size-4" />
 			</Button>
 		{/snippet}
@@ -122,7 +124,7 @@
 			<ViewHost bind:this={allHost} source={all.source} view={all.views.view} views={all.views} rowIn="app" toolbar="compact" lead={sort} readOnly bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" {toaster} />
 		{:else if db && shown}
 			{#key shown}
-				<ViewHost bind:this={host} source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} rowIn="app" toolbar="compact" lead={sort} bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" formulaEditor={dbFormulaEditor} {toaster} />
+				<ViewHost bind:this={host} source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} rowIn="app" toolbar="compact" tabs={custom} lead={sort} bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder={custom ? 'Search' : 'Find notes'} formulaEditor={dbFormulaEditor} {toaster} />
 			{/key}
 		{/if}
 	</div>
