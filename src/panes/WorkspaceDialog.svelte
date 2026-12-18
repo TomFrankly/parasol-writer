@@ -1,9 +1,9 @@
 <!--
   New Workspace, and Rename Workspace. A new one is named and built on one kind of vault, picked
-  from a card each: Markdown files (a folder on this device or this browser's storage, as a VS Code
-  workspace, no sync) or a database (SQLite in this browser, synced once its owner signs in; not
-  built yet). Where a Markdown workspace's notes live is picked on its first screen, from a click,
-  since the folder picker needs one.
+  from a card each: Markdown Files (a folder on this device or this browser's storage, as a VS Code
+  workspace, no sync), Notes (Markdown notes in one database in this browser) or Block Tree (pages
+  inside pages, as Notion's, in one database in this browser). Where a Markdown workspace's notes
+  live is picked on its first screen, from a click, since the folder picker needs one.
 -->
 <script lang="ts">
 	import * as Dialog from '@parasolui/ui/dialog'
@@ -32,7 +32,8 @@
 	type Kind = { kind: WorkspaceKind; icon: string; title: string; text: string; soon?: boolean }
 	const KINDS: Kind[] = [
 		{ kind: 'markdown', icon: 'lucide:file-text', title: 'Markdown Files', text: 'Plain .md files in folders on this device or in this browser. Open them in Obsidian or any app. Several folders can sit side by side.' },
-		{ kind: 'database', icon: 'lucide:database', title: 'Database', text: 'One database in this browser, no account needed. Sync across your devices comes later, once you sign in.' },
+		{ kind: 'database', icon: 'lucide:notebook-pen', title: 'Notes', text: 'Markdown notes in folders, kept in a database in this browser. No account needed; sync comes later.' },
+		{ kind: 'blocks', icon: 'lucide:list-tree', title: 'Block Tree', text: 'Pages inside pages, made of blocks, as in Notion. Kept in a database in this browser.' },
 	]
 
 	let name = $state('')
@@ -67,7 +68,7 @@
 </script>
 
 <Dialog.Root bind:open={() => !!ask, (v) => !v && (ask = null)}>
-	<Dialog.Content look="surface" size={ask?.mode === 'new' ? 'md' : 'sm'} growCard={false} data-testid="workspace-dialog">
+	<Dialog.Content look="surface" size={ask?.mode === 'new' ? 'lg' : 'sm'} growCard={false} data-testid="workspace-dialog">
 		<Dialog.Header>
 			<Dialog.Title>{ask?.mode === 'rename' ? 'Rename Workspace' : 'New Workspace'}</Dialog.Title>
 			{#if ask?.mode === 'new'}
@@ -144,11 +145,11 @@
 	}
 	.pw-ws-cards {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(3, 1fr);
 		gap: var(--parasol-space-3);
 	}
-	/* A phone: one card under the other. */
-	@media (width < 640px) {
+	/* A phone or a narrow window: one card under the other. */
+	@media (width < 760px) {
 		.pw-ws-cards {
 			grid-template-columns: 1fr;
 		}

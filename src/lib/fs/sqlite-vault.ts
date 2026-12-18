@@ -18,12 +18,20 @@
  *   it does when the window comes back after a change in another app.
  */
 import { SqliteFS, type StoreCall } from './sqlite-fs'
-import type { FromWorker, ToWorker } from './sqlite-worker'
+import type { FromWorker, ToWorker, VaultCall, VaultKind } from './sqlite-worker'
 
-export type Vault = { fs: SqliteFS; id: string; exportDb: () => Promise<Uint8Array>; readonly main: boolean }
+export type Vault = {
+	/** A Notes vault's files. */
+	fs: SqliteFS
+	/** Any call to the vault's store, by name (a Block Tree vault's PageStore). */
+	call: <T>(op: string, ...args: unknown[]) => Promise<T>
+	id: string
+	exportDb: () => Promise<Uint8Array>
+	readonly main: boolean
+}
 
 /** A call to the database: one of the store's, or a copy of the whole file. */
-type Job = { kind: 'call'; call: StoreCall } | { kind: 'export' }
+type Job = { kind: 'call'; call: VaultCall } | { kind: 'export' }
 
 type Message =
 	| { t: 'hello'; tab: string }
@@ -34,12 +42,12 @@ type Message =
 	| { t: 'changed'; by: string }
 
 /** The store's calls that change the vault: after one, the other tabs read it again. */
-const CHANGES = new Set<StoreCall['op']>(['write', 'writeBytes', 'mkdir', 'rename', 'remove'])
+const CHANGES = new Set<string>(['write', 'writeBytes', 'mkdir', 'rename', 'remove', 'put', 'drop', 'setDoc'])
 /** How long a tab waits to hear from a main tab before giving up. */
 const WAIT = 15_000
 
 /** The database, open in this tab's worker: what the main tab runs every tab's jobs on. */
-async function startDatabase(file: string): Promise<{ vault: string; run: (job: Job) => Promise<unknown> }> {
+async function startDatabase(file: string, kind: VaultKind): Promise<{ vault: string; run: (job: Job) => Promise<unknown> }> {
 	// The tab before may still be letting go of the files: a few tries, a moment apart.
 	for (let attempt = 0; ; attempt++) {
 		const worker = new Worker(new URL('./sqlite-worker.ts', import.meta.url), { type: 'module' })
@@ -59,7 +67,7 @@ async function startDatabase(file: string): Promise<{ vault: string; run: (job: 
 			}
 			worker.onerror = (e) => fail(new Error(e.message || 'The vault’s worker didn’t start'))
 		})
-		worker.postMessage({ type: 'open', file } satisfies ToWorker)
+		worker.postMessage({ type: 'open', file, kind } satisfies ToWorker)
 		try {
 			const vault = await opened
 			const run = (job: Job) =>
@@ -81,7 +89,7 @@ async function startDatabase(file: string): Promise<{ vault: string; run: (job: 
  * Opens the vault in `file` from this tab, as its main tab or through the one that is.
  * `onchange` runs when another tab has changed the vault.
  */
-export async function openVault(file: string, onchange: () => void): Promise<Vault> {
+export async function openVault(file: string, onchange: () => void, kind: VaultKind = 'notes'): Promise<Vault> {
 	const me = crypto.randomUUID()
 	const channel = new BroadcastChannel(`parasol-vault:${file}`)
 	const post = (m: Message) => channel.postMessage(m)
@@ -161,7 +169,7 @@ export async function openVault(file: string, onchange: () => void): Promise<Vau
 	void navigator.locks
 		.request(`parasol-vault:${file}`, async () => {
 			try {
-				local = await startDatabase(file)
+				local = await startDatabase(file, kind)
 			} catch (e) {
 				failed(e instanceof Error ? e : new Error(String(e)))
 				return
@@ -194,9 +202,10 @@ export async function openVault(file: string, onchange: () => void): Promise<Vau
 			pending.set(id, { job, ok: ok as (v: unknown) => void, fail })
 			send(id)
 		})
-	const fs = new SqliteFS(<T,>(call: StoreCall) => ask<T>({ kind: 'call', call }))
+	const fs = new SqliteFS(<T,>(call: StoreCall) => ask<T>({ kind: 'call', call: call as VaultCall }))
 	return {
 		fs,
+		call: <T,>(op: string, ...args: unknown[]) => ask<T>({ kind: 'call', call: { op, args } }),
 		get id() {
 			return vaultId
 		},
@@ -208,15 +217,15 @@ export async function openVault(file: string, onchange: () => void): Promise<Vau
 }
 
 /**
- * Puts a backup (a vault's database file) in as the vault in `file`, which mustn't exist yet.
- * Throws, saying why, if it isn't a vault this version can read; nothing is kept then.
+ * Puts a backup (a vault's database file) in as the vault in `file`, which mustn't exist yet, and
+ * says which kind of vault it is. Throws, saying why, if it isn't a vault this version can read; nothing is kept then.
  */
-export async function restoreVault(file: string, bytes: Uint8Array): Promise<void> {
+export async function restoreVault(file: string, bytes: Uint8Array): Promise<VaultKind> {
 	const worker = new Worker(new URL('./sqlite-worker.ts', import.meta.url), { type: 'module' })
 	try {
-		await new Promise<void>((ok, fail) => {
+		return await new Promise<VaultKind>((ok, fail) => {
 			worker.onmessage = (e: MessageEvent<FromWorker>) => {
-				if (e.data.type === 'opened') ok()
+				if (e.data.type === 'opened') ok(e.data.kind ?? 'notes')
 				else if (e.data.type === 'failed') fail(new Error(e.data.message))
 			}
 			worker.onerror = (e) => fail(new Error(e.message || 'The vault’s worker didn’t start'))

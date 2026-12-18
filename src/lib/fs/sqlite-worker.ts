@@ -9,19 +9,24 @@
  */
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import { SCHEMA, SqliteStore } from './sqlite-store'
-import type { StoreCall } from './sqlite-fs'
+import { PAGES_SCHEMA, PageStore } from '../blocks/page-store'
+
+/** One call to the vault's store: a method's name and its arguments (SqliteStore's or PageStore's). */
+export type VaultCall = { op: string; args: unknown[] }
+/** What's in a vault: notes and folders (SqliteStore), or a tree of pages (PageStore). */
+export type VaultKind = 'notes' | 'blocks'
 
 export type ToWorker =
-	| { type: 'open'; file: string }
+	| { type: 'open'; file: string; kind: VaultKind }
 	| { type: 'import'; file: string; bytes: Uint8Array }
-	| { type: 'call'; id: number; call: StoreCall }
+	| { type: 'call'; id: number; call: VaultCall }
 	| { type: 'export'; id: number }
-export type FromWorker = { type: 'opened'; vault: string } | { type: 'failed'; message: string; busy: boolean } | { type: 'result'; id: number; ok: true; value: unknown } | { type: 'result'; id: number; ok: false; message: string }
+export type FromWorker = { type: 'opened'; vault: string; kind?: VaultKind } | { type: 'failed'; message: string; busy: boolean } | { type: 'result'; id: number; ok: true; value: unknown } | { type: 'result'; id: number; ok: false; message: string }
 
 /** What a restore says when the file isn't a vault's backup. */
 export const NOT_A_BACKUP = 'This file isn’t a Parasol Writer backup.'
 
-let store: SqliteStore | null = null
+let store: SqliteStore | PageStore | null = null
 let exportFile: ((name: string) => Uint8Array) | null = null
 let fileName = ''
 
@@ -40,9 +45,9 @@ async function poolFor(file: string) {
 
 /**
  * Puts a backup in as the vault in `file` (one that doesn't exist yet), after checking it's a vault
- * this version can read. It gets a vault id of its own: it's a copy, beside the vault it came from.
+ * this version can read, and says which kind it is. It gets a vault id of its own: it's a copy, beside the vault it came from.
  */
-async function restore(file: string, bytes: Uint8Array) {
+async function restore(file: string, bytes: Uint8Array): Promise<VaultKind> {
 	const { pool } = await poolFor(file)
 	const name = `/${file}`
 	try {
@@ -54,14 +59,16 @@ async function restore(file: string, bytes: Uint8Array) {
 	try {
 		const tables = db.selectValues("SELECT name FROM sqlite_master WHERE type = 'table'") as string[]
 		const schema = tables.includes('meta') ? Number(db.selectValue("SELECT value FROM meta WHERE key = 'schema'")) : NaN
-		if (!tables.includes('entries') || !(schema >= 1)) throw new Error(NOT_A_BACKUP)
-		if (schema > SCHEMA) throw new Error('This backup is from a newer version of Parasol Writer. Reload to update, then try again.')
+		const pages = tables.includes('pages')
+		if (!(tables.includes('entries') || pages) || !(schema >= 1)) throw new Error(NOT_A_BACKUP)
+		if (schema > (pages ? PAGES_SCHEMA : SCHEMA)) throw new Error('This backup is from a newer version of Parasol Writer. Reload to update, then try again.')
 		const from = db.selectValue("SELECT value FROM meta WHERE key = 'vault'") as string | undefined
 		const set = (key: string, value: string) => db.exec({ sql: 'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', bind: [key, value] })
 		set('vault', crypto.randomUUID())
 		set('restored', String(Date.now()))
 		if (from) set('restored-from', from)
 		db.close()
+		return pages ? 'blocks' : 'notes'
 	} catch (e) {
 		db.close()
 		pool.unlink(name)
@@ -74,14 +81,13 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
 	if (m.type === 'open' || m.type === 'import') {
 		try {
 			if (m.type === 'import') {
-				await restore(m.file, m.bytes)
-				post({ type: 'opened', vault: '' })
+				post({ type: 'opened', vault: '', kind: await restore(m.file, m.bytes) })
 				return
 			}
 			const { pool } = await poolFor(m.file)
 			const db = new pool.OpfsSAHPoolDb(`/${m.file}`)
 			db.exec('PRAGMA foreign_keys = ON')
-			store = new SqliteStore(db)
+			store = m.kind === 'blocks' ? new PageStore(db) : new SqliteStore(db)
 			exportFile = (name) => pool.exportFile(name)
 			fileName = `/${m.file}`
 			post({ type: 'opened', vault: store.meta('vault') ?? '' })
@@ -99,7 +105,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
 			post({ type: 'result', id: m.id, ok: true, value: bytes }, [bytes.buffer])
 			return
 		}
-		const value = (store[m.call.op] as (...a: unknown[]) => unknown)(...m.call.args)
+		// The open store's method of that name (SqliteStore's for Notes, PageStore's for a Block Tree).
+		const fn = (store as unknown as Record<string, unknown>)[m.call.op]
+		if (typeof fn !== 'function' || m.call.op.startsWith('#')) throw new Error(`The vault has no ${m.call.op}`)
+		const value = (fn as (...a: unknown[]) => unknown).apply(store, m.call.args)
 		post({ type: 'result', id: m.id, ok: true, value })
 	} catch (err) {
 		post({ type: 'result', id: m.id, ok: false, message: err instanceof Error ? err.message : String(err) })

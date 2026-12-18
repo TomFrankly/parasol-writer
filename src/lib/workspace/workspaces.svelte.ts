@@ -10,7 +10,8 @@
  */
 import { APP_KEY } from '../../theme-options'
 
-export type WorkspaceKind = 'markdown' | 'database'
+/** Markdown Files, Notes (Markdown in a database here; `database` from before the name) or Block Tree. */
+export type WorkspaceKind = 'markdown' | 'database' | 'blocks'
 export type WorkspaceInfo = { id: string; name: string; kind: WorkspaceKind; icon?: string }
 
 /** The workspace everything opened before workspaces belongs to: its keys are the ones used then. */
@@ -23,7 +24,7 @@ function read(storage: Storage | undefined): Saved {
 	const first: Saved = { current: FIRST, list: [{ id: FIRST, name: 'My Notes', kind: 'markdown' }] }
 	try {
 		const v = JSON.parse(storage?.getItem(KEY) ?? 'null') as Partial<Saved> | null
-		const list = Array.isArray(v?.list) ? v.list.filter((w) => w && typeof w.id === 'string' && typeof w.name === 'string' && (w.kind === 'markdown' || w.kind === 'database')) : []
+		const list = Array.isArray(v?.list) ? v.list.filter((w) => w && typeof w.id === 'string' && typeof w.name === 'string' && (w.kind === 'markdown' || w.kind === 'database' || w.kind === 'blocks')) : []
 		if (!list.length) return first
 		const current = list.some((w) => w.id === v?.current) ? v!.current! : list[0].id
 		return { current, list }
@@ -68,6 +69,12 @@ export class Workspaces {
 		const clean = name.trim()
 		if (!clean) return
 		this.list = this.list.map((w) => (w.id === id ? { ...w, name: clean } : w))
+		this.save()
+	}
+
+	/** Changes what a workspace is built on: only for one just made (a restored backup turned out to be a Block Tree). */
+	setKind(id: string, kind: WorkspaceKind) {
+		this.list = this.list.map((w) => (w.id === id ? { ...w, kind } : w))
 		this.save()
 	}
 

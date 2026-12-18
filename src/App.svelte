@@ -27,7 +27,7 @@
 	import { toaster } from './toaster'
 	import { LOOK_KEY, THEME } from './theme-options'
 	import { Workspace, type FileStep, type Note, type Trashed } from './lib/workspace/workspace.svelte'
-	import { PRIVATE_WINDOW, backupVault, closeRoot, deleteDatabase, isDatabase, restoreBackup, onVaultChange, openFolder, openPrivate, openSession, restoreRoots, unlockRoot } from './lib/workspace/roots'
+	import { PRIVATE_WINDOW, backupVault, closeRoot, deleteDatabase, inVault, isBlocks, isDatabase, restoreBackup, onVaultChange, openFolder, openPrivate, openSession, restoreRoots, unlockRoot } from './lib/workspace/roots'
 	import { canPickFolders } from './lib/fs/handle-fs'
 	import { baseName } from './lib/fs/types'
 	import NotePage from './NotePage.svelte'
@@ -70,6 +70,10 @@
 	import { FIRST, workspaces, type WorkspaceKind } from './lib/workspace/workspaces.svelte'
 	import { forgetRoot, savedRoots, type SavedRoot } from './lib/fs/handles-db'
 	import TrashDialog from './panes/TrashDialog.svelte'
+	import PageTree from './panes/blocks/PageTree.svelte'
+	import BlockPage from './panes/blocks/BlockPage.svelte'
+	import PageTrash from './panes/blocks/PageTrash.svelte'
+	import { blockTree } from './lib/blocks/block-tree.svelte'
 	import { movedInOrders } from './lib/workspace/note-sort.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
@@ -113,10 +117,13 @@
 		applySyntaxTheme(app.syntaxTheme)
 	})
 	let started = $state(false)
+	/** A Block Tree workspace: its page tree and pages replace the folders, notes list and note (src/panes/blocks). */
+	const blocks = isBlocks()
+	let pageTrashOpen = $state(false)
 	/** A database workspace whose vault didn't open (open in another tab): what its screen says. */
 	let vaultError = $state<string | null>(null)
 	onMount(() => {
-		const restored = restoreRoots(ws).then((err) => {
+		const restored = (blocks ? blockTree.open().then(() => (blockTree.status === 'failed' ? blockTree.error : null)) : restoreRoots(ws)).then((err) => {
 			vaultError = err
 			started = true
 		})
@@ -795,7 +802,7 @@
 	/** Download Backup: the database workspace as one `.parasol` file. */
 	async function downloadBackup() {
 		try {
-			await saveNow()
+			await (blocks ? blockTree.flush() : saveNow())
 			const file = await backupVault()
 			const sent = await deliver(file, file.name)
 			if (sent === 'downloaded') toaster.success('Backup downloaded', { description: file.name })
@@ -821,7 +828,7 @@
 	async function removeWorkspace() {
 		removeAsk = false
 		const id = workspaces.current
-		if (isDatabase()) await deleteDatabase(id).catch(() => {})
+		if (inVault()) await deleteDatabase(id).catch(() => {})
 		for (const r of await savedRoots().catch((): SavedRoot[] => [])) if ((r.workspace ?? FIRST) === id) await forgetRoot(r.id).catch(() => {})
 		workspaces.remove(id)
 		location.reload()
@@ -976,6 +983,12 @@
 		}
 	}
 
+	/** Search Pages' rows (a Block Tree): each page, with the pages above it. */
+	function pageItem(id: string, excerpt?: string): Item {
+		const where = blockTree.path(id).slice(0, -1).map((n) => n.title || 'Untitled').join(' › ')
+		return { id, label: blockTree.title(id), icon: 'lucide:file-text', hint: where, current: id === blockTree.current, ...(excerpt && { preview: { title: blockTree.title(id), icon: 'lucide:file-text', where, text: excerpt } }), run: () => blockTree.go(id) }
+	}
+
 	/** Go to Tab…'s rows: every open tab, in reading order, each previewed; the one in front checked. */
 	function tabRows(): Item[] {
 		const many = tabs.layout.groups.length > 1
@@ -1009,7 +1022,7 @@
 	/** What leads the command bar with nothing typed, under Suggested (Raycast's): those that can run now. */
 	// The command bar's Suggested rows, for where you are: Go to Tab… only with tabs to go to, and
 	// Change Paper Background… only on a note in Paper Mode.
-	const suggested = $derived([
+	const suggested = $derived(blocks ? ['page.open', 'page.new', 'page.newInside'] : [
 		'note.open',
 		...(tabs.count > 1 ? ['tab.go'] : []),
 		'note.new',
@@ -1019,6 +1032,28 @@
 	const commands = new ActionRegistry().register(
 		{ id: 'app.palette', label: 'Search commands', group: 'App', keys: ['Mod+K'], hidden: true, inFields: true, run: () => ((paletteAt = null), (paletteOpen = !paletteOpen)) },
 		{ id: 'note.new', label: 'New Note', group: 'Notes', icon: 'lucide:file-plus', keys: ['Mod+Alt+N'], inFields: true, enabled: () => !!newNoteFolder(), run: () => void newNote() },
+		// A Block Tree's pages (src/panes/blocks): their own commands, on the notes' keys.
+		{ id: 'page.new', label: 'New Page', group: 'Pages', icon: 'lucide:file-plus', keys: ['Mod+Alt+N'], inFields: true, enabled: () => blocks && blockTree.status === 'ready', run: () => void blockTree.add(null) },
+		{ id: 'page.newInside', label: 'New Page Inside', group: 'Pages', icon: 'lucide:file-plus-2', aliases: ['sub-page', 'subpage', 'child page'], enabled: () => blocks && !!blockTree.current, run: () => void blockTree.add(blockTree.current) },
+		{
+			id: 'page.open',
+			label: 'Search Pages',
+			group: 'Pages',
+			icon: 'lucide:search',
+			keys: ['Mod+P'],
+			inFields: true,
+			aliases: ['open page', 'find page', 'go to page', 'quick open'],
+			enabled: () => blocks && blockTree.status === 'ready',
+			page: (): Item[] => blockTree.tree.all().filter((n) => !blockTree.tree.isTrashed(n.id)).map((n) => pageItem(n.id)),
+			// Titles first (the tree), then pages whose text has it (the vault's blocks table), each once.
+			search: async (q: string): Promise<Item[]> => {
+				const titled = blockTree.service.search(q, 30).map((p) => p.id)
+				const inText = (await blockTree.search(q)).filter((h) => !titled.includes(h.id) && blockTree.tree.has(h.id) && !blockTree.tree.isTrashed(h.id))
+				return [...titled.map((id) => pageItem(id)), ...inText.map((h) => pageItem(h.id, h.snippet))]
+			},
+			run: () => ((paletteAt = 'page.open'), (paletteOpen = true)),
+		},
+		{ id: 'page.trash', label: 'Move Page to Trash', group: 'Pages', icon: 'lucide:trash-2', enabled: () => blocks && !!blockTree.current, run: () => blockTree.current && blockTree.trash(blockTree.current) },
 		{ id: 'note.export', label: 'Export Note', group: 'Notes', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => !!ws.note, run: () => void exportNote() },
 		{ id: 'note.import', label: 'Import Notes…', group: 'Notes', icon: 'lucide:file-up', aliases: ['Upload', 'Markdown', 'Zip', 'Open file'], enabled: () => ws.roots.some((r) => r.fs), run: () => void importNow(ws) },
 		{ id: 'note.exportAll', label: 'Export All Notes', group: 'Notes', icon: 'lucide:archive', aliases: ['Download', 'Zip', 'Backup'], enabled: () => ws.roots.some((r) => r.fs), run: () => void exportAllNotes() },
@@ -1030,6 +1065,7 @@
 			keys: ['Mod+P'],
 			inFields: true,
 			aliases: ['open note', 'find note', 'go to note', 'quick open'],
+			enabled: () => !blocks,
 			page: (): Item[] => [...ws.notes].sort((a, b) => b.modified - a.modified).map((n) => noteItem(n)),
 			// What's typed searches titles, tags and every note's text (held in memory, so no wait).
 			search: (q: string): Item[] => searchNotes(ws.notes, (id) => ws.linesOf(id), q).map((f) => noteItem(f.note, f.excerpt)),
@@ -1096,10 +1132,10 @@
 		{ id: 'view.all', label: 'All Notes', group: 'View', icon: 'lucide:files', run: () => pickSpecial('all') },
 		{ id: 'view.bookmarks', label: 'Bookmarks', group: 'View', icon: 'lucide:bookmark', run: () => pickSpecial('bookmarks') },
 		{ id: 'trash.open', label: 'Open Trash', group: 'Notes', icon: 'lucide:trash', aliases: ['deleted', 'restore', 'recycle bin', 'bin'], enabled: () => ws.roots.some((r) => r.fs), run: () => (trashOpen = true) },
-		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: () => canPickFolders() && !isDatabase(), run: () => void addFolder() },
-		{ id: 'folder.private', label: 'Keep Notes in This Browser', group: 'Folders', icon: 'lucide:database', enabled: () => !isDatabase() && !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws).catch(() => toaster.error(PRIVATE_WINDOW)) },
+		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: () => canPickFolders() && !inVault(), run: () => void addFolder() },
+		{ id: 'folder.private', label: 'Keep Notes in This Browser', group: 'Folders', icon: 'lucide:database', enabled: () => !inVault() && !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws).catch(() => toaster.error(PRIVATE_WINDOW)) },
 		{ id: 'workspace.new', label: 'New Workspace…', group: 'Workspaces', icon: 'lucide:plus', aliases: ['vault', 'space'], run: () => (workspaceAsk = { mode: 'new' }) },
-		{ id: 'workspace.backup', label: 'Download Backup', group: 'Workspaces', icon: 'lucide:download', enabled: () => isDatabase(), run: () => void downloadBackup() },
+		{ id: 'workspace.backup', label: 'Download Backup', group: 'Workspaces', icon: 'lucide:download', enabled: () => inVault(), run: () => void downloadBackup() },
 		{ id: 'workspace.restore', label: 'Restore from Backup…', group: 'Workspaces', icon: 'lucide:upload', aliases: ['import', 'parasol'], run: () => restorePick?.click() },
 		{ id: 'workspace.rename', label: 'Rename Workspace…', group: 'Workspaces', icon: 'lucide:pencil', run: () => (workspaceAsk = { mode: 'rename', id: workspaces.current, name: workspaces.info.name }) },
 		...workspaces.list.filter((w) => w.id !== workspaces.current).map((w) => ({ id: `workspace.go.${w.id}`, label: `Switch to ${w.name}`, group: 'Workspaces', icon: 'lucide:arrow-left-right', run: (): void => void switchWorkspace(w.id) })),
@@ -1221,7 +1257,7 @@
 		void showNote()
 	}
 
-	const empty = $derived(started && ws.roots.length === 0)
+	const empty = $derived(started && !blocks && ws.roots.length === 0)
 	/** The notes list's name, for the note's Back on a phone ("Back to Ideas"). */
 	const listName = $derived(ws.special === 'all' ? 'All Notes' : ws.special === 'bookmarks' ? 'Bookmarks' : (ws.tags.find((t) => t.id === ws.tag)?.label ?? folder?.name ?? 'Notes'))
 	/** The sidebar's header buttons, in the kit's look beside its toggle: Search, then New Note. */
@@ -1235,7 +1271,10 @@
 		watch.observe(html, { attributes: true, attributeFilter: ['data-wco'] })
 		return () => watch.disconnect()
 	})
-	const sideButtons = $derived<SidebarButton[]>([
+	const sideButtons = $derived<SidebarButton[]>(blocks ? [
+		...(wco ? [] : [{ icon: 'lucide:search', label: 'Search', keys: 'Mod+P', testid: 'search', onclick: () => commands.run('page.open') } satisfies SidebarButton]),
+		{ icon: 'lucide:square-pen', label: 'New Page', keys: 'Mod+Alt+N', testid: 'sidebar-new-page', disabled: blockTree.status !== 'ready', onclick: () => commands.run('page.new') },
+	] : [
 		// The title strip's field searches instead, while it shows.
 		...(wco ? [] : [{ icon: 'lucide:search', label: 'Search', keys: 'Mod+P', testid: 'search', onclick: () => commands.run('note.open') } satisfies SidebarButton]),
 		{ icon: 'lucide:square-pen', label: 'New Note', keys: 'Mod+Alt+N', testid: 'sidebar-new-note', disabled: !newNoteFolder(), onclick: () => commands.run('note.new') },
@@ -1249,7 +1288,11 @@
 	<!-- Installed with the Window Controls Overlay on: a title strip across the window holds the search field, the window's buttons on its ends (window-controls.css). -->
 	<DesktopShell fill="window" stack bind:pushed bind:narrow titleBar={wco} titleBarOver="all" trafficLights={false} onsearch={wco ? () => commands.run('app.palette') : undefined} searchLabel="Search" searchKeys="Mod+K">
 		{#snippet sidebar()}
-			{#if !empty}
+			{#if blocks}
+				<Sidebar id="pw-sidebar" label="Parasol Writer" buttons={sideButtons} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={480}>
+					{#if blockTree.status === 'ready'}<PageTree rail={sidebarMode !== 'open' && !narrow} />{/if}
+				</Sidebar>
+			{:else if !empty}
 				<Sidebar id="pw-sidebar" label="Parasol Writer" buttons={sideButtons} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={app.treeNotes ? 1000 : 360}>
 					<FolderNav
 						{ws}
@@ -1296,13 +1339,13 @@
 			<Dialog.Root bind:open={removeAsk}>
 				<Dialog.Content placement="card" variant="confirm" showCloseButton={false} growCard={false} data-testid="workspace-remove-ask">
 					<Dialog.Title>Remove “{workspaces.info.name}”?</Dialog.Title>
-					{#if isDatabase()}
-						<Dialog.Description>Its notes are deleted from this browser. Download a backup first to keep them.</Dialog.Description>
+					{#if inVault()}
+						<Dialog.Description>Its {blocks ? 'pages are' : 'notes are'} deleted from this browser. Download a backup first to keep them.</Dialog.Description>
 					{:else}
 						<Dialog.Description>It’s taken off the list of workspaces. Its notes stay where they are: folders on this device aren’t touched, and notes kept in this browser stay in its storage.</Dialog.Description>
 					{/if}
 					<Dialog.Footer>
-						{#if isDatabase()}<Button variant="outline" onclick={() => void downloadBackup()} data-testid="workspace-remove-backup">Download Backup</Button>{/if}
+						{#if inVault()}<Button variant="outline" onclick={() => void downloadBackup()} data-testid="workspace-remove-backup">Download Backup</Button>{/if}
 						<Button variant="outline" onclick={() => (removeAsk = false)}>Cancel</Button>
 						<Dialog.Action destructive onclick={() => void removeWorkspace()} data-testid="workspace-remove-go">Remove Workspace</Dialog.Action>
 					</Dialog.Footer>
@@ -1347,7 +1390,7 @@
 						{/if}{/if}
 				</Dialog.Content>
 			</Dialog.Root>
-			<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />
+			{#if blocks}<PageTrash bind:open={pageTrashOpen} />{:else}<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />{/if}
 			<SpellMenu {speller} onsettings={() => openSettings('spelling')} />
 			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void exportNote()} onexportall={() => void exportAllNotes()} onimport={() => void importNow(ws)} />{/await}{/if}
 			{#if DEV}<MarkupMode app="Parasol Writer" />{/if}
@@ -1372,6 +1415,8 @@
 					{#if workspaces.list.length > 1}<div class="pw-vault-error-top">{@render welcomeSwitcher()}</div>{/if}
 					<EmptyState icon="lucide:database" title={workspaces.info.name} description={vaultError} />
 				</div>
+			{:else if blocks}
+				<BlockPage onadd={() => void blockTree.add(null)} />
 			{:else if empty}
 				<Welcome title={workspaces.current === FIRST ? undefined : workspaces.info.name} top={workspaces.list.length > 1 ? welcomeSwitcher : undefined} onfolder={() => void addFolder()} onprivate={() => openPrivate(ws)} onsession={() => void openSession(ws).then(() => warnTemporary(ws))} />
 			{:else if narrow}
@@ -1626,21 +1671,21 @@
 {/snippet}
 
 {#snippet switcher()}
-	<WorkspaceSwitcher spaces={workspaces} onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)} onbackup={isDatabase() ? () => void downloadBackup() : undefined} onrestore={() => restorePick?.click()}>
+	<WorkspaceSwitcher spaces={workspaces} onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)} onbackup={inVault() ? () => void downloadBackup() : undefined} onrestore={() => restorePick?.click()}>
 		{#snippet end()}
 			<Button variant="ghost" size="icon-sm" aria-label="Settings" onclick={() => openSettings()} data-testid="settings" {@attach shellTooltip(settingsTip)}><ParasolIcon name="lucide:settings" /></Button>
 		{/snippet}
 	</WorkspaceSwitcher>
 {/snippet}
 {#snippet welcomeSwitcher()}
-	<WorkspaceSwitcher spaces={workspaces} compact onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)} onbackup={isDatabase() ? () => void downloadBackup() : undefined} onrestore={() => restorePick?.click()} />
+	<WorkspaceSwitcher spaces={workspaces} compact onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)} onbackup={inVault() ? () => void downloadBackup() : undefined} onrestore={() => restorePick?.click()} />
 {/snippet}
 {#snippet foot()}
 	<SidebarSection>
 		{#if pwa.installable}
 			<SidebarItem icon="lucide:download" label="Install App" push={false} onclick={() => void pwa.install()} data-testid="install" />
 		{/if}
-		<SidebarItem icon="lucide:trash" label="Trash" push={false} onclick={() => (trashOpen = true)} data-testid="trash" />
+		<SidebarItem icon="lucide:trash" label="Trash" push={false} onclick={() => (blocks ? (pageTrashOpen = true) : (trashOpen = true))} data-testid="trash" />
 		<ThemeMenu {theme} {look} bind:open={themeOpen} bind:page={themePage} side="right" align="end">
 			{#snippet trigger(props)}<SidebarItem {...props} icon="lucide:palette" label="Theme" push={false} />{/snippet}
 		</ThemeMenu>

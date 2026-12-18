@@ -54,15 +54,21 @@ async function rootFrom(saved: SavedRoot, ask = false): Promise<Root> {
 
 /** A database workspace: its one vault, a SQLite database in this browser (sqlite-vault.ts). */
 export const isDatabase = () => workspaces.info.kind === 'database'
+/** The workspace is a Block Tree: pages in a database here, shown by BlockTree.svelte, not the note panes. */
+export const isBlocks = () => workspaces.info.kind === 'blocks'
+/** The workspace's notes or pages are in a database vault in this browser (Notes, Block Tree). */
+export const inVault = () => isDatabase() || isBlocks()
 
 /** What runs when another tab changes the database vault: the app reads it again (App.svelte). */
 let vaultChanged: () => void = () => {}
 export const onVaultChange = (fn: () => void): void => void (vaultChanged = fn)
 
 /** The file a database workspace's vault is kept in. */
-const vaultFile = (workspace: string) => `vault-${workspace}.sqlite3`
+export const vaultFile = (workspace: string) => `vault-${workspace}.sqlite3`
 /** This workspace's vault, once it's open. */
 let openVaultNow: { exportDb: () => Promise<Uint8Array> } | null = null
+/** A Block Tree's vault, once open (block-tree.svelte.ts), for Download Backup. */
+export const setBlockVault = (v: { exportDb: () => Promise<Uint8Array> }): void => void (openVaultNow = v)
 
 /**
  * Download Backup: the vault's database, as one `.parasol` file (a SQLite database inside), named for the workspace and the day. It
@@ -77,7 +83,7 @@ export async function backupVault(): Promise<File> {
 }
 
 /**
- * Restore from Backup: a new database workspace holding the backup in `file`, named for it. It's a
+ * Restore from Backup: a new workspace (Notes or Block Tree, as the backup is) holding the backup in `file`, named for it. It's a
  * copy, so it has its own vault id. Throws, saying why, if the file isn't a backup; nothing is added.
  */
 export async function restoreBackup(file: File): Promise<string> {
@@ -85,7 +91,8 @@ export async function restoreBackup(file: File): Promise<string> {
 	const name = file.name.replace(/\.(parasol|sqlite3?|db)$/i, '').replace(/ \d{4}-\d{2}-\d{2}$/, '')
 	const w = workspaces.add(name, 'database')
 	try {
-		await restoreVault(vaultFile(w.id), new Uint8Array(await file.arrayBuffer()))
+		const kind = await restoreVault(vaultFile(w.id), new Uint8Array(await file.arrayBuffer()))
+		if (kind === 'blocks') workspaces.setKind(w.id, 'blocks')
 		return w.id
 	} catch (e) {
 		workspaces.remove(w.id)
