@@ -66,15 +66,17 @@ export type MediaPaths = {
 	 */
 	size?: (src: string) => { width: number; height: number } | null;
 	/**
-	 * The address a picture's Download saves (its original file), when `url(src)` loads a smaller
-	 * copy for the page. Without it, Download saves `url(src)`.
+	 * The address a picture's Download and Copy image read (its original file), when `url(src)`
+	 * loads a smaller copy for the page. Without it, they read the picture as it is shown (its
+	 * `blob` URL, or `url(src)`).
 	 */
 	original?: (src: string) => string;
 	/**
 	 * Moves a picture's file to the app's trash, where it can be put back: a picture's Delete in
-	 * its bar's ⋯ menu and its right-click menu. Resolves false when the file wasn't moved (not one
-	 * of the app's files, or the person said no). Without it, Delete only takes the picture out of
-	 * the page, as Backspace does; the file stays.
+	 * its bar's ⋯ menu and its right-click menu, for a picture kept at a path (never a web, data or
+	 * blob address). Resolves false when the file wasn't moved (not one of the app's files, or the
+	 * person said no), and the picture stays. Without it, Delete only takes the picture out of the
+	 * page; Backspace and the Delete key always do only that.
 	 */
 	trash?: (src: string) => Promise<boolean>;
 };

@@ -918,3 +918,59 @@ Left as they are (low): no warning when the browser won't promise to keep the no
   - `e2e/media-bars.spec.ts`: the bars, linking, copying, Delete into the Trash and back, Backspace keeping the file, a video's caption and Copy link;
   - `media-markdown.test.ts`: the Markdown round trips.
 - **setup problem:** as in round 31, the kit's own editor tests can't run in the copy, so the kit should run `picture-bar.test.ts`, `picture-view.test.ts`, `embed-view.test.ts` and `action-bar.test.ts` when it takes these.
+
+## Round 33: an Obsidian note's lines are its paragraphs
+
+A note written in Obsidian read as one wall of text. Obsidian's Strict line breaks setting is off unless someone turns it on, so Obsidian shows each line break as a new line and its notes are written with one line break between paragraphs. Markdown reads those lines as one paragraph joined by spaces, which is how Writer showed them.
+
+- **Each line is its own paragraph, in an Obsidian vault.** `lib/markdown/line-breaks.ts` looks for the nearest folder above the note that has `.obsidian/` and reads its `app.json`. Unless `strictLineBreaks` is `true`, the note reads with `lineBreaks: 'paragraph'`. Notes in any other folder read as before.
+  - **kit change** (item 116): `fromMarkdown(text, schema, { lineBreaks: 'paragraph' })` (and `markdownToNodes`) end a paragraph at each line break. Lists, quotes, code, tables and math read as before.
+- **What Obsidian sees doesn't change.** `note-file.ts` writes an unedited line back as it was, and an edited one keeps the line breaks or blank lines it had on either side. A paragraph added in Writer gets one line break before it when it sits next to another paragraph, as Obsidian writes it; any other block gets a blank line.
+  - Opening and saving with no edit still gives the same bytes; `obsidian-lines.test.ts` checks that on a scene written in Obsidian, plus an edited line, a new line, a removed line, a new note and the vault detection.
+- Known edge: a line ending in two spaces or `\` (a Markdown line break) is already its own paragraph in this mode, so the break isn't shown; it's written back unchanged.
+- The kit has no setext headings (`Title` over `===`), in either mode; Obsidian shows one. That's unchanged here.
+
+## Round 34: an Obsidian vault, safe to use
+
+Before Writer goes to Obsidian users: what does it change in a vault they open?
+
+- **Opening changes nothing.** A headless pass opened 20 notes full of Obsidian's syntax in a vault (callouts, tasks with `[/]` and `[-]`, tab-indented lists, embeds, block refs, front matter, comments, highlights, math, dataview and mermaid blocks, footnotes, HTML, CRLF, a BOM, no final newline), in the editor and in Plain Text Mode with Note Info open. Every file kept its bytes and no file was added. Writer writes a note only after an edit; its own files (`.parasol/`) appear only after a save, a delete or a new note.
+- **An edit changes only what was edited** (`note-file.ts` `patched`). Before, an edited block was written in the kit's style, and in a block that only reads right with the lines around it (a tab-indented list row), everything to the end of the note was too: ticking one box turned `[/]` into `\[/\]`, tabs into spaces, `*` and `+` bullets into `-` and `1)` into `1.`. Now:
+  - the change is found between the kit's Markdown for the block before and after the edit, and spliced into the source where the two line up, a word wider at a time if it must be; a splice is used only when it reads back as the kit's own Markdown does;
+  - a table, list or quote is spliced line by line: lines the kit only re-spaced (a table's padding) keep the source's, and rows added with Enter are indented as the source indents (tabs);
+  - a chunk that reads into nothing on its own (a closing `</details>`) goes with the unit before it, so it's kept; before, any edit dropped it;
+  - a chunk that only reads right with the one before (a tab-indented row) joins it, rather than making the rest of the note one unit.
+  - New paragraphs, quote lines and list rows in an Obsidian note are written without blank lines between them where they read the same without, as Obsidian writes them.
+  - `obsidian-edits.test.ts` types at the end of every line, presses Enter and Backspace in every block, bolds, deletes each block and ticks each box in 16 such notes, and checks only the touched lines change. The known exceptions: `_em_Q` is written `*em*Q` (that word only: Markdown can't write it with underscores), and joining a row that goes on under a line break writes the break as `\`.
+- **A list row's next line reads as a line break** in an Obsidian note (**kit change**, item 117): `- item` then `more` on the next line is one row in Markdown, which Obsidian shows on two lines; Writer joined them with a space.
+- Still to do:
+  - renaming a note doesn't update `[[links]]` to it in other notes, as Obsidian does;
+  - Obsidian's callouts beyond GitHub's five kinds, a title after `[!note]`, and folding (`-`, `+`) read as quotes (**kit change** to come: they're kept as written, but don't show as callouts);
+  - HTML blocks show as text; setext headings don't read as headings.
+
+## Round 35: kit copy up to kit main (5328b86d, PR 425, the kit's round 6)
+
+- A three-way sync from 18b5e6a5: 54 files taken as the kit has them (items 106–115 are the kit's own now, in its form), and two merged with no conflicts. `editor/src/markdown/read.ts` and `markdown/index.ts` keep items 116–117 (the Obsidian line reading), which the kit is building as round 7. Every other file matches kit main.
+- What the kit does differently from Writer's patches:
+  - a video has no caption until one is typed, and its card title comes from `alt`;
+  - Delete leaves the file when another picture on the page uses it;
+  - Copy image, Download and the lightbox read the picture's bytes through `readPicture`.
+  - Writer had nothing that depended on the old behavior.
+- **setup problem** (as before): the kit's DOM tests (`extensions/media`) can't run in the copy; its Markdown tests do (86 passed).
+
+## Round 36: links follow a renamed or moved note
+
+- **What changes:** renaming or moving a note, a folder or a file (from the notes list, the title, the path bar, the folder tree or a drag) now updates the links that pointed at it in every note of that folder, as Obsidian does. `[[Note]]`, `[[Note#Heading|Name]]`, `![[picture.png]]` and Markdown links (`[x](Folder/Note.md)`, `![](attachments/a%20b.png)`) are all followed. A note that moves keeps its own relative links working (its pictures in `attachments/`).
+- **What stays:**
+  - a link is rewritten only if it found its file before the move and wouldn't after, so a link by name or by the end of a path that still resolves stays as written;
+  - broken links, web links and anything in code are left alone;
+  - a rewritten wiki link keeps its heading and shown name, and is written as a name when that's unique, else as a path, as Obsidian's "shortest path when possible" does;
+  - a Markdown link stays relative (or from the top) and encoded as it was.
+- **Undo:**
+  - one Undo puts back the name and the links, in notes no one has changed since; redo writes them again;
+  - the rename's toast says "Updated links in N notes".
+- **Saving:**
+  - open notes save their typing before links change;
+  - an open note whose links changed reads its file again (`NoteSession.checkAfterHold`, which waits for the renamed note's hold to end; a held session is skipped when saving, since its save would wait on the hold);
+  - the trash and other hidden folders aren't followed.
+- Files: `src/lib/workspace/relink.ts` (+ test), `workspace.svelte.ts` (move, undo, redo; `FileStep` move has `links`), `note-session.svelte.ts`, `App.svelte`, `e2e/rename-links.spec.ts`.

@@ -31,10 +31,27 @@ export function rasterToPng(blob: Blob): Promise<Blob> {
 	});
 }
 
+/**
+ * A picture's bytes from `src`, read as `showFile` (@parasolui/uploads/show) reads any user's
+ * file: retyped from what the bytes are, never from the name or the type they came with, so an
+ * object URL made of `blob` never runs as a page (an HTML file is text, an SVG is cleaned).
+ * `picture` is false when the bytes aren't a picture. Throws when they can't be read.
+ */
+export async function readPicture(src: string): Promise<{ blob: Blob; picture: boolean }> {
+	// The page's own cookies go only to its own site (an app's media that needs them), never to another.
+	const response = await fetch(src, { credentials: 'same-origin' });
+	if (!response.ok) throw new Error(String(response.status));
+	const raw = await response.blob();
+	const { showFile } = await import('@parasolui/uploads/show');
+	const shown = await showFile(raw, downloadName(src, '', raw.type));
+	return { blob: shown.blob, picture: shown.as === 'image' || shown.as === 'svg' };
+}
+
 export function downloadName(src: string, alt: string, mime: string): string {
 	let base = '';
 	try {
-		const path = new URL(src).pathname.split('/').pop() || '';
+		// A blob or data address names nothing: the alt text does.
+		const path = /^(blob|data):/i.test(src) ? '' : new URL(src).pathname.split('/').pop() || '';
 		base = decodeURIComponent(path);
 	} catch {
 		base = '';

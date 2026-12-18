@@ -150,7 +150,7 @@ describe('markdown for the page editor', () => {
 	it('keeps picture paths exactly', () => {
 		const d = roundTrip('![The canvas](media/canvas-1.webp)\n\n![](https://example.com/a.png)\n');
 		expect(d.child(0).type.name).toBe('image');
-		expect(withoutIds(d.child(0).toJSON()).attrs).toEqual({ src: 'media/canvas-1.webp', alt: 'The canvas', width: null, caption: null, attributes: null });
+		expect(withoutIds(d.child(0).toJSON()).attrs).toEqual({ src: 'media/canvas-1.webp', alt: 'The canvas', width: null, caption: null, attributes: null, link: null });
 		expect(d.child(1).attrs.alt).toBe('');
 	});
 

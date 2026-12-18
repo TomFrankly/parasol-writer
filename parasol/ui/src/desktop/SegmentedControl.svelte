@@ -19,7 +19,10 @@
   `variant="quiet"` is accepted for older callers; it is the only look now.
   `onreselect` runs on a click (or Enter or Space) on the option already chosen, which otherwise
   does nothing: a view's tabs open the view's menu from it. `optionProps` adds attributes to each
-  option's button (its menu's aria-haspopup and aria-expanded, a right-click).
+  option's button (its menu's aria-haspopup and aria-expanded, a right-click). An option's `count`
+  follows its label (TabCount: muted, tabular figures; `null` while it isn't known yet holds two
+  figures' room, so the option doesn't move when it arrives), is part of its name ("Inbox, 4"),
+  goes with the labels when they hide (into the tooltip) and shows in the collapsed menu.
 
     <SegmentedControl bind:value={mode} label="Compare" options={[
       { value: 'sides', label: 'Before / after', icon: 'lucide:layout-grid' },
@@ -36,13 +39,16 @@
 	import * as DropdownMenu from '../components/dropdown-menu'
 	import { Button } from '../components/button'
 	import { BAR_STEP, barStep } from './barStep'
+	import TabCount from './TabCount.svelte'
+	import { tabCount, tabCountName } from './tab-count'
 
 	/**
 	 * `short`: the label at a fitting bar's short step (the full one shows as the tooltip).
 	 * `name`: the accessible name, where the option shows more than its label (a view tab's count:
-	 * "Open, 2"); it holds the visible text in order.
+	 * "Open, 2"); it holds the visible text in order. Default: the label with its `count`.
+	 * `count`: a number after the label, or null while it isn't known yet (TabCount).
 	 */
-	type Option = { value: T; label: string; short?: string; name?: string; icon?: IconName; title?: string; disabled?: boolean }
+	type Option = { value: T; label: string; short?: string; name?: string; icon?: IconName; title?: string; disabled?: boolean; count?: number | null }
 
 	let {
 		value = $bindable(),
@@ -95,6 +101,13 @@
 	const hide = $derived(labels === 'hide' || at >= BAR_STEP.icons)
 	const menu = $derived(collapsed || at >= BAR_STEP.menu)
 	const shortOf = (o: Option) => (at >= BAR_STEP.short && o.short ? o.short : o.label)
+	/** The option's tooltip: its own, or with the labels hidden (or shortened) its label, and its count. */
+	const tipOf = (o: Option) => {
+		if (o.title) return o.title
+		const n = tabCount(o.count)
+		if (hide) return typeof n === 'number' ? `${o.label} (${n})` : o.label
+		return shortOf(o) !== o.label ? o.label : undefined
+	}
 
 	// One pill for the choice that slides between options (placed without motion on first paint
 	// and on a resize; a fade under reduced motion).
@@ -167,7 +180,7 @@
 		<DropdownMenu.Content align="start" class="min-w-44">
 			<DropdownMenu.RadioGroup {value} onValueChange={(v) => pick(v as T)}>
 				{#each options as o (o.value)}
-					<DropdownMenu.RadioItem value={o.value} disabled={o.disabled} data-value={o.value}>{#if o.icon}<ParasolIcon name={o.icon} />{/if}<DropdownMenu.ItemText text={o.label} /></DropdownMenu.RadioItem>
+					<DropdownMenu.RadioItem value={o.value} disabled={o.disabled} data-value={o.value}>{#if o.icon}<ParasolIcon name={o.icon} />{/if}<DropdownMenu.ItemText text={o.label} />{#if typeof tabCount(o.count) === 'number'}<DropdownMenu.Shortcut>{o.count}</DropdownMenu.Shortcut>{/if}</DropdownMenu.RadioItem>
 				{/each}
 			</DropdownMenu.RadioGroup>
 		</DropdownMenu.Content>
@@ -195,9 +208,9 @@
 			role={kind === 'tabs' ? 'tab' : 'radio'}
 			aria-selected={kind === 'tabs' ? on : undefined}
 			aria-checked={kind === 'tabs' ? undefined : on}
-			aria-label={o.name ?? o.label}
+			aria-label={o.name ?? tabCountName(o.label, o.count)}
 			tabindex={on ? 0 : -1}
-			{@attach shellTooltip(o.title ?? (hide || shortOf(o) !== o.label ? o.label : undefined))}
+			{@attach shellTooltip(tipOf(o))}
 			disabled={o.disabled}
 			onclick={(e) => (on && onreselect ? onreselect(o.value, e.currentTarget, e) : pick(o.value))}
 		>
@@ -206,6 +219,7 @@
 			{:else}
 				{#if o.icon}<ParasolIcon name={o.icon} class="parasol-seg-icon size-(--parasol-icon-md)" />{/if}
 				<span class="parasol-seg-label">{shortOf(o)}</span>
+				{#if tabCount(o.count) !== undefined}<TabCount count={tabCount(o.count)!} />{/if}
 			{/if}
 		</button>
 	{/each}
@@ -268,7 +282,8 @@
 		width: var(--parasol-seg-icon);
 		height: var(--parasol-seg-icon);
 	}
-	.parasol-seg[data-labels='hide'] :global(.parasol-seg-label) {
+	.parasol-seg[data-labels='hide'] :global(.parasol-seg-label),
+	.parasol-seg[data-labels='hide'] :global(.parasol-tab-count) {
 		display: none;
 	}
 </style>

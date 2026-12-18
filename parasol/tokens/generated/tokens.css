@@ -340,6 +340,7 @@
 	--parasol-glyph-ratio: 0.55;
 	--parasol-glyph-ratio-fill: 0.8;
 	--parasol-glyph-ratio-initial: 0.4;
+	--parasol-settings-section-gap: var(--parasol-space-10);
 }
 
 :root,

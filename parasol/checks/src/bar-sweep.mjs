@@ -59,7 +59,7 @@ export async function sweepBar(page, { bar, host, from = 1220, to = 320, by = 20
  * Bars stacked at the top of a page share one left edge and one right edge (the bar gutter):
  * each bar's first glyph starts at the same x, and each bar's last control ends at the same x.
  * A glyph is text, an icon (svg, img) or a loading placeholder; a control that draws its box at rest
- * (a filled or outline button, a text field) counts by its box. A ghost button's or a tab's fill
+ * (a filled or outline button, a text field, a Select's trigger) counts by its box. A ghost button's or a tab's fill
  * may hang out past the edge: it's the glyphs that line up. Clipped content counts as it shows.
  *
  *   import { barEdges } from '@parasolui/checks/bar-sweep'
@@ -75,7 +75,8 @@ export async function sweepBar(page, { bar, host, from = 1220, to = 320, by = 20
  */
 export async function barEdges(page, { bars, ends, within = 1 }) {
 	const found = await bars.evaluateAll((els) => {
-		const BOXED = "[data-slot='button']:not([data-variant='ghost'], [data-variant='link']), input:not([type='checkbox'], [type='radio'], [type='hidden']), textarea, select"
+		// As the kit's barEdges reads them (packages/ui/src/bar-edges.ts): a Select's or Combobox's trigger and a number or time field count by their box too.
+		const BOXED = "[data-slot='button']:not([data-variant='ghost'], [data-variant='link']), input:not([type='checkbox'], [type='radio'], [type='hidden']), textarea, select, [data-slot='select-trigger'][data-size], [data-slot='combobox-trigger'], .parasol-number-field, .parasol-time-field:not([data-look='quiet'])"
 		return els.map((bar) => {
 			let left = Infinity
 			let right = -Infinity

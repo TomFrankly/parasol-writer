@@ -483,11 +483,7 @@
 	/* A page is one centred column, as in Notion's settings, so a control stays near its name. Its
 	   inline padding is the room a SettingRow reaches past its text (for the keyboard's highlight),
 	   so a lit row stays inside the page: never under the scrollbar, never scrolling sideways. */
-	/* --parasol-settings-section-gap: the room above each section heading on a page, as Linear's
-	   settings leave it (about 40px), so a section ends before the next one's name starts. Pages
-	   set their headings' margin from it. */
 	.parasol-settings-column {
-		--parasol-settings-section-gap: var(--parasol-space-10);
 		display: flex;
 		flex-direction: column;
 		gap: var(--parasol-space-1);

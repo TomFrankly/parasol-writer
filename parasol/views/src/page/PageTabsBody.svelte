@@ -32,7 +32,7 @@
 		notes: Snippet
 		/** A relation tab's view. */
 		relation: Snippet<[ShownTab]>
-		/** A number after a tab's name (a relation's related rows), or nothing. */
+		/** A number after a tab's name (a relation's related rows): null while it isn't known yet, undefined for none (PageTabs). */
 		count?: (tab: ShownTab) => number | null | undefined
 		/** Drawn after the tabs (the app's own buttons). */
 		end?: Snippet

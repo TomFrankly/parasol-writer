@@ -31,7 +31,8 @@ import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { MediaPaths } from '../../core/services';
 import { pictureAlign, picturePixels, pictureSize, type PictureSize } from './align';
-import { duplicateBlock, removeBlock, setPictureAlt, setPictureCaption, setPictureLink, setPicturePixels, setPictureWidth } from './attrs';
+import { deletePicture, duplicateBlock, setPictureAlt, setPictureCaption, setPictureLink, setPicturePixels, setPictureWidth } from './attrs';
+import { canTrash } from './paths';
 import { readWidth } from './width';
 import { Caption } from './caption';
 import { paragraphAfterSelectedNode } from './commands';
@@ -65,7 +66,7 @@ export type PictureLook = {
 	editable: boolean;
 	/** The address a click on it opens ('' for none). */
 	link: string;
-	/** Delete can move its file to the app's trash (`MediaPaths.trash`, and the picture is a file of the app's, not a web address). */
+	/** Delete moves its file to the app's trash too (`MediaPaths.trash`, and the picture is one of the app's files: `canTrash`). */
 	trash: boolean;
 };
 
@@ -85,10 +86,11 @@ export type PictureControl = {
 	/** Puts a copy of it right after it. */
 	duplicate(): void;
 	/**
-	 * Takes it out of the page. With `trash` (and `look().trash`), its file goes to the app's trash
-	 * first, and it stays when the file couldn't be moved.
+	 * Delete: takes it out of the page. When `look().trash`, its file goes to the app's trash
+	 * first (unless another picture on the page shows it), and it stays when the file couldn't be
+	 * moved (`deletePicture`).
 	 */
-	remove(trash: boolean): Promise<void>;
+	remove(): Promise<void>;
 };
 
 /** A drawn bar. */
@@ -169,13 +171,9 @@ export class PictureView implements NodeView {
 					const pos = this.getPos();
 					if (pos !== undefined && this.view.editable) duplicateBlock(this.view, pos);
 				},
-				remove: async (trash) => {
-					if (!this.view.editable) return;
-					const src = String(this.node.attrs.src ?? '');
-					if (trash && this.look().trash && !(await this.paths.trash!(src).catch(() => false))) return;
+				remove: async () => {
 					const pos = this.getPos();
-					// Still this picture (the page may have changed while the file moved).
-					if (pos !== undefined && this.view.state.doc.nodeAt(pos)?.attrs.src === src) removeBlock(this.view, pos, 'Delete');
+					if (pos !== undefined && this.view.editable) await deletePicture(this.view, pos, this.paths);
 				},
 			});
 			// A page that turned read-only since the last change: the bar is told when it next shows (pointed at, or focused).
@@ -265,7 +263,7 @@ export class PictureView implements NodeView {
 			file: src ? (this.paths.original?.(src) ?? (/^blob:/.test(this.img.src) ? this.img.src : this.paths.url(src))) : '',
 			editable: this.view.editable,
 			link: typeof this.node.attrs.link === 'string' ? this.node.attrs.link : '',
-			trash: !!this.paths.trash && !!src && !/^(https?:|data:|blob:)/i.test(src),
+			trash: canTrash(src, this.paths),
 		};
 	}
 

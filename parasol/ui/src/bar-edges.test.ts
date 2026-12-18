@@ -105,4 +105,52 @@ describe('barEdges', () => {
 		expect(b.style.getPropertyValue('--parasol-bar-hang-end')).toBe('')
 		;(stop as () => void)()
 	})
+
+	it('ends a bar that starts or ends with a field-like control on its box: Select, Combobox, NumberField, TimeField', () => {
+		const lead = {
+			select: `<button data-slot="select-trigger" data-size="default"><span data-slot="select-value">Everyone</span><svg></svg></button>`,
+			combobox: `<button data-slot="combobox-trigger" data-size="default"><span data-slot="select-value">Everyone</span><svg></svg></button>`,
+			number: `<label class="parasol-number-field"><input value="12" /></label>`,
+			time: `<label class="parasol-time-field" data-look="default"><input value="9:00" /></label>`,
+		}
+		for (const [name, html] of Object.entries(lead)) {
+			document.body.innerHTML = `<div id="bar" style="padding-left: 24px; padding-right: 24px; --parasol-bar-gutter: 24px">${html}<span id="mid">Orders</span>${html}</div>`
+			const b = document.getElementById('bar')!
+			const [first, last] = [b.firstElementChild!, b.lastElementChild!]
+			place(b, { left: 0, right: 400 })
+			// The box sits on the content edge; what it holds (text, input, chevron) starts 8px in.
+			place(first, { left: 24, right: 140 })
+			place(last, { left: 260, right: 376 })
+			for (const el of b.querySelectorAll('input, svg')) place(el, { left: 32, right: 132 })
+			texts.Everyone = { left: 32, right: 100 }
+			texts.Orders = { left: 150, right: 200 }
+			stubRanges()
+			expect(barInk(b), name).toEqual({ left: 24, right: 376 })
+			const stop = barEdges()(b)
+			expect(b.style.getPropertyValue('--parasol-bar-hang-start'), name).toBe('')
+			expect(b.style.getPropertyValue('--parasol-bar-hang-end'), name).toBe('')
+			;(stop as () => void)()
+		}
+	})
+
+	it('reads a quiet TimeField (no border at rest) by what it shows', () => {
+		document.body.innerHTML = `<div id="bar" style="padding-left: 24px; --parasol-bar-gutter: 24px"><label id="t" class="parasol-time-field" data-look="quiet"><input id="i" /></label></div>`
+		place(document.getElementById('bar')!, { left: 0, right: 400 })
+		place(document.getElementById('t')!, { left: 24, right: 120 })
+		place(document.getElementById('i')!, { left: 32, right: 112 })
+		stubRanges()
+		expect(barInk(document.getElementById('bar')!)).toEqual({ left: 32, right: 112 })
+	})
+
+	it('pads more where a boxed control was pulled past the content edge (a header’s lead), so its box sits on the gutter', () => {
+		document.body.innerHTML = `<div id="bar" style="padding-left: 24px; --parasol-bar-gutter: 24px"><div style="margin-left: -4px"><button id="s" data-slot="select-trigger" data-size="sm">Everyone</button></div></div>`
+		place(document.getElementById('bar')!, { left: 0, right: 400 })
+		place(document.getElementById('s')!, { left: 20, right: 120 })
+		texts.Everyone = { left: 28, right: 90 }
+		stubRanges()
+		const b = document.getElementById('bar')!
+		const stop = barEdges()(b)
+		expect(b.style.getPropertyValue('--parasol-bar-hang-start')).toBe('-4px')
+		;(stop as () => void)()
+	})
 })

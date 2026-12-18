@@ -175,7 +175,7 @@
 		flex-direction: column;
 	}
 	.parasol-appearance + .parasol-appearance:has(> .parasol-appearance-heading) {
-		margin-top: var(--parasol-settings-section-gap, var(--parasol-space-10));
+		margin-top: var(--parasol-settings-section-gap);
 	}
 	.parasol-appearance-heading {
 		margin: 0;

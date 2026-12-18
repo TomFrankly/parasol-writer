@@ -32,19 +32,38 @@ describe('a picture inside a link', () => {
 			expect(roundTrip(md, site)).toBe(md);
 		});
 
-	it('is a picture carrying the link, not text', () => {
-		const doc = fromMarkdown('[![A cat](cat.jpg){align=right width=300}](https://example.org/)', schema);
+	it('in a line of text, is a picture carrying the link, not text', () => {
+		const doc = fromMarkdown('See [![A cat](cat.jpg){align=right width=300}](https://example.org/)', schema);
 		const [pic] = pictures(doc);
 		expect(pic.attrs).toMatchObject({ src: 'cat.jpg', alt: 'A cat', attributes: '{align=right width=300}' });
 		expect(pic.marks.map((m) => [m.type.name, m.attrs.href])).toEqual([['link', 'https://example.org/']]);
-		expect(doc.textContent).toBe('');
+		expect(doc.textContent).toBe('See ');
+	});
+
+	it('alone on its line, is the block picture with that link', () => {
+		const doc = fromMarkdown('[![A cat](cat.jpg){align=right width=300}](https://example.org/)', schema);
+		expect(doc.firstChild!.type.name).toBe('image');
+		expect(doc.firstChild!.attrs).toMatchObject({ src: 'cat.jpg', alt: 'A cat', attributes: '{align=right width=300}', link: 'https://example.org/' });
 	});
 
 	it('survives an edit to its paragraph', () => {
-		const doc = fromMarkdown('[![A cat](cat.jpg)](https://example.org/)', schema);
+		const doc = fromMarkdown('See [![A cat](cat.jpg)](https://example.org/)', schema);
 		const state = EditorState.create({ doc });
 		const typed = state.apply(state.tr.insertText(' Hello.', doc.firstChild!.nodeSize - 1)).doc;
-		expect(writeMarkdown(typed).trimEnd()).toBe('[![A cat](cat.jpg)](https://example.org/) Hello.');
+		expect(writeMarkdown(typed).trimEnd()).toBe('See [![A cat](cat.jpg)](https://example.org/) Hello.');
+	});
+
+	it('left alone in its paragraph (its text deleted), is written as it is, and reads back as the block picture with its link', () => {
+		const doc = fromMarkdown('See [![A cat](cat.jpg)](https://example.org/)', schema);
+		const state = EditorState.create({ doc });
+		const md = writeMarkdown(state.apply(state.tr.delete(1, 5)).doc).trimEnd();
+		expect(md).toBe('[![A cat](cat.jpg)](https://example.org/)');
+		expect(fromMarkdown(md, schema).firstChild!.attrs).toMatchObject({ src: 'cat.jpg', link: 'https://example.org/' });
+	});
+
+	it('a picture alone in its paragraph, no link, is written as it is too (not "\\!", which read back as a link)', () => {
+		const doc = schema.node('doc', null, [schema.node('paragraph', null, [schema.node('inline_image', { src: 'cat.jpg', alt: 'A' })])]);
+		expect(writeMarkdown(doc).trimEnd()).toBe('![A](cat.jpg)');
 	});
 });
 

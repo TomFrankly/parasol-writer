@@ -8,6 +8,7 @@
  *
  */
 export { fromMarkdown, inlineMarkdown, markdownToNodes } from './read';
+export type { LineBreaks, ReadOptions } from './read';
 export { toMarkdown, writeMarkdown, writeMarkdownCached } from './write';
 export { looksLikeMarkdown, standaloneUrl } from './parse';
 export { mergeRules, rulesOf } from './rules';

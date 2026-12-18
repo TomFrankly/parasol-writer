@@ -12,6 +12,8 @@ import type { Node, Schema } from 'prosemirror-model'
 import { readNote, writeNote, type NoteFile } from '../markdown/note-file'
 import type { RootFS } from '../fs/types'
 import { splitId } from '../workspace/workspace.svelte'
+import type { LineBreaks } from '@parasolui/editor/markdown'
+import { lineBreaksFor } from '../markdown/line-breaks'
 
 /** Why a note's text changed: typed here, changed by another app, or put back (undo, a revision). */
 export type WriteReason = 'edit' | 'outside' | 'restore' | 'undo' | 'redo' | 'tags'
@@ -36,6 +38,8 @@ export class NoteSession {
 	text = $state('')
 	/** The text as last typed in Plain Text Mode, any pane; null when the page (or the file) is newer. */
 	private typedText = $state<string | null>(null)
+	/** How the note's single line breaks read: each line a paragraph in an Obsidian vault (lib/markdown/line-breaks.ts). */
+	lineBreaks: LineBreaks = 'space'
 	/** The file's time as last read or written: a different one on disk is someone else's change. */
 	modified = 0
 	/** Bumped when the page must be read again from `file` (a change from outside, an undo). */
@@ -73,6 +77,7 @@ export class NoteSession {
 	}
 
 	async load() {
+		this.lineBreaks = await lineBreaksFor(this.fs, this.path)
 		const { text, modified } = await this.fs.read(this.path)
 		this.take(text, modified)
 	}
@@ -81,7 +86,7 @@ export class NoteSession {
 		this.text = text
 		this.typedText = null
 		this.modified = modified
-		this.file = readNote(text, this.schema)
+		this.file = readNote(text, this.schema, this.lineBreaks)
 		this.page = this.file.doc
 		this.theirs = null
 		this.state = 'saved'
@@ -99,7 +104,7 @@ export class NoteSession {
 	typed(text: string) {
 		this.typedText = text
 		this.pending = { text }
-		this.page = readNote(text, this.schema).doc
+		this.page = readNote(text, this.schema, this.lineBreaks).doc
 		this.queue()
 	}
 
@@ -168,6 +173,9 @@ export class NoteSession {
 		return null
 	}
 
+	/** True while `hold` runs: saved just before, and saving waits for it. */
+	held = false
+
 	/**
 	 * Runs a change to the note's file (a rename, a move) with saving held: what's typed is saved
 	 * first, and no save starts until it's done, so none writes to a path that's moving.
@@ -177,9 +185,11 @@ export class NoteSession {
 		while (this.saving) await this.saving
 		let done = (): void => {}
 		this.saving = new Promise<void>((r) => (done = r))
+		this.held = true
 		try {
 			return await fn()
 		} finally {
+			this.held = false
 			this.saving = null
 			done()
 			if (this.pending) this.queue()
@@ -235,7 +245,7 @@ export class NoteSession {
 			const { modified } = await this.fs.write(this.path, next)
 			this.text = next
 			this.modified = modified
-			this.file = readNote(next, this.schema)
+			this.file = readNote(next, this.schema, this.lineBreaks)
 			this.error = null
 			this.state = this.pending ? 'unsaved' : 'saved'
 			this.onwrite(this, before, next, 'edit')
@@ -280,6 +290,12 @@ export class NoteSession {
 		this.take(text, modified)
 		this.onwrite(this, before, text, 'outside')
 		return 'reloaded'
+	}
+
+	/** `check`, once a held change (a rename, a move) is done: the file it wrote comes in. */
+	async checkAfterHold() {
+		while (this.saving) await this.saving
+		return this.check()
 	}
 
 	/** In a conflict: their version wins, this note's unsaved edits go. */

@@ -15,12 +15,24 @@ import { depthOf, withDepth } from '../model/depth';
 import { rulesOf, type Rules } from './rules';
 import { bracketClose, delimClose, linkAt, PUNCT, unescape } from './syntax';
 
-function reader(schema: Schema, rules: Rules): MarkdownReader {
+/**
+ * How a single line break between two lines of text reads. `space` (the default): the lines are one
+ * paragraph, joined by a space, as Markdown reads them. `paragraph`: each line is a paragraph of its
+ * own, as Obsidian shows a vault whose Strict line breaks setting is off (its default), where notes
+ * are written with one line break between paragraphs and no blank line.
+ */
+export type LineBreaks = 'space' | 'paragraph';
+
+/** How Markdown is read: `lineBreaks`, see LineBreaks. */
+export type ReadOptions = { lineBreaks?: LineBreaks };
+
+function reader(schema: Schema, rules: Rules, options: ReadOptions = {}): MarkdownReader {
+	const eachLine = options.lineBreaks === 'paragraph';
 	const md: MarkdownReader = {
 		schema,
-		blocks: (lines) => readBlocks(lines, md, rules),
+		blocks: (lines) => readBlocks(lines, md, rules, eachLine),
 		inline: (text, marks = []) => readInline(text, marks, md, rules),
-		text: (lines) => md.inline(joinLines(lines)),
+		text: (lines) => md.inline(joinLines(lines, eachLine)),
 		blockAt: (lines, at) => rules.blocks.find((r) => r.starts(lines, at))?.name ?? null,
 		link: linkAt,
 		bracketClose,
@@ -30,7 +42,8 @@ function reader(schema: Schema, rules: Rules): MarkdownReader {
 }
 
 /** The lines of one paragraph (or list row) as one line: `\` or two spaces at a line's end is a `<br>`. */
-function joinLines(lines: string[]): string {
+/** A block's text lines as one: joined by a space, or with `eachLine` by a line break (a list row's lazy continuation, as Obsidian shows it). */
+function joinLines(lines: string[], eachLine = false): string {
 	let joined = '';
 	lines.forEach((raw, k) => {
 		const line = raw.replace(/^\s+/, '');
@@ -38,7 +51,7 @@ function joinLines(lines: string[]): string {
 		const slashes = /\\+$/.exec(line)?.[0].length ?? 0;
 		if (slashes % 2 === 1) joined += line.slice(0, -1) + '<br>';
 		else if (/ {2,}$/.test(line)) joined += line.replace(/\s+$/, '') + '<br>';
-		else joined += line.replace(/\s+$/, '') + ' ';
+		else joined += line.replace(/\s+$/, '') + (eachLine ? '<br>' : ' ');
 	});
 	return joined;
 }
@@ -106,23 +119,23 @@ function dedent(line: string, indent: number): string {
 }
 
 /** One block at `lines[at]`: what its rule (or a paragraph) makes of it, and how many lines it took. */
-function readBlock(lines: string[], at: number, md: MarkdownReader, rules: Rules): { nodes: Node[]; lines: number } {
+function readBlock(lines: string[], at: number, md: MarkdownReader, rules: Rules, eachLine = false): { nodes: Node[]; lines: number } {
 	for (const rule of rules.blocks) {
 		if (!rule.starts(lines, at)) continue;
 		const got = rule.parse(lines, at, md);
 		if (!got) continue;
 		return { nodes: got.node ? (Array.isArray(got.node) ? got.node : [got.node]) : [], lines: Math.max(1, got.lines) };
 	}
-	// A paragraph: lines up to a blank one or one that starts a block.
+	// A paragraph: lines up to a blank one or one that starts a block (with `eachLine`, one line).
 	const para: string[] = [lines[at]];
 	let i = at + 1;
-	for (; i < lines.length && lines[i].trim() && !md.blockAt(lines, i); i++) para.push(lines[i]);
+	for (; !eachLine && i < lines.length && lines[i].trim() && !md.blockAt(lines, i); i++) para.push(lines[i]);
 	const content = md.text(para);
 	const { paragraph } = md.schema.nodes;
 	return { nodes: content.length && paragraph ? [paragraph.create(null, content)] : [], lines: i - at };
 }
 
-function readBlocks(lines: string[], md: MarkdownReader, rules: Rules): Node[] {
+function readBlocks(lines: string[], md: MarkdownReader, rules: Rules, eachLine = false): Node[] {
 	const out: Node[] = [];
 	/** The indents of the blocks above that are still open (the ones a block can nest under), outermost first. */
 	const open: number[] = [];
@@ -136,7 +149,7 @@ function readBlocks(lines: string[], md: MarkdownReader, rules: Rules): Node[] {
 		const depth = open.length;
 		open.push(indent);
 		if (!indent) {
-			const got = readBlock(lines, i, md, rules);
+			const got = readBlock(lines, i, md, rules, eachLine);
 			out.push(...got.nodes);
 			i += got.lines;
 			continue;
@@ -149,6 +162,7 @@ function readBlocks(lines: string[], md: MarkdownReader, rules: Rules): Node[] {
 			0,
 			md,
 			rules,
+			eachLine,
 		);
 		out.push(...got.nodes.map((node) => withDepth(node, depth + depthOf(node))));
 		i += got.lines;
@@ -159,8 +173,8 @@ function readBlocks(lines: string[], md: MarkdownReader, rules: Rules): Node[] {
 const split = (text: string) => text.replace(/\r\n?/g, '\n').split('\n');
 
 /** Markdown text as blocks of `schema` (by its extensions' rules), or null when there are none. */
-export function markdownToNodes(text: string, schema: Schema): Node[] | null {
-	const blocks = reader(schema, rulesOf(schema)).blocks(split(text));
+export function markdownToNodes(text: string, schema: Schema, options: ReadOptions = {}): Node[] | null {
+	const blocks = reader(schema, rulesOf(schema), options).blocks(split(text));
 	return blocks.length ? blocks : null;
 }
 
@@ -179,8 +193,8 @@ export function inlineMarkdown(text: string, schema: Schema): Node[] {
  * Pictures and links keep only safe addresses: an SVG `data:` picture, a `javascript:` link and the
  * like are left out (a console warning in development names a picture); see extensions/media/markdown.ts.
  */
-export function fromMarkdown(text: string, schema: Schema): Node {
-	const blocks = markdownToNodes(text, schema) ?? [schema.nodes.paragraph.create()];
+export function fromMarkdown(text: string, schema: Schema, options: ReadOptions = {}): Node {
+	const blocks = markdownToNodes(text, schema, options) ?? [schema.nodes.paragraph.create()];
 	// The page as it will be written (footnotes' text last, as Markdown's readers draw it), so a
 	// footnote written mid-page shows at the end, where saving puts it.
 	return rulesOf(schema).prepare.reduce((doc, prepare) => prepare(doc), schema.topNodeType.create(null, blocks));

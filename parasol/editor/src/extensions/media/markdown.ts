@@ -26,8 +26,11 @@
  * A picture alone on its line inside a link, `[![alt](src "caption"){…}](href)`, is the block
  * picture with that `link`, when the picture node declares one; else the line is text, as below.
  *
- * A picture anywhere else, inside a line of text or inside a link (`[![alt](src)](href)`), is the
- * inline picture (`inline_image`): read and written as the same `![alt](src "title"){…}`,
+ * A video page written as a picture, `![](https://youtu.be/…)` (any alt but `loop`, an address
+ * that isn't a picture's file), is the player too, its alt kept and written back as it came.
+ *
+ * A picture anywhere else, inside a line of text or inside a link with more in it
+ * (`[![alt](src) and words](href)`), is the inline picture (`inline_image`): read and written as the same `![alt](src "title"){…}`,
  * the link around it as its link mark. Text `!` right before a link is escaped (`\![a](b)`, in the
  * writer), so it never reads back as a picture.
  */
@@ -108,8 +111,8 @@ function mediaNode(line: MediaLine, md: MarkdownReader): Node | null {
 	}
 	const title = line.title?.trim() || null;
 	if (alt === 'video' && embedUrl(kept)) return embed.create({ href: kept, title });
-	// A video page written as a picture (`![](https://youtu.be/…)`, as Obsidian embeds one) plays
-	// too, and keeps its picture text (Writer's patch, item 106).
+	// A video page written as a picture (`![](https://www.youtube.com/embed/…)`, as some notes apps
+	// write one) plays too, and keeps its picture text so it is written back the same.
 	if (!/^loop\b/.test(alt) && !PICTURE_FILE.test(kept.split(/[?#]/)[0]) && embedUrl(kept) && 'alt' in (embed.spec.attrs ?? {})) return embed.create({ href: kept, title, alt });
 	if (alt === 'video') {
 		const poster = attributeOf(line.attributes, 'poster');
@@ -174,6 +177,8 @@ export const mediaMarkdown: MarkdownRules = {
 			// 40: a line that is only a picture; after quotes (50), before footnotes (30).
 			priority: 40,
 			starts: (lines, at) => !!mediaLine(lines[at]),
+			// A paragraph that's only a picture is written unescaped: it reads back as the same (block) picture.
+			escape: (line) => line,
 			parse(lines, at, md) {
 				const line = mediaLine(lines[at])!;
 				const node = mediaNode(line, md);

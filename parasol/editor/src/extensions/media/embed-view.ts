@@ -91,6 +91,17 @@ export function withParams(src: string, params: Record<string, string | number |
 
 const ALLOW = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
 
+/**
+ * The video's own title, kept on the block as its picture text (`![Title](href)`) so it isn't looked
+ * up again each time the block is drawn; '' when it has none (no text, or the plain `video`).
+ */
+export function embedTitle(node: Node): string {
+	const alt = typeof node.attrs.alt === 'string' ? node.attrs.alt.trim() : '';
+	return alt.toLowerCase() === 'video' ? '' : alt;
+}
+
+const same = (a: string, b: string) => a.replace(/\s+/g, ' ').trim().toLowerCase() === b.replace(/\s+/g, ' ').trim().toLowerCase();
+
 export class EmbedView implements NodeView {
 	dom: HTMLElement;
 	/** The player, once loaded. */
@@ -104,6 +115,8 @@ export class EmbedView implements NodeView {
 	private onMessage: ((e: MessageEvent) => void) | null = null;
 	private caption: Caption | null = null;
 	private bar: EmbedBar | null = null;
+	/** The video's own title (its picture text, else the app's), or ''. */
+	private name = '';
 
 	constructor(
 		private node: Node,
@@ -118,19 +131,23 @@ export class EmbedView implements NodeView {
 		this.dom.className = 'ref-media ref-embed';
 		this.dom.setAttribute('data-embed', player ? href : '');
 		if (node.attrs.title) this.dom.setAttribute('data-title', String(node.attrs.title));
+		// The card's title: the one kept on the block, then the app's. The block's title is its caption
+		// once the page UI shows one, so the card says it only where there is no caption.
+		const info: EmbedCard = (player && embeds.card?.(href)) || {};
+		this.name = embedTitle(node) || info.title?.trim() || (!dress && typeof node.attrs.title === 'string' ? node.attrs.title : '');
 		if (dress) this.dressUp(dress);
 		if (!embeds.card || !player) {
 			// As it always was: the player, loaded lazily by the browser.
 			this.dom.prepend(this.frame(player ?? 'about:blank'));
 			return;
 		}
-		const info: EmbedCard = embeds.card(href) ?? {};
-		const title = String(node.attrs.title || info.title || 'Video');
+		const title = this.name || 'Video';
 		const provider = info.provider ?? providerOf(href);
 		const card = (this.card = document.createElement('button'));
 		card.type = 'button';
 		card.className = 'ref-embed-card';
-		card.setAttribute('aria-label', provider ? `Play ${title} (${provider})` : `Play ${title}`);
+		// The name holds the card's text in order ("Title Provider"), as a label must (WCAG 2.5.3).
+		card.setAttribute('aria-label', provider ? `Play ${title}, ${provider}` : `Play ${title}`);
 		if (info.poster) {
 			const img = document.createElement('img');
 			img.className = 'ref-embed-still';
@@ -151,7 +168,8 @@ export class EmbedView implements NodeView {
 			const p = document.createElement('span');
 			p.className = 'ref-embed-provider';
 			p.textContent = provider;
-			caption.append(p);
+			// A space between them, so the card's text reads "Title Provider", as its name does.
+			caption.append(' ', p);
 		}
 		card.append(playIcon(), caption);
 		card.addEventListener('click', (e) => {
@@ -190,7 +208,8 @@ export class EmbedView implements NodeView {
 		f.setAttribute('allow', ALLOW);
 		f.setAttribute('allowfullscreen', '');
 		f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-		if (this.node.attrs.title) f.setAttribute('aria-label', String(this.node.attrs.title));
+		const name = this.name || (typeof this.node.attrs.title === 'string' ? this.node.attrs.title : '');
+		if (name) f.setAttribute('aria-label', name);
 		return f;
 	}
 
@@ -266,7 +285,7 @@ export class EmbedView implements NodeView {
 				view.focus();
 			},
 		}));
-		caption.show(typeof this.node.attrs.title === 'string' && this.node.attrs.title ? this.node.attrs.title : null);
+		caption.show(this.captionOf(this.node));
 		this.dom.append(caption.dom);
 		if (!bar) return;
 		this.bar = bar(this.dom, {
@@ -290,17 +309,25 @@ export class EmbedView implements NodeView {
 
 	private look(): EmbedLook {
 		const href = String(this.node.attrs.href);
-		return { href, provider: this.embeds.card?.(href)?.provider ?? providerOf(href), caption: !!this.caption && (!!this.node.attrs.title || !this.caption.dom.hidden), editable: !!this.dress?.view.editable };
+		return { href, provider: this.embeds.card?.(href)?.provider ?? providerOf(href), caption: !!this.caption && (!!this.captionOf(this.node) || !this.caption.dom.hidden), editable: !!this.dress?.view.editable };
 	}
 	private onEnter = () => this.bar?.update(this.look());
+	/**
+	 * The caption under the player: the block's title, unless it only repeats the video's own title
+	 * (as a page written before captions keeps it), which the card already shows.
+	 */
+	private captionOf(node: Node): string | null {
+		const title = typeof node.attrs.title === 'string' ? node.attrs.title : '';
+		return title && !(this.name && same(title, this.name)) ? title : null;
+	}
 
 	/** A new caption (its title) keeps the player as it is; another address draws it anew. */
 	update(node: Node) {
-		if (node.type !== this.node.type || node.attrs.href !== this.node.attrs.href || !this.dress) return false;
+		if (node.type !== this.node.type || node.attrs.href !== this.node.attrs.href || node.attrs.alt !== this.node.attrs.alt || !this.dress) return false;
 		this.node = node;
 		if (node.attrs.title) this.dom.setAttribute('data-title', String(node.attrs.title));
 		else this.dom.removeAttribute('data-title');
-		this.caption?.show(typeof node.attrs.title === 'string' && node.attrs.title ? node.attrs.title : null);
+		this.caption?.show(this.captionOf(node));
 		this.bar?.update(this.look());
 		return true;
 	}

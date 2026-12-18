@@ -23,6 +23,22 @@ describe('the Paste as menu', () => {
 		expect(urlPasteOf(view.state)).toMatchObject({ form: 'embed', forms: ['url', 'embed'], index: 1 });
 	});
 
+	it('a pasted video page has no caption: a player’s own name is kept as the video’s title', () => {
+		const view = editorWith(doc(p('<>')));
+		paste(view, { text: YT });
+		expect(view.state.doc.firstChild!.attrs).toMatchObject({ title: null, alt: 'video' });
+		const html = (title: string) => `<iframe src="https://www.youtube.com/embed/abcdefgh" title="${title}"></iframe>`;
+		const pasted = (title: string) => {
+			const v = editorWith(doc(p('<>')));
+			paste(v, { html: html(title) });
+			let found: Record<string, unknown> | null = null;
+			v.state.doc.descendants((n) => void (n.type.name === 'embed' && (found = n.attrs)));
+			return found;
+		};
+		expect(pasted('Big Buck Bunny')).toMatchObject({ title: null, alt: 'Big Buck Bunny' });
+		expect(pasted('YouTube video player')).toMatchObject({ title: null, alt: 'video' });
+	});
+
 	it('doesn’t open for a page that can only be a link', () => {
 		const view = editorWith(doc(p('<>')));
 		paste(view, { text: 'https://example.com/page' });
