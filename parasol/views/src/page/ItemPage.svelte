@@ -556,7 +556,7 @@
 	{#if Editor && staged.done}
 		{#key id}{#if vm.source.bodyLoaded?.(id) ?? true}
 			<!-- The source's editor services and extensions: the app's page tree and mentions, its own block kinds. -->
-			<Editor bind:this={page} {id} doc={vm.source.body?.(id) ?? null} readOnly={vm.readOnly} hemingway={hemingwayOn} onwords={writing?.status ? (c: { words: number; selected: number }) => (count = { words: c.words, selected: c.selected }) : undefined} label="{vm.title(id) || 'Untitled'} page" services={vm.source.editorServices as EditorProps['services']} extensions={(vm.source.editorExtensionsFor?.(id) ?? vm.source.editorExtensions) as EditorProps['extensions']} onchange={(d, row) => vm.source.setBody?.(row, d)} section={sectionPath} onsection={(p: SectionStep[]) => setSection(p)} onsectiongone={() => setSection(null)} />
+			<Editor bind:this={page} {id} doc={vm.source.body?.(id) ?? null} readOnly={vm.readOnly} hemingway={hemingwayOn} onwords={writing?.status ? (c: { words: number; selected: number }) => (count = { words: c.words, selected: c.selected }) : undefined} label="{vm.title(id) || 'Untitled'} page" services={vm.source.editorServices as EditorProps['services']} extensions={(vm.source.editorExtensionsFor?.(id) ?? vm.source.editorExtensions) as EditorProps['extensions']} onchange={(d, row) => vm.source.setBody?.(row, d)} {...writing?.editor?.(id)} section={sectionPath} onsection={(p: SectionStep[]) => setSection(p)} onsectiongone={() => setSection(null)} />
 		{/if}{/key}
 	{/if}
 {/snippet}

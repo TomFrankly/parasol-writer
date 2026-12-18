@@ -39,7 +39,7 @@
 	import { fullScreen } from './lib/fullscreen.svelte'
 	import { Attachments, KIND_ICON, kindOf, type Attachment, type ListItem } from './lib/workspace/attachments.svelte'
 	import { FloatingTimer, FocusExitButton, TextMenu, pageDesk, pageText, PaperMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
-	import type { EditorMenuItem, WordCount } from '@parasolui/editor'
+	import type { WordCount } from '@parasolui/editor'
 	import { PluginHost, type PluginApp } from './lib/plugins/plugin.svelte'
 	import { BLOCK_PLUGINS, BUILT_IN, NOTES_PLUGINS } from './plugins'
 	import { makeTimer, timerSetting } from './plugins/timer/timer'
@@ -88,6 +88,7 @@
 	import * as Drawer from '@parasolui/ui/drawer'
 	import { bookmarks } from './lib/workspace/bookmarks.svelte'
 	import { spelling } from './lib/spelling/spell-extension'
+	import { textItems } from './lib/blocks/page-editing'
 	import SpellMenu from './lib/spelling/SpellMenu.svelte'
 	import { exportAllNow, exportFolderNow, exportNoteNow, importNow, warnTemporary } from './lib/export/transfer'
 	import { deliver } from './lib/export/export'
@@ -235,6 +236,16 @@
 	// it, not to a list of the same notes.
 	$effect.pre(() => {
 		if (narrow && treeOnly && pushed && !noteShown) pushed = false
+	})
+	// A Notes workspace's note opened from somewhere else (a link, Search Notes, a restore): its screen shows.
+	let rowWas = untrack(() => blockTree.current)
+	$effect.pre(() => {
+		const now = blockTree.current
+		if (now === rowWas) return
+		// Not the note a visit starts on: that one waits behind home.
+		const first = rowWas === null
+		rowWas = now
+		if (notesShape && narrow && !first && rowOf(now)) untrack(showNote)
 	})
 	// Home shows no note; a wide window has no sheet.
 	$effect.pre(() => {
@@ -528,12 +539,6 @@
 			'Mod-y': { run: () => (history.redo(), true), priority: 100 },
 		}),
 	}
-	/** Right-click on one selected word: add it to your dictionary (spell check on, not added yet). */
-	function textItems(text: string): EditorMenuItem[] {
-		const word = text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
-		if (!speller.on || !/^[\p{L}\p{N}][\p{L}\p{N}'’-]*$/u.test(word) || speller.custom.current.some((w) => w.toLowerCase() === word.toLowerCase())) return []
-		return [{ id: 'add-to-dictionary', label: `Add “${word}” to Dictionary`, icon: 'lucide:book-plus', run: () => speller.add(word) }]
-	}
 	/** Saves the open notes now (⌘S, the window losing focus). */
 	async function saveNow() {
 		views.flush()
@@ -710,6 +715,11 @@
 		toaster.success('Version restored. The text it replaced is saved as a snapshot.')
 	}
 	async function saveSnapshot() {
+		// A Notes workspace's note: a version of its row's page (Page History lists it).
+		if (notesShape) {
+			if (blockTree.current && (await blockTree.snapshot(blockTree.current))) toaster.success('Snapshot saved')
+			return
+		}
 		const r = await history.snapshot()
 		if (r) toaster.success('Snapshot saved')
 	}
@@ -1240,7 +1250,7 @@
 		{ id: 'note.back', label: 'Back', group: 'Notes', icon: 'lucide:arrow-left', aliases: ['Previous note', 'History'], keys: ['Mod+['], inFields: true, enabled: () => nav.canBack(noteExists), run: () => walk('back') },
 		{ id: 'note.forward', label: 'Forward', group: 'Notes', icon: 'lucide:arrow-right', aliases: ['Next note', 'History'], keys: ['Mod+]'], inFields: true, enabled: () => nav.canForward(noteExists), run: () => walk('forward') },
 		{ id: 'note.print', label: 'Print…', group: 'Notes', icon: 'lucide:printer', aliases: ['Save as PDF', 'PDF', 'Export PDF'], enabled: () => !!session || (notesShape && !!rowOf(blockTree.current)), run: () => void printNote() },
-		{ id: 'note.snapshot', label: 'Save Snapshot', group: 'Notes', icon: 'lucide:camera', aliases: ['Version', 'Checkpoint', 'History'], enabled: () => !!session, run: () => void saveSnapshot() },
+		{ id: 'note.snapshot', label: 'Save Snapshot', group: 'Notes', icon: 'lucide:camera', aliases: ['Version', 'Checkpoint', 'History'], enabled: () => !!session || (notesShape && !!rowOf(blockTree.current)), run: () => void saveSnapshot() },
 		{ id: 'note.save', label: 'Save', group: 'Notes', icon: 'lucide:save', keys: ['Mod+S'], inFields: true, enabled: () => !!session, run: () => void saveNow() },
 		{
 			id: 'mode.plain',
@@ -1415,7 +1425,7 @@
 
 	const empty = $derived(started && !blocks && ws.roots.length === 0)
 	/** The notes list's name, for the note's Back on a phone ("Back to Ideas"). */
-	const listName = $derived(ws.special === 'all' ? 'All Notes' : ws.special === 'bookmarks' ? 'Bookmarks' : (ws.tags.find((t) => t.id === ws.tag)?.label ?? folder?.name ?? 'Notes'))
+	const listName = $derived(notesShape ? blockTree.listTitle() : ws.special === 'all' ? 'All Notes' : ws.special === 'bookmarks' ? 'Bookmarks' : (ws.tags.find((t) => t.id === ws.tag)?.label ?? folder?.name ?? 'Notes'))
 	/** The sidebar's header buttons, in the kit's look beside its toggle: Search, then New Note. */
 	/** The Window Controls Overlay is on: the title strip shows (src/lib/window-controls.ts sets `data-wco`). */
 	let wco = $state(false)
@@ -1572,6 +1582,24 @@
 					{#if workspaces.list.length > 1}<div class="pw-vault-error-top">{@render welcomeSwitcher()}</div>{/if}
 					<EmptyState icon="lucide:database" title={workspaces.info.name} description={vaultError} />
 				</div>
+			{:else if notesShape && narrow}
+				<!-- A phone: the notes list, and the open note over it (the kit's MasterDetail, stacked), as a Markdown workspace's. No tabs or splits: the note in the tab in front. -->
+				<MasterDetail bind:open={noteShown}>
+					{#snippet list()}
+						{#if blockTree.status === 'ready'}<NotesListPane newTip={tip('page.new')} phone onpick={showNote} />{/if}
+					{/snippet}
+					{#snippet detail()}
+						<main class="pw-phone-row flex min-h-0 min-w-0 flex-1 flex-col" data-testid="phone-note">
+							{#if rowOf(blockTree.current)}
+								{#key blockTree.current}
+									<PageGroup id={blockTree.current!} group={blockTree.tabs.layout.activeId} active toggle={false} {tip} modes={pageModes} lead={back} onside={() => (sideSheet = true)} onadd={newPage} />
+								{/key}
+							{:else}
+								<EmptyState icon="lucide:file-text" title="No note open" description="Pick a note in the list." />
+							{/if}
+						</main>
+					{/snippet}
+				</MasterDetail>
 			{:else if blocks}
 				{#if notesShape && blockTree.status === 'ready'}
 					<DockPane side="start" id="pw-notes-list" bind:open={blockTree.listOpen.current} bind:size={() => blockTree.listSize, (v) => v !== undefined && (blockTree.listSize = v)} defaultSize={300} min={240} max={1600} room={320} label="Notes width">
@@ -1931,6 +1959,10 @@
 		inset-inline-start: var(--parasol-space-3);
 	}
 	/* The side pane's sheet: the pane fills the card. */
+	/* A phone's note in a Notes workspace: its one Back goes to the list (the bar's lead), so the views inside it don't add the shell's Back to home. */
+	.pw-phone-row :global(.parasol-sidebar-show) {
+		display: none;
+	}
 	:global(.pw-side-sheet) {
 		display: flex;
 		flex-direction: column;

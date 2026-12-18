@@ -17,6 +17,8 @@
  * - `records`: a database's rows, one record each: its property values as JSON, its page's text
  *   (the editor's JSON, as a page's), where it sits in the database, and when it was made and last
  *   changed. A Notes workspace's notes are these: a folder there is a database, a note a record.
+ *   A record moved to the Trash stays here with when (`trashed`): it isn't one of the database's
+ *   rows, isn't searched or counted, and comes back whole (Restore) until it's deleted for good.
  *   The database's own properties are kept under `db:<id>` (`kept`). A record's blocks are in
  *   `blocks` too, under `<database id>/<record id>`, so search finds notes as it finds pages.
  *
@@ -26,12 +28,16 @@
 import type { Database } from '@sqlite.org/sqlite-wasm'
 
 /** The schema's version, kept in `meta`. */
-export const PAGES_SCHEMA = 2
+export const PAGES_SCHEMA = 3
 /** What a workspace on this store looks like: a tree of pages (Block Tree), or folders of notes (Notes). */
 export type VaultShape = 'tree' | 'notes'
 /** A database as the kit's persistSource saves it: its properties, its rows, and each row's page. */
 type SavedDb = { v?: number; fields?: unknown[]; rows: { id: string; values: Record<string, unknown> }[]; bodies?: Record<string, unknown> }
-type FieldLike = { id: string; auto?: string }
+type FieldLike = { id: string; auto?: string; primary?: boolean }
+/** A database's row as it goes to the Trash and comes back: its values and its page's text. */
+export type RecordCopy = { id: string; values: Record<string, unknown>; body?: unknown }
+/** A row in the Trash, for the Trash's list. */
+export type TrashedRecord = { db: string; id: string; title: string; trashed: number }
 
 /** A page in the tree, as the app's tree (@parasolui/tree) has it: what's stored besides its text. */
 export type StoredPage = {
@@ -107,6 +113,8 @@ export class PageStore {
 				PRIMARY KEY (page, at)
 			);
 		`)
+		// A vault made before records had a Trash.
+		if (!(this.db.selectValues("SELECT name FROM pragma_table_info('records')") as string[]).includes('trashed')) this.db.exec('ALTER TABLE records ADD COLUMN trashed INTEGER')
 		if (!this.meta('vault')) {
 			this.setMeta('vault', crypto.randomUUID())
 			this.setMeta('created', String(this.now()))
@@ -214,6 +222,10 @@ export class PageStore {
 	nameVersion(page: string, at: number, label: string) {
 		this.db.exec({ sql: 'UPDATE versions SET label = ? WHERE page = ? AND at = ?', bind: [label.trim(), page, at] })
 	}
+	/** A page's versions go with it to another key: a note moved to another folder is a new row there. */
+	moveVersions(from: string, to: string) {
+		this.db.exec({ sql: 'UPDATE OR IGNORE versions SET page = ? WHERE page = ?', bind: [to, from] })
+	}
 	dropVersion(page: string, at: number) {
 		this.db.exec({ sql: 'DELETE FROM versions WHERE page = ? AND at = ?', bind: [page, at] })
 	}
@@ -240,7 +252,7 @@ export class PageStore {
 		const head = JSON.parse(raw) as SavedDb
 		// Saved whole before there were records: its rows become records now.
 		if (Array.isArray(head.rows)) this.saveDb(db, head)
-		const rows = this.db.selectObjects('SELECT id, vals, doc, created, modified FROM records WHERE db = ? ORDER BY pos', [db]) as { id: string; vals: string; doc: string | null; created: number; modified: number }[]
+		const rows = this.db.selectObjects('SELECT id, vals, doc, created, modified FROM records WHERE db = ? AND trashed IS NULL ORDER BY pos', [db]) as { id: string; vals: string; doc: string | null; created: number; modified: number }[]
 		const edited = ((head.fields ?? []) as FieldLike[]).filter((f) => f.auto === 'edited')
 		const bodies: Record<string, unknown> = {}
 		return {
@@ -264,14 +276,19 @@ export class PageStore {
 				this.db.exec({ sql: 'DELETE FROM kept WHERE key = ?', bind: [`db:${db}`] })
 				this.db.exec({ sql: 'DELETE FROM records WHERE db = ?', bind: [db] })
 				this.db.exec({ sql: "DELETE FROM blocks WHERE page LIKE ? || '/%'", bind: [db] })
+				this.db.exec({ sql: "DELETE FROM versions WHERE page LIKE ? || '/%'", bind: [db] })
 				return
 			}
 			const head = JSON.stringify({ v: saved.v, fields: saved.fields })
 			this.db.exec({ sql: 'INSERT INTO kept (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', bind: [`db:${db}`, head] })
 			const edited = new Set(((saved.fields ?? []) as FieldLike[]).filter((f) => f.auto === 'edited').map((f) => f.id))
 			const made = ((saved.fields ?? []) as FieldLike[]).filter((f) => f.auto === 'created').map((f) => f.id)
-			const had = new Map((this.db.selectObjects('SELECT id, pos, vals, doc FROM records WHERE db = ?', [db]) as { id: string; pos: number; vals: string; doc: string | null }[]).map((r) => [r.id, r]))
+			const all = this.db.selectObjects('SELECT id, pos, vals, doc, trashed FROM records WHERE db = ?', [db]) as { id: string; pos: number; vals: string; doc: string | null; trashed: number | null }[]
+			const had = new Map(all.filter((r) => r.trashed === null).map((r) => [r.id, r]))
+			// A row in the Trash stays there whatever a save says (one sent just before it was trashed): only Restore brings it back.
+			const binned = new Set(all.filter((r) => r.trashed !== null).map((r) => r.id))
 			saved.rows.forEach((row, pos) => {
+				if (binned.has(row.id)) return
 				const vals = JSON.stringify(edited.size ? Object.fromEntries(Object.entries(row.values).filter(([k]) => !edited.has(k))) : row.values)
 				const body = saved.bodies?.[row.id]
 				const doc = body == null ? null : JSON.stringify(body)
@@ -313,9 +330,70 @@ export class PageStore {
 		return this.db.selectObjects("SELECT path, text, created, modified FROM entries WHERE kind = 'file' AND text IS NOT NULL AND lower(path) LIKE '%.md'") as { path: string; text: string; created: number; modified: number }[]
 	}
 
-	/** How many records each database has, and when one last changed: for a sidebar's counts. */
+	/**
+	 * Move to Trash: the rows are kept as they are now (a row not saved yet is saved by this), marked
+	 * with when. They leave the database's rows, search and counts until `restoreRecords`.
+	 */
+	trashRecords(db: string, rows: RecordCopy[], at = this.now()) {
+		const edited = new Set(this.fieldsOf(db).filter((f) => f.auto === 'edited').map((f) => f.id))
+		this.db.transaction(() => {
+			for (const row of rows) {
+				const vals = JSON.stringify(Object.fromEntries(Object.entries(row.values).filter(([k]) => !edited.has(k))))
+				const doc = row.body == null ? null : JSON.stringify(row.body)
+				this.db.exec({
+					sql: `INSERT INTO records (db, id, pos, vals, doc, created, modified, trashed) VALUES (?1, ?2, 0, ?3, ?4, ?5, ?5, ?5)
+						ON CONFLICT (db, id) DO UPDATE SET vals = ?3, doc = ?4, trashed = ?5`,
+					bind: [db, row.id, vals, doc, at],
+				})
+			}
+		})
+	}
+	/** Restore: the rows leave the Trash, and are handed back to go in the database again. */
+	restoreRecords(db: string, ids: string[]): RecordCopy[] {
+		const edited = this.fieldsOf(db).filter((f) => f.auto === 'edited')
+		const out: RecordCopy[] = []
+		this.db.transaction(() => {
+			for (const id of ids) {
+				const r = this.db.selectObject('SELECT vals, doc, modified FROM records WHERE db = ? AND id = ? AND trashed IS NOT NULL', [db, id]) as { vals: string; doc: string | null; modified: number } | undefined
+				if (!r) continue
+				this.db.exec({ sql: 'UPDATE records SET trashed = NULL WHERE db = ? AND id = ?', bind: [db, id] })
+				const values = JSON.parse(r.vals) as Record<string, unknown>
+				for (const f of edited) values[f.id] = new Date(r.modified).toISOString()
+				out.push({ id, values, ...(r.doc && { body: JSON.parse(r.doc) }) })
+			}
+		})
+		return out
+	}
+	/** Delete Forever: trashed rows go for good, with their blocks and versions. */
+	purgeRecords(db: string, ids: string[]) {
+		this.db.transaction(() => {
+			for (const id of ids) {
+				this.db.exec({ sql: 'DELETE FROM records WHERE db = ? AND id = ? AND trashed IS NOT NULL', bind: [db, id] })
+				this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [`${db}/${id}`] })
+				this.db.exec({ sql: 'DELETE FROM versions WHERE page = ?', bind: [`${db}/${id}`] })
+			}
+		})
+	}
+	/** Every row in the Trash, newest first, with its name (its database's primary property). */
+	trashedRecords(): TrashedRecord[] {
+		const rows = this.db.selectObjects('SELECT db, id, vals, trashed FROM records WHERE trashed IS NOT NULL ORDER BY trashed DESC') as { db: string; id: string; vals: string; trashed: number }[]
+		const primary = new Map<string, string | undefined>()
+		return rows.map((r) => {
+			if (!primary.has(r.db)) primary.set(r.db, this.fieldsOf(r.db).find((f) => f.primary)?.id)
+			const name = primary.get(r.db)
+			const title = name ? (JSON.parse(r.vals) as Record<string, unknown>)[name] : ''
+			return { db: r.db, id: r.id, title: typeof title === 'string' ? title : '', trashed: r.trashed }
+		})
+	}
+	/** A database's properties, as they were last saved. */
+	private fieldsOf(db: string): FieldLike[] {
+		const raw = this.db.selectValue('SELECT value FROM kept WHERE key = ?', [`db:${db}`]) as string | undefined
+		return raw ? (((JSON.parse(raw) as SavedDb).fields ?? []) as FieldLike[]) : []
+	}
+
+	/** How many records each database has (not those in the Trash): for a sidebar's counts. */
 	recordCounts(): Record<string, number> {
-		const rows = this.db.selectObjects('SELECT db, count(*) AS n FROM records GROUP BY db') as { db: string; n: number }[]
+		const rows = this.db.selectObjects('SELECT db, count(*) AS n FROM records WHERE trashed IS NULL GROUP BY db') as { db: string; n: number }[]
 		return Object.fromEntries(rows.map((r) => [r.db, r.n]))
 	}
 
@@ -351,7 +429,7 @@ export class PageStore {
 			 LEFT JOIN pages p ON p.id = b.page
 			 LEFT JOIN records r ON r.db || '/' || r.id = b.page
 			 LEFT JOIN pages d ON d.id = r.db
-			 WHERE ((p.id IS NOT NULL AND p.trashed IS NULL) OR (r.id IS NOT NULL AND d.id IS NOT NULL AND d.trashed IS NULL))
+			 WHERE ((p.id IS NOT NULL AND p.trashed IS NULL) OR (r.id IS NOT NULL AND r.trashed IS NULL AND d.id IS NOT NULL AND d.trashed IS NULL))
 			 AND instr(lower(b.text), ?) > 0 ORDER BY coalesce(p.modified, r.modified) DESC LIMIT ?`,
 			[q, limit * 4],
 		) as { id: string; text: string }[]

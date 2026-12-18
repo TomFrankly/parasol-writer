@@ -71,6 +71,7 @@
 					add={node.kind === 'database' ? undefined : { label: 'Add a Page Inside', onclick: () => ((openHere = true), blockTree.add(id), onpick?.()), testid: 'page-add-inside' }}
 					data-page-row={listed ? id : undefined}
 					data-tree-node={listed ? id : undefined}
+					data-note-drop={listed && node.folder ? id : undefined}
 					data-testid={listed ? 'page-row' : top ? (place === 'favorites' ? 'favorite-row' : 'recent-row') : 'page-row-inside'}
 				>
 					{#snippet menu()}<ContextMenu.Grip label="Page menu" icon="lucide:ellipsis" value={id} />{/snippet}

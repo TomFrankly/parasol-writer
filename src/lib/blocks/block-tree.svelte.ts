@@ -10,6 +10,7 @@
  * This follows the kit's wiki demo (the catalog's Pages), on a database instead of localStorage.
  */
 import { persisted } from '@parasolui/ui/persisted'
+import type { SectionStep } from '@parasolui/editor'
 import type { Picture } from '@parasolui/ui/picture'
 import type { CoverHeight } from '@parasolui/ui/cover'
 import { pagesService, type NodeIcon, type PagesService, type TreeNode } from '@parasolui/tree'
@@ -29,6 +30,7 @@ import { pageText, pageTextOver, pageTextValue, withPageText, type PageText, typ
 import { toaster } from '../../toaster'
 import { deliver } from '../export/export'
 import { sent } from '../export/transfer'
+import { linkPages, redrawLinks } from './page-links'
 
 export type PageNode = TreeNode & {
 	icon?: NodeIcon
@@ -84,7 +86,7 @@ if (typeof window !== 'undefined') {
 	const linked = (e: MouseEvent) => {
 		const el = (e.target as Element | null)?.closest?.('.pm-doc [data-page], .pm-doc [data-mention^="page:"]')
 		const id = el?.getAttribute('data-page') ?? el?.getAttribute('data-mention')?.slice('page:'.length)
-		return id && blockTree.status === 'ready' && blockTree.tree.has(id) ? id : null
+		return id && blockTree.status === 'ready' && (blockTree.tree.has(id) || blockTree.isDatabase(rowOf(id)?.db ?? '')) ? id : null
 	}
 	window.addEventListener(
 		'click',
@@ -93,7 +95,10 @@ if (typeof window !== 'undefined') {
 			const id = linked(e)
 			if (!id) return
 			e.preventDefault()
-			if (e.altKey) blockTree.openPeek(id)
+			const row = rowOf(id)
+			// A row peeks inside its database's page; a Notes workspace has no peeks, so it just opens.
+			if (e.altKey && row) blockTree.notes ? blockTree.go(id) : blockTree.openRow(row.db, row.row)
+			else if (e.altKey) blockTree.openPeek(id)
 			else blockTree.go(id, { newTab: true })
 		},
 		true,
@@ -190,6 +195,7 @@ class BlockTree {
 			this.tree.load(pages as PageNode[])
 			this.tree.subscribe((e) => {
 				if (e.type === 'load') return
+				redrawLinks()
 				if (e.type === 'purge' || e.type === 'remove') {
 					for (const id of e.ids) this.dbs.drop(id)
 					return void this.write('drop', e.ids)
@@ -209,6 +215,8 @@ class BlockTree {
 				if (first) this.tabs.show(first)
 			}
 			this.status = 'ready'
+			linkPages(this, altClick)
+			this.readAll()
 		} catch (e) {
 			this.error = e instanceof Error ? e.message : String(e)
 			this.status = 'failed'
@@ -280,10 +288,39 @@ class BlockTree {
 		}
 		return out
 	}
+	/**
+	 * Reads every database a moment after the vault opens, so a link to a row shows its name and `@`
+	 * finds every row. A tab kept on a row that turns out to be gone (in the Trash) closes then.
+	 */
+	private readAll() {
+		const read = () => {
+			for (const n of this.tree.all()) if (n.kind === 'database' && !this.tree.isTrashed(n.id)) void this.dbs.get(n.id).ready.then(() => (redrawLinks(), this.prune()))
+		}
+		if (typeof requestIdleCallback === 'function') requestIdleCallback(read, { timeout: 2000 })
+		else setTimeout(read, 300)
+	}
+	/**
+	 * The heading each row's page is zoomed into (its path of headings, outermost first), by row key:
+	 * the person's own view of the page, kept on this device, as a Markdown workspace's Headings zoom.
+	 */
+	private readonly zoomed = persisted<Record<string, SectionStep[]>>(workspaceKey('parasol-writer:row-sections'), {})
+	section = (key: string | null): SectionStep[] => (key ? (this.zoomed.current[key] ?? []) : [])
+	setSection(key: string, path: SectionStep[] | null) {
+		const { [key]: _, ...rest } = this.zoomed.current
+		this.zoomed.current = path?.length ? { ...rest, [key]: path } : rest
+	}
 	/** Whether a row is a note: a row of a folder (not of a database such as Tasks). */
 	isNote = (key: string | null) => {
 		const r = rowOf(key)
 		return !!r && this.notes && !!this.tree.get(r.db)?.folder
+	}
+	/** The name of the list the pane shows: a folder's or database's, a tag's, All Notes or Bookmarks. */
+	listTitle(): string {
+		const s = this.listShown()
+		if (s === BOOKMARKS) return 'Bookmarks'
+		if (s?.startsWith(TAG)) return this.tags().find((t) => t.id === s.slice(TAG.length))?.label ?? s.slice(TAG.length)
+		const node = s ? this.get(s) : undefined
+		return node?.kind === 'all-notes' ? 'All Notes' : node?.title || 'Notes'
 	}
 	/** The notes list pane, open or closed (the pane's own toggle, kept on this device). */
 	readonly listOpen = persisted<boolean>(workspaceKey('parasol-writer:notes-list-open'), true)
@@ -368,7 +405,10 @@ class BlockTree {
 		if (this.isBookmarked(key)) this.marks.current = this.marks.current.map((k) => (k === key ? next : k))
 		const open = this.tabs.keys.includes(key)
 		const front = this.current === key
-		a.source.removeRows([at.row])
+		a.source.removeForGood([at.row])
+		// Its versions (Page History) and the heading it's zoomed into follow it.
+		void this.write('moveVersions', key, next).then(() => this.versionsRev++)
+		if (this.section(key).length) (this.setSection(next, this.section(key)), this.setSection(key, null))
 		if (front) this.go(next)
 		else if (open) this.go(next, { newTab: true, background: true })
 		this.prune()
@@ -471,21 +511,46 @@ class BlockTree {
 	/** A page's earlier versions, newest first. */
 	versions = async (id: string): Promise<PageVersion[]> => (this.vault ? (await this.flush(), this.vault.call<PageVersion[]>('versions', id)) : [])
 	version = async (id: string, at: number): Promise<unknown> => this.vault?.call('version', id, at) ?? null
-	/** Save Snapshot: the page as it is now, kept until it's deleted, with a name if given. */
-	async snapshot(id: string, label = '') {
-		const doc = await this.doc(id)
-		if (!doc) return
+	/**
+	 * A database row's page (a note) was edited: versions are kept of it as of a page, under its row
+	 * key, by the same rule (the text as it was before the first change, then at most every 10 minutes).
+	 */
+	private rowEdited(db: string, row: string, before: unknown) {
+		const key = rowKey(db, row)
+		const now = Date.now()
+		if (!before || now - (this.versioned[key] ?? 0) <= VERSION_EVERY) return
+		this.versioned[key] = now
+		void this.write('saveVersion', key, now, $state.snapshot(before), this.title(key)).then(() => this.versionsRev++)
+	}
+	/** A page's or a row's text as it is now. */
+	private async textNow(id: string): Promise<unknown> {
+		const r = rowOf(id)
+		if (!r) return this.doc(id)
+		const db = this.dbs.get(r.db)
+		await db.ready
+		return $state.snapshot(db.source.body(r.row)) ?? null
+	}
+	/** Save Snapshot: the page (or the row's page) as it is now, kept until it's deleted, with a name if given. True when one was kept (a page with no text has nothing to keep). */
+	async snapshot(id: string, label = ''): Promise<boolean> {
+		const doc = await this.textNow(id)
+		if (!doc) return false
 		await this.write('saveVersion', id, Date.now(), doc, this.title(id), label.trim())
 		this.versionsRev++
+		return true
 	}
 	/** Restores a version: the page as it is now is kept as a version first, so the restore can be taken back. */
 	async restoreVersion(id: string, at: number) {
-		const [doc, now] = [await this.version(id, at), await this.doc(id)]
+		const [doc, now] = [await this.version(id, at), await this.textNow(id)]
 		if (!doc) return
 		if (now) await this.write('saveVersion', id, Date.now(), now, this.title(id))
 		this.versioned[id] = Date.now()
-		this.docs.delete(id) // no second copy of the text just kept
-		this.setDoc(id, doc, 'history')
+		const r = rowOf(id)
+		// A row's page: its editor follows the row's text, and takes this as an edit made elsewhere.
+		if (r) this.dbs.get(r.db).source.setBody(r.row, doc)
+		else {
+			this.docs.delete(id) // no second copy of the text just kept
+			this.setDoc(id, doc, 'history')
+		}
 		this.versionsRev++
 	}
 	async dropVersion(id: string, at: number) {
@@ -829,6 +894,8 @@ class BlockTree {
 						.filter((n) => n.kind === 'database' && !this.tree.isTrashed(n.id))
 						.map((n) => ({ id: n.id, name: n.title || 'Untitled', ...(typeof n.icon === 'string' && n.icon.startsWith('lucide:') && { icon: n.icon }) }))
 				: [],
+		redrawLinks,
+		(db, row, before) => this.rowEdited(db, row, before),
 	)
 	isDatabase = (id: string) => this.tree.get(id)?.kind === 'database'
 	/** A new database: a page of its own (inside `parent`, or at the top level), or an inline one of `parent`. */
@@ -948,14 +1015,21 @@ class BlockTree {
 		return !db.loaded || hasRow(db.source, r.row)
 	}
 
-	/** Deletes a database row (its page too); the toast's Undo puts it back. */
+	/** Moves a database row (a note) to the Trash, its page with it; the toast's Undo puts it back, and opens it again if it was open. */
 	removeRow(db: string, row: string) {
 		const { source } = this.dbs.get(db)
-		const title = this.title(rowKey(db, row))
+		const key = rowKey(db, row)
+		const title = this.title(key)
+		const open = this.current === key
 		source.removeRows([row])
 		this.prune()
-		toaster.success(`Deleted “${title}”`, { action: { label: 'Undo', undo: true, onClick: () => source.undo() } })
+		toaster.success(`Moved “${title}” to the Trash`, { action: { label: 'Undo', undo: true, onClick: () => void this.restoreRow(db, row).then(() => open && this.go(key)) } })
 	}
+	/** The rows in the Trash, newest first (page-store's `trashRecords`). */
+	trashedRows = () => this.dbs.trashed()
+	restoreRow = (db: string, row: string) => this.dbs.restore(db, row)
+	/** Deletes a trashed row for good, with its page and versions. */
+	purgeRow = (db: string, row: string) => this.dbs.purge(db, row)
 	/** A database row's page, opened as the tab's own page (⌘-click, Open in New Tab, Open as full page). */
 	goRow(db: string, row: string, how: { newTab?: boolean; background?: boolean } = {}) {
 		this.go(rowKey(db, row), how)

@@ -75,6 +75,46 @@ describe('a database’s records', () => {
 		expect(JSON.parse(raw.selectValue('SELECT value FROM kept WHERE key = ?', [`db:${DB}`]) as string).rows).toBeUndefined()
 	})
 
+	it('moves a row to the Trash and back: it leaves the rows, search and counts, a late save can’t bring it back, and Delete Forever ends it', () => {
+		const raw = new sqlite3.oo1.DB(':memory:', 'c')
+		const s = new PageStore(raw, () => 1000)
+		s.put([{ id: DB, parent: null, order: 'a0', kind: 'database', title: 'Notes' }])
+		const saved = { v: 1, fields, rows: [{ id: 'a', values: { name: 'One' } }, { id: 'b', values: { name: 'Two' } }], bodies: { a: doc('b1', 'the quick brown fox') } }
+		s.keep(`db:${DB}`, saved)
+		// Trashed with what it holds now (a name typed since the last save), and a row never saved.
+		s.trashRecords(DB, [{ id: 'a', values: { name: 'One more' }, body: doc('b1', 'the quick brown fox') }, { id: 'c', values: { name: 'New' } }], 2000)
+		const rows = () => (s.kept(`db:${DB}`) as { rows: { id: string }[] }).rows.map((r) => r.id)
+		expect(rows()).toEqual(['b'])
+		expect(s.search('brown')).toEqual([])
+		expect(s.recordCounts()).toEqual({ [DB]: 1 })
+		expect(s.trashedRecords()).toEqual([{ db: DB, id: 'a', title: 'One more', trashed: 2000 }, { db: DB, id: 'c', title: 'New', trashed: 2000 }])
+		// A save that still lists the row (sent a moment before) leaves it in the Trash; one without it doesn't delete it.
+		s.keep(`db:${DB}`, saved)
+		s.keep(`db:${DB}`, { ...saved, rows: [saved.rows[1]] })
+		expect(rows()).toEqual(['b'])
+		expect(s.trashedRecords().map((r) => r.id)).toEqual(['a', 'c'])
+		// Restore hands the row back, with its page; saved again it's a row as before.
+		const [back] = s.restoreRecords(DB, ['a'])
+		expect(back).toEqual({ id: 'a', values: { name: 'One more', edited: new Date(1000).toISOString() }, body: doc('b1', 'the quick brown fox') })
+		s.keep(`db:${DB}`, { ...saved, rows: [saved.rows[1], { id: 'a', values: back.values }], bodies: { a: back.body } })
+		expect(rows()).toEqual(['b', 'a'])
+		expect(s.search('brown').map((h) => h.id)).toEqual([`${DB}/a`])
+		// Delete Forever.
+		s.purgeRecords(DB, ['c'])
+		expect(s.trashedRecords()).toEqual([])
+		expect(raw.selectValue('SELECT count(*) FROM records')).toBe(2)
+	})
+
+	it('gives a vault made before the Trash its column', () => {
+		const raw = new sqlite3.oo1.DB(':memory:', 'c')
+		raw.exec('CREATE TABLE records (db TEXT NOT NULL, id TEXT NOT NULL, pos INTEGER NOT NULL, vals TEXT NOT NULL, doc TEXT, created INTEGER NOT NULL, modified INTEGER NOT NULL, PRIMARY KEY (db, id))')
+		raw.exec({ sql: "INSERT INTO records VALUES (?, 'a', 0, '{\"name\":\"Old\"}', NULL, 1, 1)", bind: [DB] })
+		const s = new PageStore(raw)
+		raw.exec({ sql: 'INSERT INTO kept (key, value) VALUES (?, ?)', bind: [`db:${DB}`, JSON.stringify({ v: 1, fields })] })
+		expect((s.kept(`db:${DB}`) as { rows: { id: string }[] }).rows.map((r) => r.id)).toEqual(['a'])
+		expect(s.trashedRecords()).toEqual([])
+	})
+
 	it('says which shape of workspace it holds, set once', () => {
 		const s = new PageStore(new sqlite3.oo1.DB(':memory:', 'c'))
 		expect(s.shape('notes')).toBe('notes')

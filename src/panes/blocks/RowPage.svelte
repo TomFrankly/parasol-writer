@@ -5,8 +5,8 @@
   from, and the ⋯ menu with the text settings and the writing modes.
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte'
-	import { ViewHost, type PageWriting } from '@parasolui/views'
+	import { onDestroy, type Snippet } from 'svelte'
+	import { ViewHost, type PageEditorOptions, type PageWriting } from '@parasolui/views'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { iconOf } from '@parasolui/ui/icon-value'
@@ -21,6 +21,7 @@
 	import { blockTree, rowKey, rowOf } from '../../lib/blocks/block-tree.svelte'
 	import { toaster } from '../../toaster'
 	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
+	import { rowEditors, spellCheck, textItems } from '../../lib/blocks/page-editing'
 
 	let {
 		id,
@@ -67,7 +68,22 @@
 		else if (!blockTree.notes) blockTree.go(at.db)
 	}
 	const key = (row: string) => rowKey(at.db, row)
+	/** The editor's options, as a Block Tree page's: Find (⌘F), table tools, the picture bar, footnotes, toggle headings, and spell check. */
+	const editing: PageEditorOptions = { find: true, tableTools: true, pictureBar: true, footnotes: true, toggleHeadings: true, menuItems: textItems, extensions: [spellCheck()] }
+	/** Each row's own options (the same, with where its editor's handle goes), made once so the editor isn't handed new ones as the page redraws. */
+	const editors = new Map<string, PageEditorOptions>()
+	const editorOf = (row: string) => {
+		const k = key(row)
+		if (!editors.has(k)) editors.set(k, { ...editing, onready: (e) => rowEditors.set(k, e) })
+		return editors.get(k)!
+	}
+	onDestroy(() => {
+		for (const k of editors.keys()) rowEditors.delete(k)
+	})
 	const writing: PageWriting = {
+		editor: editorOf,
+		// Zoom into a heading (the Headings tab, ⌥⌘↓): the section shown, kept per row on this device.
+		section: { path: (row) => blockTree.section(key(row)), set: (row, path) => blockTree.setSection(key(row), path) },
 		paper: (row) => writingModes.on(key(row), 'paper'),
 		focus: () => writingModes.focus,
 		details: () => writingSetting.focus.details,
@@ -96,7 +112,9 @@
 {#snippet bar()}
 	{#if toggle}<SidebarToggle />{/if}
 	{@render lead?.()}
-	{#if blockTree.notes}
+	{#if lead}
+		<!-- A phone: Back to the list (the lead) stands where the list's toggle would. -->
+	{:else if blockTree.notes}
 		<!-- As a Markdown workspace's note: the notes list's toggle, where a Block Tree has Back and Forward (their keys still work). -->
 		{@const shown = blockTree.listOpen.current}
 		<Button variant="ghost" size="icon-sm" aria-label={shown ? 'Hide Notes List' : 'Show Notes List'} onclick={() => (blockTree.listOpen.current = !shown)} data-testid="notes-toggle" {@attach shellTooltip(tip?.('view.notes') ?? (shown ? 'Hide Notes List' : 'Show Notes List'))}><ParasolIcon name="lucide:panel-left" class="size-4" /></Button>
@@ -104,7 +122,7 @@
 	<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Back" disabled={!active || !blockTree.canGo(-1)} onclick={() => blockTree.travel(-1)} data-testid="page-back" {@attach shellTooltip(tip?.('page.back') ?? 'Back')}><ParasolIcon name="lucide:arrow-left" /></Button>
 	<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Forward" disabled={!active || !blockTree.canGo(1)} onclick={() => blockTree.travel(1)} data-testid="page-forward" {@attach shellTooltip(tip?.('page.forward') ?? 'Forward')}><ParasolIcon name="lucide:arrow-right" /></Button>
 	{/if}
-	<Breadcrumbs items={crumbs} onnavigate={(to) => to !== id && blockTree.go(to)} testid="page-path" />
+	<Breadcrumbs items={lead ? crumbs.slice(-1) : crumbs} onnavigate={(to) => to !== id && blockTree.go(to)} testid="page-path" />
 	<span class="flex-1"></span>
 	{#if blockTree.notes}
 		<!-- A Notes workspace's bar, as a Markdown workspace's: Bookmark and Focus Mode, no Previous and Next. -->
@@ -157,7 +175,7 @@
 			{/if}
 			<TableOfContentsMenu />
 			<DropdownMenu.Separator />
-			<DropdownMenu.Item variant="destructive" onSelect={() => blockTree.removeRow(at.db, at.row)} data-testid="row-delete"><ParasolIcon name="lucide:trash-2" />Delete</DropdownMenu.Item>
+			<DropdownMenu.Item onSelect={() => blockTree.removeRow(at.db, at.row)} data-testid="row-delete"><ParasolIcon name="lucide:trash-2" />Move to Trash</DropdownMenu.Item>
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
 	{#if onside && sideTip}
@@ -169,7 +187,7 @@
 <section class="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="{blockTree.title(id)} page" data-testid="row-page" data-pw-row={id} oncontextmenu={deskMenu}>
 	{#if gone}
 		<div class="pw-row-bar">{@render bar()}</div>
-		<EmptyState icon="lucide:file-x" title="This page was deleted" description="Its row is no longer in the database.">
+		<EmptyState icon="lucide:file-x" title="This page was deleted" description="Its row is in the Trash, or gone from the database.">
 			{#snippet actions()}<Button variant="outline" onclick={() => blockTree.go(at.db)}>Open Database</Button>{/snippet}
 		</EmptyState>
 	{:else}

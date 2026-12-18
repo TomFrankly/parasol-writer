@@ -240,7 +240,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--parasol-space-1-5);
-		padding: var(--parasol-space-1) var(--dv-settings-field-inset, calc(var(--g) + var(--p))) var(--parasol-space-2);
+		padding: var(--parasol-space-1) calc(var(--g) + var(--p)) var(--parasol-space-2);
 	}
 	.dv-settings-iconbox {
 		display: inline-grid;
@@ -256,11 +256,8 @@
 	.dv-settings-iconbox:hover {
 		border-color: var(--input-hover);
 	}
-	/* The name's row starts so the view's icon sits over the rows' icons below it (Layout, Filter…):
-	   the box is 2rem, the icon 1rem, so the box starts half the difference before the rows' icons. */
-	.dv-settings-name:has(.dv-settings-iconbox) {
-		padding-inline: calc(var(--g) + var(--p) - 0.5rem);
-	}
+	/* The name's row keeps the page's inset on both sides: the icon's box starts where the rows' icons
+	   do (Layout, Filter…) and the field ends where their chevrons do. */
 	.dv-settings-iconbox :global(.parasol-editable-icon) {
 		width: 100%;
 		height: 100%;

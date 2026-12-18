@@ -16,6 +16,7 @@ import '@parasolui/formula'
 import { formulaRunner } from '@parasolui/formula/views'
 import type { Component } from 'svelte'
 import { MemorySource, fieldKinds, type FieldCellProps, type FieldEditorProps, type MemoryRow } from '@parasolui/views'
+import type { RecordCopy } from './page-store'
 import { formatValue, hasRow, primaryField, refKind, type Edit, type Field, type FieldType, type FormulaRunner, type RelationTarget, type Value } from '@parasolui/views/core'
 
 /** What a source needs to know of the other databases. */
@@ -198,10 +199,28 @@ export class DbSource extends MemorySource {
 		super.removeField(id)
 	}
 
+	/** Set by the workspace: a row's page was edited, with its text as it was before (Page History keeps versions of it). */
+	edited?: (row: string, before: unknown) => void
+	/** Set by the workspace: rows deleted here go to its Trash (the vault keeps them as they were), to restore later. */
+	trash?: (rows: RecordCopy[]) => void
+	/** Deleting a row moves it to the Trash: the row leaves the database, and the vault keeps it with its page. Undo brings it back. */
+	override removeRows(ids: string[]) {
+		const set = new Set(ids)
+		const rows = this.trash ? ($state.snapshot(this.data.filter((r) => set.has(r.id))) as MemoryRow[]).map((r) => ({ id: r.id, values: r.values as Record<string, unknown>, body: $state.snapshot(this.bodies[r.id]) })) : []
+		super.removeRows(ids)
+		if (rows.length) this.trash?.(rows)
+	}
+	/** Takes rows away past the Trash: a note moved to another folder is there now. */
+	removeForGood(ids: string[]) {
+		super.removeRows(ids)
+	}
+
 	/** A row's page changed: its Last edited follows at once, as it does for a value (the kit stamps values only). */
 	override setBody(row: string, doc: unknown) {
+		const before = this.quiet ? null : this.bodies[row]
 		super.setBody(row, doc)
 		if (this.quiet) return
+		this.edited?.(row, before)
 		const stamps = this.fields.filter((f) => f.auto === 'edited')
 		if (!stamps.length || !this.rows.includes(row)) return
 		const at = new Date().toISOString()

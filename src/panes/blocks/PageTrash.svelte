@@ -1,19 +1,41 @@
 <!--
-  A Block Tree's Trash: the pages moved to it, newest first, each with the pages that were inside
-  it. Restore puts one back where it was (to the top level when that page is gone); Delete Forever
-  and Empty Trash ask first, since those can't be undone. Same look as the notes' Trash (TrashDialog).
+  A Block Tree's or a Notes workspace's Trash: the pages moved to it, each with the pages that were
+  inside it, and the notes and database rows moved to it (the vault keeps those: page-store's
+  `trashRecords`), newest first. Restore puts one back where it was (a page to the top level when
+  its parent is gone; a row into its database); Delete Forever and Empty Trash ask first, since
+  those can't be undone. Same look as the notes' Trash (TrashDialog).
 -->
 <script lang="ts">
 	import * as Dialog from '@parasolui/ui/dialog'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
 	import { Icon } from '@parasolui/ui/icon-picker'
-	import { blockTree, type PageNode } from '../../lib/blocks/block-tree.svelte'
+	import type { NodeIcon } from '@parasolui/tree'
+	import { blockTree, rowKey, type PageNode } from '../../lib/blocks/block-tree.svelte'
+	import type { TrashedRecord } from '../../lib/blocks/page-store'
 
 	let { open = $bindable(false) }: { open?: boolean } = $props()
 
-	const items = $derived([...blockTree.trashed()].sort((a, b) => (b.trashed ?? 0) - (a.trashed ?? 0)))
+	type Item = { key: string; title: string; icon: NodeIcon; place: string; at: number | undefined; restore: () => void; purge: () => void }
 	const placeOf = (n: PageNode) => (n.parent ? blockTree.path(n.parent).map((p) => p.title || 'Untitled').join(' › ') : 'Top level')
+	const within = (id: string) => blockTree.path(id).map((p) => p.title || 'Untitled').join(' › ')
+
+	// The trashed rows are the vault's to list: read when the Trash opens, and again as one goes in or out.
+	let rows = $state.raw<TrashedRecord[]>([])
+	$effect(() => {
+		void blockTree.dbs.trashRev
+		if (!open) return
+		let live = true
+		void blockTree.trashedRows().then((r) => live && (rows = r))
+		return () => (live = false)
+	})
+	const items = $derived<Item[]>(
+		[
+			...blockTree.trashed().map((n) => ({ key: n.id, title: n.title || 'Untitled', icon: n.icon ?? (n.kind === 'database' ? (n.folder ? 'lucide:folder' : 'lucide:database') : 'lucide:file-text'), place: placeOf(n), at: n.trashed, restore: (): void => blockTree.restore(n.id), purge: (): void => blockTree.purge(n.id) })),
+			...rows.map((r) => ({ key: rowKey(r.db, r.id), title: r.title || 'Untitled', icon: 'lucide:file-text', place: within(r.db), at: r.trashed, restore: (): void => void blockTree.restoreRow(r.db, r.id), purge: (): void => void blockTree.purgeRow(r.db, r.id) })),
+		].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
+	)
+	const what = $derived(blockTree.notes ? 'Notes, folders and rows' : 'Pages and rows')
 
 	const when = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
 	function ago(t: number | undefined) {
@@ -26,37 +48,37 @@
 		return h > -24 ? when.format(h, 'hour') : when.format(Math.round(h / 24), 'day')
 	}
 
-	let doomed = $state<PageNode[] | null>(null)
+	let doomed = $state<Item[] | null>(null)
 	let asking = $state(false)
-	function ask(list: PageNode[]) {
+	function ask(list: Item[]) {
 		doomed = list
 		asking = true
 	}
 	function purge() {
-		for (const n of doomed ?? []) blockTree.purge(n.id)
+		for (const n of doomed ?? []) n.purge()
 		doomed = null
 	}
-	const doomedTitle = $derived(doomed?.length === 1 ? `Delete “${doomed[0].title || 'Untitled'}” forever?` : `Delete ${doomed?.length ?? 0} pages forever?`)
+	const doomedTitle = $derived(doomed?.length === 1 ? `Delete “${doomed[0].title}” forever?` : `Delete ${doomed?.length ?? 0} items forever?`)
 </script>
 
 <Dialog.Root bind:open>
 	<Dialog.Content look="surface" size="md" growCard={false} data-testid="trash-dialog">
 		<Dialog.Header>
 			<Dialog.Title>Trash</Dialog.Title>
-			<Dialog.Description>Pages you moved to the Trash, with the pages inside them.</Dialog.Description>
+			<Dialog.Description>{what} you moved to the Trash, with what was inside them.</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Body>
 			{#if items.length}
 				<ul class="pw-trash" data-testid="trash-list">
-					{#each items as n (n.id)}
+					{#each items as n (n.key)}
 						<li class="pw-trash-row" data-testid="trash-row">
-							<Icon value={n.icon ?? 'lucide:file-text'} size="1rem" class="shrink-0 text-muted-foreground" />
+							<Icon value={n.icon} size="1rem" class="shrink-0 text-muted-foreground" />
 							<span class="flex min-w-0 flex-1 flex-col">
-								<span class="truncate">{n.title || 'Untitled'}</span>
-								<span class="text-caption truncate text-muted-foreground">{placeOf(n)}</span>
+								<span class="truncate">{n.title}</span>
+								<span class="text-caption truncate text-muted-foreground">{n.place}</span>
 							</span>
-							<span class="text-caption text-muted-foreground tabular-nums">{ago(n.trashed)}</span>
-							<Button variant="ghost" size="sm" onclick={() => blockTree.restore(n.id)} data-testid="trash-restore"><ParasolIcon name="lucide:undo-2" class="size-4" />Restore</Button>
+							<span class="text-caption text-muted-foreground tabular-nums">{ago(n.at)}</span>
+							<Button variant="ghost" size="sm" onclick={n.restore} data-testid="trash-restore"><ParasolIcon name="lucide:undo-2" class="size-4" />Restore</Button>
 							<Button variant="ghost" size="sm" class="hover:text-destructive" onclick={() => ask([n])} data-testid="trash-purge"><ParasolIcon name="lucide:trash-2" class="size-4" />Delete Forever</Button>
 						</li>
 					{/each}
@@ -73,7 +95,7 @@
 	</Dialog.Content>
 </Dialog.Root>
 {#if doomed}
-	<Dialog.Danger bind:open={asking} title={doomedTitle} description="This can’t be undone. The pages inside go too." actionLabel="Delete Forever" onconfirm={purge} data-testid="trash-purge-confirm" />
+	<Dialog.Danger bind:open={asking} title={doomedTitle} description="This can’t be undone. What’s inside goes too." actionLabel="Delete Forever" onconfirm={purge} data-testid="trash-purge-confirm" />
 {/if}
 
 <style>

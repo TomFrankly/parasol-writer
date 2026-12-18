@@ -2,10 +2,10 @@
   A Block Tree's open page, in the kit's page shell (PageShell): a bar with the page's path
   (Breadcrumbs) and its ⋯ menu; then its cover, icon and title (changed in place), and its text in
   the kit's PageEditor, where the pages inside it are page blocks (`/page` makes one; the tree is the
-  pages service). `@` finds other pages; a page's chip opens it.
+  pages service). `@` and `[[` find other pages, notes and rows (page-links.ts); a chip opens its page.
 -->
 <script lang="ts">
-	import { onDestroy, untrack, type Snippet } from 'svelte'
+	import { untrack, type Snippet } from 'svelte'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
@@ -14,12 +14,12 @@
 	import { iconSources } from '@parasolui/ui/icon-value'
 	import PageEditor from '@parasolui/editor/page-editor'
 	import { PageShell } from '@parasolui/views'
-	import { setMentionSource } from '@parasolui/editor'
 	import { FocusExitButton, TextMenu, pageDesk, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
 	import { databaseBlocks } from '@parasolui/views/embed'
 	import { databaseHost } from '../../lib/blocks/db-host'
 	import { pageDeskUi } from '../../lib/blocks/desk.svelte'
+	import { spellCheck, textItems } from '../../lib/blocks/page-editing'
 
 	let {
 		onadd,
@@ -74,23 +74,8 @@
 		pageDeskUi.menu = { id: node.id, x: e.clientX, y: e.clientY }
 	}
 	const icons = iconSources()
-	const lucideName = (icon: unknown) => (typeof icon === 'string' && icon.startsWith('lucide:') ? icon : 'lucide:file-text')
 	const crumbs = $derived(node ? blockTree.path(node.id).map((n) => ({ id: n.id, label: n.title || 'Untitled', icon: n.icon ?? 'lucide:file-text' })) : [])
 
-	// `@` finds pages by title through the tree's pages service; a page's chip opens it.
-	const PREFIX = 'page:'
-	$effect(() => {
-		if (peeked || !active) return
-		const svc = blockTree.service
-		setMentionSource({
-			search: (q) => svc.search(q).map((p) => ({ id: PREFIX + p.id, label: p.title || 'Untitled', group: 'Page', icon: lucideName(p.icon), hint: svc.path(p.id).at(-2)?.title })),
-			get: (m) => {
-				const p = m.startsWith(PREFIX) ? svc.get(m.slice(PREFIX.length)) : null
-				return p && !p.trashed ? { label: p.title || 'Untitled', icon: 'lucide:file-text' } : null
-			},
-			open: (m) => m.startsWith(PREFIX) && svc.open!(m.slice(PREFIX.length)),
-		})
-	})
 	/** An uploaded cover or icon, kept in the page as a `data:` address as the editor keeps its pictures, so it outlives a reload (the shell's own fallback is a `blob:` link that doesn't). */
 	const kept = (f: File) =>
 		new Promise<string>((done, fail) => {
@@ -99,8 +84,6 @@
 			r.onerror = () => fail(r.error)
 			r.readAsDataURL(f)
 		})
-
-	onDestroy(() => !peeked && active && setMentionSource({ search: () => [], get: () => null }))
 
 	/** Esc closes a side peek, as the kit's row pages: not from the text or the title (Esc there is theirs), nor one something took. */
 	function onkeydown(e: KeyboardEvent) {
@@ -194,7 +177,8 @@
 							pictureBar
 							footnotes
 							toggleHeadings
-							extensions={[databaseBlocks(databaseHost)]}
+							menuItems={textItems}
+							extensions={[databaseBlocks(databaseHost), spellCheck()]}
 							hemingway={!peeked && writingModes.on(node.id, 'hemingway') ? writingSetting.hemingway : null}
 							onchange={(d, page) => blockTree.setDoc(page, d, me)}
 							onexit={(d, page) => blockTree.setDoc(page, d, me)}

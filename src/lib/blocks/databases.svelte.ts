@@ -11,6 +11,7 @@ import { persistSource, persistedViews, type MemoryRow, type PersistedViews } fr
 import { hasRow, makeView, primaryField, setRefResolver, type Field, type ViewConfig, type ViewKind } from '@parasolui/views/core'
 import { DbSource, dbKind, dbOfKind, mirror, refParts, refTo, rollupOf, type DbWorld } from './db-source.svelte'
 import { workspaceKey } from '../workspace/workspaces.svelte'
+import type { RecordCopy, TrashedRecord } from './page-store'
 
 /** One open database. `loaded` turns true once what the vault kept is in the source. */
 export class Db {
@@ -56,6 +57,10 @@ export class Databases {
 		private call: () => Call | null,
 		/** Every database that isn't in the trash, from the tree. */
 		private nodes: () => { id: string; name: string; icon?: string }[] = () => [],
+		/** A database's rows or values changed (a row renamed, added, removed), or one was read. */
+		private changed: () => void = () => {},
+		/** A row's page was edited: its text as it was before. */
+		private edited: (db: string, row: string, before: unknown) => void = () => {},
 	) {
 		// Relations: the kit asks one resolver what a ref is called, opens it and finds rows to link.
 		const title = (s: DbSource, row: string) => {
@@ -91,6 +96,49 @@ export class Databases {
 			},
 		})
 	}
+	/** Goes up when a row goes to the Trash, comes back or is deleted for good: the Trash's list reads again. */
+	trashRev = $state(0)
+	/** Each database's rows trashed in this session: one that's back in its source (an undo) leaves the vault's Trash too. */
+	#gone = new Map<string, Set<string>>()
+	#goneOf(db: string) {
+		if (!this.#gone.has(db)) this.#gone.set(db, new Set())
+		return this.#gone.get(db)!
+	}
+	/** The rows in the Trash, newest first, of the databases that aren't in it themselves. */
+	async trashed(): Promise<TrashedRecord[]> {
+		const call = this.call()
+		if (!call) return []
+		const live = new Set(this.nodes().map((n) => n.id))
+		return (await call<TrashedRecord[]>('trashedRecords')).filter((r) => live.has(r.db))
+	}
+	/** Restore: the row is in its database again, with its page (where it was, when it was trashed in this session; else last). */
+	async restore(db: string, row: string) {
+		const call = this.call()
+		if (!call) return
+		const d = this.get(db)
+		await d.ready
+		this.#goneOf(db).delete(row)
+		const [rec] = await call<RecordCopy[]>('restoreRecords', db, [row])
+		if (!hasRow(d.source, row)) {
+			if (d.source.trashed().some((t) => t.id === row)) d.source.restoreRows([row])
+			else if (rec) {
+				// Put back, not edited: nothing is stamped.
+				d.source.quiet = true
+				d.source.put([{ id: rec.id, values: rec.values as MemoryRow['values'] }])
+				if (rec.body) d.source.setBody(row, rec.body)
+				d.source.quiet = false
+			}
+		}
+		this.trashRev++
+	}
+	/** Delete Forever: a trashed row goes from the vault. */
+	async purge(db: string, row: string) {
+		this.#goneOf(db).delete(row)
+		await this.call()?.('purgeRecords', db, [row])
+		this.#open.get(db)?.source.purgeRows([row])
+		this.trashRev++
+	}
+
 	/** A database changed: the other side of its two-way relations follows, and the others' rollups are worked out again. */
 	#follow(db: Db, fieldsTouched: (id: string) => boolean) {
 		if (!db.source.mirroring) {
@@ -131,15 +179,29 @@ export class Databases {
 			call ? { store: { load: () => call<ViewConfig[] | null>('kept', `views:${id}`), save: (all) => call<void>('keep', `views:${id}`, all) } } : {},
 		)
 		const db = new Db(id, source, views, ready, () => kept.save())
+		const gone = this.#goneOf(id)
+		source.edited = (row, before) => this.edited(id, row, before)
+		// A deleted row goes to the vault's Trash as it is now (its last edits may not be saved yet).
+		source.trash = (rows) => {
+			for (const r of rows) gone.add(r.id)
+			void call?.('trashRecords', id, rows, Date.now()).then(() => this.trashRev++)
+		}
 		source.subscribe((c) => {
 			if (!db.loaded) return
+			this.changed()
+			// A trashed row that's back (Undo): it leaves the Trash before the database is saved with it.
+			const back = gone.size ? source.rows.filter((r) => gone.has(r)) : []
+			if (back.length) {
+				for (const r of back) gone.delete(r)
+				void call?.('restoreRecords', id, back).then(() => this.trashRev++)
+			}
 			// Rows added or removed, or an unlisted change: every relation is checked; else those whose values changed.
 			const all = !c.changes || c.fields || c.changes.some((x) => x.kind !== 'update')
 			const touched = new Set(c.changes?.flatMap((x) => x.fields))
 			this.#follow(db, (f) => all || touched.has(f))
 		})
 		// A reader that opened it (a derived) doesn't depend on state made while it ran, so it's told this way.
-		void ready.then(() => this.#rev++)
+		void ready.then(() => (this.#rev++, this.changed()))
 		this.#open.set(id, db)
 		return db
 	}

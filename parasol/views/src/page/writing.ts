@@ -7,11 +7,22 @@
  * They are the person's own view of the page: an app keeps them in this browser (writingModes),
  * never in the row or its text, so someone else on the same page sees nothing change.
  */
-import type { Snippet } from 'svelte'
+import type { ComponentProps, Snippet } from 'svelte'
+import type PageEditor from '@parasolui/editor/page-editor'
 import type { HemingwayOptions, SectionStep } from '@parasolui/editor'
 import type { TextOptions } from '@parasolui/ui/writing'
 
+/** The page's editor's own options an app can turn on for a row's page (PageEditor's props of the same names). */
+export type PageEditorOptions = Partial<Pick<ComponentProps<typeof PageEditor>, 'find' | 'tableTools' | 'pictureBar' | 'footnotes' | 'toggleHeadings' | 'emoji' | 'menuItems' | 'onready' | 'services' | 'extensions' | 'placeholder'>>
+
 export type PageWriting = {
+	/**
+	 * The editor options for row `id`'s page, as an app's own page passes them to PageEditor: Find
+	 * (⌘F), the table tools, the picture bar, footnotes, toggle headings, the right-click menu's own
+	 * items, and `onready` for the editor's handle. `services` and `extensions` given here are used
+	 * in place of the source's (editorServices, editorExtensions). Read when the page opens.
+	 */
+	editor?: (id: string) => PageEditorOptions
 	/** Paper mode for row `id`: its column on a sheet over a desk (PageShell `paper`). */
 	paper?: (id: string) => boolean
 	/** Focus mode now: the bar slides away, the table of contents goes, and a side or center peek opens as a full page until it ends. */

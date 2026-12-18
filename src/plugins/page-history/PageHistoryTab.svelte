@@ -1,6 +1,6 @@
 <!--
-  Page History, for a Block Tree: the earlier versions of the page in front (the open page, or a
-  peeked page while it has focus). The app keeps one before the first change to a page and then at
+  Page History, for a Block Tree and a Notes workspace: the earlier versions of the page in front
+  (the open page, a peeked page while it has focus, or the open note or database row). The app keeps one before the first change to a page and then at
   most every 10 minutes; Save Snapshot keeps the page as it is now, named if you like, until it's
   deleted. A click on a version shows it, read-only, with Restore: the page as it is now is kept as
   a version first, so a restore can be taken back.
@@ -15,13 +15,14 @@
 	import PageEditor from '@parasolui/editor/page-editor'
 	import type { PluginApp } from '../../lib/plugins/plugin.svelte'
 	import type { PageVersion } from '../../lib/blocks/page-store'
-	import { blockTree } from '../../lib/blocks/block-tree.svelte'
+	import { blockTree, rowOf } from '../../lib/blocks/block-tree.svelte'
 	import { databaseBlocks } from '@parasolui/views/embed'
 	import { databaseHost } from '../../lib/blocks/db-host'
 	import { versionTime } from '../../lib/history/version-name'
 
 	let { app: _app }: { app: PluginApp } = $props()
-	const id = $derived(blockTree.active && !blockTree.isDatabase(blockTree.active) ? blockTree.active : null)
+	/** The page in front, or the open row's page (a Notes workspace's note), by its row key. */
+	const id = $derived(blockTree.active && !blockTree.isDatabase(blockTree.active) ? blockTree.active : rowOf(blockTree.current) ? blockTree.current : null)
 
 	let versions = $state<PageVersion[]>([])
 	$effect(() => {

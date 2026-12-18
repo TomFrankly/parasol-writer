@@ -19,8 +19,19 @@
 	import { AllNotes } from '../../lib/blocks/all-notes.svelte'
 	import { toaster } from '../../toaster'
 	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
+	import { dragNotesOut } from '../../lib/blocks/note-drag'
 
-	let { newTip }: { newTip?: ShellTip } = $props()
+	let {
+		newTip,
+		phone = false,
+		onpick,
+	}: {
+		newTip?: ShellTip
+		/** A phone (the shell's stack): the header leads with Back to home, and the pane is the whole screen. */
+		phone?: boolean
+		/** A note was opened from here (a tap, New Note): on a phone that shows its screen. */
+		onpick?: () => void
+	} = $props()
 
 	const shown = $derived(blockTree.listShown())
 	const node = $derived(shown ? blockTree.get(shown) : undefined)
@@ -59,7 +70,11 @@
 		return everything ? key : r.db === shown ? r.row : null
 	})
 	const count = $derived(everything ? all.source.rows.length : db?.loaded ? db.source.rows.length : undefined)
-	const open = (row: string) => (everything ? blockTree.go(row) : shown && blockTree.goRow(shown, row))
+	const open = (row: string) => {
+		if (everything) blockTree.go(row)
+		else if (shown) blockTree.goRow(shown, row)
+		onpick?.()
+	}
 
 	let host = $state<ViewHost | null>(null)
 	let allHost = $state<ViewHost | null>(null)
@@ -68,6 +83,38 @@
 	const keyOf = (row: string) => (everything ? row : rowKey(shown!, row))
 	/** The folders a note can move to: every one but its own. */
 	const targets = (row: string) => blockTree.folders().filter((f) => f.id !== rowOf(keyOf(row))?.db)
+	/** A note pressed in the list (a list's row, a card): dragged onto a sidebar folder it moves there, onto Bookmarks it's bookmarked. The selected notes go together. */
+	function dragOut(e: PointerEvent) {
+		const t = e.target as Element
+		const row = custom || !vm ? null : t.closest<HTMLElement>('[data-row-id]')
+		if (!row || t.closest('button, a, input, textarea, [contenteditable]')) return
+		const keys = vm!.rowsFor(row.dataset.rowId!).map(keyOf)
+		dragNotesOut(e, {
+			row,
+			count: keys.length,
+			ghost: !vm!.canDragRows,
+			accepts: (to) => to === BOOKMARKS || keys.some((k) => rowOf(k)?.db !== to),
+			drop: (to) => {
+				if (to !== BOOKMARKS) return keys.forEach((k) => void blockTree.moveNote(k, to))
+				const fresh = keys.filter((k) => !blockTree.isBookmarked(k))
+				fresh.forEach((k) => blockTree.toggleBookmark(k))
+				if (fresh.length) toaster.success(fresh.length === 1 ? `Bookmarked “${blockTree.title(fresh[0]!)}”` : `Bookmarked ${fresh.length} notes`)
+			},
+		})
+	}
+	/** A phone: a tap on the note that's already open shows its screen again (the view only says when another row opens). */
+	function tapOpen(e: MouseEvent) {
+		const t = e.target as Element
+		const row = phone ? t.closest<HTMLElement>('[data-row-id]') : null
+		if (row && row.dataset.rowId === here && !t.closest('button, a, input, [data-set-field]')) onpick?.()
+	}
+	// A phone shows the new note's screen, where its name is typed: the row behind it isn't left being renamed (the view starts that once it has drawn the row).
+	let added: string | null = null
+	$effect(() => {
+		if (!vm?.renaming || vm.renaming !== added) return
+		added = null
+		vm.renaming = null
+	})
 	/** New Note: this folder's view adds it (so it takes the view's filters' values), and it opens. */
 	$effect(() => {
 		if (!shown || blockTree.noteAsk !== shown || !db?.loaded || !host) return
@@ -75,6 +122,8 @@
 			blockTree.noteAsk = null
 			const row = host!.addRow()
 			if (row) blockTree.goRow(shown, row)
+			if (row) onpick?.()
+			if (row && phone) added = row
 		})
 	})
 </script>
@@ -89,7 +138,7 @@
 {/snippet}
 
 {#snippet rowMenu(m: RowMenuFor)}
-	<DropdownMenu.Item onSelect={() => m.rows.forEach((r, i) => blockTree.go(keyOf(r), { newTab: true, background: i > 0 }))} data-testid="row-menu-new-tab"><ParasolIcon name="lucide:external-link" />Open in New Tab</DropdownMenu.Item>
+	{#if !phone}<DropdownMenu.Item onSelect={() => m.rows.forEach((r, i) => blockTree.go(keyOf(r), { newTab: true, background: i > 0 }))} data-testid="row-menu-new-tab"><ParasolIcon name="lucide:external-link" />Open in New Tab</DropdownMenu.Item>{/if}
 	{#if m.rows.length === 1}
 		{@const key = keyOf(m.rows[0]!)}
 		{@const on = blockTree.isBookmarked(key)}
@@ -108,16 +157,17 @@
 	{/if}
 {/snippet}
 
-<section class="pw-notes-list flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={custom ? head.title : 'Notes'} data-testid="notes-list" data-pw-db={everything ? undefined : (shown ?? undefined)}>
-	<ListHeader title={head.title} count={count === undefined ? undefined : String(count)}>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (a press on a note here may drag it to the sidebar, and a phone's tap on the open note shows it: the rows' own presses and keys are the view's) -->
+<section class="pw-notes-list flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={custom ? head.title : 'Notes'} data-testid="notes-list" data-pw-db={everything ? undefined : (shown ?? undefined)} data-phone={phone || undefined} onpointerdowncapture={dragOut} onclick={tapOpen}>
+	<ListHeader title={head.title} count={count === undefined ? undefined : String(count)} sidebarToggle={phone}>
 		{#snippet leading()}
 			<span class="pw-notes-list-icon"><Icon value={head.icon} size="1rem" /></span>
 		{/snippet}
 		{#snippet actions()}
-			<!-- A list wants a narrow pane, a table or a board a wide one: each list keeps its own. -->
-			<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label={blockTree.listWide ? 'Shrink Pane' : 'Expand Pane'} aria-pressed={blockTree.listWide} onclick={() => (blockTree.listWide = !blockTree.listWide)} data-testid="list-wide" {@attach shellTooltip(blockTree.listWide ? 'Shrink Pane' : 'Expand Pane')}>
+			<!-- A list wants a narrow pane, a table or a board a wide one: each list keeps its own. A phone's is the screen. -->
+			{#if !phone}<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label={blockTree.listWide ? 'Shrink Pane' : 'Expand Pane'} aria-pressed={blockTree.listWide} onclick={() => (blockTree.listWide = !blockTree.listWide)} data-testid="list-wide" {@attach shellTooltip(blockTree.listWide ? 'Shrink Pane' : 'Expand Pane')}>
 				<ParasolIcon name={blockTree.listWide ? 'lucide:chevrons-right-left' : 'lucide:chevrons-left-right'} class="size-4" />
-			</Button>
+			</Button>{/if}
 			<Button size="icon-sm" aria-label={custom ? 'New Row' : 'New Note'} onclick={() => blockTree.newNote(custom)} data-testid="new-note" {@attach shellTooltip(custom ? 'New Row' : (newTip ?? 'New Note'))}>
 				<ParasolIcon name="lucide:plus" class="size-4" />
 			</Button>
@@ -135,6 +185,10 @@
 </section>
 
 <style>
+	/* A phone: Back to home is in the header, so the view's toolbar doesn't show a second one. */
+	.pw-notes-list[data-phone] :global(.dv-toolbar .parasol-sidebar-show) {
+		display: none;
+	}
 	.pw-notes-list-icon {
 		display: grid;
 		flex: none;

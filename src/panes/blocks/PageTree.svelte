@@ -68,7 +68,7 @@
 			<!-- One section, so the two rows sit as close as a section's rows do. -->
 			<SidebarSection>
 				{#if all}<SidebarItem icon="lucide:files" label="All Notes" active={blockTree.listShown() === all} onclick={pick(() => blockTree.go(all))} data-testid="notes-all" />{/if}
-				<SidebarItem icon="lucide:bookmark" label="Bookmarks" active={blockTree.listShown() === BOOKMARKS} onclick={pick(() => blockTree.go(BOOKMARKS))} data-testid="notes-bookmarks" />
+				<SidebarItem icon="lucide:bookmark" label="Bookmarks" active={blockTree.listShown() === BOOKMARKS} onclick={pick(() => blockTree.go(BOOKMARKS))} data-note-drop={BOOKMARKS} data-testid="notes-bookmarks" />
 			</SidebarSection>
 			<SidebarSection label="Folders" collapsible bind:open={() => !shut.current.includes('folders'), (o) => fold('folders', o)}>
 				{#snippet actions()}
