@@ -1067,3 +1067,8 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
 - **kit bug**: an uploaded cover or picture icon was kept as a `blob:` link, gone after a reload (the picture and icon pickers' fallback with no `onupload`). BlockPage now passes `oncoverupload`/`oniconupload` and keeps a `data:` URL, as the editor keeps its pictures. Shared notes item 120.
 - **kit bug**: a page block's grip was 6px further from it than every other block's (the block's negative margin for its hover background). Patched in `parasol/editor/src/extensions/block-handles/handles.ts`: the grip adds back a negative left margin. Both now end at the same x. Shared notes item 119.
 - **setup problem**: the kit's own block-handles tests can't run in Writer's copy (no DOM environment), so the patch is checked in the browser and by Writer's e2e, not by them.
+
+## Round 45 (spike/vaults): the Welcome page holds the Block Tree's to-do list
+
+- A new Block Tree's Welcome page ends with **Still to build**, a to-do list in four groups (Pages, Databases, Links, Keeping and sharing). What's built is checked: pages inside pages, search, trash, Export to Markdown, columns. Next up: side and center peek (⌥-click a page link for side peek), tabs, databases and their views, backlinks, page history, import, sync. The kit already has center and side peek (`views/src/page/CenterPeek.svelte`), the database block (`editor/src/extensions/database`) and the table, board, list, gallery and calendar views, so most of these are wiring them up.
+- Only new workspaces get it: the first pages are planted once.
