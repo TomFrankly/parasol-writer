@@ -568,7 +568,23 @@
 	   Only with room for it: narrower (a phone), the kit's list puts each label over its value. */
 	@container parasol-fields (min-width: 24em) {
 		.dv-props :global(.parasol-fields dl) {
-			grid-template-columns: minmax(6rem, 38%) minmax(0, 1fr);
+			grid-template-columns: var(--dv-prop-label, 10rem) minmax(0, 1fr);
+		}
+		/* The names' column is one width at any page width (Notion's), so a value is never far from
+		   its name; a name too long for it is cut with "…". */
+		.dv-props :global(.parasol-fields dt) {
+			padding-inline-end: var(--parasol-space-3);
+		}
+		.dv-props :global(.parasol-fields dt .dv-prop-name) {
+			min-width: 0;
+			max-width: 100%;
+		}
+		.dv-props :global(.parasol-fields dt :is(.parasol-fields-label, .dv-prop-label)) {
+			min-width: 0;
+			overflow: hidden;
+			overflow-wrap: normal;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
 	}
 	/* The picture slot brings its own inset (a hairline on hover). */

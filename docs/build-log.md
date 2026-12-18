@@ -1109,3 +1109,8 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
 - **kit change**: a block dragged under a plain heading no longer nests under it (`block-handles/drop.ts` `dropDepths`), as Notion; toggle headings are on for Block Tree pages. Tab still nests under a heading (`model/flat.ts` knows depths only). Item 126.
 - **kit gap**: `ContentTabs.show` and `openNew` always go to a tab that already has the document; Writer calls `layout.open` for a browser's open-in-this-tab. Item 127.
 - Svelte note: state made while a `$derived` runs isn't one of its dependencies, so `Databases.get` bumps a counter it read first once a database has loaded.
+
+## Round 50 (spike/vaults): property names' column, the cover's drag edge
+
+- **kit change**: on a row's page the property names' column was `minmax(6rem, 38%)`, so the gap between a name and its value grew with the page. Now a fixed 10rem (`--dv-prop-label`) in `views/src/page/ItemPage.svelte`, `LayoutProperties.svelte` and `PageWait.svelte`; a name too long for it ends in "…" (the kit's rule was that a label wraps). Stacked under 24em as before. Shared notes item 128.
+- **kit bug**: a page with an icon under its cover couldn't drag the cover's height: the icon's row (`.dv-icon` in `views/src/page/PageShell.svelte`, z-index 3, pulled up over the cover) is as wide as the column and took the pointer over the cover's drag edge; on a full-width page that's nearly all of it. Patched: the row takes no pointer events, its children do. Item 129.

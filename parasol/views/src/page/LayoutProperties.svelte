@@ -348,7 +348,7 @@
 	.dv-lprop[data-form='list'] {
 		display: grid;
 		flex: 1;
-		grid-template-columns: minmax(6rem, 38%) minmax(0, 1fr);
+		grid-template-columns: var(--dv-prop-label, 10rem) minmax(0, 1fr);
 	}
 	.dv-lprop[data-form='hidden'] {
 		flex: 1;
