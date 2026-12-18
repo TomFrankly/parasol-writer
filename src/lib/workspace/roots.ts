@@ -59,13 +59,54 @@ export const isDatabase = () => workspaces.info.kind === 'database'
 let vaultChanged: () => void = () => {}
 export const onVaultChange = (fn: () => void): void => void (vaultChanged = fn)
 
+/** The file a database workspace's vault is kept in. */
+const vaultFile = (workspace: string) => `vault-${workspace}.sqlite3`
+/** This workspace's vault, once it's open. */
+let openVaultNow: { exportDb: () => Promise<Uint8Array> } | null = null
+
+/**
+ * Download Backup: the vault's database, as one `.parasol` file (a SQLite database inside), named for the workspace and the day. It
+ * restores as a new workspace (`restoreBackup`), here or in another browser.
+ */
+export async function backupVault(): Promise<File> {
+	if (!openVaultNow) throw new Error('The vault isn’t open')
+	const bytes = await openVaultNow.exportDb()
+	const day = new Date().toLocaleDateString('en-CA')
+	const name = `${workspaces.info.name.replace(/[\\/:*?"<>|]/g, '-')} ${day}.parasol`
+	return new File([bytes as BlobPart], name, { type: 'application/x-parasol' })
+}
+
+/**
+ * Restore from Backup: a new database workspace holding the backup in `file`, named for it. It's a
+ * copy, so it has its own vault id. Throws, saying why, if the file isn't a backup; nothing is added.
+ */
+export async function restoreBackup(file: File): Promise<string> {
+	const { restoreVault } = await import('../fs/sqlite-vault')
+	const name = file.name.replace(/\.(parasol|sqlite3?|db)$/i, '').replace(/ \d{4}-\d{2}-\d{2}$/, '')
+	const w = workspaces.add(name, 'database')
+	try {
+		await restoreVault(vaultFile(w.id), new Uint8Array(await file.arrayBuffer()))
+		return w.id
+	} catch (e) {
+		workspaces.remove(w.id)
+		throw e
+	}
+}
+
+/** Deletes a database workspace's vault from this browser (when the workspace is removed). */
+export async function deleteDatabase(workspace: string): Promise<void> {
+	const { deleteVault } = await import('../fs/sqlite-vault')
+	await deleteVault(vaultFile(workspace))
+}
+
 /**
  * Opens a database workspace's vault, with a first note in it the first time. Its file is named for
  * the workspace, so each database workspace has its own; every tab can have it open (sqlite-vault.ts).
  */
 async function openDatabase(ws: Workspace) {
 	const { openVault } = await import('../fs/sqlite-vault')
-	const vault = await openVault(`vault-${workspaces.current}.sqlite3`, () => vaultChanged())
+	const vault = await openVault(vaultFile(workspaces.current), () => vaultChanged())
+	openVaultNow = vault
 	void storage.request()
 	if (!(await vault.fs.list('')).length) await vault.fs.write('Welcome.md', WELCOME_DB)
 	const root: Root = { id: `db-${workspaces.current}`, name: workspaces.info.name, kind: 'database', fs: vault.fs }

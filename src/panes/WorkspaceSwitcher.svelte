@@ -18,6 +18,8 @@
 		onnew,
 		onrename,
 		onremove,
+		onbackup,
+		onrestore,
 		compact = false,
 		end,
 	}: {
@@ -26,6 +28,9 @@
 		onnew: () => void
 		onrename: () => void
 		onremove: () => void
+		/** Download Backup: only for a database workspace. */
+		onbackup?: () => void
+		onrestore: () => void
 		/** On a screen with no sidebar (an empty workspace's first screen): opens downward. */
 		compact?: boolean
 		/** On the switcher's right, in its row (Settings). */
@@ -61,6 +66,9 @@
 			<DropdownMenu.Item onSelect={onnew} data-testid="workspace-new"><ParasolIcon name="lucide:plus" />New Workspace…</DropdownMenu.Item>
 			<DropdownMenu.Item onSelect={onrename} data-testid="workspace-rename"><ParasolIcon name="lucide:pencil" />Rename Workspace…</DropdownMenu.Item>
 			<DropdownMenu.Item onSelect={onremove} disabled={spaces.list.length < 2} data-testid="workspace-remove"><ParasolIcon name="lucide:circle-minus" />Remove Workspace…</DropdownMenu.Item>
+			<DropdownMenu.Separator />
+			{#if onbackup}<DropdownMenu.Item onSelect={onbackup} data-testid="workspace-backup"><ParasolIcon name="lucide:download" />Download Backup</DropdownMenu.Item>{/if}
+			<DropdownMenu.Item onSelect={onrestore} data-testid="workspace-restore"><ParasolIcon name="lucide:upload" />Restore from Backup…</DropdownMenu.Item>
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
 	{#if end}<span class="pw-ws-end">{@render end()}</span>{/if}

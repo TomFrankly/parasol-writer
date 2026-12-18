@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 // Workspaces: New Workspace makes one with its own notes, and the switcher at the bottom of the
@@ -146,5 +147,55 @@ test('a database workspace keeps its notes in this browser, and every tab has it
 	await other.getByTestId('workspace-item').filter({ hasText: 'My Notes' }).click()
 	await expect(other.getByTestId('workspace-switcher')).toContainText('My Notes')
 	await expect(activePage(other)).toContainText('plain Markdown files')
+	expect(errors).toEqual([])
+})
+
+test('Download Backup saves a database workspace as a .parasol file, and Restore from Backup brings it back as a new one', async ({ page }) => {
+	const errors: string[] = []
+	page.on('pageerror', (e) => errors.push(e.message))
+	await page.setViewportSize({ width: 1440, height: 900 })
+	await page.goto('/')
+	await page.getByTestId('welcome-private').click()
+	await expect(activePage(page)).toBeVisible()
+
+	await page.getByTestId('workspace-switcher').click()
+	await page.getByTestId('workspace-new').click()
+	const dialog = page.getByTestId('workspace-dialog')
+	await dialog.getByTestId('workspace-name').fill('Journal')
+	await dialog.getByTestId('workspace-kind-database').click()
+	await dialog.getByTestId('workspace-done').click()
+	await expect(activePage(page)).toContainText('kept in a database in this browser')
+	await activePage(page).click()
+	await page.keyboard.press('ControlOrMeta+End')
+	await page.keyboard.type('\nKept in the backup.')
+
+	// Download Backup: one file, named for the workspace and the day.
+	await page.getByTestId('workspace-switcher').click()
+	const saving = page.waitForEvent('download')
+	await page.getByTestId('workspace-backup').click()
+	const download = await saving
+	expect(download.suggestedFilename()).toMatch(/^Journal \d{4}-\d{2}-\d{2}\.parasol$/)
+	const backup = { name: download.suggestedFilename(), mimeType: 'application/octet-stream', buffer: readFileSync(await download.path()) }
+
+	// A file that isn't a backup is refused, and nothing is added.
+	await page.getByTestId('workspace-restore-file').setInputFiles({ name: 'Notes.parasol', mimeType: 'application/octet-stream', buffer: Buffer.from('not a database') })
+	await expect(page.getByText('isn’t a Parasol Writer backup')).toBeVisible()
+	await page.getByTestId('workspace-switcher').click()
+	await expect(page.getByTestId('workspace-item')).toHaveCount(2)
+	await page.keyboard.press('Escape')
+
+	// Restore from Backup: a new workspace beside the first, with its notes.
+	await page.getByTestId('workspace-restore-file').setInputFiles(backup)
+	await expect(page.getByTestId('workspace-switcher')).toContainText('Journal 2')
+	await expect(activePage(page)).toContainText('Kept in the backup.')
+
+	// Removing a database workspace deletes its notes; the one it came from keeps its own.
+	await page.getByTestId('workspace-switcher').click()
+	await page.getByTestId('workspace-remove').click()
+	await expect(page.getByTestId('workspace-remove-ask')).toContainText('deleted from this browser')
+	await page.getByTestId('workspace-remove-go').click()
+	await expect(page.getByTestId('workspace-switcher')).not.toContainText('Journal 2')
+	await switchTo(page, 'Journal')
+	await expect(activePage(page)).toContainText('Kept in the backup.')
 	expect(errors).toEqual([])
 })

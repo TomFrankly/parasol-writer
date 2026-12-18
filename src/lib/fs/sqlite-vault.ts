@@ -206,3 +206,30 @@ export async function openVault(file: string, onchange: () => void): Promise<Vau
 		},
 	}
 }
+
+/**
+ * Puts a backup (a vault's database file) in as the vault in `file`, which mustn't exist yet.
+ * Throws, saying why, if it isn't a vault this version can read; nothing is kept then.
+ */
+export async function restoreVault(file: string, bytes: Uint8Array): Promise<void> {
+	const worker = new Worker(new URL('./sqlite-worker.ts', import.meta.url), { type: 'module' })
+	try {
+		await new Promise<void>((ok, fail) => {
+			worker.onmessage = (e: MessageEvent<FromWorker>) => {
+				if (e.data.type === 'opened') ok()
+				else if (e.data.type === 'failed') fail(new Error(e.data.message))
+			}
+			worker.onerror = (e) => fail(new Error(e.message || 'The vault’s worker didn’t start'))
+			worker.postMessage({ type: 'import', file, bytes } satisfies ToWorker, [bytes.buffer])
+		})
+	} finally {
+		worker.terminate()
+	}
+}
+
+/** Deletes the vault in `file` from this browser: its folder in private storage. */
+export async function deleteVault(file: string): Promise<void> {
+	const root = await navigator.storage.getDirectory()
+	const vaults = await root.getDirectoryHandle('.parasol-vaults').catch((): null => null)
+	await vaults?.removeEntry(file.replace(/\.sqlite3$/, ''), { recursive: true }).catch(() => {})
+}

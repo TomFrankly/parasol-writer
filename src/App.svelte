@@ -27,7 +27,7 @@
 	import { toaster } from './toaster'
 	import { LOOK_KEY, THEME } from './theme-options'
 	import { Workspace, type FileStep, type Note, type Trashed } from './lib/workspace/workspace.svelte'
-	import { PRIVATE_WINDOW, closeRoot, isDatabase, onVaultChange, openFolder, openPrivate, openSession, restoreRoots, unlockRoot } from './lib/workspace/roots'
+	import { PRIVATE_WINDOW, backupVault, closeRoot, deleteDatabase, isDatabase, restoreBackup, onVaultChange, openFolder, openPrivate, openSession, restoreRoots, unlockRoot } from './lib/workspace/roots'
 	import { canPickFolders } from './lib/fs/handle-fs'
 	import { baseName } from './lib/fs/types'
 	import NotePage from './NotePage.svelte'
@@ -79,6 +79,7 @@
 	import { spelling } from './lib/spelling/spell-extension'
 	import SpellMenu from './lib/spelling/SpellMenu.svelte'
 	import { exportAllNow, exportFolderNow, exportNoteNow, importNow, warnTemporary } from './lib/export/transfer'
+	import { deliver } from './lib/export/export'
 	import { canAddToHomeScreen, showInstallHint } from './lib/install-hint'
 	import { tooltips } from '@parasolui/ui/tooltip'
 	import { setMotion } from '@parasolui/ui/motion'
@@ -791,10 +792,36 @@
 	function createWorkspace(name: string, kind: WorkspaceKind) {
 		void switchWorkspace(workspaces.add(name, kind).id)
 	}
-	/** Takes the current workspace off the list: its folders are forgotten here, their notes stay. */
+	/** Download Backup: the database workspace as one `.parasol` file. */
+	async function downloadBackup() {
+		try {
+			await saveNow()
+			const file = await backupVault()
+			const sent = await deliver(file, file.name)
+			if (sent === 'downloaded') toaster.success('Backup downloaded', { description: file.name })
+			else if (typeof sent === 'object') toaster.show({ status: 'info', title: 'Backup ready', action: { label: 'Share', onClick: () => void sent.tap() } })
+		} catch (e) {
+			toaster.error((e as Error).message)
+		}
+	}
+	/** Restore from Backup: the file comes back as a new workspace, which the window switches to. */
+	let restorePick = $state<HTMLInputElement>()
+	async function restoreFrom(file: File | undefined) {
+		if (!file) return
+		try {
+			void switchWorkspace(await restoreBackup(file))
+		} catch (e) {
+			toaster.error((e as Error).message)
+		}
+	}
+	/**
+	 * Takes the current workspace off the list: its folders are forgotten here, their notes stay. A
+	 * database workspace's notes are deleted with it.
+	 */
 	async function removeWorkspace() {
 		removeAsk = false
 		const id = workspaces.current
+		if (isDatabase()) await deleteDatabase(id).catch(() => {})
 		for (const r of await savedRoots().catch((): SavedRoot[] => [])) if ((r.workspace ?? FIRST) === id) await forgetRoot(r.id).catch(() => {})
 		workspaces.remove(id)
 		location.reload()
@@ -895,7 +922,10 @@
 
 	// The installed app.
 	/** Notes opened from Finder or Explorer: shown when they're in a folder that's open here. */
-	async function openFiles(files: FileSystemFileHandle[]) {
+	async function openFiles(files: FileSystemFileHandle[]): Promise<void> {
+		// A backup opened from the Finder or Explorer restores as a new workspace.
+		const backup = files.find((f) => f.name.toLowerCase().endsWith('.parasol'))
+		if (backup) return void restoreFrom(await backup.getFile())
 		for (const file of files) {
 			let found: string | null = null
 			for (const r of ws.roots) {
@@ -1069,6 +1099,8 @@
 		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: () => canPickFolders() && !isDatabase(), run: () => void addFolder() },
 		{ id: 'folder.private', label: 'Keep Notes in This Browser', group: 'Folders', icon: 'lucide:database', enabled: () => !isDatabase() && !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws).catch(() => toaster.error(PRIVATE_WINDOW)) },
 		{ id: 'workspace.new', label: 'New Workspace…', group: 'Workspaces', icon: 'lucide:plus', aliases: ['vault', 'space'], run: () => (workspaceAsk = { mode: 'new' }) },
+		{ id: 'workspace.backup', label: 'Download Backup', group: 'Workspaces', icon: 'lucide:download', enabled: () => isDatabase(), run: () => void downloadBackup() },
+		{ id: 'workspace.restore', label: 'Restore from Backup…', group: 'Workspaces', icon: 'lucide:upload', aliases: ['import', 'parasol'], run: () => restorePick?.click() },
 		{ id: 'workspace.rename', label: 'Rename Workspace…', group: 'Workspaces', icon: 'lucide:pencil', run: () => (workspaceAsk = { mode: 'rename', id: workspaces.current, name: workspaces.info.name }) },
 		...workspaces.list.filter((w) => w.id !== workspaces.current).map((w) => ({ id: `workspace.go.${w.id}`, label: `Switch to ${w.name}`, group: 'Workspaces', icon: 'lucide:arrow-left-right', run: (): void => void switchWorkspace(w.id) })),
 		{ id: 'folder.rename', label: 'Rename Folder', group: 'Folders', icon: 'lucide:pencil', enabled: () => !!folder && folder.parent !== null && writable(folder.id), run: () => folder && ((sidebarMode = 'open'), (renaming = folder.id)) },
@@ -1264,13 +1296,24 @@
 			<Dialog.Root bind:open={removeAsk}>
 				<Dialog.Content placement="card" variant="confirm" showCloseButton={false} growCard={false} data-testid="workspace-remove-ask">
 					<Dialog.Title>Remove “{workspaces.info.name}”?</Dialog.Title>
-					<Dialog.Description>It’s taken off the list of workspaces. Its notes stay where they are: folders on this device aren’t touched, and notes kept in this browser stay in its storage.</Dialog.Description>
+					{#if isDatabase()}
+						<Dialog.Description>Its notes are deleted from this browser. Download a backup first to keep them.</Dialog.Description>
+					{:else}
+						<Dialog.Description>It’s taken off the list of workspaces. Its notes stay where they are: folders on this device aren’t touched, and notes kept in this browser stay in its storage.</Dialog.Description>
+					{/if}
 					<Dialog.Footer>
+						{#if isDatabase()}<Button variant="outline" onclick={() => void downloadBackup()} data-testid="workspace-remove-backup">Download Backup</Button>{/if}
 						<Button variant="outline" onclick={() => (removeAsk = false)}>Cancel</Button>
 						<Dialog.Action destructive onclick={() => void removeWorkspace()} data-testid="workspace-remove-go">Remove Workspace</Dialog.Action>
 					</Dialog.Footer>
 				</Dialog.Content>
 			</Dialog.Root>
+			<!-- Restore from Backup's file picker. -->
+			<input bind:this={restorePick} type="file" accept=".parasol" hidden data-testid="workspace-restore-file" onchange={(e) => {
+				const input = e.currentTarget
+				void restoreFrom(input.files?.[0])
+				input.value = ''
+			}} />
 			<!-- Paper Mode's desk, right-clicked outside the page. -->
 			<ContextMenu.Root onOpenChange={(open) => !open && (deskMenuAt = null)}>
 				<ContextMenu.Open at={deskMenuAt} />
@@ -1583,14 +1626,14 @@
 {/snippet}
 
 {#snippet switcher()}
-	<WorkspaceSwitcher spaces={workspaces} onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)}>
+	<WorkspaceSwitcher spaces={workspaces} onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)} onbackup={isDatabase() ? () => void downloadBackup() : undefined} onrestore={() => restorePick?.click()}>
 		{#snippet end()}
 			<Button variant="ghost" size="icon-sm" aria-label="Settings" onclick={() => openSettings()} data-testid="settings" {@attach shellTooltip(settingsTip)}><ParasolIcon name="lucide:settings" /></Button>
 		{/snippet}
 	</WorkspaceSwitcher>
 {/snippet}
 {#snippet welcomeSwitcher()}
-	<WorkspaceSwitcher spaces={workspaces} compact onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)} />
+	<WorkspaceSwitcher spaces={workspaces} compact onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)} onbackup={isDatabase() ? () => void downloadBackup() : undefined} onrestore={() => restorePick?.click()} />
 {/snippet}
 {#snippet foot()}
 	<SidebarSection>

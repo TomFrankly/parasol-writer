@@ -1026,3 +1026,13 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
 - **Edges:** a call the old main tab did but hadn't answered when it closed is done again by the next (a write writes the same text again; a rename finds its target already there and fails). The lock line means sync, later, has one tab per vault to talk to the server.
 - **Tests:** e2e opens a second tab, types in it and sees it in the first, closes the first, and the second goes on saving.
 - Files: `sqlite-vault.ts`, `sqlite-worker.ts`, `roots.ts`, `App.svelte`, `e2e/workspaces.spec.ts`.
+
+## Round 40 (spike/vaults): backup and restore for database workspaces
+
+- **Download Backup** (workspace menu, command palette; database workspaces only) saves the vault as one `.parasol` file named for the workspace and the day ("Journal 2026-12-17.parasol"). Inside it is the SQLite database as it is (the pool's `exportFile`), so any SQLite tool can open it. A touch screen gets the share sheet.
+- **Restore from Backup…** picks a `.parasol` file and adds it as a new database workspace, named for the file, never over an existing one. The copy gets a vault id of its own (`restored-from` keeps the old one), so sync later won't take it for the original. A file that isn't a vault, or one from a newer schema, is refused and nothing is added.
+- **Opening a `.parasol` file** from the Finder or Explorer (the installed app's `file_handlers`) restores it the same way.
+- **Each vault has its own storage folder** (`.parasol-vaults/vault-<id>/`, its own `opfs-sahpool` pool). With one pool for every vault, a tab running one database workspace held the files of all of them, so a second tab couldn't open a *different* database workspace. Vaults made earlier in the spike (in the shared pool) aren't found any more: fine for a spike, never shipped.
+- **Removing a database workspace** deletes its folder. Before, its notes stayed in storage where nothing could reach them. The confirm says so and has a Download Backup button.
+- Snag: the worker passed `pool.exportFile` around unbound, and it uses a private field (`this.#p`), so it threw. Called through the pool now.
+- Files: `sqlite-worker.ts`, `sqlite-vault.ts`, `roots.ts`, `App.svelte`, `WorkspaceSwitcher.svelte`, `public/manifest.webmanifest`, `e2e/workspaces.spec.ts`.
