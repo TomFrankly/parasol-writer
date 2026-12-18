@@ -5,7 +5,6 @@
 <script lang="ts">
 	import { SettingRow } from '@parasolui/ui/desktop'
 	import { Input } from '@parasolui/ui/input'
-	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { EditableIcon } from '@parasolui/ui/icon-picker'
 	import { workspaces } from '../lib/workspace/workspaces.svelte'
@@ -16,7 +15,6 @@
 	const space = $derived(workspaces.info)
 	const kind = $derived(workspaceKind(space.kind))
 	let picking = $state(false)
-	let anchor = $state<HTMLElement | null>(null)
 	async function upload(file: File) {
 		try {
 			workspaces.setIcon(space.id, { type: 'picture', src: await smallIcon(file), title: file.name })
@@ -32,15 +30,11 @@
 	<SettingRow label="Name">
 		<Input class="w-56" value={space.name} aria-label="Workspace name" onchange={(e) => workspaces.rename(space.id, e.currentTarget.value)} data-testid="settings-workspace-name" />
 	</SettingRow>
-	<SettingRow label="Icon" description="Shown beside the workspace’s name in the switcher. An emoji, an icon, or an image of your own.">
-		<span class="pw-ws-icon">
-			<WorkspaceMark {space} large />
-			<span bind:this={anchor}>
-				<Button variant="outline" size="sm" onclick={() => (picking = true)} data-testid="settings-workspace-icon">{space.icon ? 'Change…' : 'Choose…'}</Button>
-			</span>
-			{#if space.icon}<Button variant="ghost" size="sm" onclick={() => workspaces.setIcon(space.id, null)} data-testid="settings-workspace-icon-remove">Remove</Button>{/if}
-			<EditableIcon value={null} bind:open={picking} {anchor} label="Workspace icon" onchange={(icon) => workspaces.setIcon(space.id, icon)} onupload={(f) => void upload(f)} />
-		</span>
+	<SettingRow label="Icon" description="Shown beside the workspace’s name in the switcher. Click it to choose an emoji, an icon or an image of your own.">
+		<!-- The icon is the button: a press opens the picker, whose Remove clears it. -->
+		<EditableIcon value={space.icon ?? null} bind:open={picking} size="2rem" label="Workspace icon" tip="Change icon" class="pw-ws-pick" onchange={(icon) => workspaces.setIcon(space.id, icon)} onupload={(f) => void upload(f)} data-testid="settings-workspace-icon">
+			{#snippet fallback()}<WorkspaceMark {space} large />{/snippet}
+		</EditableIcon>
 	</SettingRow>
 	<SettingRow label="Workspace type" description={kind.text}>
 		<span class="pw-ws-kind" data-testid="settings-workspace-type"><ParasolIcon name={kind.icon} class="size-4 text-muted-foreground" />{kind.title}</span>
@@ -48,7 +42,10 @@
 </section>
 
 <style>
-	.pw-ws-icon,
+	:global(.pw-ws-pick) {
+		border-radius: var(--radius-md);
+		overflow: hidden;
+	}
 	.pw-ws-kind {
 		display: flex;
 		align-items: center;

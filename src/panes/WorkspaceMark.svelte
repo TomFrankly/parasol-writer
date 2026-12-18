@@ -3,11 +3,11 @@
 	import { Icon } from '@parasolui/ui/icon-picker'
 	import type { WorkspaceInfo } from '../lib/workspace/workspaces.svelte'
 
-	let { space, large = false }: { space: Pick<WorkspaceInfo, 'name' | 'icon'>; large?: boolean } = $props()
+	let { space, large = false, menu = false }: { space: Pick<WorkspaceInfo, 'name' | 'icon'>; large?: boolean; /** In a menu row: no wider than the row's icon column lets it be. */ menu?: boolean } = $props()
 	const initial = $derived([...space.name.trim()][0]?.toUpperCase() ?? '?')
 </script>
 
-<span class="pw-ws-mark" class:large class:plain={!!space.icon} class:picture={space.icon?.type === 'picture'} aria-hidden="true" data-testid="workspace-mark">
+<span class="pw-ws-mark" class:large class:menu class:plain={!!space.icon} class:picture={space.icon?.type === 'picture'} aria-hidden="true" data-testid="workspace-mark">
 	{#if space.icon}<Icon value={space.icon} size={space.icon.type === 'picture' ? '100%' : large ? '1.5rem' : '1rem'} />{:else}{initial}{/if}
 </span>
 
@@ -31,6 +31,10 @@
 		height: var(--parasol-control-h-lg);
 		border-radius: var(--radius-md);
 		font-size: var(--parasol-type-body);
+	}
+	.pw-ws-mark.menu {
+		width: var(--parasol-space-5);
+		height: var(--parasol-space-5);
 	}
 	/* An icon of its own stands without the tile; a picture fills it. */
 	.pw-ws-mark.plain {

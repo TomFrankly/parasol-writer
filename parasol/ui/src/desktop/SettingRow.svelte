@@ -222,6 +222,9 @@
 	}
 	.parasol-setting-description {
 		margin: 0;
+		/* A line of reading length that stops well short of the control, as Notion's and macOS's do. */
+		max-width: min(32rem, 75%);
+		text-wrap: pretty;
 		font-size: var(--parasol-type-label);
 		line-height: 1.45;
 		color: var(--muted-foreground);

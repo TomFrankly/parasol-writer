@@ -55,9 +55,11 @@
 				<DropdownMenu.GroupHeading>Workspaces</DropdownMenu.GroupHeading>
 				<DropdownMenu.RadioGroup value={spaces.current} onValueChange={(id) => id !== spaces.current && onswitch(id)}>
 					{#each spaces.list as w (w.id)}
-						<DropdownMenu.RadioItem value={w.id} data-testid="workspace-item">
-							<WorkspaceMark space={w} />
+						<!-- The check is drawn here, at the row's end: the kit's own indicator comes first in the row, and the mark then isn't read as the row's icon (it sat a column in). -->
+						<DropdownMenu.RadioItem value={w.id} indicator="none" data-testid="workspace-item">
+							<span class="pw-ws-lead" data-menu-icon><WorkspaceMark space={w} menu /></span>
 							<span class="min-w-0 flex-1 truncate">{w.name}</span>
+							{#if w.id === spaces.current}<ParasolIcon name="lucide:check" class="pw-ws-check" data-menu-trailing="" />{/if}
 						</DropdownMenu.RadioItem>
 					{/each}
 				</DropdownMenu.RadioGroup>
@@ -103,13 +105,30 @@
 		min-width: 0;
 		justify-content: flex-start;
 		gap: var(--parasol-space-2);
-		padding-inline: var(--parasol-space-2);
+		/* The mark is 4px wider than a sidebar row's icon: it sits centered on the icons' column, and the name starts where the rows' names do. */
+		padding-inline: calc(var(--parasol-space-2) - 2px) var(--parasol-space-2);
+		border: 0;
+		font-size: inherit;
 		font-weight: var(--parasol-font-weight-semibold);
 		color: var(--foreground-strong);
 	}
 	.pw-ws-box.foot :global(.pw-ws-trigger) {
 		flex: 1;
 		height: var(--parasol-row-h);
+	}
+	.pw-ws-box :global(.pw-ws-trigger .pw-ws-mark) {
+		margin-inline-end: -2px;
+	}
+	/* In the menu: the mark in the icons' column, the current workspace's check at the row's end. */
+	.pw-ws-lead {
+		display: flex;
+		flex: none;
+		width: var(--parasol-space-4);
+		justify-content: center;
+	}
+	:global(.pw-ws-check) {
+		flex: none;
+		margin-inline-start: auto;
 	}
 	.pw-ws-name {
 		flex: 1;

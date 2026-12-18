@@ -403,7 +403,6 @@ test('a Block Tree opens database rows in tabs, links databases with relations, 
 	await expect(page.getByTestId('settings-workspace-type')).toContainText('Block Tree')
 	await page.getByTestId('settings-workspace-icon').click()
 	await page.getByTestId('icon-picker-grid-tile').first().click()
-	await expect(page.getByTestId('settings-workspace-icon-remove')).toBeVisible()
 	await page.keyboard.press('Escape')
 	await page.keyboard.press('Escape')
 	await expect(page.getByTestId('workspace-switcher').getByTestId('workspace-mark')).not.toHaveText('W')
