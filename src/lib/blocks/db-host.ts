@@ -5,6 +5,7 @@
 import type { DatabaseBlockHost } from '@parasolui/views/embed'
 import { blockTree } from './block-tree.svelte'
 import { toaster } from '../../toaster'
+import { dbFormulaEditor } from '../../panes/blocks/DbFormulaSnippet.svelte'
 
 /** A node's icon where it's a plain string (an icon's name, an emoji): what the block's title draws. */
 const str = (icon: unknown) => (typeof icon === 'string' ? icon : null)
@@ -35,6 +36,7 @@ export const databaseHost: DatabaseBlockHost = {
 				if (v) db.views.remove?.(v)
 			},
 			canEdit: true,
+			formulaEditor: dbFormulaEditor,
 		}
 	},
 	// A database made from a page's `/` menu is an inline one of that page.

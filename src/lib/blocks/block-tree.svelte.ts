@@ -20,6 +20,8 @@ import { setBlockVault, vaultFile } from '../workspace/roots'
 import { blocksOf, type PageHit, type PageVersion, type StoredPage } from './page-store'
 import { firstPages } from './first-pages'
 import { Databases, type DbSeed } from './databases.svelte'
+import { setRelationEditor } from './db-source.svelte'
+import RelationPicker from '../../panes/blocks/RelationPicker.svelte'
 import { hasRow, primaryField, type ViewKind } from '@parasolui/views/core'
 import { pageText, pageTextOver, pageTextValue, withPageText, type PageText, type PageTextStore } from '@parasolui/ui/writing'
 import { toaster } from '../../toaster'
@@ -501,7 +503,17 @@ class BlockTree {
 		return true
 	}
 	/** The workspace's databases: each a node of kind `database`, its rows and views in the vault. */
-	readonly dbs = new Databases(() => (this.vault ? (op, ...args) => this.vault!.call(op, ...args) : null))
+	readonly dbs = new Databases(
+		() => (this.vault ? (op, ...args) => this.vault!.call(op, ...args) : null),
+		() =>
+			this.status === 'ready'
+				? this.tree
+						.all()
+						.filter((n) => n.kind === 'database' && !this.tree.isTrashed(n.id))
+						.map((n) => ({ id: n.id, name: n.title || 'Untitled', ...(typeof n.icon === 'string' && n.icon.startsWith('lucide:') && { icon: n.icon }) }))
+				: [],
+		(db, row) => this.openRow(db, row),
+	)
 	isDatabase = (id: string) => this.tree.get(id)?.kind === 'database'
 	/** A new database: a page of its own (inside `parent`, or at the top level), or an inline one of `parent`. */
 	newDatabase(parent: string | null, init: { title?: string; inline?: boolean; kind?: ViewKind; seed?: DbSeed; icon?: NodeIcon } = {}): string {
@@ -522,6 +534,38 @@ class BlockTree {
 	/** The sample databases: a page with an inline Tasks database and a linked view of Pokémon, and the Pokémon database inside it. */
 	async addSamples() {
 		const { tasksSeed, pokemonSeed } = await import('./samples')
+		const made = await this.addSamplesInto(tasksSeed, pokemonSeed)
+		await this.addProjects(made.tasks)
+	}
+	/**
+	 * The Projects sample, beside a Tasks sample: a Projects database, a two-way relation between
+	 * the two (a task's Project, a project's Tasks), rollups on Projects (how many tasks, and their
+	 * due dates) and a formula on Tasks (Urgent: high priority and not done).
+	 */
+	async addProjects(tasks: string) {
+		const { projectsSeed, TASK_PROJECTS } = await import('./samples')
+		const { dbKind, refTo, rollupFormula } = await import('./db-source.svelte')
+		const projects = this.newDatabase(this.tree.get(tasks)?.parent ?? null, { title: 'Projects', icon: 'lucide:folder-kanban', seed: projectsSeed() })
+		const [t, p] = [this.dbs.get(tasks), this.dbs.get(projects)]
+		await Promise.all([t.ready, p.ready])
+		const project = t.source.addField('ref', 'Project', undefined, { kind: 'relation', many: true, refKinds: [dbKind(projects)], icon: 'lucide:folder-kanban' })
+		t.source.write(
+			Object.entries(TASK_PROJECTS).filter(([row]) => t.source.rows.includes(row)).map(([row, to]) => ({ row, field: project, value: [refTo(projects, to)] })),
+			'Link tasks to projects',
+		)
+		t.source.setReverse(project, { name: 'Tasks' })
+		const back = t.source.fields.find((f) => f.id === project)?.reverse?.id ?? ''
+		const count = p.source.addField('text', 'Task count', undefined, { kind: 'rollup', readOnly: true, formula: '', computed: 'Worked out from a relation’s rows.' })
+		p.source.setFormula(count, rollupFormula({ via: back, prop: 'name', fn: 'count' }))
+		const due = p.source.addField('text', 'Due dates', undefined, { kind: 'rollup', readOnly: true, formula: '', computed: 'Worked out from a relation’s rows.' })
+		p.source.setFormula(due, rollupFormula({ via: back, prop: 'due', fn: 'show' }))
+		if (['priority', 'status'].every((id) => t.source.fields.some((f) => f.id === id))) {
+			const urgent = t.source.addField('text', 'Urgent', undefined, { kind: 'formula', readOnly: true, formula: '', icon: 'lucide:sigma' })
+			t.source.setFormula(urgent, '{{ref:priority}} == "High" and {{ref:status}} != "Done"')
+		}
+		return projects
+	}
+	private async addSamplesInto(tasksSeed: () => DbSeed, pokemonSeed: () => Promise<DbSeed>) {
 		const page = this.make(null, { title: 'Sample Databases', icon: '🗃️' })
 		const tasks = this.newDatabase(page, { title: 'Tasks', inline: true, seed: tasksSeed() })
 		const pokemon = this.newDatabase(page, { title: 'Pokémon', icon: '⚡', seed: await pokemonSeed() })
@@ -543,6 +587,7 @@ class BlockTree {
 			],
 		}, 'samples')
 		this.go(page)
+		return { page, tasks, pokemon }
 	}
 	/** Move to… for a page: the app shows its picker (the command bar's page list). Set by the app. */
 	askMove: (id: string) => void = () => {}
@@ -634,5 +679,7 @@ class BlockTree {
 		else if (!on && at >= 0) all.splice(at, 1)
 	}
 }
+
+setRelationEditor(RelationPicker)
 
 export const blockTree = new BlockTree()

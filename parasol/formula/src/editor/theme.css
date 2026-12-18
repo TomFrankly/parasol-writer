@@ -1,0 +1,72 @@
+/*
+ * The formula editor's tokens, drawn from Parasol UI's: type, radii and icon sizes from @parasolui/tokens,
+ * colors from the theme (both light and dark: the mode hues change with it). Colors come in a
+ * text tone (-1) and a highlight (-2) per hue.
+ */
+:root {
+	--formula-font-theme: var(--parasol-font-theme, var(--font-sans));
+	--formula-font-mono: var(--parasol-font-mono);
+	--formula-ui-scale: 1;
+	--formula-type-caption: var(--parasol-type-caption);
+	--formula-type-label: var(--parasol-type-label);
+	--formula-type-body: var(--parasol-type-body);
+	--formula-type-title: var(--parasol-type-title);
+	--formula-radius-2: var(--parasol-radius-2);
+	--formula-radius-4: var(--parasol-radius-4);
+	--formula-radius-6: var(--parasol-radius-6);
+	--formula-radius-8: var(--parasol-radius-8);
+	--formula-icon-sm: var(--parasol-icon-sm);
+	--formula-icon-button-sm: var(--parasol-icon-button-sm);
+	/* A mask's opaque stop: any opaque color works. */
+	--formula-mask-opaque: var(--foreground);
+
+	--formula-text-0: var(--foreground);
+	--formula-text-1: var(--foreground);
+	--formula-text-2: var(--muted-foreground);
+	--formula-text-3: color-mix(in srgb, var(--muted-foreground) 75%, transparent);
+	--formula-text-status-gray: var(--muted-foreground);
+	--formula-bg-0: var(--popover);
+	--formula-bg-1: var(--muted);
+	--formula-bg-2: var(--accent);
+	--formula-border-1: var(--border);
+	--formula-edge-hair: color-mix(in srgb, var(--foreground) 11%, transparent);
+	--formula-tint-hover: color-mix(in srgb, var(--foreground) 7%, transparent);
+	--formula-tint-active: color-mix(in srgb, var(--foreground) 13%, transparent);
+
+	--formula-gray-1: var(--parasol-hue-gray-text);
+	--formula-brown-1: var(--parasol-hue-brown-text);
+	--formula-orange-1: var(--parasol-hue-orange-text);
+	--formula-yellow-1: var(--parasol-hue-yellow-text);
+	--formula-green-1: var(--parasol-hue-green-text);
+	--formula-blue-1: var(--parasol-hue-blue-text);
+	--formula-purple-1: var(--parasol-hue-purple-text);
+	--formula-pink-1: var(--parasol-hue-pink-text);
+	--formula-red-1: var(--parasol-hue-red-text);
+	--formula-gray-2: var(--parasol-hue-gray-tint);
+	--formula-brown-2: var(--parasol-hue-brown-tint);
+	--formula-orange-2: var(--parasol-hue-orange-tint);
+	--formula-yellow-2: var(--parasol-hue-yellow-tint);
+	--formula-green-2: var(--parasol-hue-green-tint);
+	--formula-blue-2: var(--parasol-hue-blue-tint);
+	--formula-purple-2: var(--parasol-hue-purple-tint);
+	--formula-pink-2: var(--parasol-hue-pink-tint);
+	--formula-red-2: var(--parasol-hue-red-tint);
+
+	--formula-function: var(--formula-purple-1);
+	--formula-keyword: var(--formula-blue-1);
+	--formula-string: var(--formula-green-1);
+	--formula-number: var(--warning-text);
+	--formula-comment: var(--muted-foreground);
+	--formula-operator: var(--foreground);
+	--formula-error: var(--destructive-text);
+	--formula-match: var(--formula-blue-2);
+	--formula-chip: var(--formula-bg-2);
+	--formula-chip-text: var(--foreground);
+	--formula-chip-selected: color-mix(in srgb, var(--ring) 45%, transparent);
+	--formula-chip-missing: var(--formula-orange-2);
+	--formula-chip-missing-text: var(--warning-text);
+	--formula-chip-unreachable: var(--formula-red-2);
+	--formula-chip-unreachable-text: var(--destructive-text);
+	--formula-type-warning: var(--formula-orange-2);
+	--formula-type-warning-text: var(--warning-text);
+}

@@ -13,6 +13,7 @@
 	import { shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
 	import { blockTree, rowOf, type Pinned } from '../../lib/blocks/block-tree.svelte'
 	import { toaster } from '../../toaster'
+	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
 
 	let { pinned, tip }: { pinned: Pinned; tip?: (command: string) => ShellTip } = $props()
 
@@ -68,7 +69,7 @@
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if view}
 			{#key `${pinned.db}:${view.id}`}
-				<ViewHost source={db.source} loading={!db.loaded} {view} rowIn="app" toolbar="compact" bind:opened={() => here, () => {}} onopen={open} history="none" paneId="" strayKeys={false} {toaster} />
+				<ViewHost source={db.source} loading={!db.loaded} {view} rowIn="app" toolbar="compact" bind:opened={() => here, () => {}} onopen={open} history="none" paneId="" strayKeys={false} formulaEditor={dbFormulaEditor} {toaster} />
 			{/key}
 		{/if}
 	</div>

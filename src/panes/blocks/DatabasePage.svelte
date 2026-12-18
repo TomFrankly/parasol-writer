@@ -15,6 +15,7 @@
 	import { Breadcrumbs, SidebarToggle, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
 	import { toaster } from '../../toaster'
+	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
 
 	let {
 		id,
@@ -99,7 +100,7 @@
 	</div>
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="database-view">
 		{#key id}
-			<ViewHost source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} bind:opened stackBelow={peeked ? 100000 : 720} history="none" paneId="pw-db-row" strayKeys={false} {toaster} />
+			<ViewHost source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} bind:opened stackBelow={peeked ? 100000 : 720} history="none" paneId="pw-db-row" strayKeys={false} formulaEditor={dbFormulaEditor} {toaster} />
 		{/key}
 	</div>
 </section>

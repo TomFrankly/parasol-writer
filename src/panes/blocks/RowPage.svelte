@@ -18,6 +18,7 @@
 	import { FocusExitButton, TextMenu, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import { blockTree, rowKey, rowOf } from '../../lib/blocks/block-tree.svelte'
 	import { toaster } from '../../toaster'
+	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
 
 	let {
 		id,
@@ -120,6 +121,7 @@
 				viewSettings={false}
 				{writing}
 				pageParts={{ bar }}
+				formulaEditor={dbFormulaEditor}
 				{toaster}
 			/>
 		{/key}

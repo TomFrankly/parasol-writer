@@ -273,3 +273,83 @@ test('a Block Tree has databases: an inline one in a page and one of its own, th
 	await expect(page.locator('[data-database-block]').first()).toContainText('Write the welcome email')
 	expect(errors).toEqual([])
 })
+
+test('a Block Tree pins a database view beside its pages, links databases with relations, rollups and formulas, keeps page history, and duplicates a page with its databases', async ({ page }) => {
+	test.setTimeout(60_000)
+	const errors: string[] = []
+	page.on('pageerror', (e) => errors.push(e.message))
+	await page.setViewportSize({ width: 1500, height: 900 })
+	await page.goto('/')
+	await page.getByTestId('welcome-private').click()
+	await page.getByTestId('workspace-switcher').click()
+	await page.getByTestId('workspace-new').click()
+	const dialog = page.getByTestId('workspace-dialog')
+	await dialog.getByTestId('workspace-name').fill('Wiki')
+	await dialog.getByTestId('workspace-kind-blocks').click()
+	await dialog.getByTestId('workspace-done').click()
+	await expect(row(page, 'Welcome')).toBeVisible()
+	await page.keyboard.press('ControlOrMeta+k')
+	await page.keyboard.type('Add Sample Databases')
+	await page.keyboard.press('Enter')
+	await expect(row(page, 'Projects')).toBeVisible()
+
+	// Projects: its Tasks relation lists the tasks linked from the other side, and its rollups read them.
+	await row(page, 'Projects').click()
+	const db = page.getByTestId('database-page')
+	await expect(db).toContainText('Newsletter launch')
+	await expect(db).toContainText('Write the welcome email')
+	const launch = db.locator('[data-row="p1"], [data-row-id="p1"], tr').filter({ hasText: 'Newsletter launch' }).first()
+	await expect(launch).toContainText('5')
+
+	// Pin to Pane, from the database's row in the sidebar: its list view docks beside the pages.
+	await row(page, 'Tasks').click({ button: 'right' })
+	await page.getByTestId('page-menu-pin').click()
+	const pane = page.getByTestId('browse-pane')
+	await expect(pane).toContainText('Write the welcome email')
+	await expect(db).toBeVisible() // the tab is as it was
+
+	// A row opens as the tab's own page: one bar, its properties (the relation and the formula among them), its text.
+	await pane.getByText('Outline the first three issues').click()
+	const rowPage = page.getByTestId('row-page')
+	await expect(rowPage.getByTestId('page-path')).toContainText('Outline the first three issues')
+	await expect(rowPage).toContainText('Newsletter launch')
+	await expect(rowPage).toContainText('Urgent')
+	await expect(rowPage.getByTestId('row-next')).toBeEnabled()
+
+	// The sidebar goes on opening pages in the tab; the pinned view stays, and hides and shows.
+	await row(page, 'Welcome').click()
+	await expect(page.getByTestId('block-page')).toBeVisible()
+	await expect(pane).toBeVisible()
+	await pane.getByTestId('browse-hide').click()
+	await expect(page.getByTestId('browse-toggle')).toBeVisible()
+	await page.getByTestId('browse-toggle').click()
+	await expect(page.getByTestId('browse-toggle')).toHaveCount(0)
+	await expect(pane).toBeVisible()
+	await pane.getByTestId('browse-menu').click()
+	await page.getByTestId('browse-unpin').click()
+	await expect(pane).toHaveCount(0)
+
+	// Page History: the page as it was before the first change is kept, and restores.
+	await body(page).click()
+	await page.keyboard.press('ControlOrMeta+End')
+	await page.keyboard.type('ZZZ history')
+	await expect(body(page)).toContainText('ZZZ history')
+	const historyTab = page.getByRole('tab', { name: 'Page History' })
+	if (!(await historyTab.isVisible())) await page.keyboard.press('ControlOrMeta+Shift+Backslash')
+	await historyTab.click()
+	const history = page.getByTestId('page-history')
+	await expect(history.getByTestId('page-version')).toHaveCount(1)
+	await history.getByTestId('page-version').click()
+	await page.getByTestId('page-version-restore').click()
+	await expect(body(page)).not.toContainText('ZZZ history')
+	await expect(history.getByTestId('page-version')).toHaveCount(2)
+
+	// Duplicate: the copy has its own databases, with their rows.
+	await row(page, 'Sample Databases').click({ button: 'right' })
+	await page.getByTestId('page-menu-duplicate').click()
+	await expect(page.getByTestId('page-row').filter({ hasText: 'Sample Databases' })).toHaveCount(2)
+	await page.getByTestId('page-row').filter({ hasText: 'Sample Databases' }).nth(1).click()
+	await expect(page.locator('[data-database-block]').first()).toContainText('Write the welcome email')
+
+	expect(errors).toEqual([])
+})

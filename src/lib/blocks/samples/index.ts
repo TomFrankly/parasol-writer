@@ -14,6 +14,32 @@ const day = (n: number) => {
 }
 const p = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
 
+/** The Projects sample: three projects the sample tasks belong to (the tasks' Project relation is added once both exist). */
+export function projectsSeed(): DbSeed {
+	const fields: Field[] = [
+		{ id: 'name', name: 'Name', type: 'text', primary: true },
+		{
+			id: 'status',
+			name: 'Status',
+			type: 'choice',
+			options: [
+				{ id: 'planned', label: 'Planned', hue: 'gray' },
+				{ id: 'active', label: 'Active', hue: 'blue' },
+				{ id: 'done', label: 'Done', hue: 'green' },
+			],
+		},
+		...PAGE_FIELDS,
+	]
+	const rows = [
+		{ id: 'p1', values: { name: 'Newsletter launch', status: 'active', icon: '📰' } },
+		{ id: 'p2', values: { name: 'Home repairs', status: 'active', icon: '🏠' } },
+		{ id: 'p3', values: { name: 'Lisbon trip', status: 'planned', icon: '✈️' } },
+	]
+	return { fields, rows, views: (f) => [makeView(f, { name: 'Projects', kind: 'table' })] }
+}
+/** Which sample project each sample task belongs to (task row → project row). */
+export const TASK_PROJECTS: Record<string, string> = { t1: 'p1', t2: 'p1', t3: 'p1', t4: 'p1', t14: 'p1', t7: 'p2', t8: 'p2', t9: 'p2', t13: 'p2', t6: 'p3', t10: 'p3' }
+
 export function tasksSeed(): DbSeed {
 	const fields: Field[] = [
 		{ id: 'name', name: 'Name', type: 'text', primary: true },

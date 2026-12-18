@@ -42,6 +42,7 @@
 		"@internationalized/date": "3.12.4",
 		"@lezer/highlight": "1.2.5",
 		"@parasolui/editor": "*",
+		"@parasolui/formula": "*",
 		"@parasolui/sources": "*",
 		"@parasolui/tokens": "*",
 		"@parasolui/tree": "*",

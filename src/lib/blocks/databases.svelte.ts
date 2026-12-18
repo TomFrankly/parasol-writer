@@ -7,8 +7,9 @@
  * An inline database lives inside one page (made from that page's `/` menu) and is shown by a
  * database block there. Any other is a page of its own; a block that shows it is a linked view.
  */
-import { MemorySource, persistSource, persistedViews, type MemoryRow, type PersistedViews } from '@parasolui/views'
-import { makeView, type Field, type ViewConfig, type ViewKind } from '@parasolui/views/core'
+import { persistSource, persistedViews, type MemoryRow, type PersistedViews } from '@parasolui/views'
+import { hasRow, makeView, primaryField, setRefResolver, type Field, type ViewConfig, type ViewKind } from '@parasolui/views/core'
+import { DbSource, dbKind, dbOfKind, mirror, refParts, refTo, rollupOf, type DbWorld } from './db-source.svelte'
 import { workspaceKey } from '../workspace/workspaces.svelte'
 
 /** One open database. `loaded` turns true once what the vault kept is in the source. */
@@ -16,9 +17,9 @@ export class Db {
 	loaded = $state(false)
 	constructor(
 		readonly id: string,
-		readonly source: MemorySource,
+		readonly source: DbSource,
 		readonly views: PersistedViews,
-		ready: Promise<void>,
+		readonly ready: Promise<void>,
 		/** Writes the rows and properties to the vault now (they're otherwise saved a moment after a change). */
 		readonly save: () => Promise<void> | void = () => {},
 	) {
@@ -42,7 +43,72 @@ export class Databases {
 	#open = new Map<string, Db>()
 	/** Goes up as databases open or are forgotten, so what reads `get` reads again. */
 	#rev = $state(0)
-	constructor(private call: () => Call | null) {}
+	/** The databases as each source sees them: which there are, and one's source once it's read. */
+	readonly world: DbWorld = {
+		list: () => this.nodes(),
+		source: (db) => {
+			if (!this.nodes().some((n) => n.id === db)) return null
+			const d = this.get(db)
+			return d.loaded ? d.source : null
+		},
+	}
+	constructor(
+		private call: () => Call | null,
+		/** Every database that isn't in the trash, from the tree. */
+		private nodes: () => { id: string; name: string; icon?: string }[] = () => [],
+		/** Opens a row's page (a click on a relation's chip). */
+		openRow: (db: string, row: string) => void = () => {},
+	) {
+		// Relations: the kit asks one resolver what a ref is called, opens it and finds rows to link.
+		const title = (s: DbSource, row: string) => {
+			const f = primaryField(s)
+			const v = f ? s.cell(row, f.id).value : ''
+			return typeof v === 'string' ? v : ''
+		}
+		const hits = (q: string, kinds?: readonly string[]) => {
+			const dbs: string[] = kinds?.length ? kinds.map((k) => dbOfKind(k)).filter((d): d is string => !!d) : this.nodes().map((n) => n.id)
+			const query = q.trim().toLowerCase()
+			return dbs.flatMap((db) => {
+				const s = this.world.source(db)
+				return s ? s.rows.map((row) => ({ id: refTo(db, row), name: title(s, row) || 'Untitled', kind: dbKind(db) })).filter((h) => !query || h.name.toLowerCase().includes(query)) : []
+			})
+		}
+		setRefResolver({
+			resolve: (id) => {
+				const at = refParts(id)
+				if (!at) return null
+				const s = this.world.source(at.db)
+				if (!s) return this.nodes().some((n) => n.id === at.db) ? { name: '', kind: dbKind(at.db) } : { name: 'Deleted', kind: dbKind(at.db), gone: true }
+				if (!hasRow(s, at.row)) return { name: 'Deleted', kind: dbKind(at.db), gone: true }
+				const icon = s.fields.find((f) => f.pageIcon)
+				const pic = icon ? s.cell(at.row, icon.id).value : null
+				return { name: title(s, at.row) || 'Untitled', kind: dbKind(at.db), ...(typeof pic === 'string' && pic && { icon: pic }) }
+			},
+			open: (id) => {
+				const at = refParts(id)
+				if (at) openRow(at.db, at.row)
+			},
+			search: hits,
+			groupList: (kinds) => hits('', kinds).map((h) => h.id),
+			kindInfo: (kind) => {
+				const n = this.nodes().find((x) => dbKind(x.id) === kind)
+				return n ? { label: n.name, icon: n.icon ?? 'lucide:database' } : null
+			},
+		})
+	}
+	/** A database changed: the other side of its two-way relations follows, and the others' rollups are worked out again. */
+	#follow(db: Db, fieldsTouched: (id: string) => boolean) {
+		if (!db.source.mirroring) {
+			for (const f of db.source.fields) {
+				if (f.type !== 'ref' || !f.reverse || !fieldsTouched(f.id)) continue
+				const other = this.world.source(f.reverse.db)
+				if (other) mirror(db.source, f.id, other)
+			}
+		}
+		queueMicrotask(() => {
+			for (const o of this.#open.values()) if (o !== db && o.loaded && o.source.fields.some((f) => rollupOf(f))) o.source.recalculate()
+		})
+	}
 
 	/** The database, opened if it isn't yet. `seed` is what a new one starts with (else its first view is of `kind`). */
 	get(id: string, seed?: DbSeed, kind: ViewKind = 'table'): Db {
@@ -51,7 +117,7 @@ export class Databases {
 		if (have) return have
 		const call = this.call()
 		const store = call ? { load: (key: string) => call('kept', key), save: (key: string, saved: unknown) => call<void>('keep', key, saved) } : undefined
-		const kept = persistSource(new MemorySource(seed?.fields ?? NEW_FIELDS(), seed?.rows ?? []), {
+		const kept = persistSource(new DbSource(id, seed?.fields ?? NEW_FIELDS(), seed?.rows ?? [], this.world), {
 			key: `db:${id}`,
 			...(store ? { store } : { storage: null }),
 			onError: (e) => console.error('Block Tree: a database didn’t save', e),
@@ -67,6 +133,13 @@ export class Databases {
 			call ? { store: { load: () => call<ViewConfig[] | null>('kept', `views:${id}`), save: (all) => call<void>('keep', `views:${id}`, all) } } : {},
 		)
 		const db = new Db(id, source, views, ready, () => kept.save())
+		source.subscribe((c) => {
+			if (!db.loaded) return
+			// Rows added or removed, or an unlisted change: every relation is checked; else those whose values changed.
+			const all = !c.changes || c.fields || c.changes.some((x) => x.kind !== 'update')
+			const touched = new Set(c.changes?.flatMap((x) => x.fields))
+			this.#follow(db, (f) => all || touched.has(f))
+		})
 		// A reader that opened it (a derived) doesn't depend on state made while it ran, so it's told this way.
 		void ready.then(() => this.#rev++)
 		this.#open.set(id, db)
@@ -84,6 +157,12 @@ export class Databases {
 		}
 		await call('keep', `db:${to}`, await call('kept', `db:${from}`))
 		await call('keep', `views:${to}`, open?.loaded ? $state.snapshot(open.views.saved) : await call('kept', `views:${from}`))
+	}
+	/** The open database a property belongs to (the property as the views hand it over). */
+	ofField(field: Field): Db | null {
+		void this.#rev
+		for (const d of this.#open.values()) if (d.source.fields.some((f) => f === field || f.id === field.id)) return d
+		return null
 	}
 	/** Forgets what's open (the vault changed in another tab). */
 	clear() {

@@ -1,0 +1,73 @@
+{
+	"name": "@parasolui/formula",
+	"version": "0.1.0",
+	"description": "A formula language (lex, parse, type-check, evaluate; text, numbers, dates, lists, logic, URLs, patterns) that runs in a browser, Node or a Worker, and its editor. The language has no Svelte or DOM; the editor (@parasolui/formula/editor) draws with @parasolui/ui.",
+	"type": "module",
+	"sideEffects": [
+		"./src/index.ts",
+		"*.css"
+	],
+	"exports": {
+		".": "./src/index.ts",
+		"./core": "./src/core.ts",
+		"./re2": "./src/re2.ts",
+		"./compute": "./src/compute.ts",
+		"./editor": "./src/editor/index.ts",
+		"./views": "./src/views/index.ts"
+	},
+	"dependencies": {
+		"re2js": "2.10.0"
+	},
+	"peerDependencies": {
+		"svelte": "^5.33.0",
+		"@parasolui/ui": "*",
+		"@parasolui/views": "*",
+		"prosemirror-commands": "^1.7.2",
+		"prosemirror-history": "^1.5.1",
+		"prosemirror-keymap": "^1.2.3",
+		"prosemirror-model": "^1.25.13",
+		"prosemirror-state": "^1.4.4",
+		"prosemirror-view": "^1.42.9"
+	},
+	"peerDependenciesMeta": {
+		"svelte": {
+			"optional": true
+		},
+		"@parasolui/ui": {
+			"optional": true
+		},
+		"@parasolui/views": {
+			"optional": true
+		},
+		"prosemirror-commands": {
+			"optional": true
+		},
+		"prosemirror-history": {
+			"optional": true
+		},
+		"prosemirror-keymap": {
+			"optional": true
+		},
+		"prosemirror-model": {
+			"optional": true
+		},
+		"prosemirror-state": {
+			"optional": true
+		},
+		"prosemirror-view": {
+			"optional": true
+		}
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/TomFrankly/parasolui.git",
+		"directory": "packages/formula"
+	},
+	"homepage": "https://github.com/TomFrankly/parasolui/tree/main/packages/formula#readme",
+	"bugs": "https://github.com/TomFrankly/parasolui/issues",
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	}
+}
