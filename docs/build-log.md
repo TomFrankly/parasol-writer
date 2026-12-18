@@ -918,3 +918,14 @@ Left as they are (low): no warning when the browser won't promise to keep the no
   - `e2e/media-bars.spec.ts`: the bars, linking, copying, Delete into the Trash and back, Backspace keeping the file, a video's caption and Copy link;
   - `media-markdown.test.ts`: the Markdown round trips.
 - **setup problem:** as in round 31, the kit's own editor tests can't run in the copy, so the kit should run `picture-bar.test.ts`, `picture-view.test.ts`, `embed-view.test.ts` and `action-bar.test.ts` when it takes these.
+
+## Round 33: an Obsidian note's lines are its paragraphs
+
+A note written in Obsidian read as one wall of text. Obsidian's Strict line breaks setting is off unless someone turns it on, so Obsidian shows each line break as a new line and its notes are written with one line break between paragraphs. Markdown reads those lines as one paragraph joined by spaces, which is how Writer showed them.
+
+- **Each line is its own paragraph, in an Obsidian vault.** `lib/markdown/line-breaks.ts` looks for the nearest folder above the note that has `.obsidian/` and reads its `app.json`. Unless `strictLineBreaks` is `true`, the note reads with `lineBreaks: 'paragraph'`. Notes in any other folder read as before.
+  - **kit change** (item 116): `fromMarkdown(text, schema, { lineBreaks: 'paragraph' })` (and `markdownToNodes`) end a paragraph at each line break. Lists, quotes, code, tables and math read as before.
+- **What Obsidian sees doesn't change.** `note-file.ts` writes an unedited line back as it was, and an edited one keeps the line breaks or blank lines it had on either side. A paragraph added in Writer gets one line break before it when it sits next to another paragraph, as Obsidian writes it; any other block gets a blank line.
+  - Opening and saving with no edit still gives the same bytes; `obsidian-lines.test.ts` checks that on a scene written in Obsidian, plus an edited line, a new line, a removed line, a new note and the vault detection.
+- Known edge: a line ending in two spaces or `\` (a Markdown line break) is already its own paragraph in this mode, so the break isn't shown; it's written back unchanged.
+- The kit has no setext headings (`Title` over `===`), in either mode; Obsidian shows one. That's unchanged here.

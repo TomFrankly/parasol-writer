@@ -85,7 +85,7 @@
 		version?: string | null
 	} = $props()
 	// The version as a page, read as the note's own file is (its pictures and links work, from the note's folder).
-	const versionDoc = $derived(version == null ? null : readNote(version, noteSchema).doc)
+	const versionDoc = $derived(version == null ? null : readNote(version, noteSchema, session?.lineBreaks).doc)
 	let titleEl = $state<HTMLTextAreaElement>()
 	$effect(() => {
 		if (!focusTitle || !session?.file || !titleEl) return
