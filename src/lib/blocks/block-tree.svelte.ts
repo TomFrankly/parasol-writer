@@ -35,6 +35,30 @@ type Vault = Awaited<ReturnType<typeof import('../fs/sqlite-vault').openVault>>
 
 const newPageId = () => crypto.randomUUID()
 
+export type PeekAs = 'side' | 'center'
+
+/** Whether the click being handled had ⌥ (Alt) held: the editor tells its pages service only which page, not how. */
+let lastAlt = { alt: false, at: 0 }
+if (typeof window !== 'undefined') {
+	window.addEventListener('pointerdown', (e) => (lastAlt = { alt: e.altKey, at: e.timeStamp }), true)
+	window.addEventListener('keydown', (e) => (lastAlt = { alt: false, at: e.timeStamp }), true)
+	// The editor doesn't pass on every click on a page link (one it takes to focus itself or select the
+	// block), so a ⌥-click on a page block or a page's `@` chip is taken here first.
+	window.addEventListener(
+		'click',
+		(e) => {
+			if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || blockTree.status !== 'ready') return
+			const el = (e.target as Element | null)?.closest?.('.pm-doc [data-page], .pm-doc [data-mention^="page:"]')
+			const id = el?.getAttribute('data-page') ?? el?.getAttribute('data-mention')?.slice('page:'.length)
+			if (!id || !blockTree.tree.has(id)) return
+			e.preventDefault()
+			blockTree.openPeek(id)
+		},
+		true,
+	)
+}
+const altClick = () => lastAlt.alt && performance.now() - lastAlt.at < 1500
+
 class BlockTree {
 	status = $state<'idle' | 'loading' | 'ready' | 'failed'>('idle')
 	error = $state('')
@@ -54,12 +78,18 @@ class BlockTree {
 	readonly tree = new ReactiveTree<PageNode>([], { newId: newPageId })
 	readonly service: PagesService = {
 		...pagesService(this.tree, {
-			open: (id) => this.go(id),
+			// ⌥-click (Alt-click) a page link or chip: the page opens in a peek, as Notion's side peek.
+			open: (id) => (altClick() ? this.openPeek(id) : this.go(id)),
 			copyBody: (from, to) => (this.copyDoc(from, to), to),
 		}),
 		// A page made from the editor (`/page`) gets its body and opens its parent's row, as one from the sidebar.
 		create: (parent, init = {}) => this.make(parent, init),
 	}
+
+	/** A page open beside the open one (side peek) or over it (center peek); null when none. */
+	peek = $state<{ id: string; as: PeekAs } | null>(null)
+	/** The peek ⌥-click opens: the one used last, for every workspace. */
+	private peekAs = persisted<PeekAs>('parasol-writer:peek-as', 'side')
 
 	readonly page = $derived(this.current ? (this.tree.get(this.current) ?? null) : null)
 
@@ -233,7 +263,18 @@ class BlockTree {
 	}
 
 	/** Opens a page, showing it in the sidebar (its parents' rows open). */
+	/** Opens a page in a peek (`as`, else the one used last). The open page itself just stays. */
+	openPeek(id: string, as: PeekAs = this.peekAs.current) {
+		if (id === this.current) return this.closePeek()
+		this.peekAs.current = as
+		this.peek = { id, as }
+	}
+	closePeek() {
+		this.peek = null
+	}
+
 	go(id: string | null) {
+		if (this.peek && this.peek.id === id) this.peek = null
 		this.current = id
 		this.saved.current.last = id
 		if (id) for (const n of this.path(id).slice(0, -1)) this.setOpen(n.id, true)

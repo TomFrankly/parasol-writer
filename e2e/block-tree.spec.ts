@@ -6,7 +6,7 @@ import { unzip } from '../src/lib/export/unzip'
 const body = (page: Page) => page.getByTestId('block-page').locator('.ProseMirror').first()
 const row = (page: Page, title: string) => page.getByTestId('page-row').filter({ hasText: title }).first()
 
-test('a Block Tree workspace keeps pages inside pages, with their text, through a reload, finds them by their text, moves them by dragging, and exports them as Markdown', async ({ page }) => {
+test('a Block Tree workspace keeps pages inside pages, with their text, through a reload, finds them by their text, moves them by dragging, exports them as Markdown, and peeks them', async ({ page }) => {
 	const errors: string[] = []
 	page.on('pageerror', (e) => errors.push(e.message))
 	await page.setViewportSize({ width: 1440, height: 900 })
@@ -97,6 +97,29 @@ test('a Block Tree workspace keeps pages inside pages, with their text, through 
 	expect(files.map((f) => f.path).sort()).toEqual(['Welcome.md', 'Welcome/A page inside a page.md', 'Welcome/Recipes.md'])
 	expect(text('Welcome.md')).toContain('[Recipes](Welcome/Recipes.md)')
 	expect(text('Welcome/Recipes.md')).toContain('Pancakes need buttermilk.')
+
+	// Peek: ⌥-click a page link opens it beside the page; Esc closes it; it switches to a center peek,
+	// which ⌥-click then opens in; Open as full page goes there.
+	const link = body(page).locator('.pm-page').filter({ hasText: 'Recipes' })
+	await link.click({ modifiers: ['Alt'] })
+	const side = page.getByTestId('side-peek-page')
+	await expect(side.locator('.ProseMirror')).toContainText('Pancakes need buttermilk.')
+	await expect(page.getByTestId('page-path')).toContainText('Welcome')
+	await side.getByTestId('peek-full').focus()
+	await page.keyboard.press('Escape')
+	await expect(side).toBeHidden()
+	await link.click({ modifiers: ['Alt'] })
+	await side.getByTestId('peek-switch').click()
+	const center = page.getByTestId('center-peek')
+	await expect(center.locator('.ProseMirror')).toContainText('Pancakes need buttermilk.')
+	await page.keyboard.press('Escape')
+	await expect(center).toBeHidden()
+	await link.click({ modifiers: ['Alt'] })
+	await expect(center).toBeVisible()
+	await center.getByTestId('peek-full').click()
+	await expect(center).toBeHidden()
+	await expect(page.getByTestId('page-path')).toContainText('Recipes')
+	await expect(body(page)).toContainText('Pancakes need buttermilk.')
 
 	expect(errors).toEqual([])
 })

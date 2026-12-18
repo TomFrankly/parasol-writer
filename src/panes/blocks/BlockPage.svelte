@@ -17,9 +17,22 @@
 	import { setMentionSource } from '@parasolui/editor'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
 
-	let { onadd }: { /** Add a Page when there's none (every page in the trash). */ onadd: () => void } = $props()
+	let {
+		onadd,
+		id = null,
+		as = 'page',
+	}: {
+		/** Add a Page when there's none (every page in the trash). */
+		onadd?: () => void
+		/** The page to show; the open page when left out. */
+		id?: string | null
+		/** Where it shows: the main area, or a peek beside it (side) or over it (center). */
+		as?: 'page' | 'side' | 'center'
+	} = $props()
 
-	const node = $derived(blockTree.page)
+	const node = $derived(id ? (blockTree.tree.get(id) ?? null) : blockTree.page)
+	const peeked = $derived(as !== 'page')
+	const otherPeek = $derived(as === 'side' ? 'center' : 'side')
 	const icons = iconSources()
 	const lucideName = (icon: unknown) => (typeof icon === 'string' && icon.startsWith('lucide:') ? icon : 'lucide:file-text')
 	const crumbs = $derived(node ? blockTree.path(node.id).map((n) => ({ id: n.id, label: n.title || 'Untitled', icon: n.icon ?? 'lucide:file-text' })) : [])
@@ -27,6 +40,7 @@
 	// `@` finds pages by title through the tree's pages service; a page's chip opens it.
 	const PREFIX = 'page:'
 	$effect(() => {
+		if (peeked) return
 		const svc = blockTree.service
 		setMentionSource({
 			search: (q) => svc.search(q).map((p) => ({ id: PREFIX + p.id, label: p.title || 'Untitled', group: 'Page', icon: lucideName(p.icon), hint: svc.path(p.id).at(-2)?.title })),
@@ -46,7 +60,15 @@
 			r.readAsDataURL(f)
 		})
 
-	onDestroy(() => setMentionSource({ search: () => [], get: () => null }))
+	onDestroy(() => !peeked && setMentionSource({ search: () => [], get: () => null }))
+
+	/** Esc closes a side peek, as the kit's row pages: not from the text or the title (Esc there is theirs), nor one something took. */
+	function onkeydown(e: KeyboardEvent) {
+		if (as === 'side' && e.key === 'Escape' && !e.defaultPrevented && !(e.target as HTMLElement).closest('.pm-doc, textarea')) {
+			e.preventDefault()
+			blockTree.closePeek()
+		}
+	}
 </script>
 
 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -66,11 +88,19 @@
 		ontitleinput={(e) => node && blockTree.rename(node.id, e.currentTarget.value)}
 		empty={node ? undefined : none}
 		label={node ? `${node.title || 'Untitled'} page` : 'Page'}
-		data-testid="block-page"
+		focusOnMount={!peeked}
+		{onkeydown}
+		data-testid={peeked ? `${as}-peek-page` : 'block-page'}
 	>
 		{#snippet bar()}
-			<SidebarToggle />
-			{#if node}<Breadcrumbs items={crumbs} onnavigate={(id) => blockTree.go(id)} testid="page-path" />{:else}<span class="pw-bp-spacer"></span>{/if}
+			{#if !peeked}
+				<SidebarToggle />
+			{:else if node}
+				{#if as === 'side'}<Button variant="ghost" size="icon-sm" aria-label="Close" onclick={() => blockTree.closePeek()} data-testid="peek-close" {@attach shellTooltip('Close (Esc)')}><ParasolIcon name="lucide:panel-right-close" /></Button>{/if}
+				<Button variant="ghost" size="icon-sm" aria-label="Open as full page" onclick={() => blockTree.go(node.id)} data-testid="peek-full" {@attach shellTooltip('Open as full page')}><ParasolIcon name="lucide:maximize-2" class="pw-bp-mirror" /></Button>
+				<Button variant="ghost" size="icon-sm" aria-label="Open in {otherPeek} peek" onclick={() => blockTree.openPeek(node.id, otherPeek)} data-testid="peek-switch" {@attach shellTooltip(`Open in ${otherPeek} peek`)}><ParasolIcon name={otherPeek === 'side' ? 'lucide:panel-right' : 'lucide:app-window'} /></Button>
+			{/if}
+			{#if node}<Breadcrumbs items={crumbs} onnavigate={(to) => (peeked ? blockTree.openPeek(to, as === 'center' ? 'center' : 'side') : blockTree.go(to))} testid={peeked ? 'peek-path' : 'page-path'} />{:else}<span class="pw-bp-spacer"></span>{/if}
 			{#if node}
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger>
@@ -120,6 +150,10 @@
 {/snippet}
 
 <style>
+	/* At the page's top-left, so its arrows point up-left and down-right, as the kit's row pages. */
+	:global(.pw-bp-mirror) {
+		transform: scaleX(-1);
+	}
 	.pw-bp-spacer {
 		flex: 1;
 	}

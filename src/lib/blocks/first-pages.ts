@@ -87,7 +87,7 @@ export function firstPages(newId: () => string): {
 					todo('Pages inside pages, dragged around the sidebar', true),
 					todo('Search the text of every page', true),
 					todo('Trash and restore', true),
-					todo('Export to Markdown, with pictures and covers', true),
+					todo('Export to Markdown, with images and covers', true),
 					todo('Columns (/columns)', true),
 					todo('Side peek and center peek; ⌥-click (Alt-click) any page link to open it in side peek'),
 					todo('Tabs and split view'),

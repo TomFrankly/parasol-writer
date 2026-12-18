@@ -1072,3 +1072,10 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
 
 - A new Block Tree's Welcome page ends with **Still to build**, a to-do list in four groups (Pages, Databases, Links, Keeping and sharing). What's built is checked: pages inside pages, search, trash, Export to Markdown, columns. Next up: side and center peek (⌥-click a page link for side peek), tabs, databases and their views, backlinks, page history, import, sync. The kit already has center and side peek (`views/src/page/CenterPeek.svelte`), the database block (`editor/src/extensions/database`) and the table, board, list, gallery and calendar views, so most of these are wiring them up.
 - Only new workspaces get it: the first pages are planted once.
+
+## Round 46 (spike/vaults): side peek and center peek
+
+- **⌥-click (Alt-click) a page link or a page's `@` chip** opens it in a peek, as Notion's: beside the open page in the kit's `DockPane` (side peek, resizable, its width kept), or over it in the kit's `Dialog` (center peek, sized as the kit's row-page CenterPeek). A plain click still opens the page. The peek's bar: Close (side; Esc when focus isn't in the text or title, as the kit's row pages), Open as full page, and a switch to the other peek, which ⌥-click then uses (kept for every workspace). Its path goes up within the peek. A peeked page moved to the Trash closes the peek.
+- `BlockPage` takes `id` and `as` (`page`, `side`, `center`); `PagePeek.svelte` holds the pane and the dialog. Only the main page sets the `@` source.
+- **kit gap**: the editor's pages service is told only which page to open (`open(id, { newTab })`), not whether ⌥ was held, and the page block doesn't pass on every click (one it takes to focus itself or select the block). Writer takes a ⌥-click on `.pm-doc [data-page]` and `[data-mention^="page:"]` itself, in a capture listener. Suggested: `how.peek` (⌥) next to `how.newTab`. Shared notes item 121.
+- Thomas added two items under Columns in his Wiki: Enter at the end of a list item continues the list, and the full-width editor's padding.

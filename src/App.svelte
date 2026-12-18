@@ -72,6 +72,7 @@
 	import TrashDialog from './panes/TrashDialog.svelte'
 	import PageTree from './panes/blocks/PageTree.svelte'
 	import BlockPage from './panes/blocks/BlockPage.svelte'
+	import PagePeek from './panes/blocks/PagePeek.svelte'
 	import PageTrash from './panes/blocks/PageTrash.svelte'
 	import { blockTree } from './lib/blocks/block-tree.svelte'
 	import { movedInOrders } from './lib/workspace/note-sort.svelte'
@@ -1419,6 +1420,7 @@
 				</div>
 			{:else if blocks}
 				<BlockPage onadd={() => void blockTree.add(null)} />
+				<PagePeek />
 			{:else if empty}
 				<Welcome title={workspaces.current === FIRST ? undefined : workspaces.info.name} top={workspaces.list.length > 1 ? welcomeSwitcher : undefined} onfolder={() => void addFolder()} onprivate={() => openPrivate(ws)} onsession={() => void openSession(ws).then(() => warnTemporary(ws))} />
 			{:else if narrow}
