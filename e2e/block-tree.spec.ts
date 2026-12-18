@@ -139,6 +139,10 @@ test('a Block Tree workspace keeps pages inside pages, with their text, through 
 	await page.reload()
 	await expect(page.getByTestId('block-page')).toHaveCount(2)
 	await expect(page.getByTestId('page-tabs').getByRole('tab')).toHaveCount(3)
+	// A page open in another tab still opens in this one: the sidebar changes the tab in front.
+	await page.getByTestId('page-tabs').getByRole('tab', { name: /Recipes/ }).click()
+	await row(page, 'Welcome').click()
+	await expect(page.getByTestId('page-tabs').getByRole('tab', { name: /Welcome/ })).toHaveCount(3)
 
 	expect(errors).toEqual([])
 })
@@ -153,3 +157,47 @@ async function drag(page: Page, from: Locator, to: Locator, at: number) {
 	await page.mouse.move(b.x + b.width / 2, b.y + b.height * at, { steps: 10 })
 	await page.mouse.up()
 }
+
+test("a block's grip stays beside its first line when the block is indented, outdented or wraps", async ({ page }) => {
+	await page.setViewportSize({ width: 1100, height: 900 })
+	await page.goto('/')
+	await page.getByTestId('welcome-private').click()
+	await page.getByTestId('workspace-switcher').click()
+	await page.getByTestId('workspace-new').click()
+	const dialog = page.getByTestId('workspace-dialog')
+	await dialog.getByTestId('workspace-name').fill('Wiki')
+	await dialog.getByTestId('workspace-kind-blocks').click()
+	await dialog.getByTestId('workspace-done').click()
+	await expect(body(page)).toContainText('block tree')
+	await page.getByTestId('page-add').click()
+	await page.waitForTimeout(300)
+	await body(page).click()
+	const long = ' and more words, so that this row wraps onto a second line of the page'.repeat(2)
+	await page.keyboard.type('- first' + long)
+	await page.keyboard.press('Enter')
+	await page.keyboard.type('second')
+	// The grip beside the caret's row: its middle on the row's first line, 4px left of its text.
+	const offBy = async () => {
+		await page.waitForTimeout(150)
+		const g = (await page.locator('.pm-grip').first().boundingBox())!
+		const line = await page.evaluate(() => {
+			const node = getSelection()!.anchorNode!
+			const row = (node.nodeType === 1 ? (node as Element) : node.parentElement!).closest('.flat-list-item')!
+			const range = document.createRange()
+			range.setStart(row.firstChild!, 0)
+			range.setEnd(row.firstChild!, 1)
+			const r = range.getClientRects()[0]
+			return { left: r.left, mid: r.top + r.height / 2 }
+		})
+		return { y: Math.round(Math.abs(g.y + g.height / 2 - line.mid)), x: Math.round(line.left - (g.x + g.width)) }
+	}
+	const caret = await page.evaluate(() => getSelection()!.getRangeAt(0).getBoundingClientRect())
+	await page.mouse.move(caret.left - 10, caret.top + caret.height / 2)
+	await page.keyboard.type(long)
+	const at = await offBy()
+	for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) {
+		await page.keyboard.press(key)
+		expect(await offBy(), key).toEqual(at)
+	}
+	expect(at.y).toBeLessThanOrEqual(1)
+})

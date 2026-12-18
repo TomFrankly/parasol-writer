@@ -306,21 +306,22 @@ class BlockTree {
 	}
 
 	/**
-	 * Opens a page in the active tab (or goes to its tab, if one has it), or in a new tab (`newTab`:
-	 * ⌘-click or Ctrl-click; `background` leaves the open tab in front). Its parents' rows open in the sidebar.
+	 * Opens a page in the active tab, as a browser does (even one open in another tab, so a page can be
+	 * open in two), or in a new tab (`newTab`: ⌘-click or Ctrl-click; `background` leaves the open tab
+	 * in front). Its parents' rows open in the sidebar. (ContentTabs' `show` and `openNew` go to a
+	 * tab that has the page instead, as an editor's do, so the layout is asked directly.)
 	 */
 	go(id: string | null, how: { newTab?: boolean; background?: boolean } = {}) {
 		if (!id || !this.live(id)) return
 		if (this.peek && this.peek.id === id && !how.background) this.peek = null
-		if (how.newTab) this.tabs.openNew(id, how.background)
-		else this.tabs.show(id)
+		this.tabs.layout.open(id, !how.newTab || !this.tabs.has ? 'here' : how.background ? 'background' : 'new')
 		this.saved.current.last = id
 		for (const n of this.path(id).slice(0, -1)) this.setOpen(n.id, true)
 	}
 	/** New Tab: the workspace's first page in a new tab, as a browser's new tab opens its home page. */
 	newTab() {
 		const home = this.home()
-		if (home) this.tabs.openNew(home)
+		if (home) this.tabs.layout.open(home, this.tabs.has ? 'new' : 'here')
 	}
 	/** The page a new tab opens: the first one in the sidebar. */
 	private home = () => this.tree.children(null)[0]?.id ?? null
