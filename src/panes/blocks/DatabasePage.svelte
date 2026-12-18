@@ -98,8 +98,6 @@
 					<DropdownMenu.Item onSelect={() => (renaming = true)} data-testid="database-menu-rename"><ParasolIcon name="lucide:pencil" />Rename</DropdownMenu.Item>
 					<DropdownMenu.Item onSelect={() => blockTree.duplicate(id)} data-testid="database-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</DropdownMenu.Item>
 					<DropdownMenu.Item onSelect={() => blockTree.askMove(id)}><ParasolIcon name="lucide:corner-up-right" />Move to…</DropdownMenu.Item>
-					{@const pinned = blockTree.isPinned(id, db.views.current)}
-					<DropdownMenu.Item onSelect={() => (pinned ? blockTree.unpin() : blockTree.pinView(id, db.views.current))} data-testid="database-menu-pin"><ParasolIcon name={pinned ? 'lucide:pin-off' : 'lucide:pin'} />{pinned ? 'Unpin from Pane' : 'Pin View to Pane'}</DropdownMenu.Item>
 					<DropdownMenu.Separator />
 					<DropdownMenu.Item onSelect={() => blockTree.trash(id)} data-testid="database-menu-trash"><ParasolIcon name="lucide:trash-2" />Move to Trash</DropdownMenu.Item>
 				</DropdownMenu.Content>

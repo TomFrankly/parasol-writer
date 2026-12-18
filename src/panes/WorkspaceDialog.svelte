@@ -6,6 +6,7 @@
   live is picked on its first screen, from a click, since the folder picker needs one.
 -->
 <script lang="ts">
+	import { WORKSPACE_KINDS } from '../lib/workspace/kinds'
 	import * as Dialog from '@parasolui/ui/dialog'
 	import { Button } from '@parasolui/ui/button'
 	import { Input } from '@parasolui/ui/input'
@@ -29,12 +30,7 @@
 		onrename: (id: string, name: string) => void
 	} = $props()
 
-	type Kind = { kind: WorkspaceKind; icon: string; title: string; text: string; soon?: boolean }
-	const KINDS: Kind[] = [
-		{ kind: 'markdown', icon: 'lucide:file-text', title: 'Markdown Files', text: 'Plain .md files in folders on this device or in this browser. Open them in Obsidian or any app. Several folders can sit side by side.' },
-		{ kind: 'database', icon: 'lucide:notebook-pen', title: 'Notes', text: 'Markdown notes in folders, kept in a database in this browser. No account needed; sync comes later.' },
-		{ kind: 'blocks', icon: 'lucide:list-tree', title: 'Block Tree', text: 'Pages inside pages, made of blocks, as in Notion. Kept in a database in this browser.' },
-	]
+	const KINDS = WORKSPACE_KINDS
 
 	let name = $state('')
 	let kind = $state<WorkspaceKind>('markdown')

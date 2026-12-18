@@ -1,5 +1,5 @@
 <!--
-  A database row's page as a tab's own page (a row opened from the browse pane's pinned view): the
+  A database row's page as a tab's own page (a row opened in a tab: ⌘-click, Open in New Tab, Open as full page): the
   kit's row page (title, properties, text), drawn by a ViewHost that shows only the open row, under
   the same bar a page has: Back and Forward, where it is, Previous and Next in the view it came
   from, and the ⋯ menu with the text settings and the writing modes.
@@ -41,8 +41,8 @@
 
 	const at = $derived(rowOf(id)!)
 	const db = $derived(blockTree.dbs.get(at.db))
-	/** The view its Previous and Next step through: the pinned view when it's this database's, else the database's current view. */
-	const view = $derived((blockTree.pinned?.db === at.db ? db.views.all.find((v) => v.id === blockTree.pinned!.view) : undefined) ?? db.views.view)
+	/** The view its Previous and Next step through: the database's current view. */
+	const view = $derived(db.views.view)
 	const gone = $derived(db.loaded && !hasRow(db.source, at.row))
 	const sideTip = $derived(tip?.('view.side'))
 	const crumbs = $derived([

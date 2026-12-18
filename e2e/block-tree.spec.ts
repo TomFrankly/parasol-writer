@@ -194,6 +194,7 @@ test("a block's grip stays beside its first line when the block is indented, out
 	await dialog.getByTestId('workspace-done').click()
 	await expect(body(page)).toContainText('block tree')
 	await page.getByTestId('page-add').click()
+	await page.getByTestId('page-add-page').click()
 	await page.waitForTimeout(300)
 	await body(page).click()
 	const long = ' and more words, so that this row wraps onto a second line of the page'.repeat(2)
@@ -275,7 +276,7 @@ test('a Block Tree has databases: an inline one in a page and one of its own, th
 	expect(errors).toEqual([])
 })
 
-test('a Block Tree pins a database view beside its pages, links databases with relations, rollups and formulas, keeps page history, and duplicates a page with its databases', async ({ page }) => {
+test('a Block Tree opens database rows in tabs, links databases with relations, rollups and formulas, keeps page history, and duplicates a page with its databases', async ({ page }) => {
 	test.setTimeout(60_000)
 	const errors: string[] = []
 	page.on('pageerror', (e) => errors.push(e.message))
@@ -353,44 +354,19 @@ test('a Block Tree pins a database view beside its pages, links databases with r
 	await page.keyboard.press('ControlOrMeta+w')
 	await expect(db).toBeVisible()
 
-	// Pin to Pane, from the database's row in the sidebar: its list view docks beside the pages.
-	await row(page, 'Tasks').click({ button: 'right' })
-	await page.getByTestId('page-menu-pin').click()
-	const pane = page.getByTestId('browse-pane')
-	await expect(pane).toContainText('Write the welcome email')
-	await expect(db).toBeVisible() // the tab is as it was
-
-	// A row opens as the tab's own page: one bar, its properties (the relation and the formula among them), its text.
-	await pane.getByText('Outline the first three issues').click()
+	// A row's page in a tab of its own: ⌘-click its name in the database. One bar, its properties (the relation and the formula among them), its text.
+	await row(page, 'Tasks').click()
+	await expect(db).toContainText('Write the welcome email')
+	await db.getByRole('gridcell').filter({ hasText: 'Outline the first three issues' }).first().click({ modifiers: ['ControlOrMeta'] })
 	const rowPage = page.getByTestId('row-page')
 	await expect(rowPage.getByTestId('page-path')).toContainText('Outline the first three issues')
 	await expect(rowPage).toContainText('Newsletter launch')
 	await expect(rowPage).toContainText('Urgent')
-	// The task linked from Projects a moment ago shows its project.
-	await pane.getByText('Read chapter 4').click()
-	await expect(rowPage).toContainText('Lisbon trip')
-	await pane.getByText('Outline the first three issues').click()
 	await expect(rowPage.getByTestId('row-next')).toBeEnabled()
-
-	// ⌘-click a row in the pane: its page in a new tab.
-	const tabs = page.getByRole('tab').filter({ hasText: /Book the dentist|Outline the first/ })
-	await pane.getByText('Book the dentist').click({ modifiers: ['ControlOrMeta'] })
-	await expect(page.getByTestId('row-page').getByTestId('page-path')).toContainText('Book the dentist')
-	await expect(tabs).toHaveCount(2)
+	await expect(page.getByRole('tab').filter({ hasText: /Tasks|Outline the first/ })).toHaveCount(2)
 	await page.keyboard.press('ControlOrMeta+w')
-
-	// The sidebar goes on opening pages in the tab; the pinned view stays, and hides and shows.
 	await row(page, 'Welcome').click()
 	await expect(page.getByTestId('block-page')).toBeVisible()
-	await expect(pane).toBeVisible()
-	await pane.getByTestId('browse-hide').click()
-	await expect(page.getByTestId('browse-toggle')).toBeVisible()
-	await page.getByTestId('browse-toggle').click()
-	await expect(page.getByTestId('browse-toggle')).toHaveCount(0)
-	await expect(pane).toBeVisible()
-	await pane.getByTestId('browse-menu').click()
-	await page.getByTestId('browse-unpin').click()
-	await expect(pane).toHaveCount(0)
 
 	// Page History: the page as it was before the first change is kept, and restores.
 	await body(page).click()
@@ -415,10 +391,22 @@ test('a Block Tree pins a database view beside its pages, links databases with r
 	await todo.click({ position: { x: 10, y: 10 } })
 	expect(await todo.getAttribute('data-checked')).not.toBe(was)
 
-	// Add a Database, from the sidebar: one at the top level.
+	// Add (the + on Pages) › Database: one at the top level.
+	await page.getByTestId('page-add').click()
 	await page.getByTestId('database-add').click()
 	await expect(page.getByTestId('database-page')).toBeVisible()
 	await expect(page.getByTestId('page-path')).toContainText('Untitled Database')
+
+	// Settings › Workspace: its type, and an icon that shows in the switcher.
+	await page.keyboard.press('ControlOrMeta+,')
+	await page.getByRole('button', { name: 'Workspace', exact: true }).click()
+	await expect(page.getByTestId('settings-workspace-type')).toContainText('Block Tree')
+	await page.getByTestId('settings-workspace-icon').click()
+	await page.getByTestId('icon-picker-grid-tile').first().click()
+	await expect(page.getByTestId('settings-workspace-icon-remove')).toBeVisible()
+	await page.keyboard.press('Escape')
+	await page.keyboard.press('Escape')
+	await expect(page.getByTestId('workspace-switcher').getByTestId('workspace-mark')).not.toHaveText('W')
 
 	// Duplicate: the copy has its own databases, with their rows.
 	await row(page, 'Sample Databases').click({ button: 'right' })

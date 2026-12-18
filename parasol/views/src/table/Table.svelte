@@ -163,7 +163,8 @@
 	 * The view's cover (Cards → Cover) as a small picture before each row's title, unless its own
 	 * column shows it, and only when some row has one: a column of empty slots looks broken.
 	 */
-	const thumbs = $derived(!!vm.view.gallery.cover && !cols.some((c) => c.field.id === vm.view.gallery.cover) && anyCover(vm))
+	// Off in this copy: a table's name cell draws no cover thumbnail (there was no setting for it; it followed the gallery's Card preview).
+	const thumbs = $derived(false && !!vm.view.gallery.cover && !cols.some((c) => c.field.id === vm.view.gallery.cover) && anyCover(vm))
 
 	const striped = $derived(rowStyleOf(vm.view) === 'stripes')
 	/** The rows Alternating colors tints: every other one as drawn, so group headings, a collapsed group's rows and the summary row don't count. */

@@ -1138,3 +1138,11 @@ Before Writer goes to Obsidian users: what does it change in a vault they open?
 - **Open as full page goes to the row's page**: from a database's page (`onopen` with `page`), its peek, and a block whose view opens pages as full pages (`openIn(view)`). The tab's Back returns to the database.
 - **A click on a relation opens its picker**, which lists the linked pages first (a click opens one in the peek, ⌘-click in a new tab, a button unlinks) and then the pages to link. The resolver has no `open` now, so a chip isn't a link of its own.
 - **A click on a formula's or a rollup's value opens its editor**, in a table, a card and a row's page: a field kind `cell` (`FormulaCell.svelte`, `live`), with the editor drawn once by the app (`formulaAsk`).
+
+## Round 53 (spike/vaults): the sidebar's sections, no pinned pane, Settings › Workspace
+
+- **The Block Tree sidebar's sections fold** (Favorites, Recents, Pages; the kit's `SidebarSection collapsible`, kept on this device). Pages has a + at its heading's end with Page and Database; the Add a Page and Add a Database rows are gone.
+- **The pinned pane is removed** (Thomas: the pane sat where a result of the sidebar belongs, but nothing in the sidebar drove it). `BrowsePane.svelte`, `blockTree.pinned` and its commands and menu items are deleted. Rows still open as a tab's page (⌘-click, Open in New Tab, Open as full page) and in the side peek.
+- **Settings › Workspace**: the workspace's name, its icon (the kit's icon picker: an emoji, an icon, or an uploaded image kept as a 96px PNG in the workspace list) and its type. The switcher draws the icon in its button and beside each workspace in its menu (`WorkspaceMark.svelte`).
+- **kit bug**: Layout type's dropdown drew its icon in a 36px picture box, far from the layout's name (`views/src/toolbar/LayoutOptions.svelte` passes an icon as TilePicker's `thumb`). Patched: the thumb's box is the icon's size there. Shared notes item 139.
+- **kit change**: a table's name cell drew the row's cover as a thumbnail whenever the view's gallery Card preview was set, with no setting of its own (`views/src/table/Table.svelte` `thumbs`). Off in Writer's copy. Item 140.

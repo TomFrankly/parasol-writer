@@ -310,6 +310,12 @@
 		color: var(--muted-foreground);
 		font-size: var(--parasol-type-label);
 	}
+	/* The trigger's picture is an icon here: its box is the icon's size, so it sits beside the name as any menu icon does (the thumb's own box is a 36px picture's). */
+	:global(.parasol-tile-thumb:has(> .dv-kind-thumb)) {
+		width: var(--parasol-space-4);
+		height: var(--parasol-space-4);
+		border-radius: 0;
+	}
 	.dv-kind-thumb {
 		display: flex;
 		align-items: center;

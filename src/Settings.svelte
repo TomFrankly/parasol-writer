@@ -23,6 +23,7 @@
 	import { storage } from './lib/workspace/storage.svelte'
 	import { MATCH_THEME, SYNTAX_THEMES } from './lib/code/syntax-themes.palette'
 	import AboutSettings from './lib/about/AboutSettings.svelte'
+	import WorkspaceSettings from './panes/WorkspaceSettings.svelte'
 
 	let {
 		open = $bindable(false),
@@ -142,6 +143,8 @@
 					<Button variant="outline" size="sm" disabled={!ws.roots.some((r) => r.fs)} onclick={onexportall} data-testid="settings-export-all">Export All</Button>
 				</SettingRow>
 			</section>
+		{:else if p.id === 'workspace'}
+			<WorkspaceSettings />
 		{:else if p.id === 'appearance'}
 			<AppearanceSettings {theme} {look} {oncustomize} />
 			<section class="pw-settings-section pw-settings-after" aria-labelledby="pw-settings-pages">

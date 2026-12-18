@@ -1,5 +1,5 @@
 <!--
-  The workspace switcher at the bottom of the sidebar: the workspace's initial and name, and a menu
+  The workspace switcher at the bottom of the sidebar: the workspace's icon (or its initial) and name, and a menu
   of the others, with New Workspace, Rename Workspace and Remove Workspace under them. In the Flush
   layout a divider crosses the sidebar above it (the other layouts have no edge-to-edge line). A
   rail shows the initial alone, with Settings above it.
@@ -11,6 +11,7 @@
 	import { shellTooltip } from '@parasolui/ui/desktop'
 	import type { Snippet } from 'svelte'
 	import type { Workspaces } from '../lib/workspace/workspaces.svelte'
+	import WorkspaceMark from './WorkspaceMark.svelte'
 
 	let {
 		spaces,
@@ -36,8 +37,6 @@
 		/** On the switcher's right, in its row (Settings). */
 		end?: Snippet
 	} = $props()
-
-	const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?'
 </script>
 
 <div class="pw-ws-box" class:foot={!compact}>
@@ -45,7 +44,7 @@
 		<DropdownMenu.Trigger>
 			{#snippet child({ props })}
 				<Button {...props} variant="ghost" size="sm" class="pw-ws-trigger" data-testid="workspace-switcher" {@attach shellTooltip({ text: `${spaces.info.name} · Switch Workspace` })}>
-					<span class="pw-ws-mark" aria-hidden="true">{initial(spaces.info.name)}</span>
+					<WorkspaceMark space={spaces.info} />
 					<span class="pw-ws-name">{spaces.info.name}</span>
 					<ParasolIcon name="lucide:chevrons-up-down" class="pw-ws-chevron size-3.5" />
 				</Button>
@@ -57,6 +56,7 @@
 				<DropdownMenu.RadioGroup value={spaces.current} onValueChange={(id) => id !== spaces.current && onswitch(id)}>
 					{#each spaces.list as w (w.id)}
 						<DropdownMenu.RadioItem value={w.id} data-testid="workspace-item">
+							<WorkspaceMark space={w} />
 							<span class="min-w-0 flex-1 truncate">{w.name}</span>
 						</DropdownMenu.RadioItem>
 					{/each}
@@ -134,19 +134,6 @@
 		.pw-ws-box :global(.pw-ws-chevron) {
 			display: block;
 		}
-	}
-	.pw-ws-mark {
-		display: grid;
-		flex: none;
-		place-items: center;
-		width: var(--parasol-control-h-xs);
-		height: var(--parasol-control-h-xs);
-		border-radius: var(--radius-sm);
-		background: var(--primary);
-		color: var(--primary-foreground);
-		font-size: var(--parasol-type-caption);
-		font-weight: var(--parasol-font-weight-bold);
-		line-height: var(--parasol-leading-caption);
 	}
 	/* A rail: the initial alone, centered. */
 	@container (width < 4rem) {

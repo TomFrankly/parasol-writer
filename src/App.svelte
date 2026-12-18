@@ -73,7 +73,6 @@
 	import PageTree from './panes/blocks/PageTree.svelte'
 	import BlockPage from './panes/blocks/BlockPage.svelte'
 	import PageGroup from './panes/blocks/PageGroup.svelte'
-	import BrowsePane from './panes/blocks/BrowsePane.svelte'
 	import DbFormula from './panes/blocks/DbFormula.svelte'
 	import { formulaAsk } from './lib/blocks/db-source.svelte'
 	import { rowClicks } from './lib/blocks/row-clicks'
@@ -1280,7 +1279,6 @@
 			run: () => (sidebarMode = sidebarMode === 'open' ? 'rail' : 'open'),
 		},
 		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => (notesOpen ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => !blocks && !treeOnly, run: () => (notesOpen = !notesOpen) },
-		{ id: 'view.browse', label: 'Show or Hide Pinned View', labelNow: () => (blockTree.pinned?.open ? 'Hide Pinned View' : 'Show Pinned View'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => blocks && !!blockTree.pinned, run: () => blockTree.setPinnedOpen(!blockTree.pinned?.open) },
 		{ id: 'view.side', label: 'Show or Hide Side Pane', labelNow: () => ((narrow ? sideSheet : sideOpen) ? 'Hide Side Pane' : 'Show Side Pane'), group: 'View', icon: 'lucide:panel-right', keys: ['Mod+Shift+\\'], inFields: true, run: () => (narrow ? (sideSheet = !sideSheet) : (sideOpen = !sideOpen)) },
 		{ id: 'tab.new', label: 'New Tab', group: 'Tabs', icon: 'lucide:plus', keys: ['Mod+T'], inFields: true, enabled: () => blocks && blockTree.status === 'ready', run: () => blockTree.newTab() },
 		{ id: 'tab.close', label: 'Close Tab', group: 'Tabs', icon: 'lucide:x', keys: ['Mod+W'], inFields: true, enabled: () => T.has, run: () => void T.close() },
@@ -1530,21 +1528,14 @@
 					<EmptyState icon="lucide:database" title={workspaces.info.name} description={vaultError} />
 				</div>
 			{:else if blocks}
-				<!-- The browse pane: a database's view pinned beside the pages, outside the tabs. There only while a view is pinned. -->
-				{#if blockTree.pinned}
-					{@const pinned = blockTree.pinned}
-					<DockPane side="start" id="pw-browse-pane" bind:open={() => pinned.open, (on) => blockTree.setPinnedOpen(on)} defaultSize={300} min={240} max={900} room={320} label="Pinned view width">
-						<BrowsePane {pinned} {tip} />
-					</DockPane>
-				{/if}
 				<main class="flex min-h-0 min-w-0 flex-1 flex-col">
 					<!-- One page shows no tab bar; a second tab (⌘-click, Open in New Tab, ⌘T) or a split brings it. -->
 					<DocGroups layout={blockTree.tabs.layout} item={pageTab} label="Open pages" hideSingle splitKey={false} canClose={blockTree.tabs.canClose} minWidth={320} onadd={() => blockTree.newTab()} addLabel="New Tab" testid="page-tabs">
 						{#snippet children({ doc, group, active })}
-							<PageGroup id={doc} group={group.id} {active} toggle={!pageTabBar} {tip} modes={pageModes} lead={pageTabBar ? undefined : browseToggle} onside={!sideOpen && !pageTabBar ? () => (sideOpen = true) : undefined} onadd={() => void blockTree.add(null)} />
+							<PageGroup id={doc} group={group.id} {active} toggle={!pageTabBar} {tip} modes={pageModes} onside={!sideOpen && !pageTabBar ? () => (sideOpen = true) : undefined} onadd={() => void blockTree.add(null)} />
 						{/snippet}
 						{#snippet empty()}<BlockPage onadd={() => void blockTree.add(null)} />{/snippet}
-						{#snippet start()}<SidebarToggle />{@render browseToggle()}{/snippet}
+						{#snippet start()}<SidebarToggle />{/snippet}
 						{#snippet end()}{#if !sideOpen}{@render sideToggle()}{/if}{/snippet}
 					</DocGroups>
 				</main>
@@ -1650,14 +1641,6 @@
 	</Button>{/if}
 {/snippet}
 
-<!-- Shows the pinned view's pane again while it's hidden. -->
-{#snippet browseToggle()}
-	{#if blockTree.pinned && !blockTree.pinned.open}
-		<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.browse')} onclick={() => commands.run('view.browse')} data-testid="browse-toggle" {@attach shellTooltip(tip('view.browse'))}>
-			<ParasolIcon name="lucide:panel-left" class="size-4" />
-		</Button>
-	{/if}
-{/snippet}
 
 {#snippet sideToggle()}
 	<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.side')} onclick={() => commands.run('view.side')} data-testid="side-toggle" {@attach shellTooltip(tip('view.side'))}>

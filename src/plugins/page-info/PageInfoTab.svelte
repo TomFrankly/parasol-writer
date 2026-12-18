@@ -16,7 +16,7 @@
 	let { app: _app }: { app: PluginApp } = $props()
 	const schema = pageSchemaWith({ footnotes: true })
 	const node = $derived(blockTree.active ? (blockTree.get(blockTree.active) ?? null) : null)
-	/** A database row's page in front (opened from the pinned view): its database and its text's counts. */
+	/** A database row's page in front (opened in a tab): its database and its text's counts. */
 	const row = $derived(blockTree.active ? null : rowOf(blockTree.current))
 	const rowCounts = $derived.by(() => {
 		if (!row) return null

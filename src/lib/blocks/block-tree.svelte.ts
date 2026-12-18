@@ -61,8 +61,6 @@ export const rowOf = (key: string | null | undefined) => (key && key.length > 37
 /** The tree's node for a tab's document: the page itself, or a row's database. */
 const nodeOf = (key: string) => rowOf(key)?.db ?? key
 
-/** The view pinned to the browse pane: a database's saved view, and whether the pane shows. */
-export type Pinned = { db: string; view: string; open: boolean }
 const TABS = workspaceKey('parasol-writer:page-tabs')
 /** Typing keeps a version of a page at most this often. */
 const VERSION_EVERY = 10 * 60_000
@@ -630,25 +628,6 @@ class BlockTree {
 		return !db.loaded || hasRow(db.source, r.row)
 	}
 
-	/** The view pinned to the browse pane, kept per workspace; null when there's none (or its database is gone). */
-	private pin = persisted<Pinned | null>(workspaceKey('parasol-writer:pinned-view'), null)
-	get pinned(): Pinned | null {
-		const p = this.pin.current
-		return p && this.status === 'ready' && this.isDatabase(p.db) && !this.tree.isTrashed(p.db) ? p : null
-	}
-	/** Pins a database's view (its first List view, else its first view) to the browse pane, and shows the pane. */
-	pinView(db: string, view?: string) {
-		const all = this.dbs.get(db).views.all
-		const v = (view && all.find((x) => x.id === view)) || all.find((x) => x.kind === 'list') || all[0]
-		this.pin.current = { db, view: v?.id ?? '', open: true }
-	}
-	unpin() {
-		this.pin.current = null
-	}
-	setPinnedOpen(open: boolean) {
-		if (this.pin.current) this.pin.current = { ...this.pin.current, open }
-	}
-	isPinned = (db: string, view?: string) => this.pinned?.db === db && (view === undefined || this.pinned.view === view)
 	/** Deletes a database row (its page too); the toast's Undo puts it back. */
 	removeRow(db: string, row: string) {
 		const { source } = this.dbs.get(db)
@@ -657,7 +636,7 @@ class BlockTree {
 		this.prune()
 		toaster.success(`Deleted “${title}”`, { action: { label: 'Undo', undo: true, onClick: () => source.undo() } })
 	}
-	/** A database row's page, opened as the tab's own page (the browse pane's rows open this way). */
+	/** A database row's page, opened as the tab's own page (⌘-click, Open in New Tab, Open as full page). */
 	goRow(db: string, row: string, how: { newTab?: boolean; background?: boolean } = {}) {
 		this.go(rowKey(db, row), how)
 	}

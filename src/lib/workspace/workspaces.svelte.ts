@@ -8,11 +8,13 @@
  * with the workspace it belongs to (handles-db), and what a workspace keeps for itself (its tabs) is
  * kept under its own key (`workspaceKey`). Switching reloads the window into the other workspace.
  */
+import type { IconValue } from '@parasolui/ui/icon-value'
 import { APP_KEY } from '../../theme-options'
 
 /** Markdown Files, Notes (Markdown in a database here; `database` from before the name) or Block Tree. */
 export type WorkspaceKind = 'markdown' | 'database' | 'blocks'
-export type WorkspaceInfo = { id: string; name: string; kind: WorkspaceKind; icon?: string }
+/** `icon`: the workspace's own icon in the switcher (an emoji, an icon, or a small picture kept as a data: address). */
+export type WorkspaceInfo = { id: string; name: string; kind: WorkspaceKind; icon?: IconValue | null }
 
 /** The workspace everything opened before workspaces belongs to: its keys are the ones used then. */
 export const FIRST = 'default'
@@ -69,6 +71,16 @@ export class Workspaces {
 		const clean = name.trim()
 		if (!clean) return
 		this.list = this.list.map((w) => (w.id === id ? { ...w, name: clean } : w))
+		this.save()
+	}
+
+	/** Sets a workspace's icon, or clears it (null): its name's first letter shows again. */
+	setIcon(id: string, icon: IconValue | null) {
+		this.list = this.list.map((w) => {
+			if (w.id !== id) return w
+			const { icon: _was, ...rest } = w
+			return icon ? { ...rest, icon } : rest
+		})
 		this.save()
 	}
 

@@ -48,7 +48,7 @@
 		tip?: (command: string) => ShellTip
 		/** The writing modes' rows for the page's ⋯ menu (the app's: Hemingway, Paper, Focus, Full Screen), for the page given. */
 		modes?: Snippet<[string]>
-		/** After the sidebar's button in the bar (the browse pane's button, while there's no tab bar). */
+		/** After the sidebar's button in the bar. */
 		lead?: Snippet
 	} = $props()
 	const sideTip = $derived(tip?.('view.side'))

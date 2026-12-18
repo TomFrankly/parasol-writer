@@ -1,13 +1,16 @@
 <!--
   A Block Tree's sidebar: its pages as a tree (PageTreeRow, the kit's nested SidebarItem, as
   Notion's sidebar), dragged to move (the kit's sidebarTree: onto a page's middle goes inside it, onto
-  its top or bottom edge goes before or after it; ↑ ↓ walk the rows), one page menu for every row (right-click or ⋯), and Add a Page at the end for
-  a new top-level page. In a rail the rows are the kit's flyout tree.
+  its top or bottom edge goes before or after it; ↑ ↓ walk the rows), one page menu for every row (right-click or ⋯). Its sections (Favorites, Recents, Pages) fold, and
+  the + on Pages adds a page or a database at the top level. In a rail the rows are the kit's flyout tree.
 -->
 <script lang="ts">
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
-	import { SidebarItem, SidebarSection, sidebarTree } from '@parasolui/ui/desktop'
+	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
+	import { Button } from '@parasolui/ui/button'
+	import { persisted } from '@parasolui/ui/persisted'
+	import { SidebarSection, shellTooltip, sidebarTree } from '@parasolui/ui/desktop'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
 	import PageTreeRow from './PageTreeRow.svelte'
 
@@ -25,6 +28,9 @@
 	const favorites = $derived(blockTree.favorites())
 	/** The last few pages opened, under Favorites, as Notion's Recents. */
 	const recents = $derived(blockTree.recents(4))
+	/** The sidebar's sections that are closed, kept on this device. */
+	const shut = persisted<string[]>('parasol-writer:block-sections-closed', [])
+	const fold = (id: string, open: boolean) => (shut.current = open ? shut.current.filter((s) => s !== id) : [...shut.current.filter((s) => s !== id), id])
 	const pick = (fn: () => void) => () => {
 		fn()
 		onpick?.()
@@ -34,27 +40,36 @@
 <ContextMenu.Root bind:value={() => menuFor, (v) => (menuFor = v as string | undefined)}>
 	<div class="contents" {@attach sidebarTree({ drop: (id, to, zone) => blockTree.move(id, to, zone), open: (id) => blockTree.setOpen(id, true) })} data-testid="page-tree">
 		{#if favorites.length}
-			<SidebarSection label="Favorites">
+			<SidebarSection label="Favorites" collapsible bind:open={() => !shut.current.includes('favorites'), (o) => fold('favorites', o)}>
 				{#each favorites as page (page.id)}
 					<PageTreeRow id={page.id} bind:renaming {onpick} place="favorites" />
 				{/each}
 			</SidebarSection>
 		{/if}
 		{#if recents.length && !rail}
-			<SidebarSection label="Recents">
+			<SidebarSection label="Recents" collapsible bind:open={() => !shut.current.includes('recents'), (o) => fold('recents', o)}>
 				{#each recents as id (id)}
 					<PageTreeRow {id} bind:renaming {onpick} place="recents" />
 				{/each}
 			</SidebarSection>
 		{/if}
-		<SidebarSection label="Pages">
+		<SidebarSection label="Pages" collapsible bind:open={() => !shut.current.includes('pages'), (o) => fold('pages', o)}>
+			{#snippet actions()}
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>
+						{#snippet child({ props })}
+							<Button {...props} variant="ghost" size="icon-xs" aria-label="Add" data-testid="page-add" {@attach shellTooltip('Add a page or database')}><ParasolIcon name="lucide:plus" /></Button>
+						{/snippet}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content align="start" class="min-w-44">
+						<DropdownMenu.Item onSelect={pick(() => (fold('pages', true), blockTree.add(null)))} data-testid="page-add-page"><ParasolIcon name="lucide:file-text" />Page</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={pick(() => (fold('pages', true), blockTree.go(blockTree.newDatabase(null, { title: 'Untitled Database' }))))} data-testid="database-add"><ParasolIcon name="lucide:database" />Database</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
+			{/snippet}
 			{#each blockTree.children(null) as page (page.id)}
 				<PageTreeRow id={page.id} bind:renaming {onpick} />
 			{/each}
-			{#if !rail}
-				<SidebarItem icon="lucide:plus" label="Add a Page" onclick={pick(() => blockTree.add(null))} data-testid="page-add" />
-				<SidebarItem icon="lucide:database" label="Add a Database" onclick={pick(() => blockTree.go(blockTree.newDatabase(null, { title: 'Untitled Database' })))} data-testid="database-add" />
-			{/if}
 		</SidebarSection>
 	</div>
 	<ContextMenu.Content class="min-w-52" data-testid="page-menu">
@@ -62,10 +77,6 @@
 		<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.go(menuFor, { newTab: true }))} data-testid="page-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</ContextMenu.Item>
 		<ContextMenu.Item onSelect={() => menuFor && (renaming = menuFor)} data-testid="page-menu-rename"><ParasolIcon name="lucide:pencil" />Rename</ContextMenu.Item>
 		<ContextMenu.Item onSelect={() => menuFor && blockTree.duplicate(menuFor)} data-testid="page-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</ContextMenu.Item>
-		{#if menuFor && blockTree.isDatabase(menuFor)}
-			{@const pinned = blockTree.isPinned(menuFor)}
-			<ContextMenu.Item onSelect={() => menuFor && (pinned ? blockTree.unpin() : blockTree.pinView(menuFor))} data-testid="page-menu-pin"><ParasolIcon name={pinned ? 'lucide:pin-off' : 'lucide:pin'} />{pinned ? 'Unpin from Pane' : 'Pin to Pane'}</ContextMenu.Item>
-		{/if}
 		<ContextMenu.Item onSelect={() => menuFor && blockTree.setFavorite(menuFor, !blockTree.isFavorite(menuFor))} data-testid="page-menu-favorite"><ParasolIcon name="lucide:star" />{menuFor && blockTree.isFavorite(menuFor) ? 'Remove from Favorites' : 'Add to Favorites'}</ContextMenu.Item>
 		<ContextMenu.Item onSelect={() => menuFor && blockTree.askMove(menuFor)} data-testid="page-menu-move"><ParasolIcon name="lucide:corner-up-right" />Move to…</ContextMenu.Item>
 		<ContextMenu.Item onSelect={() => menuFor && void blockTree.exportMarkdown(menuFor)} data-testid="page-menu-export"><ParasolIcon name="lucide:download" />Export as Markdown</ContextMenu.Item>
