@@ -7,6 +7,7 @@
  * Installing matters more on an iPhone than anywhere: Safari clears a site's storage after a week
  * without a visit, but not an app on the Home Screen.
  */
+import { isNativeApp } from './native'
 import { toaster } from '../toaster'
 
 const KEY = 'parasol-writer:install-hint'
@@ -19,7 +20,7 @@ export function isIos(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'> = nav
 
 /** Running as the installed app (from the Home Screen). */
 export function standalone(): boolean {
-	return (navigator as Navigator & { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone)').matches
+	return isNativeApp() || (navigator as Navigator & { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone)').matches
 }
 
 /** Safari on iOS, in a tab: where Add to Home Screen is the way to install. */
