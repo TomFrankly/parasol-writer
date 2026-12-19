@@ -57,3 +57,6 @@ dist-preview/
 
 # Parasol Writer's own data, made when this repo is opened as a Writer workspace
 .parasol/
+
+# Sources of your own, in code (see docs/custom-sources.md)
+src/local/

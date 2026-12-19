@@ -24,6 +24,7 @@
 	import { MATCH_THEME, SYNTAX_THEMES } from './lib/code/syntax-themes.palette'
 	import AboutSettings from './lib/about/AboutSettings.svelte'
 	import WorkspaceSettings from './panes/WorkspaceSettings.svelte'
+	import SourcesSettings from './panes/SourcesSettings.svelte'
 	import { blockTree } from './lib/blocks/block-tree.svelte'
 
 	let {
@@ -150,6 +151,8 @@
 			</section>
 		{:else if p.id === 'workspace'}
 			<WorkspaceSettings />
+		{:else if p.id === 'sources'}
+			<SourcesSettings />
 		{:else if p.id === 'appearance'}
 			<AppearanceSettings {theme} {look} {oncustomize} />
 			<section class="pw-settings-section pw-settings-after" aria-labelledby="pw-settings-pages">

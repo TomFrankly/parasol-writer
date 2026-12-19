@@ -9,6 +9,7 @@ const MODES = 'Writing Modes'
 export const SETTINGS_PAGES: SettingsPage[] = [
 	{ id: 'general', label: 'General', icon: 'lucide:settings', keywords: ['Default folder', 'New notes', 'Subfolders', 'Show notes in sidebar', 'Folder tree', 'File tree', 'Files', 'Tooltips', 'Reduce motion', 'Animation', 'Import', 'Export', 'Download', 'Backup', 'Zip', 'Storage', 'Kept on this device'] },
 	{ id: 'workspace', label: 'Workspace', icon: 'lucide:layers', keywords: ['Workspace type', 'Vault', 'Markdown Files', 'Notes', 'Block Tree', 'Icon', 'Avatar', 'Emoji', 'Name', 'Rename'] },
+	{ id: 'sources', label: 'Sources', icon: 'lucide:images', keywords: ['Icons', 'Icon sets', 'Tabler', 'Iconify', 'Emoji', 'Lucide', 'Covers', 'Images', 'Photos', 'Custom set', 'Cleveland Museum of Art', 'Unsplash', 'Wikimedia Commons'] },
 	{ id: 'appearance', label: 'Appearance', icon: 'lucide:palette', keywords: ['Theme', 'Dark mode', 'Light mode', 'Look', 'Layout'] },
 	{ id: 'editor', label: 'Editor', icon: 'lucide:pen-line', keywords: ['Text width', 'Full width', 'Text size', 'Font size', 'Font', 'Typeface', 'Line spacing', 'Line height', 'Weight', 'Toolbar', 'Status bar', 'Indent guides', 'Paper Mode on new notes'] },
 	{ id: 'spelling', label: 'Spelling', icon: 'lucide:spell-check', keywords: ['Spell check', 'Spelling', 'Dictionary', 'Language', 'English', 'Custom words', 'Ignore'] },

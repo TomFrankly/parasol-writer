@@ -31,3 +31,54 @@ test('a Notes workspace has no Databases section, and a running timer stays in i
 	await expect(page.getByText('Pick up where you left off?')).toBeVisible({ timeout: 15000 })
 	expect(errors).toEqual([])
 })
+
+test('Settings › Sources turns on Tabler and adds an icon set from a link, and the icon picker lists them', async ({ page }) => {
+	test.setTimeout(60_000)
+	const errors: string[] = []
+	page.on('pageerror', (e) => errors.push(e.message))
+	// A set served from another site: a JSON list, and its pictures.
+	const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
+	await page.route('https://sets.test/**', (route) =>
+		route.request().url().endsWith('.json')
+			? route.fulfill({ json: [{ label: 'Red Kite', src: 'kite.png', group: 'Birds' }, 'https://sets.test/grey-heron.png'], headers: { 'access-control-allow-origin': '*' } })
+			: route.fulfill({ body: PNG, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } }),
+	)
+	await page.setViewportSize({ width: 1440, height: 900 })
+	await page.goto('/')
+	await page.getByTestId('workspace-kind-database').click()
+	await page.getByTestId('welcome-create').click()
+	await expect(page.getByTestId('notes-list')).toBeAttached({ timeout: 15000 })
+
+	await page.keyboard.press('Meta+,')
+	await page.getByRole('dialog').getByText('Sources', { exact: true }).first().click()
+	await page.getByTestId('source-tabler').click()
+	await expect(page.getByTestId('source-tabler')).toBeChecked()
+	// A link that isn't a web address is refused.
+	await page.getByTestId('source-add-name-icons').fill('Birds')
+	await page.getByTestId('source-add-url-icons').fill('http://example.com/list.json')
+	await page.getByTestId('source-add-icons').click()
+	await expect(page.getByTestId('source-set')).toHaveCount(0)
+	await page.getByTestId('source-add-url-icons').fill('https://sets.test/list.json')
+	await page.getByTestId('source-add-icons').click()
+	await expect(page.getByTestId('source-set')).toHaveCount(1)
+	await page.keyboard.press('Escape')
+
+	// The picker's rail has both, and the set's pictures become a note's icon.
+	await page.getByTestId('notes-list').getByRole('button', { name: /icon/i }).first().click()
+	await expect(page.getByRole('tab', { name: 'Tabler' })).toBeVisible()
+	await page.getByRole('tab', { name: 'Birds' }).click()
+	const tiles = page.getByTestId('icon-picker-grid-tile')
+	await expect(tiles).toHaveCount(2)
+	await tiles.first().click()
+	await expect(page.getByTestId('notes-list').locator('img[src="https://sets.test/kite.png"]')).toBeVisible()
+
+	// Kept through a reload; removing the set takes it from the picker.
+	await page.reload()
+	await expect(page.getByTestId('notes-list')).toBeAttached({ timeout: 15000 })
+	await page.keyboard.press('Meta+,')
+	await page.getByRole('dialog').getByText('Sources', { exact: true }).first().click()
+	await expect(page.getByTestId('source-tabler')).toBeChecked()
+	await page.getByTestId('source-set-remove').click()
+	await expect(page.getByTestId('source-set')).toHaveCount(0)
+	expect(errors).toEqual([])
+})

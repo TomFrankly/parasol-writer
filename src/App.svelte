@@ -57,7 +57,6 @@
 	import { paletteHue } from './lib/palette-hues'
 	import { DEV, devActions } from './dev/dev-actions'
 	import { MarkupMode } from '@parasolui/markup'
-	import { emoji, lucideIcons, recentIcons, setIconSources } from '@parasolui/ui/icon-value'
 	import { pwa } from './lib/pwa.svelte'
 	import { idOf, splitId } from './lib/workspace/workspace.svelte'
 	import { appSettings } from './lib/app-settings.svelte'
@@ -526,16 +525,6 @@
 		ws.note = id
 		openNote(id, false)
 	}
-	// The icon picker's icons come from the app's own copy of Lucide (its own chunk, loaded when the
-	// picker first shows), so it works offline; emoji's names load from Iconify when online.
-	setIconSources([
-		recentIcons,
-		lucideIcons(
-			() => import('@iconify-json/lucide/icons.json'),
-			() => import('@iconify-json/lucide/info.json'),
-		),
-		emoji(),
-	])
 	const undoKeys: Extension = {
 		name: 'app-undo',
 		// Before the kit's history keys (priority 0): the app's history decides, and calls the
