@@ -59,6 +59,7 @@ final class KeyboardToolbarPlugin: CAPPlugin, CAPBridgedPlugin {
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "hide", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setAppearance", returnType: CAPPluginReturnPromise),
     ]
 
     private lazy var bar = KeyboardToolbarView { [weak self] id in
@@ -107,6 +108,16 @@ final class KeyboardToolbarPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             self.install()
             self.bar.set(tools)
+            call.resolve()
+        }
+    }
+
+    /// Light or dark for the whole window (the keyboard, the bar, native menus), as the app's theme is.
+    @objc func setAppearance(_ call: CAPPluginCall) {
+        let dark = call.getBool("dark", true)
+        DispatchQueue.main.async {
+            self.bridge?.viewController?.view.window?.overrideUserInterfaceStyle = dark ? .dark : .light
+            self.bar.overrideUserInterfaceStyle = dark ? .dark : .light
             call.resolve()
         }
     }

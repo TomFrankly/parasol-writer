@@ -13,6 +13,7 @@ import { THEME } from './src/theme-options'
 import { serviceWorker } from './build/service-worker'
 import { siteUrl } from './build/site-url'
 import { markup } from '@parasolui/markup/vite'
+import { hoverMedia } from './build/hover-media'
 
 export default defineConfig({
 	plugins: [
@@ -34,6 +35,8 @@ export default defineConfig({
 		// Dev builds: Markup mode's source tags and search (the Dev menu). A build carries none of it.
 		markup(),
 	],
+	// Hover styles only with a pointer that hovers: a touch screen leaves them behind (build/hover-media.ts).
+	css: { postcss: { plugins: [hoverMedia()] } },
 	// A fixed port, so the address doesn't change between runs. Give a new app a port of its own.
 	server: { port: Number(process.env.PORT) || 5410, strictPort: true },
 	build: { target: 'esnext', modulePreload: { polyfill: false } },

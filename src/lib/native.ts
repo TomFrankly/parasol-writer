@@ -35,6 +35,7 @@ function followKeyboard() {
 
 type ToolbarPlugin = {
 	update(options: { tools: KeyboardTool[] }): Promise<void>
+	setAppearance(options: { dark: boolean }): Promise<void>
 	hide(): Promise<void>
 	addListener(event: 'tool', listener: (pressed: { id: string }) => void): Promise<unknown>
 }
@@ -46,6 +47,13 @@ type ToolbarPlugin = {
 async function nativeToolbar() {
 	const { registerPlugin } = await import('@capacitor/core')
 	const bar = registerPlugin<ToolbarPlugin>('KeyboardToolbar')
+	// The keyboard, the bar and its menus are light or dark as the app's theme is, not as the phone is.
+	const root = document.documentElement
+	const appearance = (): void => {
+		void bar.setAppearance({ dark: root.classList.contains('dark-mode') || root.classList.contains('dark') })
+	}
+	new MutationObserver(appearance).observe(root, { attributes: true, attributeFilter: ['class'] })
+	appearance()
 	let run: (id: string) => void = () => {}
 	await bar.addListener('tool', ({ id }) => run(id))
 	setKeyboardToolbarHost({

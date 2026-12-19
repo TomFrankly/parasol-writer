@@ -1371,6 +1371,12 @@
 		sourcesRead = true
 		void useWorkspaceStore({ read: () => blockTree.setting('sources'), write: (v) => void blockTree.setSetting('sources', v) }).then(refreshSources)
 	})
+	// A phone gets the kit's Large density (bigger type and controls, for a finger); app.css takes its rows and buttons up to 44pt.
+	$effect(() => {
+		const shell = document.querySelector('.parasol-desktop-shell')
+		if (narrow) shell?.setAttribute('data-parasol-density', 'large')
+		else shell?.removeAttribute('data-parasol-density')
+	})
 	$effect.pre(() => {
 		statusTimer.current = timerOn && timerSetting.current.statusBar ? timer : undefined
 		statusTimer.phone = narrow

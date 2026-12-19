@@ -31,6 +31,25 @@
 	padding-bottom: 0;
 	mask-image: linear-gradient(to top, transparent, black calc(env(safe-area-inset-bottom, 0px) * 2));
 }
+/* A phone (the shell's stacked layout at the kit's Large density, set by App.svelte): whatever a finger presses is 44pt tall, as Apple's guidelines ask. */
+.parasol-desktop-shell[data-stack][data-parasol-density='large'] {
+	--parasol-row-h: var(--parasol-field-row-h);
+	--parasol-icon-button-md: var(--parasol-field-row-h);
+	--parasol-icon-button-sm: var(--parasol-space-10);
+	--parasol-control-h-sm: var(--parasol-space-10);
+	--parasol-control-h-md: var(--parasol-field-row-h);
+	--parasol-button-h-sm: var(--parasol-space-10);
+	--parasol-button-h-md: var(--parasol-field-row-h);
+}
+/* A dialog on a phone: a full-height one starts under the status bar, and every dialog ends where the keyboard starts. */
+@media (max-width: 719.98px) {
+	:root [data-slot='dialog-layout'][data-parasol-surface]:has(> [data-size='lg']) {
+		padding-top: env(safe-area-inset-top, 0px);
+	}
+}
+:root[data-keyboard] [data-slot='dialog-layout'][data-parasol-surface] {
+	padding-bottom: var(--pw-keyboard, 0px);
+}
 html,
 body {
 	margin: 0;
