@@ -20,6 +20,7 @@
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		52D5453EEE427F8C5585BD66 /* RecordingLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90E15CE433AA771FF914AF2 /* RecordingLiveActivity.swift */; };
 		8EB09819441E466C69B06A63 /* RecordingActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D27D15866313BA110BD7A1F1 /* RecordingActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		903C67C4E49CC5AD8C69B736 /* BlockCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A444EE801929ED487FC9D2 /* BlockCard.swift */; };
 		9575E845302683A8004C1ED7 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E844302683A6004C1ED7 /* App.swift */; };
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683C1004C1ED7 /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683BC004C1ED7 /* Recorder.swift */; };
@@ -71,6 +72,7 @@
 		A2B0F23CEBF385170B2133F4 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A90E15CE433AA771FF914AF2 /* RecordingLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingLiveActivity.swift; sourceTree = "<group>"; };
 		B19422D11372570DAEE9B809 /* RecordingIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingIntents.swift; sourceTree = "<group>"; };
+		D0A444EE801929ED487FC9D2 /* BlockCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BlockCard.swift; sourceTree = "<group>"; };
 		D27D15866313BA110BD7A1F1 /* RecordingActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RecordingActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -145,6 +147,7 @@
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
 				A03CDDB7F869C92F0A6AA9F6 /* RecordSheet.swift */,
+				D0A444EE801929ED487FC9D2 /* BlockCard.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -284,6 +287,7 @@
 				3E33DC03CC6B49DF86C7CBD6 /* RecordingActivityAttributes.swift in Sources */,
 				191103AA80DA86D7A259E902 /* RecordingIntents.swift in Sources */,
 				E32375348FF5A2C98163E383 /* RecordSheet.swift in Sources */,
+				903C67C4E49CC5AD8C69B736 /* BlockCard.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

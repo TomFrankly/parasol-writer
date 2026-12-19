@@ -4,12 +4,13 @@
   touch-dock.svelte.ts): a native shell's bar on the keyboard. It draws nothing. It tells the host
   which tools there are and which are pressed or off, and runs the one the host says was pressed,
   with the same commands as KeyboardToolbar.svelte. In a list the tools that move a row come first;
-  Format is a second row (`layer`); More opens the block's own menu.
+  Format is a second row (`layer`); More carries the block's own actions as a `card` for the host
+  to draw, and opens the block's own menu for a host that doesn't.
 -->
 <script lang="ts">
 	import type { EditorView } from 'prosemirror-view'
 	import type { BlockKind } from '../extensions/block-commands'
-	import { blockItems, caretKind, hasCommand, insertBlock, markActive, pressKey, runCommand, toggleMark, TOOLBAR_MARKS, turnInto, typeTrigger } from './keyboard-toolbar'
+	import { blockCard, blockItems, caretKind, hasCommand, insertBlock, markActive, pressKey, runBlockCard, runCommand, toggleMark, TOOLBAR_MARKS, turnInto, typeTrigger } from './keyboard-toolbar'
 	import type { KeyboardTool, KeyboardToolbarHost } from './touch-dock.svelte'
 
 	let {
@@ -62,13 +63,15 @@
 		if (pm.schema.nodes.mention) out.push({ id: 'mention', label: 'Mention' })
 		if (!inList) out.push(...place)
 		if (hasCommand(pm, 'blocks.select')) out.push({ id: 'delete', label: 'Delete' })
-		if (hasCommand(pm, 'blocks.menu')) out.push({ id: 'more', label: 'More' })
+		if (hasCommand(pm, 'blocks.menu')) out.push({ id: 'more', label: 'More', card: blockCard(pm) })
 		out.push({ id: 'undo', label: 'Undo', disabled: !can('history.undo') }, { id: 'redo', label: 'Redo', disabled: !can('history.redo') }, { id: 'done', label: 'Done' })
 		return out
 	})
 
 	function run(id: string) {
 		if (id.startsWith('turn:')) turnInto(view, id.slice(5) as BlockKind)
+		// A row of More's card, where the host draws the block's actions itself.
+		else if (id.startsWith('card:')) runBlockCard(view, id)
 		else if (id.startsWith('block:')) {
 			const item = blockItems(view.state).find((b) => b.id === id.slice(6))
 			const wants = item ? insertBlock(view, item) : null

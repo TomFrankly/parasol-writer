@@ -206,7 +206,8 @@
 		clearTimeout(moveTimer)
 		if (ms > 0) {
 			moving = true
-			moveTimer = setTimeout(() => (moving = false), ms + 50)
+			// The two frames the slide waits to start (`front`) are in the 100.
+			moveTimer = setTimeout(() => (moving = false), ms + 100)
 		}
 		focusBefore = document.activeElement as HTMLElement | null
 		untrack(() => turned++)
@@ -236,6 +237,20 @@
 		})
 	})
 	$effect(() => () => clearTimeout(moveTimer))
+	// The slide starts two frames after `pushed` changes, in a frame of its own: what the new screen
+	// had to draw (a note's page) is painted by then. A slide that starts in the same frame as heavy
+	// drawing is over before WebKit shows its first frame, and the screen just cuts.
+	let front = $state(untrack(() => pushed))
+	$effect(() => {
+		const now = pushed
+		if (now === untrack(() => front)) return
+		let second = 0
+		const first = requestAnimationFrame(() => (second = requestAnimationFrame(() => (front = now))))
+		return () => {
+			cancelAnimationFrame(first)
+			cancelAnimationFrame(second)
+		}
+	})
 
 	// History: a full-window app's push is an entry, so the browser's Back (and a phone's back
 	// gesture) goes home. An embedded one never touches the page's history.
@@ -375,7 +390,7 @@
 	data-fill={fill}
 	data-title-bar={titleBar && !stacking ? titleBarOver : undefined}
 	data-inactive={inactive || undefined}
-	data-stack={stacking ? (pushed ? 'page' : 'home') : undefined}
+	data-stack={stacking ? (front ? 'page' : 'home') : undefined}
 	data-moving={(stacking && moving) || undefined}
 	bind:this={shell}
 	{...rest}

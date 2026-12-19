@@ -2,7 +2,7 @@
  * The phone app: the same web app inside a native shell (Capacitor; see docs/mobile-app.md).
  * In a browser none of this runs.
  */
-import { setKeyboardInset, setKeyboardToolbarHost, type KeyboardTool } from '@parasolui/editor/keyboard'
+import { setKeyboardInset, setKeyboardToolbarHost, type KeyboardCardItem, type KeyboardTool } from '@parasolui/editor/keyboard'
 import { canRecordHere, recordHere } from './editor/audio-embeds.svelte'
 
 type Shell = { isNativePlatform?: () => boolean }
@@ -34,6 +34,21 @@ function followKeyboard() {
 	window.addEventListener('keyboardWillHide', () => set(0))
 }
 
+/** A CSS color (a token's `var()` too) as `#rrggbb`, as the page draws it now. */
+export function cssHex(css: string): string {
+	const probe = document.body.appendChild(document.createElement('span'))
+	probe.style.color = css
+	const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+	try {
+		if (!paint) return ''
+		paint.fillStyle = getComputedStyle(probe).color
+		paint.fillRect(0, 0, 1, 1)
+		return `#${[...paint.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((n) => n.toString(16).padStart(2, '0')).join('')}`
+	} finally {
+		probe.remove()
+	}
+}
+
 type ToolbarPlugin = {
 	update(options: { tools: KeyboardTool[] }): Promise<void>
 	setAppearance(options: { dark: boolean }): Promise<void>
@@ -56,14 +71,26 @@ async function nativeToolbar() {
 	new MutationObserver(appearance).observe(root, { attributes: true, attributeFilter: ['class'] })
 	appearance()
 	let run: (id: string) => void = () => {}
-	await bar.addListener('tool', ({ id }) => run(id))
+	// A card's row is pressed after the card took the keyboard away, and the bar with it: the last
+	// editor that showed its tools still does it.
+	let held = run
+	await bar.addListener('tool', ({ id }) => (id.startsWith('card:') ? held : run)(id))
+	// A card's swatches, as colors the shell can draw: it is outside the page and can't read the tokens.
+	const hexes = new Map<string, string>()
+	new MutationObserver(() => hexes.clear()).observe(root, { attributes: true, attributeFilter: ['class'] })
+	const hex = (css?: string) => {
+		if (!css) return undefined
+		if (!hexes.has(css)) hexes.set(css, cssHex(css))
+		return hexes.get(css)
+	}
+	const drawn = (rows: KeyboardCardItem[]): KeyboardCardItem[] => rows.map((row) => ({ ...row, color: hex(row.color), tint: hex(row.tint), items: row.items && drawn(row.items) }))
 	setKeyboardToolbarHost({
 		show(tools, press) {
 			// The app's own tool, after Image: record into the note (lib/recorder).
 			const at = Math.max(tools.findIndex((t) => t.id === 'image'), tools.findIndex((t) => t.id === 'add')) + 1
 			const all = at > 0 && canRecordHere() ? [...tools.slice(0, at), { id: 'record', label: 'Record audio' }, ...tools.slice(at)] : tools
-			run = (id) => (id === 'record' ? void recordHere() : press(id))
-			void bar.update({ tools: all })
+			run = held = (id) => (id === 'record' ? void recordHere() : press(id))
+			void bar.update({ tools: all.map((tool) => (tool.card ? { ...tool, card: drawn(tool.card) } : tool)) })
 		},
 		hide() {
 			run = () => {}

@@ -11,7 +11,10 @@ import { TextSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { SlashItem } from '../core/extension';
 import { commandsOf, slashItemsOf } from '../core/runtime';
-import { blockKind, blockPosAt, turnBlocksInto, turnIntoFor, type BlockKind } from '../extensions/block-commands';
+import { blockKind, blockPosAt, deleteBlocks, duplicateBlocks, insertParagraph, turnBlocksInto, turnIntoFor, withGroupsAt, type BlockKind } from '../extensions/block-commands';
+import { gripBlock } from '../extensions/block-handles/geometry';
+import { COLORS, blockColorOf, colorLabel, setBlockColor, textColorVar, tintVar, type BlockColor } from '../extensions/color';
+import type { KeyboardCardItem } from './touch-dock.svelte';
 import { toggle, type MarkName } from '../extensions/marks';
 
 /** The marks the toolbar sets, in the format bar's order. */
@@ -124,3 +127,58 @@ export function insertBlock(view: EditorView, item: SlashItem): 'image' | 'video
 /** The `/` menu's blocks, in its order. */
 export const blockItems = (state: EditorState): SlashItem[] => slashItemsOf(state);
 
+
+/** The caret's block as the block menu has it: a list row or a toggle, not the line inside it. */
+const cardBlock = (state: EditorState) => gripBlock(state.doc, blockPosAt(state));
+
+/**
+ * The caret's block's own actions, as rows for a host that draws them as a card (the More tool on
+ * a native shell's bar): what the block menu offers, with Turn into and Color as second pages.
+ */
+export function blockCard(state: EditorState): KeyboardCardItem[] {
+	const at = cardBlock(state);
+	const node = at < 0 ? null : state.doc.nodeAt(at);
+	if (!node) return [];
+	const kind = caretKind(state);
+	const out: KeyboardCardItem[] = [];
+	const turns = blockKind(node) !== null ? turnKinds(state) : [];
+	if (turns.length) out.push({ id: 'card:turn', label: 'Turn into', icon: 'lucide:repeat-2', group: 'block', items: turns.map((t) => ({ id: `card:turn:${t.id}`, label: t.label, icon: t.icon, pressed: t.id === kind })) });
+	if (state.schema.marks.textColor) {
+		const current = blockColorOf([node]);
+		const page = (group: string, value: (c: (typeof COLORS)[number]) => BlockColor, swatch: (c: (typeof COLORS)[number]) => Pick<KeyboardCardItem, 'color' | 'tint'>): KeyboardCardItem[] => [
+			{ id: 'card:color:default', label: 'Default', group, pressed: group === 'Text color' && current === null },
+			...COLORS.map((c) => ({ id: `card:color:${value(c)}`, label: colorLabel(c), group, pressed: current === value(c), ...swatch(c) })),
+		];
+		out.push({
+			id: 'card:color',
+			label: 'Color',
+			icon: 'lucide:palette',
+			group: 'block',
+			items: [...page('Text color', (c) => c, (c) => ({ color: textColorVar(c) })), ...page('Background color', (c) => `${c}_background`, (c) => ({ tint: tintVar(c) }))],
+		});
+	}
+	out.push(
+		{ id: 'card:duplicate', label: 'Duplicate', icon: 'lucide:copy-plus', group: 'edit' },
+		{ id: 'card:above', label: 'Insert above', icon: 'lucide:between-horizontal-end', group: 'edit' },
+		{ id: 'card:below', label: 'Insert below', icon: 'lucide:between-horizontal-start', group: 'edit' },
+		{ id: 'card:delete', label: 'Delete', icon: 'lucide:trash-2', group: 'delete', destructive: true },
+	);
+	return out;
+}
+
+/** Does one of `blockCard`'s rows on the caret's block. */
+export function runBlockCard(view: EditorView, id: string): boolean {
+	const { state } = view;
+	const at = cardBlock(state);
+	if (at < 0) return false;
+	const what = id.replace(/^card:/, '');
+	if (what.startsWith('turn:')) return turnInto(view, what.slice(5) as BlockKind);
+	if (what.startsWith('color:')) return setBlockColor([at], what === 'color:default' ? null : (what.slice(6) as BlockColor))(state, view.dispatch);
+	if (what === 'duplicate') return duplicateBlocks([at])(state, view.dispatch);
+	if (what === 'above' || what === 'below') {
+		const set = withGroupsAt(state.doc, [at]);
+		return insertParagraph(what === 'above' ? set[0] : set[set.length - 1], what)(state, view.dispatch);
+	}
+	if (what === 'delete') return deleteBlocks([at])(state, view.dispatch);
+	return false;
+}

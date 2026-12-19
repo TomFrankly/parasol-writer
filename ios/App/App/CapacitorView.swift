@@ -34,6 +34,13 @@ struct KeyboardTool {
     let grid: [KeyboardTool]
     let group: String
     let icon: String
+    /// The rows of a card the tool opens (More: the block's actions), and a row's second page.
+    let card: [KeyboardTool]
+    let items: [KeyboardTool]
+    let destructive: Bool
+    /// A row's swatch: its text color or its background, `#rrggbb`.
+    let color: String
+    let tint: String
 
     init?(_ json: [String: Any]) {
         guard let id = json["id"] as? String else { return nil }
@@ -46,6 +53,11 @@ struct KeyboardTool {
         grid = (json["grid"] as? [[String: Any]] ?? []).compactMap(KeyboardTool.init)
         group = json["group"] as? String ?? ""
         icon = json["icon"] as? String ?? ""
+        card = (json["card"] as? [[String: Any]] ?? []).compactMap(KeyboardTool.init)
+        items = (json["items"] as? [[String: Any]] ?? []).compactMap(KeyboardTool.init)
+        destructive = json["destructive"] as? Bool ?? false
+        color = json["color"] as? String ?? ""
+        tint = json["tint"] as? String ?? ""
     }
 
     init(id: String, label: String) {
@@ -58,6 +70,11 @@ struct KeyboardTool {
         grid = []
         group = ""
         icon = ""
+        card = []
+        items = []
+        destructive = false
+        color = ""
+        tint = ""
     }
 }
 
@@ -77,6 +94,8 @@ final class KeyboardToolbarPlugin: CAPPlugin, CAPBridgedPlugin {
         self?.notifyListeners("tool", data: ["id": id])
     }, grid: { [weak self] tool in
         self?.showGrid(tool)
+    }, card: { [weak self] tool in
+        self?.showCard(tool)
     })
     private lazy var panel = BlockGridView { [weak self] id in
         self?.showGrid(nil)
@@ -148,6 +167,16 @@ final class KeyboardToolbarPlugin: CAPPlugin, CAPBridgedPlugin {
         content?.reloadInputViews()
     }
 
+    /// Slides a tool's card up as a sheet (BlockCard.swift). A row pressed closes it and goes to the editor.
+    private func showCard(_ tool: KeyboardTool) {
+        guard let host = bridge?.viewController, host.presentedViewController == nil else { return }
+        let sheet = BlockCardController(title: "Block", items: tool.card) { [weak self, weak host] id in
+            host?.dismiss(animated: true)
+            self?.notifyListeners("tool", data: ["id": id])
+        }
+        host.present(sheet, animated: true)
+    }
+
     @objc func update(_ call: CAPPluginCall) {
         let tools = (call.getArray("tools") as? [[String: Any]] ?? []).compactMap(KeyboardTool.init)
         DispatchQueue.main.async {
@@ -190,6 +219,7 @@ final class KeyboardToolbarView: UIView {
 
     private let press: (String) -> Void
     private let grid: (KeyboardTool) -> Void
+    private let card: (KeyboardTool) -> Void
     /// The tool whose panel is in the keyboard's place: its button shows a keyboard, to go back.
     var gridOpen: String? { didSet { set(tools) } }
     private let pill: UIVisualEffectView
@@ -203,9 +233,10 @@ final class KeyboardToolbarView: UIView {
     private var wide = NSLayoutConstraint()
     private var narrow = NSLayoutConstraint()
 
-    init(press: @escaping (String) -> Void, grid: @escaping (KeyboardTool) -> Void) {
+    init(press: @escaping (String) -> Void, grid: @escaping (KeyboardTool) -> Void, card: @escaping (KeyboardTool) -> Void) {
         self.press = press
         self.grid = grid
+        self.card = card
         if #available(iOS 26.0, *) {
             pill = UIVisualEffectView(effect: UIGlassEffect())
         } else {
@@ -296,6 +327,11 @@ final class KeyboardToolbarView: UIView {
                         guard let self, let now = self.tools.first(where: { $0.id == id }) else { return }
                         self.grid(now)
                     }, for: .touchUpInside)
+                } else if !tool.card.isEmpty {
+                    button.addAction(UIAction { [weak self] _ in
+                        guard let self, let now = self.tools.first(where: { $0.id == id }) else { return }
+                        self.card(now)
+                    }, for: .touchUpInside)
                 } else if tool.menu.isEmpty {
                     button.addAction(UIAction { [weak self] _ in self?.press(id) }, for: .touchUpInside)
                 }
@@ -331,7 +367,7 @@ final class KeyboardToolbarView: UIView {
 /// keyboard's place (the web view's `inputView`) while Add block is open.
 final class BlockGridView: UIInputView, UICollectionViewDataSource, UICollectionViewDelegate {
     /// Lucide icon names (what the editor's blocks carry) as SF Symbols.
-    private static let symbols: [String: String] = [
+    static let symbols: [String: String] = [
         "pilcrow": "paragraphsign", "heading-1": "1.square", "heading-2": "2.square", "heading-3": "3.square",
         "list": "list.bullet", "list-ordered": "list.number", "list-todo": "checklist", "square-check": "checkmark.square",
         "list-collapse": "chevron.right.square", "quote": "text.quote", "square-code": "curlybraces.square",

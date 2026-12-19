@@ -98,6 +98,24 @@ export type KeyboardTool = {
 	menu?: { id: string; label: string; pressed?: boolean }[];
 	layer?: KeyboardTool[];
 	grid?: { id: string; label: string; group?: string; icon?: string }[];
+	card?: KeyboardCardItem[];
+};
+/**
+ * A row of a tool's card (More: the block's own actions), which a host draws as a sheet. `group`
+ * sets rows apart; `items` is a second page (Turn into, Color); `color` and `tint` are CSS colors
+ * for a swatch.
+ */
+export type KeyboardCardItem = {
+	id: string;
+	label: string;
+	icon?: string;
+	group?: string;
+	pressed?: boolean;
+	disabled?: boolean;
+	destructive?: boolean;
+	color?: string;
+	tint?: string;
+	items?: KeyboardCardItem[];
 };
 /**
  * Something outside the page that draws the keyboard toolbar: a native shell's own bar on the

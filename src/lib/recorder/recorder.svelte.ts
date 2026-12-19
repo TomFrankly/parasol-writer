@@ -7,7 +7,7 @@
  * `recorder.begin(target)` starts; the record screen (panes/RecorderSheet.svelte) shows while
  * `recorder.state` isn't idle and drives the rest.
  */
-import { isNativeApp } from '../native'
+import { cssHex, isNativeApp } from '../native'
 
 /** Where a finished recording goes: the editor that asked for it (lib/editor/audio-embeds). */
 export type RecordingTarget = {
@@ -71,27 +71,14 @@ type CardColors = { background: string; foreground: string; muted: string; borde
 
 /** The theme's colors as `#rrggbb`, for the shell's record sheet: it is drawn outside the page, so it can't read the tokens. */
 function cardColors(): CardColors {
-	const probe = document.body.appendChild(document.createElement('span'))
-	const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-	const hex = (token: string) => {
-		probe.style.color = `var(${token})`
-		if (!paint) return ''
-		paint.clearRect(0, 0, 1, 1)
-		paint.fillStyle = getComputedStyle(probe).color
-		paint.fillRect(0, 0, 1, 1)
-		return `#${[...paint.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((n) => n.toString(16).padStart(2, '0')).join('')}`
-	}
-	try {
-		return {
-			background: hex('--background'),
-			foreground: hex('--foreground'),
-			muted: hex('--muted-foreground'),
-			border: hex('--border'),
-			destructive: hex('--destructive'),
-			chart: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => hex(`--parasol-chart-${n}`)),
-		}
-	} finally {
-		probe.remove()
+	const hex = (token: string) => cssHex(`var(${token})`)
+	return {
+		background: hex('--background'),
+		foreground: hex('--foreground'),
+		muted: hex('--muted-foreground'),
+		border: hex('--border'),
+		destructive: hex('--destructive'),
+		chart: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => hex(`--parasol-chart-${n}`)),
 	}
 }
 
