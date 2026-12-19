@@ -1,3 +1,4 @@
+import ActivityKit
 @preconcurrency import AVFoundation
 import Capacitor
 import Foundation
@@ -9,6 +10,10 @@ import UIKit
 ///
 /// Audio is written in short segments. A finished segment is a complete, readable M4A, so a crash
 /// or a killed app loses only the segment in progress. On stop, the segments are joined into one file.
+///
+/// On the main actor throughout: `stop` waits on the join and comes back to it, so the state it
+/// reports is always reported there.
+@MainActor
 final class VoiceRecorder: NSObject {
     enum State: String {
         case idle, recording, paused, finishing
@@ -54,7 +59,7 @@ final class VoiceRecorder: NSObject {
     ]
 
     /// Where recordings are kept until the app has stored them in the workspace.
-    static var folder: URL {
+    nonisolated static var folder: URL {
         let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("recordings", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
@@ -186,8 +191,12 @@ final class VoiceRecorder: NSObject {
     /// Timers keep firing with the screen locked because the audio session keeps the app running.
     private func startTimers() {
         stopTimers()
-        segmentTimer = Timer.scheduledTimer(withTimeInterval: segmentLength, repeats: true) { [weak self] _ in self?.rotateSegment() }
-        meterTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.emit() }
+        segmentTimer = Timer.scheduledTimer(withTimeInterval: segmentLength, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.rotateSegment() }
+        }
+        meterTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.emit() }
+        }
     }
 
     private func stopTimers() {
@@ -213,12 +222,12 @@ final class VoiceRecorder: NSObject {
 
     /// A call, Siri or an alarm takes the microphone. Close the segment so nothing is lost, then
     /// pick up again when the system says we may.
-    @objc private func handleInterruption(_ note: Notification) {
+    @objc nonisolated private func handleInterruption(_ note: Notification) {
         guard let info = note.userInfo,
               let raw = info[AVAudioSessionInterruptionTypeKey] as? UInt,
               let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
         let optionsRaw = info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
-        DispatchQueue.main.async {
+        Task { @MainActor in
             switch type {
             case .began:
                 self.pause()
@@ -231,8 +240,8 @@ final class VoiceRecorder: NSObject {
         }
     }
 
-    @objc private func handleMediaReset(_ note: Notification) {
-        DispatchQueue.main.async {
+    @objc nonisolated private func handleMediaReset(_ note: Notification) {
+        Task { @MainActor in
             guard self.state == .recording else { return }
             self.pause()
             try? self.resume()
@@ -243,7 +252,7 @@ final class VoiceRecorder: NSObject {
 
     /// Joins segments into one M4A. Unreadable segments (the one in progress during a crash) are
     /// skipped rather than failing the whole recording.
-    static func join(_ parts: [URL], into output: URL) async throws {
+    nonisolated static func join(_ parts: [URL], into output: URL) async throws {
         let fm = FileManager.default
         try? fm.removeItem(at: output)
         if parts.count == 1 {
@@ -512,6 +521,73 @@ final class LiveCaptions {
     }
 }
 
+/// Mirrors the recorder onto the Lock Screen and the Dynamic Island (the RecordingActivity widget
+/// extension draws it). It is told of state changes only; the timer ticks by itself.
+@available(iOS 18.0, *)
+@MainActor
+enum RecordingActivityHost {
+    typealias State = RecordingActivityAttributes.ContentState
+
+    private static var current: Activity<RecordingActivityAttributes>?
+    private static var lastPhase: State.Phase?
+
+    static func start() {
+        endStale()
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        do {
+            current = try Activity.request(
+                attributes: RecordingActivityAttributes(recordingId: UUID().uuidString),
+                content: ActivityContent(state: State(phase: .recording, elapsed: 0), staleDate: nil),
+                pushType: nil
+            )
+            lastPhase = .recording
+        } catch {
+            // Live Activities are optional; recording goes on without one.
+            NSLog("[Recorder] Live Activity didn't start: \(error.localizedDescription)")
+        }
+    }
+
+    static func sync(_ state: VoiceRecorder.State, elapsed: TimeInterval) {
+        let phase: State.Phase
+        switch state {
+        case .recording: phase = .recording
+        case .paused: phase = .paused
+        case .finishing: phase = .saving
+        case .idle: return
+        }
+        guard let activity = current, phase != lastPhase else { return }
+        lastPhase = phase
+        let content = ActivityContent(state: State(phase: phase, elapsed: elapsed), staleDate: nil)
+        Task { await activity.update(content) }
+    }
+
+    /// Shows "Saved" (or the failure) for a moment, then goes away.
+    static func end(saved: Bool, elapsed: TimeInterval) {
+        guard let activity = current else { return }
+        current = nil
+        lastPhase = nil
+        let content = ActivityContent(state: State(phase: saved ? .saved : .failed, elapsed: elapsed), staleDate: nil)
+        let dismissAt = Date().addingTimeInterval(saved ? 4 : 10)
+        Task { await activity.end(content, dismissalPolicy: .after(dismissAt)) }
+    }
+
+    /// Ends at once with no "Saved" state, for a recording thrown away.
+    static func dismiss() {
+        guard let activity = current else { return }
+        current = nil
+        lastPhase = nil
+        Task { await activity.end(nil, dismissalPolicy: .immediate) }
+    }
+
+    /// Activities outlive the process. One left behind by a crash or a killed app no longer has
+    /// a recorder behind it, so it is removed.
+    static func endStale() {
+        for activity in Activity<RecordingActivityAttributes>.activities where activity.id != current?.id {
+            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        }
+    }
+}
+
 /// The recorder, for the web app (src/lib/recorder). `start`, `pause`, `resume` and `stop` drive
 /// it; the `update` event says its state, the seconds recorded and the input level ten times a second.
 @objc(RecorderPlugin)
@@ -528,14 +604,48 @@ final class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
     ]
 
-    private lazy var recorder: VoiceRecorder = {
+    @MainActor private lazy var recorder: VoiceRecorder = {
         let r = VoiceRecorder()
         r.onUpdate = { [weak self] state, elapsed, level in
             self?.notifyListeners("update", data: ["state": state.rawValue, "elapsed": elapsed, "level": level])
             if #available(iOS 26.0, *) { MainActor.assumeIsolated { self?.captions.sync(state) } }
+            if #available(iOS 18.0, *) { MainActor.assumeIsolated { RecordingActivityHost.sync(state, elapsed: elapsed) } }
         }
         return r
     }()
+
+    /// The Live Activity's buttons drive the same recorder. Its Stop ends the recording with the
+    /// web app possibly asleep, so the result waits in the `stopped` event until it is heard.
+    override func load() {
+        Task { @MainActor in
+            RecordingControls.pause = { [weak self] in self?.recorder.pause() }
+            RecordingControls.resume = { [weak self] in try self?.recorder.resume() }
+            RecordingControls.stop = { [weak self] in
+                guard let self, self.recorder.state == .recording || self.recorder.state == .paused else { return }
+                self.notifyListeners("stopped", data: try await self.end(keep: true), retainUntilConsumed: true)
+            }
+            if #available(iOS 18.0, *) { RecordingActivityHost.endStale() }
+        }
+    }
+
+    /// Ends the recording and says so on the Lock Screen: what `stop` resolves to.
+    @MainActor private func end(keep: Bool) async throws -> [String: Any] {
+        let elapsed = recorder.elapsed
+        do {
+            guard let done = try await recorder.stop(keep: keep) else {
+                if #available(iOS 18.0, *) { RecordingActivityHost.dismiss() }
+                return ["discarded": true]
+            }
+            if #available(iOS 18.0, *) { RecordingActivityHost.end(saved: true, elapsed: done.duration) }
+            return [
+                "path": done.url.path,
+                "duration": done.duration,
+            ]
+        } catch {
+            if #available(iOS 18.0, *) { RecordingActivityHost.end(saved: false, elapsed: elapsed) }
+            throw error
+        }
+    }
 
     private var captionsBox: Any?
     @available(iOS 26.0, *)
@@ -576,11 +686,12 @@ final class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
     /// Asks for the microphone (the first time) and starts.
     @objc func start(_ call: CAPPluginCall) {
         let begin: (Bool) -> Void = { granted in
-            DispatchQueue.main.async {
+            Task { @MainActor in
                 guard granted else { return call.reject("Parasol Writer isn't allowed to use the microphone. Turn it on in Settings.") }
                 do {
                     if #available(iOS 26.0, *) { self.captions.reset() }
                     try self.recorder.start()
+                    if #available(iOS 18.0, *) { RecordingActivityHost.start() }
                     self.prepareSpeech()
                     call.resolve()
                 } catch {
@@ -596,14 +707,14 @@ final class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func pause(_ call: CAPPluginCall) {
-        DispatchQueue.main.async {
+        Task { @MainActor in
             self.recorder.pause()
             call.resolve()
         }
     }
 
     @objc func resume(_ call: CAPPluginCall) {
-        DispatchQueue.main.async {
+        Task { @MainActor in
             do {
                 try self.recorder.resume()
                 call.resolve()
@@ -613,18 +724,13 @@ final class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// `{ keep }`: false throws the recording away. Resolves to `{ path, url, duration }`, or
+    /// `{ keep }`: false throws the recording away. Resolves to `{ path, duration }`, or
     /// `{ discarded: true }` for one thrown away or too short or silent to keep.
     @objc func stop(_ call: CAPPluginCall) {
         let keep = call.getBool("keep", true)
         Task { @MainActor in
             do {
-                guard let done = try await self.recorder.stop(keep: keep) else { return call.resolve(["discarded": true]) }
-                call.resolve([
-                    "path": done.url.path,
-                    "url": self.bridge?.portablePath(fromLocalURL: done.url)?.absoluteString ?? "",
-                    "duration": done.duration,
-                ])
+                call.resolve(try await self.end(keep: keep))
             } catch {
                 call.reject(error.localizedDescription)
             }

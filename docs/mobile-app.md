@@ -58,18 +58,21 @@ Open:
 
 ## Recording audio
 
-Record puts a recording in the open note: the microphone button on the keyboard's bar, or Audio recording in the `/` menu and the block panel. A record screen shows the time and the input level, with Pause, Done and Discard. Done puts an audio block in the note at the caret and, on a phone that can, writes what was said under it.
+Record puts a recording in the open note: the microphone button on the keyboard's bar, or Audio recording in the `/` menu and the block panel. A card slides up with the time, the input level, the words as they're said (where the phone can write them), Pause, Stop, and an X that throws the recording away (it asks first after five seconds). Stop puts an audio block in the note at the caret and writes what was said under it.
 
 - **The phone app** records in the shell (`RecorderPlugin` and `VoiceRecorder` in `ios/App/App/Recorder.swift`): 16 kHz mono AAC, about 14 MB an hour. It keeps going with the screen locked (the `audio` background mode), pauses for a call and picks up after it, and writes in one-minute segments joined at the end, so a crash loses at most the last minute. A recording under 1.5 seconds, or under 4 seconds and silent, is taken as a stray tap and not kept.
-- **The words** come from Apple's on-device speech model (SpeechAnalyzer, iOS 26 and later). Nothing leaves the phone and there is no key. The first time, iOS downloads the model for the phone's language. On an older iOS the recording goes in without text.
+- **The words** come from Apple's on-device speech model (SpeechAnalyzer, iOS 26 and later). Nothing leaves the phone and there is no key. While recording, a second reader of the microphone writes them live for the card (`LiveCaptions`); when recording ends the saved audio is read again, which is what goes in the note, and the live words stand in if that fails. The first time, iOS downloads the model for the phone's language: the download starts with the recording, the card says so, and a failure is said. On an older iOS the recording goes in without text.
+- **On the Lock Screen and in the Dynamic Island** (iOS 18 and later) a Live Activity shows the state and the time, with Pause or Resume and Stop. It is drawn by a widget extension (`ios/App/RecordingActivity`); `ios/App/Shared` is compiled into both the app and the extension. Its buttons run in the app without opening it. A Stop from there ends the recording while the web app may be asleep, so the result waits in the plugin's `stopped` event and goes into the note when the app is next in front.
 - **A browser** records with MediaRecorder: the same screen and block, no text.
 - **Where the file goes.** In a Markdown Files workspace it's a file in the note's `attachments` folder and the line `![Recording ….m4a](attachments/Recording ….m4a)`, which Obsidian plays too. In a Notes or Block Tree workspace it's kept in the workspace's database (the `files` table), so it's in a backup; Export as Markdown writes a line naming it and leaves the audio out.
 
-The web side is `src/lib/recorder/recorder.svelte.ts` (the recorder, with the shell's and the browser's ways of recording behind it), `src/panes/RecorderSheet.svelte` (the screen) and `src/lib/editor/audio-embeds.svelte.ts` (the block).
+The web side is `src/lib/recorder/recorder.svelte.ts` (the recorder, with the shell's and the browser's ways of recording behind it), `src/panes/RecorderSheet.svelte` (the card, the kit's Drawer) and `src/lib/editor/audio-embeds.svelte.ts` (the block).
 
-Not there yet: a recording started from outside a note (the home screen, the Lock Screen, a Live Activity), recovering a recording after a crash, and a summary.
+Not there yet: a recording started from outside a note (the home screen, a Control Center control), recovering a recording after a crash or after the app is closed before a Lock Screen Stop reaches the note, and a summary.
 
 ## Running it on your iPhone
+
+The app has a second target, the widget extension that draws the Live Activity. Its bundle id is the app's with `.RecordingActivity` on the end (`APP_BUNDLE_ID` in the Xcode project, which `npm run ios:phone` sets from `CAPACITOR_APP_ID`), and Xcode registers it on your team the first time.
 
 1. In Xcode › Settings › Accounts, sign in with your Apple account (a free one works; its builds stop opening after 7 days and need installing again).
 2. Put your team and an app id of your own in `.env.local` (git-ignored): `IOS_TEAM_ID=…` and `CAPACITOR_APP_ID=com.you.parasolwriter`.

@@ -20,7 +20,12 @@ export type RecordingTarget = {
 }
 
 /** What the shell says while it records: the words so far, and whether it can write words at all. */
-type Heard = { words(settled: string, draft: string): void; speech(status: Speech, message?: string): void }
+type Heard = {
+	words(settled: string, draft: string): void
+	speech(status: Speech, message?: string): void
+	/** It was stopped from outside the app (the Lock Screen's Stop): what `stop` would have answered. */
+	stopped(done: () => Promise<Done | null>): void
+}
 /** ready: words can be written. downloading: iOS is fetching its speech model. failed: that didn't work. unavailable: this device can't. */
 export type Speech = 'ready' | 'downloading' | 'failed' | 'unavailable'
 
@@ -45,15 +50,17 @@ type NativeRecorder = {
 	start(): Promise<void>
 	pause(): Promise<void>
 	resume(): Promise<void>
-	stop(options: { keep: boolean }): Promise<{ discarded?: boolean; path?: string; duration?: number }>
+	stop(options: { keep: boolean }): Promise<Stopped>
 	transcription(options: { language?: string }): Promise<{ status: string }>
 	transcribe(options: { path: string }): Promise<{ parts: string[] }>
 	remove(options: { path: string }): Promise<void>
 	addListener(event: 'update', listener: (now: { state: string; elapsed: number; level: number }) => void): Promise<Listener>
 	addListener(event: 'captions', listener: (now: { final: string; draft: string }) => void): Promise<Listener>
 	addListener(event: 'speech', listener: (now: { status: Speech; message?: string }) => void): Promise<Listener>
+	addListener(event: 'stopped', listener: (done: Stopped) => void): Promise<Listener>
 }
 type Listener = { remove(): Promise<void> }
+type Stopped = { discarded?: boolean; path?: string; duration?: number }
 
 async function nativeBackend(): Promise<Backend> {
 	const { registerPlugin, Capacitor } = await import('@capacitor/core')
@@ -63,12 +70,27 @@ async function nativeBackend(): Promise<Backend> {
 		for (const l of listeners) void l.remove()
 		listeners = []
 	}
+	/** The finished recording as a file, with how to write its words and to clear it from the shell. */
+	async function ended(done: Stopped): Promise<Done | null> {
+		deaf()
+		const path = done.path
+		if (done.discarded || !path) return null
+		const bytes = await (await fetch(Capacitor.convertFileSrc(path))).blob()
+		const can = (await plugin.transcription({})).status
+		return {
+			file: new File([bytes], `${recordingName()}.m4a`, { type: 'audio/mp4' }),
+			// The phone's own speech model, downloaded the first time if it isn't there yet.
+			...(can !== 'unavailable' && can !== 'unsupportedLanguage' && { transcribe: async () => (await plugin.transcribe({ path })).parts }),
+			forget: () => void plugin.remove({ path }),
+		}
+	}
 	return {
 		async start(update, heard) {
 			listeners = [
 				await plugin.addListener('update', (now) => update(now.elapsed, now.level, now.state === 'paused')),
 				await plugin.addListener('captions', (now) => heard.words(now.final, now.draft)),
 				await plugin.addListener('speech', (now) => heard.speech(now.status, now.message)),
+				await plugin.addListener('stopped', (done) => heard.stopped(() => ended(done))),
 			]
 			try {
 				await plugin.start()
@@ -79,20 +101,7 @@ async function nativeBackend(): Promise<Backend> {
 		},
 		pause: () => void plugin.pause(),
 		resume: () => void plugin.resume(),
-		async stop(keep) {
-			const done = await plugin.stop({ keep })
-			deaf()
-			const path = done.path
-			if (done.discarded || !path) return null
-			const bytes = await (await fetch(Capacitor.convertFileSrc(path))).blob()
-			const can = (await plugin.transcription({})).status
-			return {
-				file: new File([bytes], `${recordingName()}.m4a`, { type: 'audio/mp4' }),
-				// The phone's own speech model, downloaded the first time if it isn't there yet.
-				...(can !== 'unavailable' && can !== 'unsupportedLanguage' && { transcribe: async () => (await plugin.transcribe({ path })).parts }),
-				forget: () => void plugin.remove({ path }),
-			}
-		},
+		stop: async (keep) => ended(await plugin.stop({ keep })),
 	}
 }
 
@@ -218,6 +227,7 @@ class Recorder {
 					this.speech = status
 					if (status === 'failed') this.error = `The speech model couldn’t be downloaded, so this recording won’t have its words${message ? `: ${message}` : '.'}`
 				},
+				stopped: (done) => void this.keep(done),
 			})
 		} catch (e) {
 			this.state = 'idle'
@@ -239,13 +249,19 @@ class Recorder {
 
 	/** Ends the recording and puts it in the note, then its words when the device can hear them. */
 	async finish(): Promise<void> {
+		const backend = this.backend
+		if (backend) await this.keep(() => backend.stop(true))
+	}
+
+	/** Keeps a recording that has ended: `ended` answers with it. */
+	private async keep(ended: () => Promise<Done | null>): Promise<void> {
 		if (this.state !== 'recording' && this.state !== 'paused') return
-		const { backend, target } = this
-		if (!backend || !target) return
+		const target = this.target
+		if (!target) return
 		this.state = 'saving'
 		let done: Done | null = null
 		try {
-			done = await backend.stop(true)
+			done = await ended()
 			if (!done) return void (this.error = 'That recording was too short or too quiet to keep.')
 			const src = await target.save(done.file)
 			target.insert(src, done.file.name)
