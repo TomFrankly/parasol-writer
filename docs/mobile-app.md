@@ -34,7 +34,9 @@ How the keyboard is handled: the shell does not resize the web view (`resize: 'n
 
 On iOS the editor's tools are a native bar on the keyboard, not the web one: `KeyboardToolbarPlugin` in `ios/App/App/CapacitorView.swift`. The editor says which tools there are and which are pressed (`setKeyboardToolbarHost`, `@parasolui/editor/keyboard`; `src/lib/native.ts` passes them on), the bar draws them, and a press comes back as the tool's id for the editor to run. Turn into is a native menu. With no editor in focus (a search field) the bar is only the button that puts the keyboard away.
 
-The row of predicted words is taken off the keyboard to give the page its height; autocorrect stays on. This uses `hidePrediction` on the system's text input traits, which is **not a public API**. It is one function (`hidePredictions`); remove its call to get the row back, and do so before sending a build to App Review.
+The row of predicted words is taken off the keyboard to give the page its height; autocorrect stays on. `plugins.KeyboardToolbar.hidePredictionRow` in `capacitor.config.ts` switches it. It uses `hidePrediction` on the system's text input traits, which is **not a public API**: set the switch to false before sending a build to App Review. Apple's documented way (no spell check on the field) was tried and does not hide the row in a web view ([WebKit bug 230360](https://bugs.webkit.org/show_bug.cgi?id=230360)), and no public code was found that uses the undocumented setting, so there is no record of how App Review treats it.
+
+In the Simulator, typing on the Mac's keyboard puts the on-screen keyboard away and leaves the bar at the bottom of the screen, as an iPhone with a hardware keyboard does. ⌘K brings the keyboard back.
 
 On a phone a note has no status bar: word counts are in Note Info, and the writing timer is in the note's three-dot menu.
 
@@ -48,3 +50,13 @@ Open:
 - Sign-in through Cloudflare Access from inside the shell is untested: there is no sync server to sign in to yet. The app's pages come from `capacitor://localhost`, so a request to a server behind Access is cross-origin and the usual redirect to the Access sign-in page will not work from `fetch`; expect to open the sign-in in the system browser and hand the token back, or to use a service token.
 - Service workers do not run in the shell (the pages are not served over https), so the web app's offline cache is unused there; the app's files are in the shell already.
 - Android is not added.
+
+## Running it on your iPhone
+
+1. In Xcode › Settings › Accounts, sign in with your Apple account (a free one works; its builds stop opening after 7 days and need installing again).
+2. Put your team and an app id of your own in `.env.local` (git-ignored): `IOS_TEAM_ID=…` and `CAPACITOR_APP_ID=com.you.parasolwriter`.
+3. On the iPhone turn on Developer Mode (Settings › Privacy & Security), connect it by cable and unlock it.
+4. `npm run ios:phone` builds, signs, installs and opens the app (`build/ios-phone.sh`).
+
+To bring a workspace over from a browser: Download Backup there, send the `.parasol` file to the iPhone (AirDrop, then Save to Files), and in the app's workspace menu choose Restore from Backup › Choose File. Checked in the Simulator. Until sync is built, the two copies don't follow each other.
+

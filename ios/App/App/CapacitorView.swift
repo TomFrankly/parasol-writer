@@ -58,7 +58,8 @@ final class KeyboardToolbarPlugin: CAPPlugin, CAPBridgedPlugin {
     override func load() {
         DispatchQueue.main.async {
             self.install()
-            self.hidePredictions()
+            // Only when capacitor.config.ts sets plugins.KeyboardToolbar.hidePredictionRow (see hidePredictions).
+            if self.getConfig().getBoolean("hidePredictionRow", false) { self.hidePredictions() }
         }
     }
 
