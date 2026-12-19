@@ -85,7 +85,11 @@ export function keyboardOverlaid(): boolean {
 }
 
 /** One tool of the keyboard toolbar, as a host outside the page draws it. */
-export type KeyboardTool = { id: string; label: string; pressed?: boolean; disabled?: boolean; menu?: { id: string; label: string; pressed?: boolean }[] };
+/**
+ * `menu` is a short list the host opens from the tool; `layer` is a second row of tools that takes
+ * the bar's place, with a way back (Format: Bold, Italic, … Link).
+ */
+export type KeyboardTool = { id: string; label: string; pressed?: boolean; disabled?: boolean; menu?: { id: string; label: string; pressed?: boolean }[]; layer?: KeyboardTool[] };
 /**
  * Something outside the page that draws the keyboard toolbar: a native shell's own bar on the
  * keyboard. `show` is called with the tools whenever they change, and `run` does one (a tool's

@@ -3,12 +3,13 @@
   The keyboard toolbar when a host outside the page draws it (`setKeyboardToolbarHost`,
   touch-dock.svelte.ts): a native shell's bar on the keyboard. It draws nothing. It tells the host
   which tools there are and which are pressed or off, and runs the one the host says was pressed,
-  with the same commands as KeyboardToolbar.svelte. Turn into is a tool with a menu of block kinds.
+  with the same commands as KeyboardToolbar.svelte. In a list the tools that move a row come first;
+  Format is a second row (`layer`); More opens the block's own menu.
 -->
 <script lang="ts">
 	import type { EditorView } from 'prosemirror-view'
 	import type { BlockKind } from '../extensions/block-commands'
-	import { caretKind, hasCommand, markActive, pressKey, runCommand, toggleMark, TOOLBAR_MARKS, turnInto, turnKinds, typeTrigger } from './keyboard-toolbar'
+	import { caretKind, hasCommand, markActive, pressKey, runCommand, toggleMark, TOOLBAR_MARKS, turnInto, typeTrigger } from './keyboard-toolbar'
 	import type { KeyboardTool, KeyboardToolbarHost } from './touch-dock.svelte'
 
 	let {
@@ -40,18 +41,24 @@
 	})
 	const pm = $derived((void revision, void seen, view.state))
 
+	const LISTS: (BlockKind | null)[] = ['bullet', 'ordered', 'todo', 'toggle']
+
 	const tools = $derived.by((): KeyboardTool[] => {
 		const kind = caretKind(pm)
 		const can = (name: string) => hasCommand(pm, name) && runCommand(view, name, true)
-		const out: KeyboardTool[] = [
-			{ id: 'add', label: 'Add block' },
-			{ id: 'turn', label: 'Turn into', disabled: !kind, menu: turnKinds(pm).map((k) => ({ id: `turn:${k.id}`, label: k.label, pressed: k.id === kind })) },
-		]
-		for (const mark of TOOLBAR_MARKS) if (pm.schema.marks[mark.name]) out.push({ id: mark.name, label: mark.label, pressed: markActive(pm, mark.name) })
-		out.push({ id: 'link', label: 'Link', disabled: !canLink() })
+		// Where the block sits: in a list these come first, since that's what a list row is moved by.
+		const place: KeyboardTool[] = [{ id: 'outdent', label: 'Outdent' }, { id: 'indent', label: 'Indent' }]
+		if (hasCommand(pm, 'blocks.up')) place.push({ id: 'up', label: 'Move up' }, { id: 'down', label: 'Move down' })
+		const format: KeyboardTool[] = []
+		for (const mark of TOOLBAR_MARKS) if (pm.schema.marks[mark.name]) format.push({ id: mark.name, label: mark.label, pressed: markActive(pm, mark.name) })
+		format.push({ id: 'link', label: 'Link', disabled: !canLink() })
+		const inList = LISTS.includes(kind)
+		const out: KeyboardTool[] = inList ? [...place] : []
+		out.push({ id: 'add', label: 'Add block' }, { id: 'format', label: 'Format', pressed: format.some((t) => t.pressed), layer: format })
 		if (pm.schema.nodes.mention) out.push({ id: 'mention', label: 'Mention' })
-		out.push({ id: 'indent', label: 'Indent' }, { id: 'outdent', label: 'Outdent' })
-		if (hasCommand(pm, 'blocks.up')) out.push({ id: 'up', label: 'Move up' }, { id: 'down', label: 'Move down' })
+		if (!inList) out.push(...place)
+		if (hasCommand(pm, 'blocks.select')) out.push({ id: 'delete', label: 'Delete' })
+		if (hasCommand(pm, 'blocks.menu')) out.push({ id: 'more', label: 'More' })
 		out.push({ id: 'undo', label: 'Undo', disabled: !can('history.undo') }, { id: 'redo', label: 'Redo', disabled: !can('history.redo') }, { id: 'done', label: 'Done' })
 		return out
 	})
@@ -65,6 +72,9 @@
 		else if (id === 'outdent') pressKey(view, 'Tab', true)
 		else if (id === 'up') runCommand(view, 'blocks.up')
 		else if (id === 'down') runCommand(view, 'blocks.down')
+		else if (id === 'delete') runCommand(view, 'blocks.select') && pressKey(view, 'Backspace')
+		// The block's own menu: Turn into, Color, Duplicate, Delete and the rest.
+		else if (id === 'more') runCommand(view, 'blocks.menu')
 		else if (id === 'undo') runCommand(view, 'history.undo')
 		else if (id === 'redo') runCommand(view, 'history.redo')
 		else if (id === 'done') (view.dom as HTMLElement).blur()

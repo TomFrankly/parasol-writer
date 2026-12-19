@@ -17,6 +17,7 @@ export const isNativeApp = () => (globalThis as { Capacitor?: Shell }).Capacitor
 function followKeyboard() {
 	const set = (px: number) => {
 		document.documentElement.style.setProperty('--pw-keyboard', `${px}px`)
+		document.documentElement.toggleAttribute('data-keyboard', px > 0)
 		setKeyboardInset(px)
 	}
 	const reveal = () => {

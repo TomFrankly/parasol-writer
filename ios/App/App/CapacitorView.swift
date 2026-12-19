@@ -27,6 +27,8 @@ struct KeyboardTool {
     let pressed: Bool
     let disabled: Bool
     let menu: [KeyboardTool]
+    /// A second row of tools that takes the bar's place while it is open.
+    let layer: [KeyboardTool]
 
     init?(_ json: [String: Any]) {
         guard let id = json["id"] as? String else { return nil }
@@ -35,6 +37,16 @@ struct KeyboardTool {
         pressed = json["pressed"] as? Bool ?? false
         disabled = json["disabled"] as? Bool ?? false
         menu = (json["menu"] as? [[String: Any]] ?? []).compactMap(KeyboardTool.init)
+        layer = (json["layer"] as? [[String: Any]] ?? []).compactMap(KeyboardTool.init)
+    }
+
+    init(id: String, label: String) {
+        self.id = id
+        self.label = label
+        pressed = false
+        disabled = false
+        menu = []
+        layer = []
     }
 }
 
@@ -111,7 +123,8 @@ final class KeyboardToolbarPlugin: CAPPlugin, CAPBridgedPlugin {
 /// button that puts the keyboard away is pinned at the end.
 final class KeyboardToolbarView: UIView {
     private static let symbols: [String: String] = [
-        "add": "plus", "turn": "textformat.size", "strong": "bold", "em": "italic", "underline": "underline",
+        "add": "plus", "turn": "textformat.size", "format": "textformat.size", "back": "chevron.left",
+        "delete": "trash", "more": "ellipsis", "strong": "bold", "em": "italic", "underline": "underline",
         "strikethrough": "strikethrough", "code": "chevron.left.forwardslash.chevron.right", "link": "link",
         "mention": "at", "indent": "increase.indent", "outdent": "decrease.indent", "up": "arrow.up",
         "down": "arrow.down", "undo": "arrow.uturn.backward", "redo": "arrow.uturn.forward",
@@ -123,6 +136,9 @@ final class KeyboardToolbarView: UIView {
     private let stack = UIStackView()
     private let done = UIButton(configuration: .plain())
     private var buttons: [(id: String, button: UIButton)] = []
+    private var tools: [KeyboardTool] = []
+    /// The tool whose second row is showing, if any.
+    private var open: String?
     private var wide = NSLayoutConstraint()
     private var narrow = NSLayoutConstraint()
 
@@ -189,7 +205,13 @@ final class KeyboardToolbarView: UIView {
 
     /// Shows these tools. The same tools as before are updated in place, so the row keeps its place.
     func set(_ tools: [KeyboardTool]) {
-        let shown = tools.filter { $0.id != "done" }
+        self.tools = tools
+        var shown = tools.filter { $0.id != "done" }
+        if let layer = shown.first(where: { $0.id == open })?.layer, !layer.isEmpty {
+            shown = [KeyboardTool(id: "back", label: "Back")] + layer
+        } else {
+            open = nil
+        }
         // With no tools (a search field, a title), only the button that puts the keyboard away shows.
         scroll.isHidden = shown.isEmpty
         wide.isActive = !shown.isEmpty
@@ -199,8 +221,15 @@ final class KeyboardToolbarView: UIView {
             buttons = shown.map { tool in
                 let button = UIButton(configuration: .plain())
                 button.widthAnchor.constraint(equalToConstant: 42).isActive = true
-                if tool.menu.isEmpty {
-                    let id = tool.id
+                let id = tool.id
+                if id == "back" || !tool.layer.isEmpty {
+                    // Opens or closes a second row: nothing for the editor to do.
+                    button.addAction(UIAction { [weak self] _ in
+                        guard let self else { return }
+                        self.open = id == "back" ? nil : id
+                        self.set(self.tools)
+                    }, for: .touchUpInside)
+                } else if tool.menu.isEmpty {
                     button.addAction(UIAction { [weak self] _ in self?.press(id) }, for: .touchUpInside)
                 }
                 stack.addArrangedSubview(button)
