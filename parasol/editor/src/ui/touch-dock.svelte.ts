@@ -19,10 +19,22 @@ const GAP = 8;
 
 type Area = { left: number; top: number; width: number; height: number };
 
+/**
+ * The keyboard's height where the app is told it and the visual viewport does not shrink for it: a
+ * native shell (a web view whose keyboard covers the page). 0 everywhere else.
+ */
+let covered = $state(0);
+/** For a native shell: the height of the keyboard covering the page, 0 when it is down. */
+export function setKeyboardInset(px: number) {
+	covered = Math.max(0, px);
+}
+
 const read = (): Area => {
 	const vv = typeof window === 'undefined' ? null : window.visualViewport;
-	if (vv) return { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: vv.height };
-	return { left: 0, top: 0, width: globalThis.innerWidth ?? 0, height: globalThis.innerHeight ?? 0 };
+	const full = globalThis.innerHeight ?? 0;
+	// Where the visual viewport did shrink for the keyboard, the shell's height is not taken off again.
+	if (vv) return { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: vv.height >= full - 1 ? vv.height - covered : vv.height };
+	return { left: 0, top: 0, width: globalThis.innerWidth ?? 0, height: full - covered };
 };
 
 /**
@@ -48,7 +60,8 @@ export function visibleArea(active: () => boolean = () => true) {
 	});
 	return {
 		get current() {
-			return area ?? read();
+			// Read again when a shell reports its keyboard: no viewport event comes with it.
+			return covered ? read() : (area ?? read());
 		},
 	};
 }

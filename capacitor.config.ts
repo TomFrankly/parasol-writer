@@ -8,9 +8,9 @@ const config: CapacitorConfig = {
 	appId: process.env.CAPACITOR_APP_ID ?? 'com.example.parasolwriter',
 	appName: 'Parasol Writer',
 	webDir: 'dist',
-	// Not right yet: with the keyboard plugin the page no longer slides up under the status bar, but the
-	// keyboard covers the line being typed (docs/mobile-app.md, "Open").
-	plugins: { Keyboard: { resize: 'native' } },
+	// The keyboard covers the web view and the app lays itself out above it (src/lib/native.ts): the
+	// plugin's own resizing did nothing on iOS 26, and without the plugin the page slid under the status bar.
+	plugins: { Keyboard: { resize: 'none' } },
 }
 
 export default config

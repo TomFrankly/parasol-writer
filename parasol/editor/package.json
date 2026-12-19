@@ -18,6 +18,7 @@
 		"./import": "./src/import/index.ts",
 		"./media": "./src/compat/media.ts",
 		"./mention-core": "./src/extensions/mention/core.ts",
+		"./keyboard": "./src/ui/touch-dock.svelte.ts",
 		"./preview": "./src/ui/preview.ts",
 		"./preview-json": "./src/ui/preview-json.ts",
 		"./title-flow": "./src/ui/title-flow.ts",

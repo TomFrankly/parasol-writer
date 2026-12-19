@@ -26,10 +26,14 @@ Works:
 - A Notes workspace (SQLite in a worker, on the origin private file system) opens, saves, and keeps its notes when the app is quit and opened again, and when a new build is installed over the old one.
 - The phone layout (home, list, note) and the safe areas at the top and bottom.
 - The "Install Parasol Writer" note is not shown in the app.
+- Typing, in all three kinds of workspace: the app ends at the keyboard's top edge, the editor's bar sits on the keyboard, the line being typed is scrolled into view, and iOS's own bar (arrows and a tick) is hidden.
+
+How the keyboard is handled: the shell does not resize the web view (`resize: 'none'`; the keyboard plugin's `native` and `body` modes did nothing on iOS 26.3, and without the plugin the page slid up under the status bar). The plugin reports the keyboard's height, and `src/lib/native.ts` sets `--pw-keyboard` (the app's shell ends there, `src/app.css`) and tells the editor (`setKeyboardInset`, `@parasolui/editor/keyboard`).
 
 Open:
 
-- **The keyboard covers the line being typed.** Without the keyboard plugin the editor's bar rides on top of the keyboard, but the page slides up under the status bar and iOS shows its own bar (arrows and a tick) as well. With the plugin both of those are fixed, but the web view is not resized in any of its three modes (`native`, `body`, `none`), so the keyboard covers the caret and the editor's bar. Next: take the keyboard's height from the plugin's `keyboardWillShow` event and lay the app out with it.
+- The editor's bar hides the bottom strip of the note (the word count and timer) while the keyboard is up.
+- A full-screen dialog (New Workspace) sits under the status bar at the top and does not move for the keyboard.
 - Not run on a real iPhone. The Simulator does not show how iOS treats the app's storage under low disk space, or how typing feels.
 - Sign-in through Cloudflare Access from inside the shell is untested: there is no sync server to sign in to yet. The app's pages come from `capacitor://localhost`, so a request to a server behind Access is cross-origin and the usual redirect to the Access sign-in page will not work from `fetch`; expect to open the sign-in in the system browser and hand the token back, or to use a service token.
 - Service workers do not run in the shell (the pages are not served over https), so the web app's offline cache is unused there; the app's files are in the shell already.
