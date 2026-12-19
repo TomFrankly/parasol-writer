@@ -19,11 +19,16 @@ export type RecordingTarget = {
 	transcript(src: string, parts: string[]): void
 }
 
+/** What the shell says while it records: the words so far, and whether it can write words at all. */
+type Heard = { words(settled: string, draft: string): void; speech(status: Speech, message?: string): void }
+/** ready: words can be written. downloading: iOS is fetching its speech model. failed: that didn't work. unavailable: this device can't. */
+export type Speech = 'ready' | 'downloading' | 'failed' | 'unavailable'
+
 type Done = { file: File; transcribe?: () => Promise<string[]>; forget?: () => void }
 
 /** What records: the shell's recorder or the browser's. */
 type Backend = {
-	start(update: (elapsed: number, level: number, paused: boolean) => void): Promise<void>
+	start(update: (elapsed: number, level: number, paused: boolean) => void, heard: Heard): Promise<void>
 	pause(): void
 	resume(): void
 	/** Ends it. Null when it was thrown away, or was too short or silent to keep. */
@@ -44,20 +49,31 @@ type NativeRecorder = {
 	transcription(options: { language?: string }): Promise<{ status: string }>
 	transcribe(options: { path: string }): Promise<{ parts: string[] }>
 	remove(options: { path: string }): Promise<void>
-	addListener(event: 'update', listener: (now: { state: string; elapsed: number; level: number }) => void): Promise<{ remove(): Promise<void> }>
+	addListener(event: 'update', listener: (now: { state: string; elapsed: number; level: number }) => void): Promise<Listener>
+	addListener(event: 'captions', listener: (now: { final: string; draft: string }) => void): Promise<Listener>
+	addListener(event: 'speech', listener: (now: { status: Speech; message?: string }) => void): Promise<Listener>
 }
+type Listener = { remove(): Promise<void> }
 
 async function nativeBackend(): Promise<Backend> {
 	const { registerPlugin, Capacitor } = await import('@capacitor/core')
 	const plugin = registerPlugin<NativeRecorder>('Recorder')
-	let listener: { remove(): Promise<void> } | null = null
+	let listeners: Listener[] = []
+	const deaf = () => {
+		for (const l of listeners) void l.remove()
+		listeners = []
+	}
 	return {
-		async start(update) {
-			listener = await plugin.addListener('update', (now) => update(now.elapsed, now.level, now.state === 'paused'))
+		async start(update, heard) {
+			listeners = [
+				await plugin.addListener('update', (now) => update(now.elapsed, now.level, now.state === 'paused')),
+				await plugin.addListener('captions', (now) => heard.words(now.final, now.draft)),
+				await plugin.addListener('speech', (now) => heard.speech(now.status, now.message)),
+			]
 			try {
 				await plugin.start()
 			} catch (e) {
-				void listener.remove()
+				deaf()
 				throw e
 			}
 		},
@@ -65,7 +81,7 @@ async function nativeBackend(): Promise<Backend> {
 		resume: () => void plugin.resume(),
 		async stop(keep) {
 			const done = await plugin.stop({ keep })
-			void listener?.remove()
+			deaf()
 			const path = done.path
 			if (done.discarded || !path) return null
 			const bytes = await (await fetch(Capacitor.convertFileSrc(path))).blob()
@@ -158,6 +174,11 @@ class Recorder {
 	elapsed = $state(0)
 	/** The latest input levels, 0 to 1, oldest first. */
 	levels = $state.raw<number[]>([])
+	/** The words heard so far (paragraphs apart by a blank line), and the ones still changing. Only where the device writes them live. */
+	words = $state('')
+	draft = $state('')
+	/** Whether this device can write the words; null until it says, and in a browser. */
+	speech = $state<Speech | null>(null)
 	/** Why the last recording didn't start or wasn't kept, to say once. */
 	error = $state<string | null>(null)
 	private backend: Backend | null = null
@@ -175,6 +196,8 @@ class Recorder {
 		this.error = null
 		this.elapsed = 0
 		this.levels = []
+		this.words = this.draft = ''
+		this.speech = null
 		this.target = target
 		this.skipped = false
 		this.state = 'recording'
@@ -186,6 +209,15 @@ class Recorder {
 				// A call or Siri pauses it from outside; the screen follows.
 				this.state = paused ? 'paused' : 'recording'
 				if (!paused) this.levels = [...this.levels.slice(-(LEVELS - 1)), level]
+			}, {
+				words: (settled, draft) => {
+					this.words = settled
+					this.draft = draft
+				},
+				speech: (status, message) => {
+					this.speech = status
+					if (status === 'failed') this.error = `The speech model couldn’t be downloaded, so this recording won’t have its words${message ? `: ${message}` : '.'}`
+				},
 			})
 		} catch (e) {
 			this.state = 'idle'
@@ -219,8 +251,14 @@ class Recorder {
 			target.insert(src, done.file.name)
 			if (done.transcribe) {
 				this.state = 'transcribing'
-				const parts = await done.transcribe().catch(() => [] as string[])
-				if (!this.skipped) target.transcript(src, parts)
+				// What was heard live stands in when the finished recording can't be read again.
+				const live = () => [this.words, this.draft].join(' ').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+				const parts = await done.transcribe().catch((e: Error) => {
+					const kept = live()
+					this.error = kept.length ? null : `The recording is in your note, but its words couldn’t be written: ${e.message}`
+					return kept
+				})
+				if (!this.skipped) target.transcript(src, parts.length ? parts : live())
 			}
 		} catch (e) {
 			this.error = (e as Error).message

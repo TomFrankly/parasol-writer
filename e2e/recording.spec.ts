@@ -59,6 +59,7 @@ test('Discard throws a recording away', async ({ page }) => {
 	await page.keyboard.type('/audio')
 	await page.keyboard.press('Enter')
 	await expect(page.getByTestId('recorder-time')).toHaveText('00:01', { timeout: 10000 })
+	// X throws a short one away at once.
 	await page.getByTestId('recorder-discard').click()
 	await expect(page.getByTestId('recorder')).toBeHidden()
 	await expect(page.getByTestId('audio-embed')).toHaveCount(0)

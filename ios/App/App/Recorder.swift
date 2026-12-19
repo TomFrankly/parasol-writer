@@ -1,7 +1,8 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 import Capacitor
 import Foundation
 import Speech
+import UIKit
 
 /// Records audio for a note. The `audio` background mode plus an active record session keeps the
 /// app running with the screen locked.
@@ -290,6 +291,16 @@ enum OnDeviceSpeech {
         }
     }
 
+    /// Fetches the language's speech model if the phone lacks it. iOS keeps it from then on.
+    static func install(language: String?) async throws {
+        guard SpeechTranscriber.isAvailable, let locale = await locale(for: language) else { return }
+        let transcriber = SpeechTranscriber(locale: locale, preset: .transcription)
+        _ = try? await AssetInventory.reserve(locale: locale)
+        if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+            try await request.downloadAndInstall()
+        }
+    }
+
     /// The recording's words, one string per stretch of speech. Downloads the language's model first if the phone lacks it.
     static func transcribe(_ audio: URL, language: String?) async throws -> [String] {
         guard SpeechTranscriber.isAvailable else { throw VoiceRecorder.Failure(message: "On-device transcription isn't available on this device.") }
@@ -329,6 +340,178 @@ enum OnDeviceSpeech {
     }
 }
 
+/// The words as they're said, for the record screen only.
+///
+/// While the recorder records, an AVAudioEngine tap reads a copy of the microphone next to the
+/// recorder's AVAudioRecorder, and Apple's SpeechAnalyzer turns it into text (drafts that change,
+/// then settled results). Nothing here touches the recorded file: the saved audio is transcribed
+/// again when recording ends. It runs only while the app is in front, since nobody sees it otherwise.
+@available(iOS 26.0, *)
+@MainActor
+final class LiveCaptions {
+    /// settled text, draft text. Paragraphs are separated by a blank line.
+    var onUpdate: ((String, String) -> Void)?
+
+    private(set) var finalText = ""
+    private var volatileText = ""
+    /// End of the last settled result in the current session's audio.
+    private var lastFinalEnd: CMTime?
+    /// The next text starts a new paragraph (after a pause or a trip to the background).
+    private var breakNext = false
+    private var running = false
+    /// Bumped on every start and stop, so a slow start that finishes after a stop does nothing.
+    private var generation = 0
+    private var engine: AVAudioEngine?
+    private var input: AsyncStream<AnalyzerInput>.Continuation?
+    private var analyzer: SpeechAnalyzer?
+    /// Silence longer than this between results starts a new paragraph.
+    private let paragraphGap: Double = 2.5
+
+    /// Follows the recorder: runs while recording in front, stops otherwise.
+    func sync(_ state: VoiceRecorder.State) {
+        let wanted = state == .recording && UIApplication.shared.applicationState == .active
+        if wanted, !running {
+            running = true
+            breakNext = !finalText.isEmpty
+            generation += 1
+            let gen = generation
+            Task { await self.begin(gen) }
+        } else if !wanted, running {
+            // Paused or in the background: settle what was heard; the next words start a new paragraph.
+            endSession(finalize: state == .paused || state == .recording)
+        }
+    }
+
+    /// A new recording starts with no words.
+    func reset() {
+        endSession(finalize: false)
+        finalText = ""
+        volatileText = ""
+        breakNext = false
+    }
+
+    private func begin(_ gen: Int) async {
+        guard SpeechTranscriber.isAvailable, let locale = await OnDeviceSpeech.locale(for: nil) else { return }
+        let transcriber = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
+        // Never downloads here: only a model that's on the phone is used (the plugin fetches a missing one).
+        guard await AssetInventory.status(forModules: [transcriber]) == .installed,
+              let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]),
+              gen == generation else {
+            if gen == generation { running = false }
+            return
+        }
+        let analyzer = SpeechAnalyzer(modules: [transcriber])
+        let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingNewest(64))
+        let engine = AVAudioEngine()
+        do {
+            try await analyzer.prepareToAnalyze(in: format)
+            guard gen == generation else { return }
+            try Self.installTap(on: engine, to: format, continuation: continuation)
+            engine.prepare()
+            try engine.start()
+            try await analyzer.start(inputSequence: stream)
+        } catch {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+            continuation.finish()
+            await analyzer.cancelAndFinishNow()
+            return
+        }
+        guard gen == generation else {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+            continuation.finish()
+            await analyzer.cancelAndFinishNow()
+            return
+        }
+        self.engine = engine
+        self.input = continuation
+        self.analyzer = analyzer
+        lastFinalEnd = nil
+        Task { @MainActor in
+            do {
+                for try await result in transcriber.results { self.handle(result) }
+            } catch {}
+        }
+    }
+
+    /// `finalize` lets the analyzer settle the words still in draft before it finishes.
+    private func endSession(finalize: Bool) {
+        generation += 1
+        running = false
+        if let engine {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
+        engine = nil
+        input?.finish()
+        input = nil
+        guard let analyzer else { return }
+        self.analyzer = nil
+        Task {
+            if finalize {
+                do { try await analyzer.finalizeAndFinishThroughEndOfInput() } catch { await analyzer.cancelAndFinishNow() }
+            } else {
+                await analyzer.cancelAndFinishNow()
+            }
+        }
+    }
+
+    private func handle(_ result: SpeechTranscriber.Result) {
+        let text = String(result.text.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+        let start = result.range.start
+        let newParagraph = breakNext || (lastFinalEnd.map { (start - $0).seconds > paragraphGap } ?? false)
+        let separator = finalText.isEmpty ? "" : newParagraph ? "\n\n" : " "
+        if result.isFinal {
+            if !text.isEmpty {
+                finalText += separator + text
+                breakNext = false
+            }
+            lastFinalEnd = result.range.end
+            volatileText = ""
+        } else {
+            volatileText = text.isEmpty ? "" : (separator == "\n\n" ? "\n\n" : "") + text
+        }
+        onUpdate?(finalText, volatileText)
+    }
+
+    /// Built outside the main actor: the tap block runs on the audio thread.
+    private nonisolated static func installTap(on engine: AVAudioEngine, to format: AVAudioFormat, continuation: AsyncStream<AnalyzerInput>.Continuation) throws {
+        let node = engine.inputNode
+        let natural = node.outputFormat(forBus: 0)
+        guard natural.sampleRate > 0, natural.channelCount > 0 else { throw VoiceRecorder.Failure(message: "No microphone input for live text.") }
+        let converter = natural == format ? nil : AVAudioConverter(from: natural, to: format)
+        if natural != format, converter == nil { throw VoiceRecorder.Failure(message: "Live text can't read this microphone format.") }
+        node.installTap(onBus: 0, bufferSize: 4096, format: natural) { buffer, _ in
+            if let converter {
+                guard let converted = convert(buffer, with: converter, to: format) else { return }
+                continuation.yield(AnalyzerInput(buffer: converted))
+            } else {
+                continuation.yield(AnalyzerInput(buffer: buffer))
+            }
+        }
+    }
+
+    private nonisolated static func convert(_ buffer: AVAudioPCMBuffer, with converter: AVAudioConverter, to format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        let ratio = format.sampleRate / buffer.format.sampleRate
+        let capacity = AVAudioFrameCount((Double(buffer.frameLength) * ratio).rounded(.up)) + 32
+        guard let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return nil }
+        var consumed = false
+        var error: NSError?
+        let status = converter.convert(to: output, error: &error) { _, inputStatus in
+            if consumed {
+                inputStatus.pointee = .noDataNow
+                return nil
+            }
+            consumed = true
+            inputStatus.pointee = .haveData
+            return buffer
+        }
+        guard status != .error, output.frameLength > 0 else { return nil }
+        return output
+    }
+}
+
 /// The recorder, for the web app (src/lib/recorder). `start`, `pause`, `resume` and `stop` drive
 /// it; the `update` event says its state, the seconds recorded and the input level ten times a second.
 @objc(RecorderPlugin)
@@ -349,9 +532,46 @@ final class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
         let r = VoiceRecorder()
         r.onUpdate = { [weak self] state, elapsed, level in
             self?.notifyListeners("update", data: ["state": state.rawValue, "elapsed": elapsed, "level": level])
+            if #available(iOS 26.0, *) { MainActor.assumeIsolated { self?.captions.sync(state) } }
         }
         return r
     }()
+
+    private var captionsBox: Any?
+    @available(iOS 26.0, *)
+    @MainActor private var captions: LiveCaptions {
+        if let made = captionsBox as? LiveCaptions { return made }
+        let made = LiveCaptions()
+        made.onUpdate = { [weak self] settled, draft in
+            self?.notifyListeners("captions", data: ["final": settled, "draft": draft])
+        }
+        captionsBox = made
+        return made
+    }
+    private var installing = false
+
+    /// Says whether the phone can write the words (the `speech` event: ready, downloading, failed
+    /// or unavailable), and fetches the speech model in the background when it isn't there yet, so
+    /// it's ready by the time the recording ends.
+    private func prepareSpeech() {
+        guard #available(iOS 26.0, *) else { return notifyListeners("speech", data: ["status": "unavailable"]) }
+        Task { @MainActor in
+            let status = await OnDeviceSpeech.status(language: nil)
+            guard status == "needsDownload" || status == "downloading" else {
+                return self.notifyListeners("speech", data: ["status": status == "ready" ? "ready" : "unavailable"])
+            }
+            self.notifyListeners("speech", data: ["status": "downloading"])
+            guard !self.installing else { return }
+            self.installing = true
+            defer { self.installing = false }
+            do {
+                try await OnDeviceSpeech.install(language: nil)
+                self.notifyListeners("speech", data: ["status": "ready"])
+            } catch {
+                self.notifyListeners("speech", data: ["status": "failed", "message": error.localizedDescription])
+            }
+        }
+    }
 
     /// Asks for the microphone (the first time) and starts.
     @objc func start(_ call: CAPPluginCall) {
@@ -359,7 +579,9 @@ final class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
             DispatchQueue.main.async {
                 guard granted else { return call.reject("Parasol Writer isn't allowed to use the microphone. Turn it on in Settings.") }
                 do {
+                    if #available(iOS 26.0, *) { self.captions.reset() }
                     try self.recorder.start()
+                    self.prepareSpeech()
                     call.resolve()
                 } catch {
                     call.reject(error.localizedDescription)
