@@ -72,13 +72,24 @@ test('Settings › Sources turns on Tabler and adds an icon set from a link, and
 	await tiles.first().click()
 	await expect(page.getByTestId('notes-list').locator('img[src="https://sets.test/kite.png"]')).toBeVisible()
 
-	// Kept through a reload; removing the set takes it from the picker.
+	// The workspace's database holds its sources (so its backups do): they come back with this browser's own copy gone.
+	await page.waitForTimeout(500)
+	await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes(':sources')).forEach((k) => localStorage.removeItem(k)))
 	await page.reload()
 	await expect(page.getByTestId('notes-list')).toBeAttached({ timeout: 15000 })
 	await page.keyboard.press('Meta+,')
 	await page.getByRole('dialog').getByText('Sources', { exact: true }).first().click()
 	await expect(page.getByTestId('source-tabler')).toBeChecked()
+	await expect(page.getByTestId('source-set')).toHaveCount(1)
 	await page.getByTestId('source-set-remove').click()
 	await expect(page.getByTestId('source-set')).toHaveCount(0)
+	// A set from a file keeps its list in the workspace: no link, and only whole addresses.
+	await page.getByTestId('source-add-file-icons').setInputFiles({ name: 'Herons.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(['https://sets.test/grey-heron.png', 'relative.png'])) })
+	await expect(page.getByTestId('source-set')).toHaveCount(1)
+	await expect(page.getByRole('dialog').getByText('1 image, kept in this workspace')).toBeVisible()
+	await page.keyboard.press('Escape')
+	await page.getByTestId('notes-list').getByRole('button', { name: /icon/i }).first().click()
+	await page.getByRole('tab', { name: 'Herons' }).click()
+	await expect(page.getByTestId('icon-picker-grid-tile')).toHaveCount(1)
 	expect(errors).toEqual([])
 })

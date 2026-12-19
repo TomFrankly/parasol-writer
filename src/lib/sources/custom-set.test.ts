@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { setEntries, setLink, type SetEntry } from './custom-set'
+import { fileEntries, setEntries, setLink, usable, type SetEntry } from './custom-set'
 import { NO_SOURCES, validSources } from './settings.svelte'
 
 const BASE = 'https://example.com/sets/list.json'
@@ -32,5 +32,14 @@ describe('a custom set', () => {
 		expect(validSources({ icons: { tabler: true, iconify: false, sets: [{ id: 'a', name: 'A', url: 'https://example.com/a.json' }] }, pictures: { cleveland: false, sets: [] } })).toBe(true)
 		expect(validSources({ icons: { tabler: true } })).toBe(false)
 		expect(validSources(null)).toBe(false)
+	})
+	it('reads a file’s entries only when their addresses are whole', () => {
+		expect(fileEntries(['https://example.com/a.png', 'b.png', { label: 'C', src: 'https://example.com/c.png', thumb: 'small.png' }])).toEqual([
+			{ label: 'A', src: 'https://example.com/a.png', thumb: undefined, group: undefined, tags: [] },
+			{ label: 'C', src: 'https://example.com/c.png', thumb: undefined, group: undefined, tags: [] },
+		])
+		expect(usable({ id: 'a', name: 'A', url: '', entries: [] })).toBe(true)
+		expect(usable({ id: 'a', name: 'A', url: '' })).toBe(false)
+		expect(usable({ id: 'a', name: 'A', url: 'https://example.com/a.json' })).toBe(true)
 	})
 })

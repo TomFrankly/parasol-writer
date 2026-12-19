@@ -6,7 +6,7 @@ The icon picker (page icons, the workspace's icon) and the picture pickers (cove
 - **Images:** Wikimedia Commons is always there, and Unsplash when the build has a key (`.env.example`). The Cleveland Museum of Art is a switch.
 - **Sets of your own**, for either: a name and a link.
 
-Sources are kept with the workspace, in this browser. Copy Sources brings another workspace's over.
+Sources belong to the workspace. A Notes or Block Tree workspace keeps them in its own database, so Download Backup includes them and Restore from Backup brings them back; a Markdown Files workspace keeps them in this browser. Copy Sources brings another workspace's over.
 
 ## A set from a link
 
@@ -25,7 +25,11 @@ A set is a JSON file at an `https://` address (or `http://localhost` while you t
 - `group`: a heading in the icon picker. `tags`: other words search finds it by. `thumb`: a small version for a picture set's results.
 - Pixel art (an icon set's switch) draws small sprites sharp.
 
-The first 5,000 entries are read. The app keeps only the set's name and link.
+The first 5,000 entries are read. For a set from a link the app keeps only its name and link, and reads the list when the picker opens.
+
+## A set from a file
+
+The button beside Add takes the same JSON as a file. Its list is copied into the workspace, so it needs no hosting, works wherever the workspace goes and is in its backups. Every address in a file must be a full `https://` one.
 
 ## A source in code
 

@@ -11,8 +11,8 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import * as Select from '@parasolui/ui/select'
 	import { shellTooltip } from '@parasolui/ui/desktop'
-	import { sourceSettings, sourcesOf, workspacesWithSources, newSetId } from '../lib/sources/settings.svelte'
-	import { setLink, type CustomSet } from '../lib/sources/custom-set'
+	import { saveSources, sourceSettings, sourcesOf, workspacesWithSources, newSetId } from '../lib/sources/settings.svelte'
+	import { fileEntries, setLink, type CustomSet } from '../lib/sources/custom-set'
 	import { localIconSources, localPictureSources } from '../lib/sources/local'
 	import { refreshSources } from '../picture-sources'
 	import { toaster } from '../toaster'
@@ -22,11 +22,28 @@
 	let draft = $state<Record<Kind, { name: string; url: string }>>({ icons: { name: '', url: '' }, pictures: { name: '', url: '' } })
 	const others = $derived(workspacesWithSources())
 	let from = $state('')
+	const files = $state<Record<Kind, HTMLInputElement | null>>({ icons: null, pictures: null })
 
 	/** Saves a change and gives the pickers the new list. */
 	function change(fn: () => void) {
 		fn()
+		saveSources()
 		refreshSources()
+	}
+	/** A set from a JSON file: its list is kept in the workspace itself, so it needs no link and is in the workspace's backups. */
+	async function addFile(kind: Kind, file: File | undefined) {
+		if (!file) return
+		let entries: ReturnType<typeof fileEntries>
+		try {
+			entries = fileEntries(JSON.parse(await file.text()))
+		} catch {
+			return toaster.error('That file isn’t a JSON list.')
+		}
+		if (!entries.length) return toaster.error('That file has no images with full https:// addresses.')
+		const name = draft[kind].name.trim() || file.name.replace(/\.json$/i, '')
+		change(() => sourceSettings.current[kind].sets.push({ id: newSetId(), name, url: '', entries }))
+		draft[kind] = { name: '', url: '' }
+		toaster.success(`${name} added: ${entries.length.toLocaleString()} ${entries.length === 1 ? 'image' : 'images'}.`)
 	}
 	function add(kind: Kind) {
 		const name = draft[kind].name.trim()
@@ -44,7 +61,7 @@
 		toaster.success('Sources copied.')
 		from = ''
 	}
-	const host = (set: CustomSet) => setLink(set.url)?.host ?? set.url
+	const host = (set: CustomSet) => (set.entries ? `${set.entries.length.toLocaleString()} ${set.entries.length === 1 ? 'image' : 'images'}, kept in this workspace` : (setLink(set.url)?.host ?? set.url))
 </script>
 
 {#snippet sets(kind: Kind, noun: string)}
@@ -61,7 +78,7 @@
 			</div>
 		</SettingRow>
 	{/each}
-	<SettingRow label="Add {noun} Set" description="A name and a link to a JSON list of images.">
+	<SettingRow label="Add {noun} Set" description="A name and a link to a JSON list of images, or a JSON file.">
 		<form
 			class="pw-source-add"
 			onsubmit={(e) => {
@@ -72,6 +89,8 @@
 			<Input class="w-28" placeholder="Name" aria-label="Set name" bind:value={draft[kind].name} data-testid="source-add-name-{kind}" />
 			<Input class="w-48" type="url" placeholder="https://…" aria-label="Link to the set’s list" bind:value={draft[kind].url} data-testid="source-add-url-{kind}" />
 			<Button type="submit" variant="outline" size="sm" data-testid="source-add-{kind}">Add</Button>
+			<input bind:this={files[kind]} type="file" accept=".json,application/json" hidden tabindex="-1" onchange={(e) => (void addFile(kind, e.currentTarget.files?.[0]), (e.currentTarget.value = ''))} data-testid="source-add-file-{kind}" />
+			<Button variant="ghost" size="icon-sm" aria-label="Add {noun} Set from a File" onclick={() => files[kind]?.click()} {@attach shellTooltip('Add from a JSON file. Its list is kept in this workspace.')}><ParasolIcon name="lucide:file-up" /></Button>
 		</form>
 	</SettingRow>
 {/snippet}

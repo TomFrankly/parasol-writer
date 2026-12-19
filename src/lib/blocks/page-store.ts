@@ -126,6 +126,13 @@ export class PageStore {
 	meta(key: string): string | undefined {
 		return this.db.selectValue('SELECT value FROM meta WHERE key = ?', [key]) as string | undefined
 	}
+	/** One of the workspace's own settings (its sources), as the JSON it was saved as: it goes where the workspace goes, a backup included. */
+	setting(key: string): string | undefined {
+		return this.meta(`setting:${key}`)
+	}
+	setSetting(key: string, json: string) {
+		this.setMeta(`setting:${key}`, json)
+	}
 	private setMeta(key: string, value: string) {
 		this.db.exec({
 			sql: 'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',

@@ -79,6 +79,8 @@
 	import { pageDeskUi } from './lib/blocks/desk.svelte'
 	import { statusTimer } from './lib/blocks/status-timer.svelte'
 	import { NOTES_DATABASES } from './lib/blocks/features'
+	import { useWorkspaceStore } from './lib/sources/settings.svelte'
+	import { refreshSources } from './picture-sources'
 	import { blocksOf } from './lib/blocks/page-store'
 	import PageTrash from './panes/blocks/PageTrash.svelte'
 	import { BOOKMARKS, TAG, blockTree, rowOf } from './lib/blocks/block-tree.svelte'
@@ -1360,6 +1362,13 @@
 	)
 	const plugins = new PluginHost(notesShape ? NOTES_PLUGINS : blocks ? BLOCK_PLUGINS : BUILT_IN, commands, pluginApp)
 	const timerOn = $derived(plugins.on('timer'))
+	// A workspace with a database keeps its sources (Settings › Sources) in it: read once it's open.
+	let sourcesRead = false
+	$effect(() => {
+		if (sourcesRead || blockTree.status !== 'ready') return
+		sourcesRead = true
+		void useWorkspaceStore({ read: () => blockTree.setting('sources'), write: (v) => void blockTree.setSetting('sources', v) }).then(refreshSources)
+	})
 	$effect.pre(() => {
 		statusTimer.current = timerOn && timerSetting.current.statusBar ? timer : undefined
 	})

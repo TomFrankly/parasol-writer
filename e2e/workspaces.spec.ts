@@ -280,6 +280,11 @@ test('Download Backup saves a database workspace as a .parasol file, and Restore
 	await openNote(page).click()
 	await page.keyboard.press('ControlOrMeta+End')
 	await page.keyboard.type('\nKept in the backup.')
+	// The workspace's sources (Settings › Sources) are its own, so the backup has them too.
+	await page.keyboard.press('Meta+,')
+	await page.getByRole('dialog').getByText('Sources', { exact: true }).first().click()
+	await page.getByTestId('source-tabler').click()
+	await page.keyboard.press('Escape')
 	await page.waitForTimeout(1000)
 
 	// Download Backup: one file, named for the workspace and the day.
@@ -302,6 +307,10 @@ test('Download Backup saves a database workspace as a .parasol file, and Restore
 	await expect(page.getByTestId('workspace-switcher')).toContainText('Journal 2')
 	await listed(page).filter({ hasText: 'Welcome' }).click()
 	await expect(openNote(page)).toContainText('Kept in the backup.')
+	await page.keyboard.press('Meta+,')
+	await page.getByRole('dialog').getByText('Sources', { exact: true }).first().click()
+	await expect(page.getByTestId('source-tabler')).toBeChecked()
+	await page.keyboard.press('Escape')
 
 	// Removing a database workspace deletes its notes; the one it came from keeps its own.
 	await page.getByTestId('workspace-switcher').click()

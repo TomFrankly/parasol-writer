@@ -5,7 +5,7 @@
 import { emoji, iconifySearch, lucideIcons, recentIcons, setIconSources, tablerIcons, type IconSource } from '@parasolui/ui/icon-value'
 import { setSources, type Source } from '@parasolui/sources'
 import { cleveland } from '@parasolui/sources/cleveland'
-import { customIconSet, customPictureSet, setLink } from './custom-set'
+import { customIconSet, customPictureSet, usable } from './custom-set'
 import { localIconSources, localPictureSources } from './local'
 import type { SourceSettings } from './settings.svelte'
 
@@ -20,14 +20,14 @@ export function iconSourcesFor(s: SourceSettings): IconSource[] {
 		...(s.icons.tabler ? [tablerIcons()] : []),
 		emoji(),
 		...(s.icons.iconify ? [iconifySearch()] : []),
-		...s.icons.sets.filter((x) => setLink(x.url)).map(customIconSet),
+		...s.icons.sets.filter(usable).map(customIconSet),
 		...localIconSources,
 	]
 }
 
 /** The picture pickers' sources: the build's own (`base`: Commons, and Unsplash with a key), then the workspace's. */
 export function pictureSourcesFor(s: SourceSettings, base: Source[]): Source[] {
-	return [...base, ...(s.pictures.cleveland ? [cleveland] : []), ...s.pictures.sets.filter((x) => setLink(x.url)).map(customPictureSet), ...localPictureSources]
+	return [...base, ...(s.pictures.cleveland ? [cleveland] : []), ...s.pictures.sets.filter(usable).map(customPictureSet), ...localPictureSources]
 }
 
 export function applySources(s: SourceSettings, base: Source[]) {

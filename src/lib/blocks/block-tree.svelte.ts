@@ -458,6 +458,19 @@ class BlockTree {
 		}
 	}
 
+	/** One of the workspace's own settings, kept in its vault (so in its backups); nothing when it has none. */
+	async setting(key: string): Promise<unknown> {
+		const json = await this.vault?.call<string | undefined>('setting', key)
+		try {
+			return json ? JSON.parse(json) : undefined
+		} catch {
+			return undefined
+		}
+	}
+	setSetting(key: string, value: unknown) {
+		return this.write('setSetting', key, JSON.stringify(value))
+	}
+
 	/** A write to the vault, after the ones before it. A failure is said once, not thrown. */
 	private write(op: string, ...args: unknown[]) {
 		const vault = this.vault

@@ -11,7 +11,8 @@ import { nameLabel, type IconGroup, type IconItem, type IconSource } from '@para
 import { localPages, once, searchNames } from '@parasolui/ui/source-browser'
 import { defineSource, PAGE, type Source, type SourceItem } from '@parasolui/sources'
 
-export type CustomSet = { id: string; name: string; url: string; pixelArt?: boolean }
+/** `url` is the set's link; a set added from a file has '' there and holds its `entries` itself, so it is kept with the workspace. */
+export type CustomSet = { id: string; name: string; url: string; pixelArt?: boolean; entries?: SetEntry[] }
 export type SetEntry = { label: string; src: string; thumb?: string; group?: string; tags: string[] }
 
 /** The most entries read from one set. */
@@ -61,7 +62,20 @@ export function setLink(url: string): URL | null {
 	return null
 }
 
+/** The entries of a set's file: as a link's, but every address must be whole (a file has no address of its own to read them against). */
+export function fileEntries(data: unknown): SetEntry[] {
+	const NOWHERE = 'https://file.invalid/'
+	const at = (u: string | undefined) => !!u && new URL(u).host !== 'file.invalid'
+	return setEntries(data, NOWHERE)
+		.filter((e) => at(e.src))
+		.map((e) => (e.thumb && !at(e.thumb) ? { ...e, thumb: undefined } : e))
+}
+
+/** Whether a set can be used: it holds its entries, or has a link. */
+export const usable = (set: CustomSet) => Array.isArray(set.entries) || !!setLink(set.url)
+
 async function read(set: CustomSet, signal?: AbortSignal): Promise<SetEntry[]> {
+	if (Array.isArray(set.entries)) return set.entries
 	const link = setLink(set.url)
 	if (!link) throw new Error(`${set.name}’s link isn’t a web address.`)
 	let res: Response
@@ -119,7 +133,7 @@ export function customPictureSet(set: CustomSet): Source {
 		icon: 'lucide:images',
 		group: 'Your Sets',
 		gives: ['pictures'],
-		hosts: [setLink(set.url)?.host ?? ''],
+		hosts: [setLink(set.url)?.host ?? 'file.invalid'],
 		noun: 'picture',
 		browse: true,
 		local: true,
