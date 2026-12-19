@@ -83,3 +83,18 @@ export function keyboardOverlaid(): boolean {
 	const nav = typeof navigator === 'undefined' ? null : (navigator as Navigator & { virtualKeyboard?: { overlaysContent?: boolean } });
 	return !!nav?.virtualKeyboard?.overlaysContent;
 }
+
+/** One tool of the keyboard toolbar, as a host outside the page draws it. */
+export type KeyboardTool = { id: string; label: string; pressed?: boolean; disabled?: boolean; menu?: { id: string; label: string; pressed?: boolean }[] };
+/**
+ * Something outside the page that draws the keyboard toolbar: a native shell's own bar on the
+ * keyboard. `show` is called with the tools whenever they change, and `run` does one (a tool's
+ * id, or a menu entry's); `hide` when the page loses its keyboard.
+ */
+export type KeyboardToolbarHost = { show(tools: KeyboardTool[], run: (id: string) => void): void; hide(): void };
+let host = $state.raw<KeyboardToolbarHost | null>(null);
+/** Hands the keyboard toolbar to a host; with one set, PageEditor draws none of its own. */
+export function setKeyboardToolbarHost(next: KeyboardToolbarHost | null) {
+	host = next;
+}
+export const keyboardToolbarHost = () => host;

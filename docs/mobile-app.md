@@ -30,9 +30,19 @@ Works:
 
 How the keyboard is handled: the shell does not resize the web view (`resize: 'none'`; the keyboard plugin's `native` and `body` modes did nothing on iOS 26.3, and without the plugin the page slid up under the status bar). The plugin reports the keyboard's height, and `src/lib/native.ts` sets `--pw-keyboard` (the app's shell ends there, `src/app.css`) and tells the editor (`setKeyboardInset`, `@parasolui/editor/keyboard`).
 
+## The toolbar on the keyboard
+
+On iOS the editor's tools are a native bar on the keyboard, not the web one: `KeyboardToolbarPlugin` in `ios/App/App/CapacitorView.swift`. The editor says which tools there are and which are pressed (`setKeyboardToolbarHost`, `@parasolui/editor/keyboard`; `src/lib/native.ts` passes them on), the bar draws them, and a press comes back as the tool's id for the editor to run. Turn into is a native menu. With no editor in focus (a search field) the bar is only the button that puts the keyboard away.
+
+The row of predicted words is taken off the keyboard to give the page its height; autocorrect stays on. This uses `hidePrediction` on the system's text input traits, which is **not a public API**. It is one function (`hidePredictions`); remove its call to get the row back, and do so before sending a build to App Review.
+
+On a phone a note has no status bar: word counts are in Note Info, and the writing timer is in the note's three-dot menu.
+
 Open:
 
-- The editor's bar hides the bottom strip of the note (the word count and timer) while the keyboard is up.
+- Whether autocorrect's suggestion shows beside the word with the prediction row off: the Simulator does not autocorrect, so this needs a phone.
+- The native bar follows the system's light or dark appearance, not the app's theme.
+
 - A full-screen dialog (New Workspace) sits under the status bar at the top and does not move for the keyboard.
 - Not run on a real iPhone. The Simulator does not show how iOS treats the app's storage under low disk space, or how typing feels.
 - Sign-in through Cloudflare Access from inside the shell is untested: there is no sync server to sign in to yet. The app's pages come from `capacitor://localhost`, so a request to a server behind Access is cross-origin and the usual redirect to the Access sign-in page will not work from `fetch`; expect to open the sign-in in the system browser and hand the token back, or to use a service token.

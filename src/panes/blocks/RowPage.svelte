@@ -15,6 +15,7 @@
 	import { Breadcrumbs, EmptyState, PrevNext, SidebarToggle, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
 	import { formatOf } from '@parasolui/ui/text'
 	import { hasRow } from '@parasolui/views/core'
+	import TimerMenu from '../TimerMenu.svelte'
 	import { statusTimer } from '../../lib/blocks/status-timer.svelte'
 	import { FocusExitButton, TextMenu, WritingStatus, pageDesk, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import { reading } from '../../lib/reading.svelte'
@@ -107,7 +108,7 @@
 </script>
 
 {#snippet status(s: { id: string; words: number; selected: number })}
-	<WritingStatus words={s.words} selected={s.selected} bind:wpm={reading.current} timer={statusTimer.current} />
+	{#if !statusTimer.phone}<WritingStatus words={s.words} selected={s.selected} bind:wpm={reading.current} timer={statusTimer.current} />{/if}
 {/snippet}
 
 {#snippet bar()}
@@ -158,6 +159,7 @@
 			<TextMenu {id} store={blockTree.text} />
 			{#if modes}{@render modes(id)}{/if}
 			<DropdownMenu.Separator />
+			<TimerMenu />
 			{#if note}
 				{@const to = blockTree.folders().filter((f) => f.id !== at.db)}
 				{#if to.length}

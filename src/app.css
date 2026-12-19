@@ -20,7 +20,8 @@
 
 /* The phone app: the keyboard covers the web view, so the app's shell (fixed to the window) ends where the keyboard starts (lib/native.ts). The selector outranks the kit's own `inset: 0`. */
 :root .parasol-desktop.parasol-desktop-shell[data-fill='window'] {
-	bottom: var(--pw-keyboard, 0px);
+	/* The keyboard covers the Home indicator's strip, which the shell already leaves clear. */
+	bottom: max(0px, calc(var(--pw-keyboard, 0px) - env(safe-area-inset-bottom, 0px)));
 }
 html,
 body {

@@ -2,7 +2,7 @@
  * The phone app: the same web app inside a native shell (Capacitor; see docs/mobile-app.md).
  * In a browser none of this runs.
  */
-import { setKeyboardInset } from '@parasolui/editor/keyboard'
+import { setKeyboardInset, setKeyboardToolbarHost, type KeyboardTool } from '@parasolui/editor/keyboard'
 
 type Shell = { isNativePlatform?: () => boolean }
 
@@ -32,14 +32,40 @@ function followKeyboard() {
 	window.addEventListener('keyboardWillHide', () => set(0))
 }
 
-/** Set up the shell: the editor has its own bar above the keyboard, so iOS's (the arrows and tick) is hidden. */
+type ToolbarPlugin = {
+	update(options: { tools: KeyboardTool[] }): Promise<void>
+	hide(): Promise<void>
+	addListener(event: 'tool', listener: (pressed: { id: string }) => void): Promise<unknown>
+}
+
+/**
+ * The editor's tools are drawn by the shell, as a native bar on the keyboard (KeyboardToolbarPlugin,
+ * ios/App/App/CapacitorView.swift): the editor says which tools there are, and runs the one pressed.
+ */
+async function nativeToolbar() {
+	const { registerPlugin } = await import('@capacitor/core')
+	const bar = registerPlugin<ToolbarPlugin>('KeyboardToolbar')
+	let run: (id: string) => void = () => {}
+	await bar.addListener('tool', ({ id }) => run(id))
+	setKeyboardToolbarHost({
+		show(tools, press) {
+			run = press
+			void bar.update({ tools })
+		},
+		hide() {
+			run = () => {}
+			void bar.hide()
+		},
+	})
+}
+
+/** Set up the shell: where the app ends for the keyboard, and the bar of tools on it. */
 export async function startNativeApp() {
 	if (!isNativeApp()) return
 	followKeyboard()
 	try {
-		const { Keyboard } = await import('@capacitor/keyboard')
-		await Keyboard.setAccessoryBarVisible({ isVisible: false })
+		await nativeToolbar()
 	} catch (e) {
-		console.warn('The keyboard could not be set up', e)
+		console.warn('The keyboard toolbar could not be set up', e)
 	}
 }

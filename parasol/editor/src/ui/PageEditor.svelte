@@ -109,7 +109,8 @@
 	import type { LinkSearch } from '../extensions/link'
 	import SlashMenu from './SlashMenu.svelte'
 	import KeyboardToolbar from './KeyboardToolbar.svelte'
-	import { touchScreen } from './touch-dock.svelte'
+	import KeyboardToolbarHosted from './KeyboardToolbarHosted.svelte'
+	import { keyboardToolbarHost, touchScreen } from './touch-dock.svelte'
 	import { findExtensions } from './find-ui'
 	import { emojiExtensions, type EmojiSearch } from './emoji-ui'
 	import { toggleHeadings as toggleHeadingsExt } from '../extensions/toggle-heading'
@@ -478,6 +479,8 @@
 	let revision = $state(0)
 	let toolbarHeight = $state(0)
 	const toolbarShown = $derived(touch && keyboardToolbar && typing && !readOnly && !unreadable)
+	// A host outside the page (a native shell) draws the bar instead: its height is the shell's affair.
+	const toolbarHost = $derived(keyboardToolbarHost())
 	/** When it last lost focus: the browser often takes it a moment before the editor is removed. */
 	let blurredAt = 0
 	// Hemingway mode follows the prop: on with its options, off with null. Read whole, so a change to one option applies.
@@ -785,7 +788,9 @@
 {#if editor}
 	<FormatBar bind:this={formatBar} view={editor} bind:bar bind:linkDraft near={editor.dom} {remeasure} {linkOptions} {linkSearch} keyboardBar={touch && keyboardToolbar} />
 	<SlashMenu {slash} {matches} {hits} bind:index={slashIndex} bind:list={slashEl} near={editor.dom} docked={touch} above={toolbarShown ? toolbarHeight : 0} onpick={(item) => pickSlash(item)} onmention={(hit) => pickMention(hit)} />
-	{#if toolbarShown}<KeyboardToolbar view={editor} {revision} near={editor.dom} bind:height={toolbarHeight} onlink={showLinkField} canLink={canEditLink} />{/if}
+	{#if toolbarShown}
+		{#if toolbarHost}<KeyboardToolbarHosted view={editor} {revision} host={toolbarHost} onlink={showLinkField} canLink={canEditLink} />{:else}<KeyboardToolbar view={editor} {revision} near={editor.dom} bind:height={toolbarHeight} onlink={showLinkField} canLink={canEditLink} />{/if}
+	{/if}
 	<UrlPasteMenu url={urlMenu} view={editor} near={editor.dom} />
 	<EditorMenu view={editor} readOnly={readOnly || unreadable} onblocks={(m) => blockMenu.open(m)} onlink={showLinkField} onerror={fail} webSearch={webSearch === true ? WEB_SEARCH_URL : webSearch || null} textItems={menuItems} opener={appLinks} />
 	{#if linkPreview}<LinkHoverCard view={editor} opener={linkOpener} hidden={!!bar || linkDraft !== null} readOnly={readOnly || unreadable} onedit={showLinkField} onerror={fail} />{/if}

@@ -79,6 +79,7 @@
 	import { pageDeskUi } from './lib/blocks/desk.svelte'
 	import { statusTimer } from './lib/blocks/status-timer.svelte'
 	import { NOTES_DATABASES } from './lib/blocks/features'
+	import TimerMenu from './panes/TimerMenu.svelte'
 	import { useWorkspaceStore } from './lib/sources/settings.svelte'
 	import { refreshSources } from './picture-sources'
 	import { blocksOf } from './lib/blocks/page-store'
@@ -693,7 +694,8 @@
 	}
 	/** The open note's word count, from the editor. */
 	const words = $derived<WordCount | null>(view?.words ?? null)
-	const statusShown = $derived(!!session && writingSetting.view.statusBar && !writingModes.focus)
+	// A phone has no status bar: the counts are in Note Info and the timer in the three-dot menu.
+	const statusShown = $derived(!!session && writingSetting.view.statusBar && !writingModes.focus && !narrow)
 
 	// Plugins: the side pane's tabs, and their commands and settings.
 	const timer = makeTimer(
@@ -1371,6 +1373,8 @@
 	})
 	$effect.pre(() => {
 		statusTimer.current = timerOn && timerSetting.current.statusBar ? timer : undefined
+		statusTimer.phone = narrow
+		statusTimer.menu = timerOn && narrow ? timer : undefined
 	})
 	/** Code Files: which open files show in the code editor. */
 	const codeOn = $derived(plugins.on('code'))
@@ -1902,6 +1906,7 @@
 					<ParasolIcon name="lucide:presentation" />Teleprompter<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.teleprompter, mac)} />
 				</DropdownMenu.Item>
 				<DropdownMenu.Separator />
+				<TimerMenu />
 				<DropdownMenu.Item onSelect={() => void exportNote()} data-testid="note-export"><ParasolIcon name="lucide:download" />Export Note</DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={() => void printNote()} data-testid="note-print"><ParasolIcon name="lucide:printer" />Print…</DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={() => commands.run('note.move')}><ParasolIcon name="lucide:folder-input" />Move to…</DropdownMenu.Item>
