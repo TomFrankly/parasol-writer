@@ -32,7 +32,14 @@ How the keyboard is handled: the shell does not resize the web view (`resize: 'n
 
 ## The toolbar on the keyboard
 
-On iOS the editor's tools are a native bar on the keyboard, not the web one: `KeyboardToolbarPlugin` in `ios/App/App/CapacitorView.swift`. The editor says which tools there are and which are pressed (`setKeyboardToolbarHost`, `@parasolui/editor/keyboard`; `src/lib/native.ts` passes them on), the bar draws them, and a press comes back as the tool's id for the editor to run. Turn into is a native menu. With no editor in focus (a search field) the bar is only the button that puts the keyboard away.
+On iOS the editor's tools are a native bar on the keyboard, not the web one: `KeyboardToolbarPlugin` in `ios/App/App/CapacitorView.swift`. The editor says which tools there are and which are pressed (`setKeyboardToolbarHost`, `@parasolui/editor/keyboard`; `src/lib/native.ts` passes them on), the bar draws them, and a press comes back as the tool's id for the editor to run.
+
+- In a list, Outdent, Indent, Move up and Move down come first.
+- Add block (+) puts a panel of every block, in two columns under their groups, in the keyboard's place; the button turns into a keyboard to go back.
+- Format (Aa) is a second row: Bold, Italic, Underline, Strikethrough, Code, Link, and a way back.
+- Image opens the app's media chooser. Delete removes the block. More opens the block's own menu (Turn into, Color, Duplicate…).
+- With no editor in focus (a search field) the bar is only the button that puts the keyboard away.
+- The keyboard, the bar and the panel are light or dark as the app's theme is.
 
 The row of predicted words is taken off the keyboard to give the page its height; autocorrect stays on. `plugins.KeyboardToolbar.hidePredictionRow` in `capacitor.config.ts` switches it. It uses `hidePrediction` on the system's text input traits, which is **not a public API**: set the switch to false before sending a build to App Review. Apple's documented way (no spell check on the field) was tried and does not hide the row in a web view ([WebKit bug 230360](https://bugs.webkit.org/show_bug.cgi?id=230360)), and no public code was found that uses the undocumented setting, so there is no record of how App Review treats it.
 
@@ -42,8 +49,6 @@ On a phone a note has no status bar: word counts are in Note Info, and the writi
 
 Open:
 
-- Whether autocorrect's suggestion shows beside the word with the prediction row off: the Simulator does not autocorrect, so this needs a phone.
-- The native bar follows the system's light or dark appearance, not the app's theme.
 
 - A full-screen dialog (New Workspace) sits under the status bar at the top and does not move for the keyboard.
 - Not run on a real iPhone. The Simulator does not show how iOS treats the app's storage under low disk space, or how typing feels.

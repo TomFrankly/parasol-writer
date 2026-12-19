@@ -789,7 +789,7 @@
 	<FormatBar bind:this={formatBar} view={editor} bind:bar bind:linkDraft near={editor.dom} {remeasure} {linkOptions} {linkSearch} keyboardBar={touch && keyboardToolbar} />
 	<SlashMenu {slash} {matches} {hits} bind:index={slashIndex} bind:list={slashEl} near={editor.dom} docked={touch} above={toolbarShown ? toolbarHeight : 0} onpick={(item) => pickSlash(item)} onmention={(hit) => pickMention(hit)} />
 	{#if toolbarShown}
-		{#if toolbarHost}<KeyboardToolbarHosted view={editor} {revision} host={toolbarHost} onlink={showLinkField} canLink={canEditLink} />{:else}<KeyboardToolbar view={editor} {revision} near={editor.dom} bind:height={toolbarHeight} onlink={showLinkField} canLink={canEditLink} />{/if}
+		{#if toolbarHost}<KeyboardToolbarHosted view={editor} {revision} host={toolbarHost} onlink={showLinkField} canLink={canEditLink} onpick={(kind) => pick(kind)} />{:else}<KeyboardToolbar view={editor} {revision} near={editor.dom} bind:height={toolbarHeight} onlink={showLinkField} canLink={canEditLink} />{/if}
 	{/if}
 	<UrlPasteMenu url={urlMenu} view={editor} near={editor.dom} />
 	<EditorMenu view={editor} readOnly={readOnly || unreadable} onblocks={(m) => blockMenu.open(m)} onlink={showLinkField} onerror={fail} webSearch={webSearch === true ? WEB_SEARCH_URL : webSearch || null} textItems={menuItems} opener={appLinks} />

@@ -9,6 +9,7 @@
  */
 import { TextSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import type { SlashItem } from '../core/extension';
 import { commandsOf, slashItemsOf } from '../core/runtime';
 import { blockKind, blockPosAt, turnBlocksInto, turnIntoFor, type BlockKind } from '../extensions/block-commands';
 import { toggle, type MarkName } from '../extensions/marks';
@@ -101,3 +102,25 @@ export function typeTrigger(view: EditorView, trigger: '/' | '@'): boolean {
 	view.dispatch(view.state.tr.insertText(text).scrollIntoView());
 	return true;
 }
+
+/**
+ * Puts a block from the `/` menu at the caret without typing `/`: on a line that already has text
+ * it goes on a new line below, as `typeTrigger('/')` does. Returns the kind of file to pick when
+ * the block is one (a picture, a video).
+ */
+export function insertBlock(view: EditorView, item: SlashItem): 'image' | 'video' | null {
+	const { $from } = view.state.selection;
+	if (!$from.parent.isTextblock || $from.parent.type.spec.code) return null;
+	if ($from.parent.content.size > 0) {
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, view.state.selection.$from.end())));
+		if (!pressKey(view, 'Enter')) view.dispatch(view.state.tr.split(view.state.selection.from));
+	}
+	const run = item.run;
+	if (run === 'pick-image' || run === 'pick-video') return run === 'pick-image' ? 'image' : 'video';
+	run(view.state, view.dispatch, view);
+	return null;
+}
+
+/** The `/` menu's blocks, in its order. */
+export const blockItems = (state: EditorState): SlashItem[] => slashItemsOf(state);
+

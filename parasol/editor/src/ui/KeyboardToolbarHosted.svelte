@@ -9,7 +9,7 @@
 <script lang="ts">
 	import type { EditorView } from 'prosemirror-view'
 	import type { BlockKind } from '../extensions/block-commands'
-	import { caretKind, hasCommand, markActive, pressKey, runCommand, toggleMark, TOOLBAR_MARKS, turnInto, typeTrigger } from './keyboard-toolbar'
+	import { blockItems, caretKind, hasCommand, insertBlock, markActive, pressKey, runCommand, toggleMark, TOOLBAR_MARKS, turnInto, typeTrigger } from './keyboard-toolbar'
 	import type { KeyboardTool, KeyboardToolbarHost } from './touch-dock.svelte'
 
 	let {
@@ -18,12 +18,15 @@
 		host,
 		onlink,
 		canLink,
+		onpick,
 	}: {
 		view: EditorView
 		revision?: number
 		host: KeyboardToolbarHost
 		onlink: () => void
 		canLink: () => boolean
+		/** Opens the chooser for a picture or a video, which lands at the caret. */
+		onpick: (kind: 'image' | 'video') => void
 	} = $props()
 
 	let seen = $state(0)
@@ -54,7 +57,8 @@
 		format.push({ id: 'link', label: 'Link', disabled: !canLink() })
 		const inList = LISTS.includes(kind)
 		const out: KeyboardTool[] = inList ? [...place] : []
-		out.push({ id: 'add', label: 'Add block' }, { id: 'format', label: 'Format', pressed: format.some((t) => t.pressed), layer: format })
+		out.push({ id: 'add', label: 'Add block', grid: blockItems(pm).map((b) => ({ id: `block:${b.id}`, label: b.label, group: b.group, icon: b.icon })) }, { id: 'format', label: 'Format', pressed: format.some((t) => t.pressed), layer: format })
+		if (pm.schema.nodes.image) out.push({ id: 'image', label: 'Image' })
 		if (pm.schema.nodes.mention) out.push({ id: 'mention', label: 'Mention' })
 		if (!inList) out.push(...place)
 		if (hasCommand(pm, 'blocks.select')) out.push({ id: 'delete', label: 'Delete' })
@@ -65,6 +69,11 @@
 
 	function run(id: string) {
 		if (id.startsWith('turn:')) turnInto(view, id.slice(5) as BlockKind)
+		else if (id.startsWith('block:')) {
+			const item = blockItems(view.state).find((b) => b.id === id.slice(6))
+			const wants = item ? insertBlock(view, item) : null
+			if (wants) onpick(wants)
+		} else if (id === 'image') onpick('image')
 		else if (id === 'add') typeTrigger(view, '/')
 		else if (id === 'mention') typeTrigger(view, '@')
 		else if (id === 'link') onlink()

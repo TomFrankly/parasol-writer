@@ -87,9 +87,18 @@ export function keyboardOverlaid(): boolean {
 /** One tool of the keyboard toolbar, as a host outside the page draws it. */
 /**
  * `menu` is a short list the host opens from the tool; `layer` is a second row of tools that takes
- * the bar's place, with a way back (Format: Bold, Italic, … Link).
+ * the bar's place, with a way back (Format: Bold, Italic, … Link); `grid` is a panel of choices the
+ * host shows in the keyboard's place (Add block: every block, by group, with its Lucide icon name).
  */
-export type KeyboardTool = { id: string; label: string; pressed?: boolean; disabled?: boolean; menu?: { id: string; label: string; pressed?: boolean }[]; layer?: KeyboardTool[] };
+export type KeyboardTool = {
+	id: string;
+	label: string;
+	pressed?: boolean;
+	disabled?: boolean;
+	menu?: { id: string; label: string; pressed?: boolean }[];
+	layer?: KeyboardTool[];
+	grid?: { id: string; label: string; group?: string; icon?: string }[];
+};
 /**
  * Something outside the page that draws the keyboard toolbar: a native shell's own bar on the
  * keyboard. `show` is called with the tools whenever they change, and `run` does one (a tool's
