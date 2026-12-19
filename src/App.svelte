@@ -79,6 +79,7 @@
 	import { rowClicks } from './lib/blocks/row-clicks'
 	import { pageDeskUi } from './lib/blocks/desk.svelte'
 	import { statusTimer } from './lib/blocks/status-timer.svelte'
+	import { NOTES_DATABASES } from './lib/blocks/features'
 	import { blocksOf } from './lib/blocks/page-store'
 	import PageTrash from './panes/blocks/PageTrash.svelte'
 	import { BOOKMARKS, TAG, blockTree, rowOf } from './lib/blocks/block-tree.svelte'
@@ -1169,8 +1170,8 @@
 			},
 			run: () => ((paletteAt = 'page.open'), (paletteOpen = true)),
 		},
-		{ id: 'page.newDatabase', label: 'New Database', group: 'Pages', icon: 'lucide:database', aliases: ['table', 'board'], enabled: () => blocks && blockTree.status === 'ready', run: () => blockTree.go(blockTree.newDatabase(null, { title: 'Untitled Database' })) },
-		{ id: 'page.samples', label: 'Add Sample Databases', group: 'Pages', icon: 'lucide:flask-conical', aliases: ['tasks', 'pokemon', 'demo', 'example'], enabled: () => blocks && blockTree.status === 'ready', run: () => void blockTree.addSamples() },
+		{ id: 'page.newDatabase', label: 'New Database', group: 'Pages', icon: 'lucide:database', aliases: ['table', 'board'], enabled: () => blocks && (!notesShape || NOTES_DATABASES) && blockTree.status === 'ready', run: () => blockTree.go(blockTree.newDatabase(null, { title: 'Untitled Database' })) },
+		{ id: 'page.samples', label: 'Add Sample Databases', group: 'Pages', icon: 'lucide:flask-conical', aliases: ['tasks', 'pokemon', 'demo', 'example'], enabled: () => blocks && (!notesShape || NOTES_DATABASES) && blockTree.status === 'ready', run: () => void blockTree.addSamples() },
 		{ id: 'page.back', label: 'Back', group: 'Pages', icon: 'lucide:arrow-left', keys: ['Mod+['], inFields: true, enabled: () => blocks && blockTree.canGo(-1), run: () => blockTree.travel(-1) },
 		{ id: 'page.forward', label: 'Forward', group: 'Pages', icon: 'lucide:arrow-right', keys: ['Mod+]'], inFields: true, enabled: () => blocks && blockTree.canGo(1), run: () => blockTree.travel(1) },
 		{

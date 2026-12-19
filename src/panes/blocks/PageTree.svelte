@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import { ParasolIcon } from '@parasolui/ui/icon'
+	import { NOTES_DATABASES } from '../../lib/blocks/features'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { Button } from '@parasolui/ui/button'
@@ -78,6 +79,7 @@
 					<PageTreeRow id={page.id} bind:renaming {onpick} />
 				{/each}
 			</SidebarSection>
+			{#if NOTES_DATABASES}
 			<SidebarSection label="Databases" collapsible bind:open={() => !shut.current.includes('databases'), (o) => fold('databases', o)}>
 				{#snippet actions()}
 					<DropdownMenu.Root>
@@ -96,6 +98,7 @@
 					<PageTreeRow id={page.id} bind:renaming {onpick} />
 				{/each}
 			</SidebarSection>
+			{/if}
 			{#if tags.length}
 				<SidebarSection label="Tags" collapsible bind:open={() => !shut.current.includes('tags'), (o) => fold('tags', o)}>
 					{#each tags as t (t.id)}
@@ -132,7 +135,7 @@
 				<ContextMenu.Item onSelect={() => menuFor && newFolder(menuFor)} data-testid="page-menu-folder-inside"><ParasolIcon name="lucide:folder-plus" />New Folder Inside</ContextMenu.Item>
 				<ContextMenu.Item onSelect={() => menuFor && void blockTree.exportNotes(menuFor)} data-testid="page-menu-export-notes"><ParasolIcon name="lucide:download" />Export as Markdown</ContextMenu.Item>
 			{/if}
-			{#if !blockTree.get(menuFor)?.parent && !blockTree.hasChildren(menuFor)}
+			{#if NOTES_DATABASES && !blockTree.get(menuFor)?.parent && !blockTree.hasChildren(menuFor)}
 			<ContextMenu.Item onSelect={() => menuFor && blockTree.tree.update(menuFor, { folder: folder ? undefined : true })} data-testid="page-menu-folder"><ParasolIcon name={folder ? 'lucide:database' : 'lucide:folder'} />{folder ? 'Move to Databases' : 'Move to Folders'}</ContextMenu.Item>
 			{/if}
 		{/if}

@@ -70,6 +70,12 @@ export type TimerPlayer = (url: string) => { play(at: number): void; stop(): voi
 export type TimerOptions = {
 	/** localStorage key for the length, Play sounds and a session in progress. Without it nothing is kept. */
 	storageKey?: string
+	/**
+	 * A session in progress belongs to the browser tab it started in (kept in sessionStorage): another
+	 * tab of the app has its own timer, and isn't asked to pick this one up. The length and Play
+	 * sounds are still shared (localStorage). A reload of the tab keeps its session.
+	 */
+	perTab?: boolean
 	/** The length, in minutes, before one is saved. 25 by default. */
 	minutes?: number
 	sounds?: TimerSounds
@@ -371,7 +377,10 @@ export class WritingTimer {
 		if (this.state === 'paused') saved.left = this.#left
 		if (leaving && this.state === 'running') saved.leftAt = this.#clock()
 		try {
-			localStorage.setItem(key, JSON.stringify(saved))
+			if (this.#opts.perTab) {
+				sessionStorage.setItem(key, JSON.stringify(saved))
+				localStorage.setItem(key, JSON.stringify({ duration: this.duration, sound: this.sound, state: 'idle' } satisfies Saved))
+			} else localStorage.setItem(key, JSON.stringify(saved))
 		} catch {
 			// Private windows, a full quota: the timer works, it just isn't kept.
 		}
@@ -382,10 +391,13 @@ export class WritingTimer {
 		if (!key) return
 		let saved: Saved
 		try {
-			const raw = localStorage.getItem(key)
+			const own = this.#opts.perTab ? sessionStorage.getItem(key) : null
+			const raw = own ?? localStorage.getItem(key)
 			if (!raw) return
 			saved = JSON.parse(raw) as Saved
 			if (!saved || typeof saved !== 'object') return
+			// A new tab takes the shared length and sounds, never another tab's session.
+			if (this.#opts.perTab && own === null) saved = { duration: saved.duration, sound: saved.sound, state: 'idle' }
 		} catch {
 			return
 		}

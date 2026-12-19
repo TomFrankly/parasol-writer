@@ -11,6 +11,8 @@ export const sessionLog = localSessionLog('parasol-writer:writing-sessions')
 export function makeTimer(openPage: () => string | null, done: () => void): WritingTimer {
 	return createPageTimer({
 		storageKey: 'parasol-writer:writing-timer',
+		// Each browser tab has its own timer: a second tab isn't asked to pick up the first's session.
+		perTab: true,
 		log: sessionLog,
 		openPage,
 		done,

@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { devices, expect, test, type Page } from '@playwright/test'
 
+// Databases in a Notes workspace are put away by default; these tests still cover them.
+test.beforeEach(async ({ context }) => {
+	await context.addInitScript(() => localStorage.setItem('parasol-writer:notes-databases', '1'))
+})
+
 // A Notes workspace (notes are rows of folder databases) has what a Markdown Files workspace's
 // notes have: Find in note, spell check, links between notes, zooming into a heading, a Trash,
 // versions, dragging a note onto a folder, and a phone layout.

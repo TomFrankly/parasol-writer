@@ -1230,4 +1230,6 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **The writing timer shows in a note's status bar in a Notes workspace.** The Timer plugin was on and in Settings, but a row's page drew its own status bar without it. The app now shares the timer (`src/lib/blocks/status-timer.svelte.ts`) and `RowPage` passes it to `WritingStatus`.
 - **On a phone a visit starts on the note that was open last**, with its list and the sidebar behind it (Back, twice). It started on the sidebar before.
 - **Databases as sidebar sections is shelved.** Thomas: the app is about notes, folders and tags for now.
+- **Databases are put away in Notes workspaces.** The sidebar's Databases section, the folder menu's database toggle, and the New Database and Add Sample Databases commands are hidden (`src/lib/blocks/features.ts`, `NOTES_DATABASES`). The code and stored databases stay; `localStorage['parasol-writer:notes-databases'] = '1'` shows them, which is how the e2e tests still cover them.
+- **The writing timer is per browser tab.** **kit change** (item 169): `createWritingTimer`'s new `perTab` option keeps a session in progress in sessionStorage, and the length and Play sounds in localStorage. Before, a second tab opened during a session asked "Pick up where you left off?".
 

@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
+// Databases in a Notes workspace are put away by default; these tests still cover them.
+test.beforeEach(async ({ context }) => {
+	await context.addInitScript(() => localStorage.setItem('parasol-writer:notes-databases', '1'))
+})
+
 // Workspaces: New Workspace makes one with its own notes, and the switcher at the bottom of the
 // sidebar goes back and forth between them. My Notes keeps the notes it had.
 
