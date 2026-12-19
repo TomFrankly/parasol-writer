@@ -602,12 +602,18 @@ final class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "transcribe", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "transcription", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "card", returnType: CAPPluginReturnPromise),
     ]
+
+    /// The record sheet while one is up (RecordSheet.swift). Its Stop, Discard and Skip go to the
+    /// web app as the `card` event, which decides what happens to the recording.
+    @MainActor private var sheet: RecordSheetController?
 
     @MainActor private lazy var recorder: VoiceRecorder = {
         let r = VoiceRecorder()
         r.onUpdate = { [weak self] state, elapsed, level in
             self?.notifyListeners("update", data: ["state": state.rawValue, "elapsed": elapsed, "level": level])
+            MainActor.assumeIsolated { self?.show(state, elapsed: elapsed, level: level) }
             if #available(iOS 26.0, *) { MainActor.assumeIsolated { self?.captions.sync(state) } }
             if #available(iOS 18.0, *) { MainActor.assumeIsolated { RecordingActivityHost.sync(state, elapsed: elapsed) } }
         }
@@ -622,6 +628,7 @@ final class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
             RecordingControls.resume = { [weak self] in try self?.recorder.resume() }
             RecordingControls.stop = { [weak self] in
                 guard let self, self.recorder.state == .recording || self.recorder.state == .paused else { return }
+                self.sheet?.model.phase = .saving
                 self.notifyListeners("stopped", data: try await self.end(keep: true), retainUntilConsumed: true)
             }
             if #available(iOS 18.0, *) { RecordingActivityHost.endStale() }
@@ -654,6 +661,10 @@ final class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
         let made = LiveCaptions()
         made.onUpdate = { [weak self] settled, draft in
             self?.notifyListeners("captions", data: ["final": settled, "draft": draft])
+            MainActor.assumeIsolated {
+                self?.sheet?.model.settled = settled
+                self?.sheet?.model.draft = draft
+            }
         }
         captionsBox = made
         return made
@@ -663,31 +674,98 @@ final class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
     /// Says whether the phone can write the words (the `speech` event: ready, downloading, failed
     /// or unavailable), and fetches the speech model in the background when it isn't there yet, so
     /// it's ready by the time the recording ends.
-    private func prepareSpeech() {
-        guard #available(iOS 26.0, *) else { return notifyListeners("speech", data: ["status": "unavailable"]) }
+    @MainActor private func prepareSpeech() {
+        guard #available(iOS 26.0, *) else { return say(speech: "unavailable") }
         Task { @MainActor in
             let status = await OnDeviceSpeech.status(language: nil)
             guard status == "needsDownload" || status == "downloading" else {
-                return self.notifyListeners("speech", data: ["status": status == "ready" ? "ready" : "unavailable"])
+                return self.say(speech: status == "ready" ? "ready" : "unavailable")
             }
-            self.notifyListeners("speech", data: ["status": "downloading"])
+            self.say(speech: "downloading")
             guard !self.installing else { return }
             self.installing = true
             defer { self.installing = false }
             do {
                 try await OnDeviceSpeech.install(language: nil)
-                self.notifyListeners("speech", data: ["status": "ready"])
+                self.say(speech: "ready")
             } catch {
-                self.notifyListeners("speech", data: ["status": "failed", "message": error.localizedDescription])
+                self.say(speech: "failed", message: error.localizedDescription)
             }
         }
     }
 
-    /// Asks for the microphone (the first time) and starts.
+    @MainActor private func say(speech status: String, message: String? = nil) {
+        sheet?.model.speech = status
+        var data: [String: Any] = ["status": status]
+        if let message { data["message"] = message }
+        notifyListeners("speech", data: data)
+    }
+
+    /// Slides the record sheet up over the web view, in the app theme's colors.
+    @MainActor private func present(colors: [String: Any]?) {
+        closeSheet(animated: false)
+        guard let host = bridge?.viewController else { return }
+        let model = RecordSheetModel()
+        model.colors = RecordSheetColors(colors)
+        model.onPause = { [weak self] in self?.recorder.pause() }
+        model.onResume = { [weak self] in try? self?.recorder.resume() }
+        model.onStop = { [weak self, weak model] in
+            model?.phase = .saving
+            self?.notifyListeners("card", data: ["action": "stop"])
+        }
+        model.onDiscard = { [weak self] in
+            self?.closeSheet()
+            self?.notifyListeners("card", data: ["action": "discard"])
+        }
+        model.onSkip = { [weak self] in
+            self?.closeSheet()
+            self?.notifyListeners("card", data: ["action": "skip"])
+        }
+        let made = RecordSheetController(model: model)
+        made.onClosed = { [weak self, weak made] in
+            MainActor.assumeIsolated { if self?.sheet === made { self?.sheet = nil } }
+        }
+        sheet = made
+        host.present(made, animated: true)
+    }
+
+    @MainActor private func closeSheet(animated: Bool = true) {
+        sheet?.dismiss(animated: animated)
+        sheet = nil
+    }
+
+    @MainActor private func show(_ state: VoiceRecorder.State, elapsed: TimeInterval, level: Float) {
+        guard let model = sheet?.model, model.live, state == .recording || state == .paused else { return }
+        model.elapsed = elapsed
+        model.phase = state == .paused ? .paused : .recording
+        if state == .recording { model.add(level: Double(level)) }
+    }
+
+    /// `{ state }`: where the web app is with the recording after it ended. saving and
+    /// transcribing show on the sheet; idle closes it.
+    @objc func card(_ call: CAPPluginCall) {
+        let state = call.getString("state")
+        Task { @MainActor in
+            switch state {
+            case "saving": self.sheet?.model.phase = .saving
+            case "transcribing": self.sheet?.model.phase = .transcribing
+            case "idle": self.closeSheet()
+            default: break
+            }
+            call.resolve()
+        }
+    }
+
+    /// Asks for the microphone (the first time) and starts. `{ colors }` is the app theme, for the sheet.
     @objc func start(_ call: CAPPluginCall) {
+        let colors = call.getObject("colors")
         let begin: (Bool) -> Void = { granted in
             Task { @MainActor in
                 guard granted else { return call.reject("Parasol Writer isn't allowed to use the microphone. Turn it on in Settings.") }
+                // The sheet first: starting the microphone holds the main thread for a moment,
+                // and the slide up has to be under way before it does.
+                self.present(colors: colors)
+                try? await Task.sleep(nanoseconds: 80_000_000)
                 do {
                     if #available(iOS 26.0, *) { self.captions.reset() }
                     try self.recorder.start()
@@ -695,6 +773,7 @@ final class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
                     self.prepareSpeech()
                     call.resolve()
                 } catch {
+                    self.closeSheet()
                     call.reject(error.localizedDescription)
                 }
             }

@@ -1,7 +1,8 @@
 <!--
   The record card: slides up while a recording is being made, kept or turned into text
   (lib/recorder). The time, the input level, the words as they're said where the device writes
-  them, and Pause, Stop and a way to throw it away.
+  them, and Pause, Stop and a way to throw it away. In the phone app the shell draws it as a
+  system sheet (ios/App/App/RecordSheet.swift), and this only tells it how far along things are.
 -->
 <script lang="ts">
 	import * as Drawer from '@parasolui/ui/drawer'
@@ -9,8 +10,13 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { shellTooltip } from '@parasolui/ui/desktop'
 	import { LEVELS, recorder } from '../lib/recorder/recorder.svelte'
+	import { isNativeApp } from '../lib/native'
 	import { toaster } from '../toaster'
 
+	const native = isNativeApp()
+	$effect(() => {
+		if (native) recorder.card(recorder.state)
+	})
 	const open = $derived(recorder.state !== 'idle')
 	const live = $derived(recorder.state === 'recording' || recorder.state === 'paused')
 	const title = $derived(recorder.state === 'paused' ? 'Paused' : recorder.state === 'saving' ? 'Saving' : recorder.state === 'transcribing' ? 'Writing the words' : 'Recording')
@@ -57,7 +63,7 @@
 </script>
 
 <!-- It closes only by its own buttons: a tap outside or a drag down asks before a recording is lost. -->
-<Drawer.Root bind:open={() => open, (v) => !v && cancel()}>
+<Drawer.Root bind:open={() => open && !native, (v) => !v && cancel()}>
 	<Drawer.Content expandable={false} showCloseButton={false} data-testid="recorder">
 		<Drawer.Header class="pw-rec-head">
 			<Drawer.Title data-testid="recorder-state">{title}</Drawer.Title>

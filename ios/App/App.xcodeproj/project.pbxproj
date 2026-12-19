@@ -25,6 +25,7 @@
 		9575E849302683C1004C1ED7 /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683BC004C1ED7 /* Recorder.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		CB4788697FBC5B47649A1322 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 299215B8E145671FDBA8DFE0 /* Foundation.framework */; };
+		E32375348FF5A2C98163E383 /* RecordSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03CDDB7F869C92F0A6AA9F6 /* RecordSheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -66,6 +67,7 @@
 		9575E848302683BC004C1ED7 /* Recorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recorder.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958EBDC1F7254CD82A37F150 /* RecordingActivityAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingActivityAttributes.swift; sourceTree = "<group>"; };
+		A03CDDB7F869C92F0A6AA9F6 /* RecordSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordSheet.swift; sourceTree = "<group>"; };
 		A2B0F23CEBF385170B2133F4 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A90E15CE433AA771FF914AF2 /* RecordingLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingLiveActivity.swift; sourceTree = "<group>"; };
 		B19422D11372570DAEE9B809 /* RecordingIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingIntents.swift; sourceTree = "<group>"; };
@@ -142,6 +144,7 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				A03CDDB7F869C92F0A6AA9F6 /* RecordSheet.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -280,6 +283,7 @@
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				3E33DC03CC6B49DF86C7CBD6 /* RecordingActivityAttributes.swift in Sources */,
 				191103AA80DA86D7A259E902 /* RecordingIntents.swift in Sources */,
+				E32375348FF5A2C98163E383 /* RecordSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

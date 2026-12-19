@@ -25,6 +25,8 @@ type Heard = {
 	speech(status: Speech, message?: string): void
 	/** It was stopped from outside the app (the Lock Screen's Stop): what `stop` would have answered. */
 	stopped(done: () => Promise<Done | null>): void
+	/** A button on the shell's own record sheet. */
+	card(action: 'stop' | 'discard' | 'skip'): void
 }
 /** ready: words can be written. downloading: iOS is fetching its speech model. failed: that didn't work. unavailable: this device can't. */
 export type Speech = 'ready' | 'downloading' | 'failed' | 'unavailable'
@@ -38,6 +40,8 @@ type Backend = {
 	resume(): void
 	/** Ends it. Null when it was thrown away, or was too short or silent to keep. */
 	stop(keep: boolean): Promise<Done | null>
+	/** Where the shell draws the record card itself: tells it how far along the recording is. */
+	card?(state: string): void
 }
 
 const two = (n: number) => String(n).padStart(2, '0')
@@ -47,7 +51,8 @@ function recordingName(at = new Date()): string {
 }
 
 type NativeRecorder = {
-	start(): Promise<void>
+	start(options: { colors: CardColors }): Promise<void>
+	card(options: { state: string }): Promise<void>
 	pause(): Promise<void>
 	resume(): Promise<void>
 	stop(options: { keep: boolean }): Promise<Stopped>
@@ -58,9 +63,40 @@ type NativeRecorder = {
 	addListener(event: 'captions', listener: (now: { final: string; draft: string }) => void): Promise<Listener>
 	addListener(event: 'speech', listener: (now: { status: Speech; message?: string }) => void): Promise<Listener>
 	addListener(event: 'stopped', listener: (done: Stopped) => void): Promise<Listener>
+	addListener(event: 'card', listener: (pressed: { action: 'stop' | 'discard' | 'skip' }) => void): Promise<Listener>
 }
 type Listener = { remove(): Promise<void> }
 type Stopped = { discarded?: boolean; path?: string; duration?: number }
+type CardColors = { background: string; foreground: string; muted: string; border: string; destructive: string; chart: string[] }
+
+/** The theme's colors as `#rrggbb`, for the shell's record sheet: it is drawn outside the page, so it can't read the tokens. */
+function cardColors(): CardColors {
+	const probe = document.body.appendChild(document.createElement('span'))
+	const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+	const hex = (token: string) => {
+		probe.style.color = `var(${token})`
+		if (!paint) return ''
+		paint.clearRect(0, 0, 1, 1)
+		paint.fillStyle = getComputedStyle(probe).color
+		paint.fillRect(0, 0, 1, 1)
+		return `#${[...paint.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((n) => n.toString(16).padStart(2, '0')).join('')}`
+	}
+	try {
+		return {
+			background: hex('--background'),
+			foreground: hex('--foreground'),
+			muted: hex('--muted-foreground'),
+			border: hex('--border'),
+			destructive: hex('--destructive'),
+			chart: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => hex(`--parasol-chart-${n}`)),
+		}
+	} finally {
+		probe.remove()
+	}
+}
+
+/** The sheet's buttons are heard until the next recording: Skip comes after the others are let go. */
+let cardListener: Listener | null = null
 
 async function nativeBackend(): Promise<Backend> {
 	const { registerPlugin, Capacitor } = await import('@capacitor/core')
@@ -92,8 +128,10 @@ async function nativeBackend(): Promise<Backend> {
 				await plugin.addListener('speech', (now) => heard.speech(now.status, now.message)),
 				await plugin.addListener('stopped', (done) => heard.stopped(() => ended(done))),
 			]
+			void cardListener?.remove()
+			cardListener = await plugin.addListener('card', (pressed) => heard.card(pressed.action))
 			try {
-				await plugin.start()
+				await plugin.start({ colors: cardColors() })
 			} catch (e) {
 				deaf()
 				throw e
@@ -102,6 +140,7 @@ async function nativeBackend(): Promise<Backend> {
 		pause: () => void plugin.pause(),
 		resume: () => void plugin.resume(),
 		stop: async (keep) => ended(await plugin.stop({ keep })),
+		card: (state) => void plugin.card({ state }),
 	}
 }
 
@@ -228,6 +267,7 @@ class Recorder {
 					if (status === 'failed') this.error = `The speech model couldn’t be downloaded, so this recording won’t have its words${message ? `: ${message}` : '.'}`
 				},
 				stopped: (done) => void this.keep(done),
+				card: (action) => void (action === 'stop' ? this.finish() : action === 'discard' ? this.discard() : this.skip()),
 			})
 		} catch (e) {
 			this.state = 'idle'
@@ -290,6 +330,11 @@ class Recorder {
 		this.state = 'saving'
 		await this.backend?.stop(false).catch((): null => null)
 		this.state = 'idle'
+	}
+
+	/** Tells a shell that draws the record card itself where the recording is (panes/RecorderSheet). */
+	card(state: string): void {
+		this.backend?.card?.(state)
 	}
 
 	/** Stops waiting for the words: the recording is already in the note. */
