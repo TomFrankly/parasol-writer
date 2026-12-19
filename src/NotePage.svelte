@@ -20,6 +20,7 @@
 	import { readNote } from './lib/markdown/note-file'
 	import type { noteLinks } from './lib/editor/note-links'
 	import { pdfViews } from './lib/editor/pdf-embeds.svelte'
+	import { audioViews } from './lib/editor/audio-embeds.svelte'
 	import { appSettings } from './lib/app-settings.svelte'
 
 	let {
@@ -141,7 +142,9 @@
 	const pdfs = pdfViews({ blob: (src) => pictures.mediaPaths.blob?.(src) ?? null, open: (src) => linked?.linkOpener.open(src, { newTab: true }) })
 	// An attachment copied with Copy Link (the notes list) and pasted here is linked from this note.
 	const pasting = attachmentPaste(() => session)
-	const allExtensions = $derived([...extensions, ...NOTE_MARKDOWN, pdfs, saving, pasting])
+	/** Recordings play in the note, and a new one is kept with its pictures. */
+	const audios = audioViews({ blob: (src) => pictures.mediaPaths.blob?.(src) ?? null, save: (file) => pictures.uploads.upload(file, file.type) })
+	const allExtensions = $derived([...extensions, ...NOTE_MARKDOWN, pdfs, audios, saving, pasting])
 	// Notes `@` and `[[` find, and where a link to a note or a file opens.
 	const linked = untrack(() => links?.(() => session?.id ?? null))
 	const services = { ...pictures, ...(linked && { mentions: linked.mentions }) }

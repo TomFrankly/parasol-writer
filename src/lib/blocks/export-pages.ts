@@ -79,12 +79,24 @@ function findIn(src: Pick<PageSource, 'children'>, id: string): { id: string; ti
 /** What a page's front matter and first line say besides its text: its icon and its cover, as files in the export or as written. */
 export type PageExtras = { icon?: unknown; iconFile?: string; cover?: string; front?: string[] }
 
+type Json = { type?: string; attrs?: Record<string, unknown>; content?: Json[] }
+/** A recording is kept in the workspace, not in the export: its block is written as a line naming it. */
+function namedAudio(doc: unknown): unknown {
+	const walk = (n: Json): Json =>
+		n.type === 'audio'
+			? { type: 'paragraph', content: [{ type: 'text', text: `Recording: ${String(n.attrs?.name ?? '')}` } as Json] }
+			: n.content
+				? { ...n, content: n.content.map(walk) }
+				: n
+	return walk(doc as Json)
+}
+
 /** One page's Markdown, its links to pages in the export made relative, others left as written. */
 export function pageMarkdown(doc: unknown, path: string, paths: Map<string, string>, extras: PageExtras = {}): string {
 	let text = ''
 	if (doc && typeof doc === 'object') {
 		try {
-			text = writeMarkdown(pageSchema().nodeFromJSON(doc))
+			text = writeMarkdown(pageSchema().nodeFromJSON(namedAudio(doc)))
 		} catch {
 			text = ''
 		}

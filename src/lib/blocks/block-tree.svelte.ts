@@ -18,7 +18,7 @@ import { ReactiveTree } from '@parasolui/tree/svelte'
 import { ContentTabs, keepTabs, keptTabs } from '@parasolui/ui/tab-strip'
 import { workspaceKey, workspaces } from '../workspace/workspaces.svelte'
 import { isNotes, setBlockVault, vaultFile } from '../workspace/roots'
-import { blocksOf, type PageHit, type PageVersion, type StoredPage } from './page-store'
+import { blocksOf, type PageHit, type PageVersion, type StoredFile, type StoredPage } from './page-store'
 import { firstPages } from './first-pages'
 import { firstFolder, folderSeed } from './notes'
 import { Databases, type DbSeed } from './databases.svelte'
@@ -66,6 +66,8 @@ export const rowOf = (key: string | null | undefined) => (key && key.length > 37
 /** The tree's node for a tab's document: the page itself, or a row's database. */
 const nodeOf = (key: string) => rowOf(key)?.db ?? key
 
+/** What a block stores for a file kept in the workspace (`files` in the vault), before its id. */
+const ATTACHMENT = 'attachment:'
 const TABS = workspaceKey('parasol-writer:page-tabs')
 /** What a Notes workspace's list pane shows besides a folder or All Notes. */
 export const BOOKMARKS = 'bookmarks'
@@ -456,6 +458,23 @@ class BlockTree {
 			this.dbs.clear()
 			this.rev++
 		}
+	}
+
+	/** Keeps a file in the workspace (a recording): what a page's block stores to name it. */
+	async saveFile(file: File): Promise<string> {
+		if (!this.vault) throw new Error('Open a workspace to add a file')
+		const id = crypto.randomUUID()
+		await this.vault.call('putFile', id, file.name, file.type || 'application/octet-stream', new Uint8Array(await file.arrayBuffer()))
+		return `${ATTACHMENT}${id}`
+	}
+	/** A kept file's bytes by what the block stores, or null for any other address. */
+	file(src: string): Promise<Blob> | null {
+		const vault = this.vault
+		if (!vault || !src.startsWith(ATTACHMENT)) return null
+		return vault.call<StoredFile | null>('file', src.slice(ATTACHMENT.length)).then((f) => {
+			if (!f) throw new Error('This file is no longer in the workspace')
+			return new File([f.data as BlobPart], f.name, { type: f.type })
+		})
 	}
 
 	/** One of the workspace's own settings, kept in its vault (so in its backups); nothing when it has none. */

@@ -121,3 +121,18 @@ describe('a database’s records', () => {
 		expect(s.shape('tree')).toBe('notes')
 	})
 })
+
+describe('a file a page holds', () => {
+	it('is kept whole under its id, and goes when dropped', () => {
+		const s = new PageStore(new sqlite3.oo1.DB(':memory:', 'c'), () => 5000)
+		const data = new Uint8Array([0, 1, 2, 250, 255])
+		s.putFile('f1', 'Recording.m4a', 'audio/mp4', data)
+		const back = s.file('f1')!
+		expect(back.name).toBe('Recording.m4a')
+		expect(back.type).toBe('audio/mp4')
+		expect([...back.data]).toEqual([...data])
+		expect(s.file('none')).toBeNull()
+		s.dropFile('f1')
+		expect(s.file('f1')).toBeNull()
+	})
+})

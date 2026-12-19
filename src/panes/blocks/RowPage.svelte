@@ -23,7 +23,7 @@
 	import { blockTree, rowKey, rowOf } from '../../lib/blocks/block-tree.svelte'
 	import { toaster } from '../../toaster'
 	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
-	import { rowEditors, spellCheck, textItems } from '../../lib/blocks/page-editing'
+	import { pageAudio, rowEditors, spellCheck, textItems } from '../../lib/blocks/page-editing'
 
 	let {
 		id,
@@ -71,7 +71,7 @@
 	}
 	const key = (row: string) => rowKey(at.db, row)
 	/** The editor's options, as a Block Tree page's: Find (⌘F), table tools, the picture bar, footnotes, toggle headings, and spell check. */
-	const editing: PageEditorOptions = { find: true, tableTools: true, pictureBar: true, footnotes: true, toggleHeadings: true, menuItems: textItems, extensions: [spellCheck()] }
+	const editing: PageEditorOptions = { find: true, tableTools: true, pictureBar: true, footnotes: true, toggleHeadings: true, menuItems: textItems, extensions: [spellCheck(), ...pageAudio] }
 	/** Each row's own options (the same, with where its editor's handle goes), made once so the editor isn't handed new ones as the page redraws. */
 	const editors = new Map<string, PageEditorOptions>()
 	const editorOf = (row: string) => {

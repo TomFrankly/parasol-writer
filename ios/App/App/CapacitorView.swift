@@ -15,6 +15,7 @@ public struct CapacitorView: UIViewControllerRepresentable {
 final class WriterViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(KeyboardToolbarPlugin())
+        bridge?.registerPluginInstance(RecorderPlugin())
     }
 }
 
@@ -181,7 +182,7 @@ final class KeyboardToolbarPlugin: CAPPlugin, CAPBridgedPlugin {
 final class KeyboardToolbarView: UIView {
     private static let symbols: [String: String] = [
         "add": "plus", "turn": "textformat.size", "format": "textformat.size", "back": "chevron.left",
-        "delete": "trash", "more": "ellipsis", "image": "photo", "strong": "bold", "em": "italic", "underline": "underline",
+        "delete": "trash", "more": "ellipsis", "image": "photo", "record": "mic", "strong": "bold", "em": "italic", "underline": "underline",
         "strikethrough": "strikethrough", "code": "chevron.left.forwardslash.chevron.right", "link": "link",
         "mention": "at", "indent": "increase.indent", "outdent": "decrease.indent", "up": "arrow.up",
         "down": "arrow.down", "undo": "arrow.uturn.backward", "redo": "arrow.uturn.forward",
@@ -335,7 +336,7 @@ final class BlockGridView: UIInputView, UICollectionViewDataSource, UICollection
         "list": "list.bullet", "list-ordered": "list.number", "list-todo": "checklist", "square-check": "checkmark.square",
         "list-collapse": "chevron.right.square", "quote": "text.quote", "square-code": "curlybraces.square",
         "code": "chevron.left.forwardslash.chevron.right", "minus": "minus", "table": "tablecells", "image": "photo",
-        "film": "film", "square-play": "play.square", "clapperboard": "play.rectangle", "youtube": "play.rectangle",
+        "film": "film", "mic": "mic", "square-play": "play.square", "clapperboard": "play.rectangle", "youtube": "play.rectangle",
         "columns-2": "rectangle.split.2x1", "columns-3": "rectangle.split.3x1", "lightbulb": "lightbulb", "info": "info.circle",
         "triangle-alert": "exclamationmark.triangle", "superscript": "textformat.superscript", "at-sign": "at",
         "file-text": "doc.text", "calendar": "calendar", "clock": "clock", "link": "link", "hash": "number",

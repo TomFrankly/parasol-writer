@@ -63,6 +63,7 @@
 	import { applySyntaxTheme } from './lib/code/syntax-themes.palette'
 	import { speller } from './lib/spelling/speller.svelte'
 	import TrashConfirm, { type TrashAsk } from './panes/TrashConfirm.svelte'
+	import RecorderSheet from './panes/RecorderSheet.svelte'
 	import CloseTemporary, { type CloseAsk } from './panes/CloseTemporary.svelte'
 	import WorkspaceSwitcher from './panes/WorkspaceSwitcher.svelte'
 	import WorkspaceDialog, { type WorkspaceAsk } from './panes/WorkspaceDialog.svelte'
@@ -1518,6 +1519,7 @@
 				{#await import('@parasolui/ui/teleprompter') then { Teleprompter }}<Teleprompter open content={prompter.content} title={prompter.title} bind:settings={writingSetting.teleprompter} onclose={() => (prompter = null)} />{/await}
 			{/if}
 			<TrashConfirm bind:ask={trashAsk} />
+			<RecorderSheet />
 			<CloseTemporary bind:ask={closeAsk} />
 			<WorkspaceDialog bind:ask={workspaceAsk} suggest={() => workspaces.freeName('New Workspace')} oncreate={createWorkspace} onrename={(id, name) => workspaces.rename(id, name)} />
 			<Dialog.Root bind:open={removeAsk}>

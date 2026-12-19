@@ -18,6 +18,7 @@
 	import { blockTree, rowOf } from '../../lib/blocks/block-tree.svelte'
 	import { databaseBlocks } from '@parasolui/views/embed'
 	import { databaseHost } from '../../lib/blocks/db-host'
+	import { pageAudioShown } from '../../lib/blocks/page-editing'
 	import { versionTime } from '../../lib/history/version-name'
 
 	let { app: _app }: { app: PluginApp } = $props()
@@ -108,7 +109,7 @@
 			</Dialog.Header>
 			<div class="pw-ph-doc">
 				{#key shown.version.at}
-					<PageEditor id="version:{shown.page}:{shown.version.at}" initialDoc={shown.doc} label="Version from {nameOf(shown.version)}" readOnly footnotes toggleHeadings extensions={[databaseBlocks(databaseHost)]} onchange={() => {}} />
+					<PageEditor id="version:{shown.page}:{shown.version.at}" initialDoc={shown.doc} label="Version from {nameOf(shown.version)}" readOnly footnotes toggleHeadings extensions={[databaseBlocks(databaseHost), ...pageAudioShown]} onchange={() => {}} />
 				{/key}
 			</div>
 			<Dialog.Footer>

@@ -19,7 +19,7 @@
 	import { databaseBlocks } from '@parasolui/views/embed'
 	import { databaseHost } from '../../lib/blocks/db-host'
 	import { pageDeskUi } from '../../lib/blocks/desk.svelte'
-	import { spellCheck, textItems } from '../../lib/blocks/page-editing'
+	import { pageAudio, spellCheck, textItems } from '../../lib/blocks/page-editing'
 
 	let {
 		onadd,
@@ -178,7 +178,7 @@
 							footnotes
 							toggleHeadings
 							menuItems={textItems}
-							extensions={[databaseBlocks(databaseHost), spellCheck()]}
+							extensions={[databaseBlocks(databaseHost), spellCheck(), ...pageAudio]}
 							hemingway={!peeked && writingModes.on(node.id, 'hemingway') ? writingSetting.hemingway : null}
 							onchange={(d, page) => blockTree.setDoc(page, d, me)}
 							onexit={(d, page) => blockTree.setDoc(page, d, me)}

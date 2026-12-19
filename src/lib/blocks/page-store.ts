@@ -51,6 +51,9 @@ export type StoredPage = {
 }
 
 /** One block of a page, for the `blocks` table. */
+/** A file kept in the vault (`files`). */
+export type StoredFile = { name: string; type: string; data: Uint8Array }
+
 export type BlockRow = { id: string; type: string; text: string }
 
 /** An earlier copy of a page's text. `label` is set (maybe to "") for a snapshot. */
@@ -111,6 +114,14 @@ export class PageStore {
 				label TEXT,
 				doc TEXT NOT NULL,
 				PRIMARY KEY (page, at)
+			);
+			CREATE TABLE IF NOT EXISTS files (
+				id TEXT PRIMARY KEY,
+				name TEXT NOT NULL,
+				type TEXT NOT NULL,
+				data BLOB NOT NULL,
+				size INTEGER NOT NULL,
+				created INTEGER NOT NULL
 			);
 		`)
 		// A vault made before records had a Trash.
@@ -235,6 +246,18 @@ export class PageStore {
 	}
 	dropVersion(page: string, at: number) {
 		this.db.exec({ sql: 'DELETE FROM versions WHERE page = ? AND at = ?', bind: [page, at] })
+	}
+
+	/** A file a page holds (a recording), kept whole under an id the page's block names (`attachment:<id>`). */
+	putFile(id: string, name: string, type: string, data: Uint8Array) {
+		this.db.exec({ sql: 'INSERT OR REPLACE INTO files (id, name, type, data, size, created) VALUES (?, ?, ?, ?, ?, ?)', bind: [id, name, type, data, data.byteLength, this.now()] })
+	}
+	file(id: string): StoredFile | null {
+		const r = this.db.selectObject('SELECT name, type, data FROM files WHERE id = ?', [id]) as StoredFile | undefined
+		return r ?? null
+	}
+	dropFile(id: string) {
+		this.db.exec({ sql: 'DELETE FROM files WHERE id = ?', bind: [id] })
 	}
 
 	/**

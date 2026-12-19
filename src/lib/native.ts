@@ -3,6 +3,7 @@
  * In a browser none of this runs.
  */
 import { setKeyboardInset, setKeyboardToolbarHost, type KeyboardTool } from '@parasolui/editor/keyboard'
+import { canRecordHere, recordHere } from './editor/audio-embeds.svelte'
 
 type Shell = { isNativePlatform?: () => boolean }
 
@@ -58,8 +59,11 @@ async function nativeToolbar() {
 	await bar.addListener('tool', ({ id }) => run(id))
 	setKeyboardToolbarHost({
 		show(tools, press) {
-			run = press
-			void bar.update({ tools })
+			// The app's own tool, after Image: record into the note (lib/recorder).
+			const at = Math.max(tools.findIndex((t) => t.id === 'image'), tools.findIndex((t) => t.id === 'add')) + 1
+			const all = at > 0 && canRecordHere() ? [...tools.slice(0, at), { id: 'record', label: 'Record audio' }, ...tools.slice(at)] : tools
+			run = (id) => (id === 'record' ? void recordHere() : press(id))
+			void bar.update({ tools: all })
 		},
 		hide() {
 			run = () => {}

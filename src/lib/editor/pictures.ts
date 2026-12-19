@@ -8,6 +8,7 @@ import type { Extension, MediaPaths, Uploads } from '@parasolui/editor'
 import { Plugin } from 'prosemirror-state'
 import { join, parentOf } from '../fs/types'
 import { pdfNode } from './pdf-embeds.svelte'
+import { audioNode } from './audio-embeds.svelte'
 import { takeFile } from '../files/take'
 import type { NoteSession } from './note-session.svelte'
 import { embedTarget } from './obsidian-embeds'
@@ -62,7 +63,7 @@ export function notePictures(session: () => NoteSession | null, trash?: (id: str
 		uploads: {
 			// Any other file is kept beside the pictures and linked by name; a PDF goes in as its viewer.
 			files: true,
-			fileNode: pdfNode,
+			fileNode: (file, src, schema) => pdfNode(file, src, schema) ?? audioNode(file, src, schema),
 			upload(file) {
 				const next = last.then(() => save(file))
 				last = next.catch(() => {})

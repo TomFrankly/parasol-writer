@@ -4,7 +4,9 @@
  * to Dictionary on a selected word.
  */
 import type { EditorMenuItem, Extension, PageEditorHandle } from '@parasolui/editor'
+import { audioEmbeds, audioViews } from '../editor/audio-embeds.svelte'
 import { speller } from '../spelling/speller.svelte'
+import { blockTree } from './block-tree.svelte'
 import { spelling } from '../spelling/spell-extension'
 
 /** Right-click on one selected word: add it to your dictionary (spell check on, not added yet). */
@@ -16,6 +18,11 @@ export function textItems(text: string): EditorMenuItem[] {
 
 /** The editors of the row pages that are open, by row key: a command (Zoom Into Heading) reads the caret from the one in front. */
 export const rowEditors = new Map<string, PageEditorHandle>()
+
+/** Audio in a page: the block, its player, and recording into the page; the file is kept in the workspace. */
+export const pageAudio: Extension[] = [audioEmbeds, audioViews({ blob: (src) => blockTree.file(src), save: (file) => blockTree.saveFile(file) })]
+/** The same for a page as it was (its history): played, not recorded into. */
+export const pageAudioShown: Extension[] = [audioEmbeds, audioViews({ blob: (src) => blockTree.file(src) })]
 
 /** One editor's spell check (each editor gets its own). */
 export const spellCheck = (): Extension => spelling(speller)

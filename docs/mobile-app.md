@@ -56,6 +56,19 @@ Open:
 - Service workers do not run in the shell (the pages are not served over https), so the web app's offline cache is unused there; the app's files are in the shell already.
 - Android is not added.
 
+## Recording audio
+
+Record puts a recording in the open note: the microphone button on the keyboard's bar, or Audio recording in the `/` menu and the block panel. A record screen shows the time and the input level, with Pause, Done and Discard. Done puts an audio block in the note at the caret and, on a phone that can, writes what was said under it.
+
+- **The phone app** records in the shell (`RecorderPlugin` and `VoiceRecorder` in `ios/App/App/Recorder.swift`): 16 kHz mono AAC, about 14 MB an hour. It keeps going with the screen locked (the `audio` background mode), pauses for a call and picks up after it, and writes in one-minute segments joined at the end, so a crash loses at most the last minute. A recording under 1.5 seconds, or under 4 seconds and silent, is taken as a stray tap and not kept.
+- **The words** come from Apple's on-device speech model (SpeechAnalyzer, iOS 26 and later). Nothing leaves the phone and there is no key. The first time, iOS downloads the model for the phone's language. On an older iOS the recording goes in without text.
+- **A browser** records with MediaRecorder: the same screen and block, no text.
+- **Where the file goes.** In a Markdown Files workspace it's a file in the note's `attachments` folder and the line `![Recording ….m4a](attachments/Recording ….m4a)`, which Obsidian plays too. In a Notes or Block Tree workspace it's kept in the workspace's database (the `files` table), so it's in a backup; Export as Markdown writes a line naming it and leaves the audio out.
+
+The web side is `src/lib/recorder/recorder.svelte.ts` (the recorder, with the shell's and the browser's ways of recording behind it), `src/panes/RecorderSheet.svelte` (the screen) and `src/lib/editor/audio-embeds.svelte.ts` (the block).
+
+Not there yet: a recording started from outside a note (the home screen, the Lock Screen, a Live Activity), recovering a recording after a crash, and a summary.
+
 ## Running it on your iPhone
 
 1. In Xcode › Settings › Accounts, sign in with your Apple account (a free one works; its builds stop opening after 7 days and need installing again).
