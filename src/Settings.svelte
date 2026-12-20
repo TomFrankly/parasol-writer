@@ -25,6 +25,7 @@
 	import AboutSettings from './lib/about/AboutSettings.svelte'
 	import WorkspaceSettings from './panes/WorkspaceSettings.svelte'
 	import SourcesSettings from './panes/SourcesSettings.svelte'
+	import BackupSettings from './panes/BackupSettings.svelte'
 	import { blockTree } from './lib/blocks/block-tree.svelte'
 
 	let {
@@ -39,6 +40,8 @@
 		onexport,
 		onexportall,
 		onimport,
+		onbackup,
+		onrestored,
 	}: {
 		open?: boolean
 		/** The page shown, by id; null opens on the first. */
@@ -56,6 +59,10 @@
 		onexportall: () => void
 		/** Brings Markdown files or a zip into the folder shown. */
 		onimport?: () => void
+		/** Download Backup: the workspace as one file. */
+		onbackup: () => void
+		/** A backup from the backup folder came back as a new workspace. */
+		onrestored: (workspace: string) => void
 	} = $props()
 
 	const s = appSettings.current
@@ -151,6 +158,8 @@
 			</section>
 		{:else if p.id === 'workspace'}
 			<WorkspaceSettings />
+		{:else if p.id === 'backups'}
+			<BackupSettings ondownload={onbackup} {onrestored} />
 		{:else if p.id === 'sources'}
 			<SourcesSettings />
 		{:else if p.id === 'appearance'}
@@ -230,14 +239,15 @@
 	.pw-plugin-rows {
 		padding-inline-start: var(--parasol-space-6);
 	}
-	.pw-settings-section {
+	/* Global: the pages drawn by their own components (Workspace, Backups, Sources) use these too. */
+	:global(.pw-settings-section) {
 		display: flex;
 		flex-direction: column;
 	}
-	.pw-settings-section + .pw-settings-section {
+	:global(.pw-settings-section + .pw-settings-section) {
 		margin-top: var(--parasol-settings-section-gap, var(--parasol-space-10));
 	}
-	.pw-settings-after {
+	:global(.pw-settings-after) {
 		margin-top: var(--parasol-settings-section-gap, var(--parasol-space-10));
 	}
 	.pw-settings-state {
@@ -245,7 +255,7 @@
 		color: var(--muted-foreground);
 	}
 	/* As the kit's writing settings name their sections. */
-	.pw-settings-heading {
+	:global(.pw-settings-heading) {
 		margin: 0;
 		font-size: var(--parasol-type-caption);
 		font-weight: var(--parasol-font-weight-semibold);

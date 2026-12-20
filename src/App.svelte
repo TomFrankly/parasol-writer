@@ -97,6 +97,7 @@
 	import SpellMenu from './lib/spelling/SpellMenu.svelte'
 	import { exportAllNow, exportFolderNow, exportNoteNow, importNow, warnTemporary } from './lib/export/transfer'
 	import { deliver } from './lib/export/export'
+	import { backups } from './lib/backup/backups.svelte'
 	import { canAddToHomeScreen, showInstallHint } from './lib/install-hint'
 	import { tooltips } from '@parasolui/ui/tooltip'
 	import { setMotion } from '@parasolui/ui/motion'
@@ -145,6 +146,8 @@
 			vaultError = err
 			started = true
 		})
+		// Automatic backups to the folder chosen in Settings › Backups, once the vault is open.
+		void restored.then(() => backups.start())
 		// iPhone and iPad: how to install, once, a moment after the app opens.
 		void restored.then(() => setTimeout(showInstallHint, 1500))
 		// The installed app: its service worker, the install prompt, and notes opened from Finder.
@@ -1579,7 +1582,7 @@
 			{#if blocks && formulaAsk.field}<DbFormula field={formulaAsk.field} close={() => (formulaAsk.field = null)} />{/if}
 			{#if blocks}<PageTrash bind:open={pageTrashOpen} />{:else}<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />{/if}
 			<SpellMenu {speller} onsettings={() => openSettings('spelling')} />
-			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void (blocks ? (notesShape ? blockTree.exportNotes(blockTree.current) : blockTree.exportMarkdown(blockTree.currentPage)) : exportNote())} onexportall={() => void (blocks ? (notesShape ? blockTree.exportNotes(null) : blockTree.exportMarkdown(null)) : exportAllNotes())} onimport={() => void importNow(ws)} />{/await}{/if}
+			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void (blocks ? (notesShape ? blockTree.exportNotes(blockTree.current) : blockTree.exportMarkdown(blockTree.currentPage)) : exportNote())} onexportall={() => void (blocks ? (notesShape ? blockTree.exportNotes(null) : blockTree.exportMarkdown(null)) : exportAllNotes())} onimport={() => void importNow(ws)} onbackup={() => void downloadBackup()} onrestored={(id) => void switchWorkspace(id)} />{/await}{/if}
 			{#if DEV}<MarkupMode app="Parasol Writer" />{/if}
 			{#if timerOn}<FloatingTimer {timer} paper={paperOn} />{/if}
 			{#if narrow}

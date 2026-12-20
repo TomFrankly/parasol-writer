@@ -7,9 +7,10 @@
  * main tab, whose worker this is; the other tabs go through it (sqlite-vault.ts). An open that finds
  * the files still held (the last main tab letting go) says `busy`, and is tried again.
  */
-import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
+import sqlite3InitModule, { type Database } from '@sqlite.org/sqlite-wasm'
 import { SCHEMA, SqliteStore } from './sqlite-store'
 import { PAGES_SCHEMA, PageStore } from '../blocks/page-store'
+import { CHANGED, blobRows, fillInline, inlineName, inlineWanted, mediaDone, mediaWanted, putMedia, readBlob, readText, sha256, stripText, strippedCopy, textRows, type StrippedText } from '../backup/snapshot'
 
 /** One call to the vault's store: a method's name and its arguments (SqliteStore's or PageStore's). */
 export type VaultCall = { op: string; args: unknown[] }
@@ -21,7 +22,17 @@ export type ToWorker =
 	| { type: 'import'; file: string; bytes: Uint8Array }
 	| { type: 'call'; id: number; call: VaultCall }
 	| { type: 'export'; id: number }
-export type FromWorker = { type: 'opened'; vault: string; kind?: VaultKind } | { type: 'failed'; message: string; busy: boolean } | { type: 'result'; id: number; ok: true; value: unknown } | { type: 'result'; id: number; ok: false; message: string }
+	| { type: 'snapshot'; id: number; have: string[] }
+	| { type: 'media'; hash: string; bytes: Uint8Array | null }
+export type FromWorker =
+	| { type: 'opened'; vault: string; kind?: VaultKind; missing?: number }
+	| { type: 'failed'; message: string; busy: boolean }
+	| { type: 'want'; hash: string }
+	| { type: 'result'; id: number; ok: true; value: unknown }
+	| { type: 'result'; id: number; ok: false; message: string }
+
+/** A backup snapshot (backup/snapshot.ts): the database without its files' bytes, every file it refers to, and the bytes of those the backup folder doesn't have. */
+export type Snapshot = { db: Uint8Array; media: { hash: string; name: string }[]; fresh: { hash: string; name: string; bytes: Uint8Array }[] }
 
 /** What a restore says when the file isn't a vault's backup. */
 export const NOT_A_BACKUP = 'This file isn’t a Parasol Writer backup.'
@@ -29,6 +40,69 @@ export const NOT_A_BACKUP = 'This file isn’t a Parasol Writer backup.'
 let store: SqliteStore | PageStore | null = null
 let exportFile: ((name: string) => Uint8Array) | null = null
 let fileName = ''
+/** The open database and its engine, for a snapshot. */
+let open: { db: Database; exportSchema: (schema: string) => Uint8Array } | null = null
+/** Each file's hash, by the key that changes when its bytes do: worked out once, as hashing a long recording takes a moment. */
+const hashes = new Map<string, string>()
+/** Each text that holds pictures, with them taken out, by the key that changes when the text does. */
+const texts = new Map<string, StrippedText>()
+let runs = 0
+/** A restore waiting for a file's bytes from the tab, by hash. */
+const wanted = new Map<string, (bytes: Uint8Array | null) => void>()
+
+/**
+ * A snapshot of the open vault. The hashes are worked out first, a file at a time with the vault
+ * free in between; the copy itself is then made without a pause, so it is of one moment.
+ */
+async function snapshot(have: Set<string>): Promise<Snapshot> {
+	const { db, exportSchema } = open!
+	const run = `run${++runs}`
+	/** The pictures taken out of texts that the folder doesn't have yet. */
+	const pictures = new Map<string, { head: string; bytes: Uint8Array }>()
+	// A text worked out before whose picture the folder doesn't have (another folder, a backup that failed): once more, for its bytes.
+	for (const [key, t] of texts) if (t.media.some((m) => !have.has(m.hash))) texts.delete(key)
+	let copy: ReturnType<typeof strippedCopy> | null = null
+	for (let round = 0; !copy; round++) {
+		if (round > 20) throw new Error('The vault kept changing while the backup was being made')
+		for (const r of blobRows(db)) {
+			if (hashes.has(r.key)) continue
+			const bytes = readBlob(db, r.table, r.id)
+			if (bytes) hashes.set(r.key, await sha256(bytes))
+		}
+		for (const r of textRows(db, run)) {
+			if (texts.has(r.key)) continue
+			const text = readText(db, r.table, r.column, r.rowid)
+			if (typeof text === 'string') texts.set(r.key, await stripText(text, (hash, head, bytes) => !have.has(hash) && pictures.set(hash, { head, bytes })))
+		}
+		// Nothing awaits from here to the copy, so it is of one moment; a row that changed meanwhile sends it round again.
+		try {
+			copy = strippedCopy(db, (key) => hashes.get(key), exportSchema, { run, of: (key) => texts.get(key) })
+		} catch (e) {
+			if ((e as Error).message !== CHANGED) throw e
+		}
+	}
+	// This run's keys for tables that say nothing of when they changed: not kept.
+	for (const key of texts.keys()) if (key.endsWith(`:${run}`)) texts.delete(key)
+	const fresh: Snapshot['fresh'] = []
+	const seen = new Set<string>()
+	const media: Snapshot['media'] = []
+	for (const m of copy.media) {
+		if (seen.has(m.hash)) continue
+		seen.add(m.hash)
+		media.push({ hash: m.hash, name: m.name })
+		if (!have.has(m.hash)) fresh.push({ hash: m.hash, name: m.name, bytes: readBlob(db, m.table, m.id) })
+	}
+	for (const m of copy.inline) {
+		if (seen.has(m.hash)) continue
+		seen.add(m.hash)
+		const name = inlineName(m.head)
+		media.push({ hash: m.hash, name })
+		const picture = pictures.get(m.hash)
+		if (picture) fresh.push({ hash: m.hash, name, bytes: picture.bytes })
+		else if (!have.has(m.hash)) throw new Error('An image changed while the backup was being made. It will be tried again.')
+	}
+	return { db: copy.bytes, media, fresh }
+}
 
 const post = (m: FromWorker, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer)
 
@@ -47,7 +121,7 @@ async function poolFor(file: string) {
  * Puts a backup in as the vault in `file` (one that doesn't exist yet), after checking it's a vault
  * this version can read, and says which kind it is. It gets a vault id of its own: it's a copy, beside the vault it came from.
  */
-async function restore(file: string, bytes: Uint8Array): Promise<VaultKind> {
+async function restore(file: string, bytes: Uint8Array): Promise<{ kind: VaultKind; missing: number }> {
 	const { pool } = await poolFor(file)
 	const name = `/${file}`
 	try {
@@ -68,9 +142,27 @@ async function restore(file: string, bytes: Uint8Array): Promise<VaultKind> {
 		set('vault', crypto.randomUUID())
 		set('restored', String(Date.now()))
 		if (from) set('restored-from', from)
+		// A snapshot from a backup folder: its files' bytes come from the folder's media, asked for one at a time.
+		let missing = 0
+		const filled = new Map<string, Uint8Array | null>()
+		const ask = async (hash: string) => {
+			if (filled.has(hash)) return
+			const got = new Promise<Uint8Array | null>((ok) => wanted.set(hash, ok))
+			post({ type: 'want', hash })
+			filled.set(hash, await got)
+		}
+		for (const w of mediaWanted(db)) {
+			await ask(w.hash)
+			const data = filled.get(w.hash)
+			if (data) putMedia(db, w.table, w.id, data)
+			else missing++
+		}
+		for (const hash of inlineWanted(db)) await ask(hash)
+		missing += fillInline(db, filled)
+		mediaDone(db)
 		db.close()
 		// A Notes workspace's backup holds pages too: its shape says which it is.
-		return pages && shape !== 'notes' ? 'blocks' : 'notes'
+		return { kind: pages && shape !== 'notes' ? 'blocks' : 'notes', missing }
 	} catch (e) {
 		db.close()
 		pool.unlink(name)
@@ -80,14 +172,20 @@ async function restore(file: string, bytes: Uint8Array): Promise<VaultKind> {
 
 self.onmessage = async (e: MessageEvent<ToWorker>) => {
 	const m = e.data
+	if (m.type === 'media') {
+		wanted.get(m.hash)?.(m.bytes)
+		wanted.delete(m.hash)
+		return
+	}
 	if (m.type === 'open' || m.type === 'import') {
 		try {
 			if (m.type === 'import') {
-				post({ type: 'opened', vault: '', kind: await restore(m.file, m.bytes) })
+				post({ type: 'opened', vault: '', ...(await restore(m.file, m.bytes)) })
 				return
 			}
-			const { pool } = await poolFor(m.file)
+			const { sqlite3, pool } = await poolFor(m.file)
 			const db = new pool.OpfsSAHPoolDb(`/${m.file}`)
+			open = { db, exportSchema: (schema) => sqlite3.capi.sqlite3_js_db_export(db.pointer!, schema) }
 			db.exec('PRAGMA foreign_keys = ON')
 			store = m.kind === 'blocks' ? new PageStore(db) : new SqliteStore(db)
 			exportFile = (name) => pool.exportFile(name)
@@ -105,6 +203,11 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
 		if (m.type === 'export') {
 			const bytes = exportFile!(fileName)
 			post({ type: 'result', id: m.id, ok: true, value: bytes }, [bytes.buffer])
+			return
+		}
+		if (m.type === 'snapshot') {
+			const snap = await snapshot(new Set(m.have))
+			post({ type: 'result', id: m.id, ok: true, value: snap }, [snap.db.buffer, ...snap.fresh.map((f) => f.bytes.buffer)])
 			return
 		}
 		// The open store's method of that name (SqliteStore's for Notes, PageStore's for a Block Tree).

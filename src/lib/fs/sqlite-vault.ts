@@ -18,7 +18,7 @@
  *   it does when the window comes back after a change in another app.
  */
 import { SqliteFS, type StoreCall } from './sqlite-fs'
-import type { FromWorker, ToWorker, VaultCall, VaultKind } from './sqlite-worker'
+import type { FromWorker, Snapshot, ToWorker, VaultCall, VaultKind } from './sqlite-worker'
 
 export type Vault = {
 	/** A Notes vault's files. */
@@ -27,11 +27,15 @@ export type Vault = {
 	call: <T>(op: string, ...args: unknown[]) => Promise<T>
 	id: string
 	exportDb: () => Promise<Uint8Array>
+	/** A backup snapshot (backup/snapshot.ts). `have` is the hashes of the files the backup folder already holds. Ask the main tab only: the answer can be large. */
+	snapshot: (have: string[]) => Promise<Snapshot>
 	readonly main: boolean
+	/** How many changes this tab has made to the vault as its main tab, its own and the other tabs': a backup is due when it has moved. */
+	readonly writes: number
 }
 
-/** A call to the database: one of the store's, or a copy of the whole file. */
-type Job = { kind: 'call'; call: VaultCall } | { kind: 'export' }
+/** A call to the database: one of the store's, a copy of the whole file, or a backup snapshot. */
+type Job = { kind: 'call'; call: VaultCall } | { kind: 'export' } | { kind: 'snapshot'; have: string[] }
 
 type Message =
 	| { t: 'hello'; tab: string }
@@ -58,7 +62,7 @@ async function startDatabase(file: string, kind: VaultKind): Promise<{ vault: st
 				const m = e.data
 				if (m.type === 'opened') ok(m.vault)
 				else if (m.type === 'failed') fail(Object.assign(new Error(m.message), { busy: m.busy }))
-				else {
+				else if (m.type === 'result') {
 					const w = waiting.get(m.id)
 					waiting.delete(m.id)
 					if (m.ok === true) w?.ok(m.value)
@@ -74,7 +78,7 @@ async function startDatabase(file: string, kind: VaultKind): Promise<{ vault: st
 				new Promise<unknown>((ok, fail) => {
 					const id = next++
 					waiting.set(id, { ok, fail })
-					worker.postMessage((job.kind === 'export' ? { type: 'export', id } : { type: 'call', id, call: job.call }) satisfies ToWorker)
+					worker.postMessage((job.kind === 'export' ? { type: 'export', id } : job.kind === 'snapshot' ? { type: 'snapshot', id, have: job.have } : { type: 'call', id, call: job.call }) satisfies ToWorker)
 				})
 			return { vault, run }
 		} catch (e) {
@@ -111,12 +115,16 @@ export async function openVault(file: string, onchange: () => void, kind: VaultK
 	let next = 1
 
 	const changed = (job: Job) => job.kind === 'call' && CHANGES.has(job.call.op)
+	let writes = 0
 
 	/** The main tab runs a job, answers whoever asked, and tells the others if the vault changed. */
 	async function serve(tab: string, job: Job): Promise<{ ok: true; value: unknown } | { ok: false; message: string }> {
 		try {
 			const value = await local!.run(job)
-			if (changed(job)) post({ t: 'changed', by: tab })
+			if (changed(job)) {
+				writes++
+				post({ t: 'changed', by: tab })
+			}
 			return { ok: true, value }
 		} catch (e) {
 			return { ok: false, message: e instanceof Error ? e.message : String(e) }
@@ -210,8 +218,12 @@ export async function openVault(file: string, onchange: () => void, kind: VaultK
 			return vaultId
 		},
 		exportDb: () => ask<Uint8Array>({ kind: 'export' }),
+		snapshot: (have) => ask<Snapshot>({ kind: 'snapshot', have }),
 		get main() {
 			return local !== null
+		},
+		get writes() {
+			return writes
 		},
 	}
 }
@@ -220,13 +232,17 @@ export async function openVault(file: string, onchange: () => void, kind: VaultK
  * Puts a backup (a vault's database file) in as the vault in `file`, which mustn't exist yet, and
  * says which kind of vault it is. Throws, saying why, if it isn't a vault this version can read; nothing is kept then.
  */
-export async function restoreVault(file: string, bytes: Uint8Array): Promise<VaultKind> {
+export async function restoreVault(file: string, bytes: Uint8Array, media?: (hash: string) => Promise<Uint8Array | null>): Promise<{ kind: VaultKind; missing: number }> {
 	const worker = new Worker(new URL('./sqlite-worker.ts', import.meta.url), { type: 'module' })
 	try {
-		return await new Promise<VaultKind>((ok, fail) => {
+		return await new Promise<{ kind: VaultKind; missing: number }>((ok, fail) => {
 			worker.onmessage = (e: MessageEvent<FromWorker>) => {
-				if (e.data.type === 'opened') ok(e.data.kind ?? 'notes')
-				else if (e.data.type === 'failed') fail(new Error(e.data.message))
+				const m = e.data
+				if (m.type === 'opened') ok({ kind: m.kind ?? 'notes', missing: m.missing ?? 0 })
+				else if (m.type === 'failed') fail(new Error(m.message))
+				// A snapshot's file, from the backup folder's media (none: it stays empty, and is counted).
+				else if (m.type === 'want')
+					void (media ? media(m.hash).catch((): null => null) : Promise.resolve(null)).then((got) => worker.postMessage({ type: 'media', hash: m.hash, bytes: got } satisfies ToWorker, got ? [got.buffer] : []))
 			}
 			worker.onerror = (e) => fail(new Error(e.message || 'The vault’s worker didn’t start'))
 			worker.postMessage({ type: 'import', file, bytes } satisfies ToWorker, [bytes.buffer])
