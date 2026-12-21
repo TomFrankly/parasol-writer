@@ -44,8 +44,16 @@ export type FirstNote = {
 	bookmarked: boolean
 }
 
-/** Each first screen's data. A home screen's goes here as `{ screen: 'home'; … }`. */
-export type FirstScreen = { screen: 'note'; note: FirstNote }
+/** A phone's Home: its recent notes, the counts on its tiles and the folder captures go to, as they were when the app was left. */
+export type FirstHome = {
+	recent: { key: string; title: string; line: string; when: string | null; audio: boolean }[]
+	counts: { all: number; bookmarks: number; folders: number; tags: number }
+	/** The capture folder's name ("To Inbox"). */
+	folder: string
+}
+
+/** Each first screen's data. */
+export type FirstScreen = { screen: 'note'; note: FirstNote } | { screen: 'home'; home: FirstHome }
 
 type Kept = FirstScreen & { v: number; at: number }
 const VERSION = 1
@@ -107,12 +115,18 @@ const isNote = (n: unknown): n is FirstNote => {
 	return !!note && typeof note.key === 'string' && typeof note.row === 'string' && Array.isArray(note.fields) && !!note.values && typeof note.values === 'object' && typeof note.hash === 'string'
 }
 
+const isHome = (h: unknown): h is FirstHome => {
+	const home = h as FirstHome | null
+	return !!home && Array.isArray(home.recent) && home.recent.every((r) => !!r && typeof r.key === 'string' && typeof r.title === 'string' && typeof r.line === 'string') && !!home.counts && ['all', 'bookmarks', 'folders', 'tags'].every((k) => typeof (home.counts as Record<string, unknown>)[k] === 'number') && typeof home.folder === 'string'
+}
+
 /** The first screen kept under `key`, or null when there is none that this version can draw. Never throws. */
 export function readFirstScreen(storage: Storage | null | undefined, key: string): FirstScreen | null {
 	try {
 		const kept = JSON.parse(storage?.getItem(key) ?? 'null') as Kept | null
 		if (!kept || kept.v !== VERSION) return null
 		if (kept.screen === 'note' && isNote(kept.note)) return { screen: 'note', note: { ...kept.note, top: Number(kept.note.top) || 0, pictures: Array.isArray(kept.note.pictures) ? kept.note.pictures.map((p) => (Array.isArray(p) && p[0] > 0 && p[1] > 0 ? [Number(p[0]), Number(p[1])] : null)) : undefined, back: String(kept.note.back ?? ''), bookmarked: !!kept.note.bookmarked } }
+		if (kept.screen === 'home' && isHome(kept.home)) return { screen: 'home', home: kept.home }
 		return null
 	} catch {
 		return null

@@ -158,16 +158,17 @@
 		visibility: hidden;
 		box-shadow: var(--parasol-elevation-popover);
 	}
-	.parasol-stack[data-open] .parasol-stack-detail {
+	/* Its own panes only (>): a MasterDetail inside this one's detail keeps its own state. */
+	.parasol-stack[data-open] > .parasol-stack-detail {
 		transform: none;
 		visibility: visible;
 		transition-delay: 0s;
 	}
-	.parasol-stack[data-open] .parasol-stack-list {
+	.parasol-stack[data-open] > .parasol-stack-list {
 		transform: translateX(-25%);
 		visibility: hidden;
 	}
-	.parasol-stack:not([data-open]) .parasol-stack-list {
+	.parasol-stack:not([data-open]) > .parasol-stack-list {
 		transition-delay: 0s;
 	}
 	@media (prefers-reduced-motion: reduce) {

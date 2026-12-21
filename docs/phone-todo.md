@@ -104,3 +104,15 @@ Seen in the Simulator build of Dec 20 unless it says otherwise. Things on the ea
 
 - A warning on a workspace that has never been backed up or synced
 - Ask iOS to keep the app's storage (persistent storage), and check the database isn't in a folder iOS may clear
+
+## Home dashboard (Dec 21)
+
+Built: Home, the capture dock (Note, Voice, Photo), Folders and Tags lists, the list bar (Home, Search, New), the quick note, the default folder, opening on Home.
+
+- [ ] Scan: a native document scanner, then the dock's fourth button
+- [ ] Search drawn by iOS above the keyboard (a web field today)
+- [ ] Photo: test on a phone (the Simulator has no camera)
+- [ ] The edge swipe follows the finger (today it goes back when the swipe ends)
+- [ ] A list's New Note opens the quick sheet (today the full note screen)
+- [ ] Check on a phone: the first tap after a screen change, Home from a note at depth, the transcript arriving after a voice capture
+

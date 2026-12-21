@@ -398,14 +398,13 @@ test.describe('on a phone', () => {
 	test.use({ ...iphone })
 	const PHONE = { width: 390, height: 844 }
 	const shell = (page: Page) => page.locator('[data-parasol-desktop-shell]')
-	const noteOpen = (page: Page) => page.locator('.parasol-stack[data-open]')
-	/** From the note a visit starts on, back to its list, then home. */
+	const phoneNote = (page: Page) => page.getByTestId('phone-note')
+	const shown = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:visible`).last()
+	/** A first visit starts on Home (the dashboard), once the workspace is open. */
 	async function home(page: Page) {
-		await expect(noteOpen(page)).toHaveCount(1)
-		await page.getByTestId('note-back').click()
-		await expect(noteOpen(page)).toHaveCount(0)
-		await page.locator('[data-stack-back]:visible').click()
+		await expect(page.getByTestId('home-recent-note').first()).toContainText('Welcome', { timeout: 15000 })
 		await expect(shell(page)).toHaveAttribute('data-stack', 'home')
+		await page.locator('[data-parasol-toast] button[aria-label="Close"]').first().click({ timeout: 3000 }).catch(() => {})
 	}
 	/** Nothing runs off the screen's side. */
 	async function fits(page: Page) {
@@ -426,26 +425,24 @@ test.describe('on a phone', () => {
 		expect(over).toEqual([])
 	}
 
-	test('home, a folder’s notes and a note, one screen at a time; Back goes up a level, and the side pane is a sheet', async ({ page }) => {
+	test('Home, a folder’s notes and a note, one screen at a time; Back goes up a level, and the side pane is a sheet', async ({ page }) => {
 		test.setTimeout(60_000)
 		const { errors } = await start(page, PHONE)
-		// A visit starts on the open note; Back goes to its list, then home (the sidebar).
 		await home(page)
 		await fits(page)
 		await page.screenshot({ path: `${SHOTS}/8-home.png` })
-		// A folder pushes its notes: the list's header has Back to home and its tools.
-		await page.getByTestId('page-tree').getByText('Notes', { exact: true }).click()
-		await expect(shell(page)).toHaveAttribute('data-stack', 'page')
-		await expect(noteOpen(page)).toHaveCount(0)
+		// Folders, then a folder's notes: Back names the screen under it, and the bar has Home, Search and New.
+		await page.getByTestId('home-folders').click()
+		await page.getByTestId('phone-browse').getByTestId('browse-row').filter({ hasText: 'Notes' }).click()
+		await expect(shown(page, 'list-back')).toHaveText('Folders')
+		await expect(phoneNote(page)).toBeHidden()
 		await expect(listed(page)).toHaveCount(1)
-		await expect(page.locator('[data-stack-back]:visible')).toBeVisible()
-		await expect(page.getByTestId('new-note')).toBeInViewport({ ratio: 1 })
+		await expect(shown(page, 'bar-new')).toBeInViewport({ ratio: 1 })
 		await fits(page)
 		await page.screenshot({ path: `${SHOTS}/8-list.png` })
 		// A note pushes its page: no tabs, no list or side pane beside it, and Back names the list.
 		await listed(page).first().click()
-		await expect(noteOpen(page)).toHaveCount(1)
-		const note = page.getByTestId('phone-note')
+		const note = phoneNote(page)
 		await expect(note.locator('.ProseMirror').last()).toContainText('kept in a database in this browser')
 		await expect(page.getByTestId('page-tabs')).toHaveCount(0)
 		await expect(note.getByTestId('notes-toggle')).toHaveCount(0)
@@ -462,51 +459,41 @@ test.describe('on a phone', () => {
 		await page.screenshot({ path: `${SHOTS}/8-sheet.png` })
 		await sheet.locator('[data-slot="dialog-close"]').click()
 		await expect(sheet).toHaveCount(0)
-		await expect(noteOpen(page)).toHaveCount(1)
-		// Back: to the list, then home. The same note opens again from the list.
-		await page.getByTestId('note-back').click()
-		await expect(noteOpen(page)).toHaveCount(0)
+		await expect(note).toBeVisible()
+		// Back: to the list, to Folders, then Home. The same note opens again from the list.
+		await shown(page, 'note-back').click()
+		await expect(note).toBeHidden()
 		await expect(shell(page)).toHaveAttribute('data-stack', 'page')
 		await listed(page).first().click()
-		await expect(noteOpen(page)).toHaveCount(1)
+		await expect(note).toBeVisible()
 		await page.goBack()
-		await expect(noteOpen(page)).toHaveCount(0)
-		await page.locator('[data-stack-back]:visible').click()
+		await expect(note).toBeHidden()
+		await shown(page, 'list-back').click()
+		await page.getByTestId('phone-browse').getByTestId('phone-back').click()
 		await expect(shell(page)).toHaveAttribute('data-stack', 'home')
-		// The next visit starts on the note that was open last; Back goes to its list.
-		await page.reload()
-		await expect(noteOpen(page)).toHaveCount(1)
-		await expect(page.getByTestId('phone-note').locator('.ProseMirror').last()).toContainText('kept in a database in this browser')
-		await page.getByTestId('note-back').click()
-		await expect(noteOpen(page)).toHaveCount(0)
-		await expect(listed(page)).toHaveCount(1)
 		expect(errors).toEqual([])
 	})
 
-	test('New Note, from home or the list, lands on the new note’s screen', async ({ page }) => {
+	test('New Note from a list’s bar lands on the new note’s screen, in the folder shown', async ({ page }) => {
 		test.setTimeout(60_000)
 		const { errors } = await start(page, PHONE)
 		await home(page)
-		await page.getByTestId('sidebar-new-page').click()
-		await expect(noteOpen(page)).toHaveCount(1)
-		const title = page.getByTestId('phone-note').getByTestId('page-title')
-		await expect(title).toHaveValue('')
-		await title.fill('From Home')
-		await page.keyboard.press('Enter')
-		await page.waitForTimeout(500)
+		await page.getByTestId('home-all').click()
+		await expect(shown(page, 'list-title')).toContainText('All Notes')
+		for (const name of ['From the List', 'And Another']) {
+			await shown(page, 'bar-new').click()
+			await page.getByTestId('bar-new-note').click()
+			const title = phoneNote(page).getByTestId('page-title')
+			await expect(title).toHaveValue('')
+			await title.fill(name)
+			await page.keyboard.press('Enter')
+			await page.waitForTimeout(500)
+			await fits(page)
+			await shown(page, 'note-back').click()
+			await expect(listed(page).filter({ hasText: name })).toHaveCount(1)
+		}
 		await page.screenshot({ path: `${SHOTS}/8-new.png` })
-		await fits(page)
-		await page.getByTestId('note-back').click()
-		await expect(listed(page)).toHaveCount(2)
-		await page.getByTestId('new-note').click()
-		await expect(noteOpen(page)).toHaveCount(1)
-		await expect(title).toHaveValue('')
-		await title.fill('From the List')
-		await page.keyboard.press('Enter')
-		await page.getByTestId('note-back').click()
 		await expect(listed(page)).toHaveCount(3)
-		await expect(listed(page).filter({ hasText: 'From the List' })).toHaveCount(1)
-		await fits(page)
 		expect(errors).toEqual([])
 	})
 })

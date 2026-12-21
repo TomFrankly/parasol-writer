@@ -212,21 +212,281 @@ test('Focus Mode, Plain Text Mode and the Teleprompter work on the note screen',
 
 test.describe('a Notes workspace', () => {
 	const listed = (page: Page) => page.getByTestId('notes-list').locator('[data-row-id]')
-	/** A first visit that picks Notes: it opens on the welcome note, with its list behind it. */
+	const home = (page: Page) => page.getByTestId('phone-home')
+	const note = (page: Page) => page.getByTestId('phone-note')
+	/** The one in front: each list screen has its own bar and Back, and the ones under it stay in the page. */
+	const shown = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:visible`).last()
+	const recent = (page: Page) => home(page).getByTestId('home-recent-note')
+	/** The New menu of a list's bar, once that list is the screen in front (until then the bar in front is the one of the screen under it). */
+	async function newMenu(page: Page) {
+		await expect(shown(page, 'list-title')).toBeVisible()
+		await shown(page, 'bar-new').click()
+		await expect(page.getByTestId('bar-new-menu')).toBeVisible()
+	}
+	/** A first visit that picks Notes: it opens on Home, with the welcome note in Recent. */
 	async function startNotes(page: Page) {
 		const errors: string[] = []
 		page.on('pageerror', (e) => errors.push(e.message))
 		await page.goto('/')
 		await page.getByTestId('workspace-kind-database').click()
 		await page.getByTestId('welcome-create').click()
-		await expect(page.getByTestId('notes-list')).toBeAttached({ timeout: 15000 })
-		await expect(noteOpen(page)).toHaveCount(1)
+		await expect(recent(page).first()).toContainText('Welcome', { timeout: 15000 })
+		await expect(stack(page)).toHaveAttribute('data-stack', 'home')
+		// The browser's "install me" note sits over the top of the screen: put it away.
+		await page.locator('[data-parasol-toast] button[aria-label="Dismiss"], [data-parasol-toast] button[aria-label="Close"]').first().click({ timeout: 3000 }).catch(() => {})
 		return { errors }
 	}
+	/** The welcome note, opened from Recent. */
+	async function openWelcome(page: Page) {
+		await recent(page).first().click()
+		await expect(note(page)).toBeVisible()
+	}
+	/** A quick note from the dock, typed and saved. */
+	async function quickNote(page: Page, text: string, title = '') {
+		await page.getByTestId('capture-note').click()
+		const sheet = page.getByTestId('quick-note')
+		await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-testid="quick-note"] .ProseMirror'))).toBe(true)
+		if (title) {
+			await sheet.getByTestId('quick-title').fill(title)
+			await sheet.getByTestId('quick-title').press('Enter')
+			await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-testid="quick-note"] .ProseMirror'))).toBe(true)
+		}
+		await page.keyboard.type(text)
+		await sheet.getByTestId('quick-done').click()
+		await expect(sheet).toBeHidden()
+	}
+
+	test('Home: the workspace, Search and the gear; the day; Recent; four tiles with counts; the capture dock', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		const h = home(page)
+		for (const id of ['workspace-switcher', 'home-search', 'home-gear', 'home-all-notes', 'home-all', 'home-bookmarks', 'home-folders', 'home-tags', 'capture-dock', 'capture-folder', 'capture-note', 'capture-photo']) await expect(h.getByTestId(id)).toBeInViewport({ ratio: 1 })
+		await expect(h.getByRole('heading', { level: 1 })).toHaveText(/^Good (morning|afternoon|evening)$/)
+		await expect(h.getByTestId('home-all-count')).toHaveText('1')
+		await expect(h.getByTestId('home-bookmarks-count')).toHaveText('0')
+		await expect(h.getByTestId('home-folders-count')).toHaveText('1')
+		await expect(h.getByTestId('home-tags-count')).toHaveText('1')
+		await expect(h.getByTestId('capture-folder')).toContainText('To Notes')
+		// The gear holds what a wide window keeps at the foot of its sidebar.
+		await h.getByTestId('home-gear').click()
+		for (const id of ['home-trash', 'home-theme', 'home-settings']) await expect(page.getByTestId(id)).toBeVisible()
+		await page.keyboard.press('Escape')
+		await fits(page)
+		await shot(page, 'notes-home')
+		expect(errors).toEqual([])
+	})
+
+	test('Folders, a folder, a note: each Back names where it goes, the browser’s Back goes up a screen, and the bar goes Home', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		await home(page).getByTestId('home-folders').click()
+		const lists = page.getByTestId('phone-browse')
+		await expect(lists.getByRole('heading', { name: 'Folders' })).toBeVisible()
+		await expect(lists.getByTestId('phone-back')).toHaveText('Home')
+		for (const id of ['bar-home', 'bar-search', 'bar-new']) await expect(shown(page, id)).toBeInViewport({ ratio: 1 })
+		const row = lists.getByTestId('browse-row').filter({ hasText: 'Notes' })
+		await expect(row).toContainText('1')
+		await shot(page, 'notes-folders')
+		await row.click()
+		await expect(shown(page, 'list-back')).toHaveText('Folders')
+		await expect(shown(page, 'list-title')).toContainText('Notes')
+		await listed(page).filter({ hasText: 'Welcome' }).click()
+		await expect(note(page)).toBeVisible()
+		await expect(shown(page, 'note-back')).toHaveText('Notes')
+		// A note has no bar.
+		await expect(page.locator('[data-testid="bar-home"]:visible')).toHaveCount(0)
+		await page.goBack()
+		await expect(note(page)).toBeHidden()
+		await expect(shown(page, 'list-back')).toHaveText('Folders')
+		await page.goBack()
+		await expect(lists.getByRole('heading', { name: 'Folders' })).toBeVisible()
+		await page.goBack()
+		await expect(stack(page)).toHaveAttribute('data-stack', 'home')
+		// Tags, a tag's notes, and Home from the bar in one tap; Back then has nowhere left in the app to go.
+		await home(page).getByTestId('home-tags').click()
+		await lists.getByTestId('browse-row').filter({ hasText: 'welcome' }).click()
+		await expect(shown(page, 'list-back')).toHaveText('Tags')
+		await expect(listed(page).filter({ hasText: 'Welcome' })).toBeVisible()
+		await shown(page, 'bar-home').click()
+		await expect(stack(page)).toHaveAttribute('data-stack', 'home')
+		await expect.poll(() => page.evaluate(() => Object.keys(history.state ?? {}).filter((k) => /parasol|pwList/.test(k)))).toEqual([])
+		// A new folder, from the + in Folders.
+		await home(page).getByTestId('home-folders').click()
+		await lists.getByTestId('browse-new-folder').click()
+		await lists.getByTestId('browse-folder-name').fill('Work')
+		await lists.getByTestId('browse-folder-name').press('Enter')
+		await expect(lists.getByTestId('browse-row').filter({ hasText: 'Work' })).toContainText('0')
+		expect(errors).toEqual([])
+	})
+
+	test('a list of notes: Back and its name, which is a menu of Sort and View Options; Home, Search and New on the bar', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		await home(page).getByTestId('home-all').click()
+		const list = page.getByTestId('notes-list')
+		await expect(shown(page, 'list-back')).toHaveText('Home')
+		await expect(shown(page, 'list-title')).toContainText('All Notes')
+		// The view's own bar isn't shown: its tools are in the title's menu and on the bar under the list.
+		await expect(list.getByTestId('toolbar')).toBeHidden()
+		await expect(list.getByTestId('list-new')).toBeHidden()
+		for (const id of ['bar-home', 'bar-search', 'bar-new']) await expect(shown(page, id)).toBeInViewport({ ratio: 1 })
+		await shown(page, 'list-title').click()
+		await expect(page.getByTestId('list-view-options')).toBeVisible()
+		await page.getByTestId('list-sort').click()
+		await expect(page.getByTestId('settings-panel')).toContainText('Sort')
+		await page.getByTestId('settings-close').click()
+		await expect(page.getByTestId('settings-panel')).toHaveCount(0)
+		await fits(page)
+		await shot(page, 'notes-list')
+		// New Note lands on the new note's screen; Back goes to the list.
+		await newMenu(page)
+		await page.getByTestId('bar-new-note').click()
+		await expect(note(page)).toBeVisible()
+		await expect(note(page).getByTestId('page-title')).toHaveValue('')
+		await expect(shown(page, 'note-back')).toHaveText('All Notes')
+		expect(errors).toEqual([])
+	})
+
+	test('a quick note: the caret is in its text, its name is the day’s unless one is typed, and Done saves it to the folder shown and stays on Home', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		await page.getByTestId('capture-note').click()
+		const sheet = page.getByTestId('quick-note')
+		await expect(sheet.getByTestId('quick-title')).toHaveAttribute('placeholder', /^New Note, [A-Z][a-z]{2} \d{1,2}$/)
+		await expect(sheet.getByTestId('quick-folder')).toContainText('To Notes')
+		// Its chip lists the folders in the sheet, and a pick goes back to the text.
+		await sheet.getByTestId('quick-folder').click()
+		await sheet.getByTestId('capture-folder-row').filter({ hasText: 'Notes' }).click()
+		await expect(sheet.getByTestId('quick-folders')).toBeHidden()
+		await shot(page, 'notes-quick')
+		// Nothing typed: nothing kept.
+		await sheet.getByTestId('quick-done').click()
+		await expect(sheet).toBeHidden()
+		await expect(recent(page)).toHaveCount(1)
+
+		await quickNote(page, 'Milk, eggs and bread')
+		await expect(page.locator('[data-parasol-toast]').filter({ hasText: 'Saved to Notes' })).toBeVisible()
+		await expect(stack(page)).toHaveAttribute('data-stack', 'home')
+		await expect(recent(page).first()).toContainText(/New Note, [A-Z][a-z]{2} \d{1,2}/)
+		await expect(recent(page).first()).toContainText('Milk, eggs and bread')
+		await expect(home(page).getByTestId('home-all-count')).toHaveText('2')
+		// A name typed in the sheet is the note's name; Return there goes back to the text.
+		await quickNote(page, 'Call the plumber', 'House')
+		await expect(recent(page).first()).toContainText('House')
+		await expect(recent(page).first()).toContainText('Call the plumber')
+		// Open, on the note that says it was saved, goes to the note; its Back says Home.
+		await page.locator('[data-parasol-toast]').filter({ hasText: 'Saved to Notes' }).getByRole('button', { name: 'Open' }).first().click()
+		await expect(note(page).getByTestId('page-title')).toHaveValue('House')
+		await expect(note(page).locator('.ProseMirror')).toContainText('Call the plumber')
+		await expect(shown(page, 'note-back')).toHaveText('Home')
+		await shown(page, 'note-back').click()
+		await expect(stack(page)).toHaveAttribute('data-stack', 'home')
+		expect(errors).toEqual([])
+	})
+
+	test('the default folder: picked from the dock’s chip, used by the next capture, kept for the next visit, and the same choice in Settings', async ({ page }) => {
+		test.setTimeout(45000) // a long walk, ending in a reload
+		const { errors } = await startNotes(page)
+		await home(page).getByTestId('home-folders').click()
+		const lists = page.getByTestId('phone-browse')
+		await lists.getByTestId('browse-new-folder').click()
+		await lists.getByTestId('browse-folder-name').fill('Work')
+		await lists.getByTestId('browse-folder-name').press('Enter')
+		await expect(lists.getByTestId('browse-row').filter({ hasText: 'Work' })).toBeVisible()
+		await shown(page, 'bar-home').click()
+		await home(page).getByTestId('capture-folder').click()
+		await page.getByTestId('capture-folder-row').filter({ hasText: 'Work' }).click()
+		await expect(home(page).getByTestId('capture-folder')).toContainText('To Work')
+		await quickNote(page, 'Send the invoice')
+		await expect(page.locator('[data-parasol-toast]').filter({ hasText: 'Saved to Work' })).toBeVisible()
+		await home(page).getByTestId('home-folders').click()
+		await expect(lists.getByTestId('browse-row').filter({ hasText: 'Work' })).toContainText('1')
+		// New in a folder's list files the note there, whatever the default folder is.
+		await lists.getByTestId('browse-row').filter({ hasText: 'Notes' }).click()
+		await newMenu(page)
+		await page.getByTestId('bar-new-note').click()
+		await note(page).getByTestId('page-title').fill('Filed here')
+		await shown(page, 'note-back').click()
+		await expect(listed(page).filter({ hasText: 'Filed here' })).toBeVisible()
+		await shown(page, 'bar-home').click()
+		// Settings shows the same folder, and the next visit has it.
+		await home(page).getByTestId('home-gear').click()
+		await page.getByTestId('home-settings').click()
+		await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'General' }).click()
+		await expect(page.getByTestId('settings-capture-folder')).toHaveText('Work')
+		await page.reload()
+		await expect(home(page).getByTestId('capture-folder')).toContainText('To Work', { timeout: 15000 })
+		expect(errors).toEqual([])
+	})
+
+	test('Search: the field is at the bottom, a folder is searched first with All Notes a tap away, and Back from a note found is the same search', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		await quickNote(page, 'The ferry leaves at nine', 'Trip')
+		await home(page).getByTestId('home-folders').click()
+		const lists = page.getByTestId('phone-browse')
+		await lists.getByTestId('browse-new-folder').click()
+		await lists.getByTestId('browse-folder-name').fill('Work')
+		await lists.getByTestId('browse-folder-name').press('Enter')
+		await lists.getByTestId('browse-row').filter({ hasText: 'Work' }).click()
+		await expect(shown(page, 'list-title')).toContainText('Work')
+		await shown(page, 'bar-search').click()
+		const search = page.getByTestId('phone-search')
+		const field = search.getByTestId('search-field')
+		await expect(field).toBeFocused()
+		const box = (await field.boundingBox())!
+		expect(box.y).toBeGreaterThan(page.viewportSize()!.height * 0.8)
+		await field.fill('ferry')
+		await expect(search.getByTestId('search-count')).toContainText('0 notes in Work')
+		await search.getByTestId('search-everywhere').click()
+		await expect(search.getByTestId('search-count')).toContainText('1 note in All Notes')
+		await shot(page, 'notes-search')
+		await search.getByTestId('search-hit').filter({ hasText: 'Trip' }).click()
+		await expect(note(page).getByTestId('page-title')).toHaveValue('Trip')
+		await expect(shown(page, 'note-back')).toHaveText('Search')
+		await shown(page, 'note-back').click()
+		await expect(field).toHaveValue('ferry')
+		await expect(search.getByTestId('search-hit')).toHaveCount(1)
+		// Cancel is back on the list it was opened from.
+		await search.getByTestId('search-cancel').click()
+		await expect(shown(page, 'list-title')).toContainText('Work')
+		expect(errors).toEqual([])
+	})
+
+	test('a visit starts on Home, drawn from its kept copy, unless the app was left on a note under five minutes ago', async ({ page }) => {
+		test.setTimeout(60000)
+		const { errors } = await startNotes(page)
+		// Left on Home: Home again, though a note was open before.
+		await openWelcome(page)
+		await expect.poll(() => page.evaluate(() => localStorage.getItem('parasol-writer:first-screen') ?? ''), { timeout: 10000 }).toContain('Your notes are kept')
+		await shown(page, 'note-back').click()
+		await expect(stack(page)).toHaveAttribute('data-stack', 'home')
+		await page.reload()
+		await expect(recent(page).first()).toContainText('Welcome', { timeout: 15000 })
+		await expect(stack(page)).toHaveAttribute('data-stack', 'home')
+		// Left on the note, six minutes ago: Home, and it is drawn before the workspace has opened.
+		await openWelcome(page)
+		await page.evaluate(() => {
+			window.dispatchEvent(new Event('pagehide'))
+			localStorage.setItem('parasol-writer:left-at', `${Date.now() - 6 * 60_000} note`)
+		})
+		await page.addInitScript(() => {
+			if (sessionStorage.getItem('aged')) return
+			sessionStorage.setItem('aged', '1')
+			localStorage.setItem('parasol-writer:left-at', `${Date.now() - 6 * 60_000} note`)
+		})
+		await page.route(/sqlite/, async (route) => {
+			await new Promise((done) => setTimeout(done, 2000))
+			await route.continue()
+		})
+		await page.reload()
+		await expect(recent(page).first()).toContainText('Welcome', { timeout: 1500 })
+		await expect(home(page).getByTestId('home-all-count')).toHaveText('1')
+		await expect(page.getByTestId('start-note')).toHaveCount(0)
+		await expect(stack(page)).toHaveAttribute('data-stack', 'home')
+		await page.unroute(/sqlite/)
+		expect(errors).toEqual([])
+	})
 
 	test('a visit starts on the note, drawn from its kept copy before the workspace has opened, and typing works once it has', async ({ page }) => {
 		test.setTimeout(60000) // two reloads, one with the vault held back
 		const { errors } = await startNotes(page)
+		await openWelcome(page)
 		const copy = page.getByTestId('start-note')
 		const note = page.locator('[data-testid="phone-note"] .ProseMirror')
 		await expect(note).toContainText('Your notes are kept')
@@ -243,6 +503,8 @@ test.describe('a Notes workspace', () => {
 		await page.reload()
 		await expect(copy.locator('.ProseMirror')).toContainText('Your notes are kept', { timeout: 1500 })
 		expect(held).toBeGreaterThan(0)
+		// Its Back says where it goes.
+		await expect(copy.getByTestId('phone-back')).toHaveText('Home')
 		// The note's screen is in front, with no slide from home, and the workspace isn't open yet.
 		await expect(stack(page)).toHaveAttribute('data-stack', 'page')
 		await expect(note).toHaveCount(0)
@@ -269,40 +531,21 @@ test.describe('a Notes workspace', () => {
 		await expect(copy).toHaveCount(0, { timeout: 15000 })
 		await expect(note).toContainText('Typed after.')
 		expect(await note.innerText()).toMatch(/^Your /)
-		expect(errors).toEqual([])
-	})
-
-	test('the list has one bar: Back, its name, the view’s tools and New Note', async ({ page }) => {
-		const { errors } = await startNotes(page)
-		await page.getByTestId('note-back').click()
-		await expect(noteOpen(page)).toHaveCount(0)
-		const list = page.getByTestId('notes-list')
-		const bar = list.getByTestId('toolbar')
-		await expect(list.locator('.parasol-list-header')).toHaveCount(0)
-		await expect(bar.getByRole('heading', { name: 'Notes' })).toBeVisible()
-		for (const part of [bar.locator('[data-stack-back]'), bar.getByTestId('sort-notes'), bar.getByTestId('search-button'), bar.getByTestId('settings-toggle'), bar.getByTestId('new-note')]) await expect(part).toBeInViewport({ ratio: 1 })
-		// The rows start right under it.
-		const [barBox, rowBox] = [await bar.boundingBox(), await listed(page).first().boundingBox()]
-		expect(rowBox!.y - (barBox!.y + barBox!.height)).toBeLessThan(24)
-		// New Note is in the bar, so the list doesn't end with a New row of its own.
-		await expect(list.getByTestId('list-new')).toBeHidden()
-		await fits(page)
-		await shot(page, 'notes-list')
-		// New Note there still lands on the new note's screen.
-		await bar.getByTestId('new-note').click()
-		await expect(noteOpen(page)).toHaveCount(1)
-		await expect(page.getByTestId('phone-note').getByTestId('page-title')).toHaveValue('')
+		// Back from the note a visit started on goes Home.
+		await shown(page, 'note-back').click()
+		await expect(stack(page)).toHaveAttribute('data-stack', 'home')
 		expect(errors).toEqual([])
 	})
 
 	test('a note’s row is two lines: its name, then one short date', async ({ page }) => {
 		const { errors } = await startNotes(page)
-		await page.getByTestId('note-back').click()
-		await page.getByTestId('new-note').click()
+		await home(page).getByTestId('home-all').click()
+		await newMenu(page)
+		await page.getByTestId('bar-new-note').click()
 		const title = page.getByTestId('phone-note').getByTestId('page-title')
 		await title.fill('A name long enough that it can’t fit on one line of a phone’s screen')
 		await page.keyboard.press('Enter')
-		await page.getByTestId('note-back').click()
+		await shown(page, 'note-back').click()
 		const row = listed(page).filter({ hasText: 'A name long enough' })
 		await expect(row).toHaveCount(1)
 		// Sorted by Last edited, so that's the date: short (a time today), and Created isn't shown beside it.
@@ -329,6 +572,7 @@ test.describe('a Notes workspace', () => {
 
 	test('a note’s menu has no Enter Full Screen', async ({ page }) => {
 		const { errors } = await startNotes(page)
+		await openWelcome(page)
 		await page.getByTestId('phone-note').getByTestId('block-page-menu').click()
 		await expect(page.getByTestId('writing-focus')).toBeVisible()
 		await expect(page.getByTestId('full-screen')).toHaveCount(0)

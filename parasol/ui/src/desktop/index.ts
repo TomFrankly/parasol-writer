@@ -8,7 +8,7 @@
 export { default as DesktopShell } from './DesktopShell.svelte'
 export { default as Sidebar } from './Sidebar.svelte'
 export { default as SidebarToggle } from './SidebarToggle.svelte'
-export { shellStack, type ShellStack } from './sidebar-link.svelte'
+export { shellStack, sidebarLink, type ShellStack } from './sidebar-link.svelte'
 export { default as TabBar, type TabBarItem } from './TabBar.svelte'
 export { default as SidebarSection } from './SidebarSection.svelte'
 export { default as SidebarItem } from './SidebarItem.svelte'

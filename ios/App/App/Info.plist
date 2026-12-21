@@ -22,6 +22,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Parasol Writer takes a photo into a new note when you tap Photo.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Parasol Writer records audio into your notes when you tap Record.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

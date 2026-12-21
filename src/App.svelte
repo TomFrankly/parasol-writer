@@ -10,6 +10,16 @@
 	import { firstScreenDrawn, holdPictureRoom, noteScroller, pictureSizes, picturesIn, whenNoteDrawn } from './lib/launch'
 	import { packNote, readFirstScreen, sameNote, writeFirstScreen, type FirstNote } from './lib/first-screen'
 	import StartNote from './panes/blocks/StartNote.svelte'
+	import PhoneHome, { type Capture, type HomeList } from './panes/phone/PhoneHome.svelte'
+	import PhoneBrowse from './panes/phone/PhoneBrowse.svelte'
+	import PhoneBar from './panes/phone/PhoneBar.svelte'
+	import PhoneBack from './panes/phone/PhoneBack.svelte'
+	import PhoneSearch from './panes/phone/PhoneSearch.svelte'
+	import QuickNote, { type QuickAsk } from './panes/phone/QuickNote.svelte'
+	import FolderPicker from './panes/phone/FolderPicker.svelte'
+	import { addNote, phoneHome, voiceNote } from './lib/phone/capture.svelte'
+	import { BACK_TO_NOTE_MS, startsOn } from './lib/phone/home'
+	import { recorder } from './lib/recorder/recorder.svelte'
 	import { hasRow } from '@parasolui/views/core'
 	import { onMount, tick, untrack } from 'svelte'
 	import type { PageEditorHandle, SectionStep } from '@parasolui/editor'
@@ -153,7 +163,7 @@
 		// The first screen: the note a phone's visit starts on is already drawn from its kept copy
 		// (StartNote); the database's own page takes its place once it is drawn under it.
 		void restored.then(() => handOver())
-		const leaving = () => document.visibilityState === 'hidden' && keepFirstScreen()
+		const leaving = () => (document.visibilityState === 'hidden' ? keepFirstScreen() : cameBack())
 		document.addEventListener('visibilitychange', leaving)
 		window.addEventListener('pagehide', keepFirstScreen)
 		// Automatic backups to the folder chosen in Settings › Backups, once the vault is open.
@@ -253,10 +263,20 @@
 			return null
 		}
 	}
-	const kept = notesShape && window.innerWidth < 560 ? readFirstScreen(storage(), FIRST_SCREEN) : null
-	const startsOnNote = kept?.screen === 'note'
+	// It starts there when the app was left under five minutes ago; after that a visit starts on
+	// Home (panes/phone/PhoneHome.svelte), which has a kept copy of its own for the same reason.
+	const FIRST_HOME = workspaceKey('parasol-writer:first-home')
+	const LEFT_AT = workspaceKey('parasol-writer:left-at')
+	const startsPhone = notesShape && window.innerWidth < 560
+	const kept = startsPhone ? readFirstScreen(storage(), FIRST_SCREEN) : null
+	const keptHome = startsPhone ? readFirstScreen(storage(), FIRST_HOME) : null
+	const homeCopy = keptHome?.screen === 'home' ? keptHome.home : null
+	/** When the app was last left, and whether a note was in front then ("<time> note"). */
+	const leftAt = (): number | null => parseInt(storage()?.getItem(LEFT_AT) ?? '', 10) || null
+	const leftOnNote = (): boolean => !!storage()?.getItem(LEFT_AT)?.endsWith(' note')
+	const startsOnNote = kept?.screen === 'note' && leftOnNote() && startsOn(leftAt(), true, Date.now()) === 'note'
 	/** The copy on screen, until the note's own page is drawn under it. */
-	let startCopy = $state.raw<FirstNote | null>(kept?.screen === 'note' ? kept.note : null)
+	let startCopy = $state.raw<FirstNote | null>(startsOnNote && kept?.screen === 'note' ? kept.note : null)
 	/** What the note's own page draws from the database: the title, icon and cover, and the text. */
 	function noteNow(key: string | null) {
 		const at = rowOf(key)
@@ -265,10 +285,21 @@
 		const fields = db.source.fields.filter((f) => f.primary || f.pageIcon || f.pageCover)
 		return { at, fields, values: Object.fromEntries(fields.map((f) => [f.id, db.source.cell(at.row, f.id).value])), body: db.source.body(at.row) }
 	}
-	/** Keeps the copy of the open note (a phone), or forgets it when no note is open. */
+	/** Notes when the app was last in front, and whether a note was (as it is left, a moment after a note changes, and as the screen changes: an app that is closed without being put away first says nothing). */
+	function markLeft(): void {
+		try {
+			storage()?.setItem(LEFT_AT, `${Date.now()} ${noteShown && rowOf(blockTree.current) ? 'note' : 'home'}`)
+		} catch {
+			// Storage is full or off: the next visit starts on Home.
+		}
+	}
+	/** Keeps the copy of the open note and of Home (a phone), or forgets the note's when no note is open. */
 	function keepFirstScreen(): void {
 		clearTimeout(keepTimer)
-		if (!notesShape || !narrow || blockTree.status !== 'ready' || startCopy) return
+		if (!notesShape || !narrow) return
+		markLeft()
+		if (blockTree.status !== 'ready' || startCopy) return
+		writeFirstScreen(storage(), FIRST_HOME, { screen: 'home', home: { recent: phoneHome.recent(3), counts: phoneHome.counts(), folder: phoneHome.folderName } })
 		const key = blockTree.current
 		if (!rowOf(key)) return void writeFirstScreen(storage(), FIRST_SCREEN, null)
 		const now = noteNow(key)
@@ -356,21 +387,187 @@
 	})
 	/** The side pane, on a phone: a sheet over the note. */
 	let sideSheet = $state(false)
+	// A Notes workspace on a phone has a screen more: Home (PhoneHome), then Folders or Tags
+	// (`browse`, PhoneBrowse), then a list of notes over it (`listOpen`, a MasterDetail around the
+	// list and its note), then the note. All Notes, Bookmarks and a note opened from Home skip the
+	// screens between (no `browse`), and a note's Back goes where it was opened from (`noteFrom`).
+	let browse = $state<'folders' | 'tags' | null>(null)
+	let listOpen = $state(startsOnNote)
+	let noteFrom = $state<'home' | 'list' | 'search'>('home')
+	const phoneNotes = $derived(notesShape && narrow)
+	// Which of a phone's screens is in front, for what is laid out by it (where toasts sit).
+	$effect(() => {
+		if (!notesShape) return
+		const screen = !phoneNotes ? null : !pushed ? 'home' : noteShown ? 'note' : 'list'
+		if (screen) document.documentElement.dataset.phoneScreen = screen
+		else delete document.documentElement.dataset.phoneScreen
+		if (screen && blockTree.status === 'ready') untrack(markLeft)
+	})
+	/** The left-edge swipe: where it starts (px from the edge) and how far it goes to count. */
+	const EDGE_SWIPE = { edge: 24, far: 64 }
+	// The list over Folders or Tags is a history entry of its own (the kit's MasterDetail keeps one
+	// entry under one name, which the note's takes), so Back goes note, list, Folders, Home.
+	let listEntry = false
+	$effect(() => {
+		if (!notesShape) return
+		const now = phoneNotes && listOpen && browse !== null
+		if (now && !listEntry) {
+			listEntry = true
+			window.history.pushState({ ...(window.history.state ?? {}), pwList: true }, '')
+		} else if (!now && listEntry) {
+			listEntry = false
+			if (window.history.state?.pwList) window.history.back()
+		}
+	})
+	onMount(() => {
+		if (!notesShape) return
+		const popped = () => {
+			if (!listEntry || window.history.state?.pwList) return
+			listEntry = false
+			listOpen = false
+		}
+		window.addEventListener('popstate', popped)
+		return () => window.removeEventListener('popstate', popped)
+	})
+	// A swipe in from the left edge goes back, as Back does: every screen over Home is a history
+	// entry, so it is the browser's Back. (It follows the finger's end, not the finger: the screen
+	// slides once the swipe is done.)
+	onMount(() => {
+		if (!notesShape) return
+		let from: { x: number; y: number } | null = null
+		const down = (e: TouchEvent) => {
+			const t = e.touches[0]
+			from = phoneNotes && pushed && e.touches.length === 1 && t.clientX < EDGE_SWIPE.edge ? { x: t.clientX, y: t.clientY } : null
+		}
+		const up = (e: TouchEvent) => {
+			const t = e.changedTouches[0]
+			const went = from && t.clientX - from.x > EDGE_SWIPE.far && Math.abs(t.clientY - from.y) < EDGE_SWIPE.far
+			from = null
+			if (went) window.history.back()
+		}
+		window.addEventListener('touchstart', down, { passive: true })
+		window.addEventListener('touchend', up, { passive: true })
+		return () => {
+			window.removeEventListener('touchstart', down)
+			window.removeEventListener('touchend', up)
+		}
+	})
+	/** Search (PhoneSearch): over whatever screen it was opened from; it waits, unseen, under a note found in it. */
+	let searchOpen = $state(false)
+	let searchWithin = $state<string | null>(null)
+	let searchUnder = $state<{ pushed: boolean; listOpen: boolean } | null>(null)
 	/** Shows the open note's screen (a phone). MasterDetail adds its history entry over the shell's own. */
-	function showNote() {
+	function showNote(from?: 'home' | 'list' | 'search') {
 		if (!narrow) return
+		if (phoneNotes) {
+			noteFrom = from ?? (noteShown ? noteFrom : pushed && listOpen ? 'list' : 'home')
+			if (!pushed) browse = null
+			listOpen = true
+		}
 		pushed = true
 		noteShown = true
 	}
-	/** Back from the note to its list (MasterDetail takes its history entry back). */
+	/** Back from the note to where it was opened from (MasterDetail takes its history entry back; `noteClosed` does the rest). */
 	function hideNote() {
 		noteShown = false
 	}
 	/** Shows the notes list (a phone): from home, or from a note. */
 	function showList() {
 		if (!narrow) return
+		if (phoneNotes && !pushed) browse = null
+		if (phoneNotes) listOpen = true
 		pushed = true
-		if (noteShown) hideNote()
+		if (noteShown) noteShown = false
+	}
+	/** Home, from any depth: every screen over it goes at once, each taking its history entry with it. */
+	function goHome() {
+		noteShown = false
+		listOpen = false
+		pushed = false
+	}
+	// A note's screen has closed (its Back, the browser's, a swipe): one opened from Home goes back
+	// there, and one found in Search goes back to the search, over the screen it was opened from.
+	let noteWas = untrack(() => noteShown)
+	$effect.pre(() => {
+		const now = noteShown
+		if (now === noteWas) return
+		noteWas = now
+		if (now || !untrack(() => phoneNotes)) return
+		untrack(() => {
+			if (noteFrom === 'search' && searchUnder) {
+				listOpen = searchUnder.listOpen
+				pushed = searchUnder.pushed
+				searchUnder = null
+			} else if (noteFrom === 'home') goHome()
+			noteFrom = 'list'
+		})
+	})
+	/** A note opened from Home, a list's bar or Search: it shows over where it was opened from. */
+	function openPhoneNote(key: string, from: 'home' | 'list' | 'search') {
+		if (from === 'search') searchUnder = { pushed, listOpen }
+		blockTree.go(key)
+		showNote(from)
+	}
+	/** A tile on Home: All Notes and Bookmarks open their notes; Folders and Tags open their list. */
+	function openHomeList(list: HomeList) {
+		if (list === 'folders' || list === 'tags') {
+			browse = list
+			listOpen = false
+		} else {
+			browse = null
+			blockTree.go(list === 'all' ? blockTree.allNotes() : BOOKMARKS)
+			listOpen = true
+		}
+		noteShown = false
+		pushed = true
+	}
+	/** Back from a list of notes: to Folders or Tags when it was opened there, else Home. */
+	const listBack = () => (browse ? (listOpen = false) : goHome())
+	/** The folder or tag whose notes show (not All Notes or Bookmarks): where the bar's New files a note, and what Search looks in first. */
+	function listPlace(): { folder?: string; tag?: string } {
+		const shown = listOpen ? blockTree.listShown() : null
+		if (!shown) return {}
+		if (shown.startsWith(TAG)) return { tag: blockTree.tags().find((t) => t.id === shown.slice(TAG.length))?.label ?? shown.slice(TAG.length) }
+		return blockTree.get(shown)?.folder ? { folder: shown } : {}
+	}
+	function openSearch() {
+		const shown = pushed && listOpen ? blockTree.listShown() : null
+		searchWithin = shown && (shown.startsWith(TAG) || blockTree.get(shown)?.folder) ? shown : null
+		searchOpen = true
+	}
+	/** The quick note's sheet, and the sheet of folders captures can go to. */
+	let quick = $state<QuickAsk | null>(null)
+	let folderPick = $state(false)
+	let photoPick = $state<HTMLInputElement | null>(null)
+	let photoFor: { folder?: string; tag?: string } = {}
+	/** A capture was kept: said, with a way to it. It's first in Recent. */
+	const captured = (what: string) => (key: string, folder: string) => toaster.success(`${what} to ${folder}`, { action: { label: 'Open', onClick: () => openPhoneNote(key, pushed ? 'list' : 'home') } })
+	const folderNameOf = (place: { folder?: string }) => (place.folder && blockTree.get(place.folder)?.title) || phoneHome.folderName
+	/** Home's dock and a list's New: a note or a photo opens the quick note; Voice starts recording at once. */
+	function capture(kind: Capture, place: { folder?: string; tag?: string } = {}) {
+		if (kind === 'voice') return void recorder.begin(voiceNote(place, (key) => captured('Recording saved')(key, folderNameOf(place))))
+		if (kind === 'photo') {
+			photoFor = place
+			return photoPick?.click()
+		}
+		quick = { kind: 'note', ...place }
+	}
+	/** A list's New Note: a note in the folder shown (else the capture folder), with the tag shown, on its own screen with the caret in its name. */
+	async function newInList(): Promise<void> {
+		const key = await addNote({ title: '', ...listPlace() })
+		if (!key) return void toaster.error('That note couldn’t be made.')
+		openPhoneNote(key, 'list')
+		setTimeout(() => document.querySelector<HTMLElement>('[data-testid="phone-note"] [data-testid="page-title"]')?.focus(), 400)
+	}
+	/** The dock's buttons this device has: Voice where it can record. (Scan needs the phone's document scanner, which the shell doesn't offer yet.) */
+	const captures = $derived<Capture[]>(['note', ...(recorder.available ? (['voice'] as const) : []), 'photo'])
+	/** Back in front after more than five minutes away: Home, unless something is under way (a recording, a note being written in a sheet). */
+	function cameBack() {
+		const left = leftAt()
+		if (!phoneNotes || !pushed || left === null || Date.now() - left < BACK_TO_NOTE_MS) return
+		if (recorder.state !== 'idle' || quick || searchOpen || sideSheet || document.querySelector('[role="dialog"]')) return
+		;(document.activeElement as HTMLElement | null)?.blur?.()
+		goHome()
 	}
 	// The folder tree holds the folder's notes (Show Notes): a phone's Back from a note goes home to
 	// it, not to a list of the same notes.
@@ -379,27 +576,32 @@
 	})
 	// A Notes workspace's note opened from somewhere else (a link, Search Notes, a restore): its screen shows.
 	let rowWas = untrack(() => blockTree.current)
+	let rowSeen = !notesShape
 	$effect.pre(() => {
 		const now = blockTree.current
-		if (now === rowWas) return
+		const ready = blockTree.status === 'ready'
+		if (now === rowWas && (rowSeen || !ready)) return
 		rowWas = now
-		if (notesShape && narrow && rowOf(now)) untrack(showNote)
+		// The note that was open as the workspace opened isn't one just opened: a phone's visit starts on Home unless it was left a moment ago (below).
+		if (!rowSeen) return void (rowSeen = ready)
+		if (notesShape && narrow && rowOf(now)) untrack(() => showNote())
 	})
 	// A visit on a phone starts on the note that was open last, with its list and home behind it.
 	let phoneStarted = false
 	$effect.pre(() => {
 		if (phoneStarted || !notesShape || !narrow || blockTree.status !== 'ready') return
 		phoneStarted = true
-		if (rowOf(blockTree.current)) untrack(showNote)
+		if (!startsOnNote) return
+		if (rowOf(blockTree.current)) untrack(() => showNote('home'))
 		// The note it was to start on is gone (deleted in another window): home.
-		else if (startsOnNote) {
+		else {
 			startCopy = null
-			pushed = false
+			goHome()
 		}
 	})
-	// Home shows no note; a wide window has no sheet.
+	// Home shows no note and no list; a wide window has no sheet.
 	$effect.pre(() => {
-		if (!pushed) noteShown = false
+		if (!pushed) (noteShown = false), (listOpen = false)
 	})
 	$effect.pre(() => {
 		if (!narrow) sideSheet = false
@@ -1616,7 +1818,9 @@
 	<!-- Installed with the Window Controls Overlay on: a title strip across the window holds the search field, the window's buttons on its ends (window-controls.css). -->
 	<DesktopShell fill="window" stack bind:pushed bind:narrow titleBar={wco} titleBarOver="all" trafficLights={false} onsearch={wco ? () => commands.run('app.palette') : undefined} searchLabel="Search" searchKeys="Mod+K">
 		{#snippet sidebar()}
-			{#if blocks}
+			{#if phoneNotes}
+				<PhoneHome copy={homeCopy} {captures} switcher={welcomeSwitcher} tools={homeTools} onopen={(key) => openPhoneNote(key, 'home')} onlist={openHomeList} oncapture={(kind) => capture(kind)} onfolder={() => (folderPick = true)} onsearch={openSearch} />
+			{:else if blocks}
 				<Sidebar id="pw-sidebar" label="Parasol Writer" buttons={sideButtons} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={480}>
 					{#if blockTree.status === 'ready'}<PageTree rail={sidebarMode !== 'open' && !narrow} />{/if}
 				</Sidebar>
@@ -1663,6 +1867,18 @@
 			{/if}
 			<TrashConfirm bind:ask={trashAsk} />
 			<RecorderSheet />
+			{#if phoneNotes}
+				<QuickNote bind:ask={quick} onsaved={captured('Saved')} />
+				<FolderPicker bind:open={folderPick} />
+				<PhoneSearch bind:open={searchOpen} within={searchWithin} hidden={noteShown && noteFrom === 'search'} onopen={(key) => openPhoneNote(key, 'search')} />
+				<!-- Photo: the camera, straight away; the picture opens in a quick note. -->
+				<input bind:this={photoPick} type="file" accept="image/*" capture="environment" hidden data-testid="capture-photo-file" onchange={(e) => {
+					const input = e.currentTarget
+					const files = [...(input.files ?? [])]
+					input.value = ''
+					if (files.length) quick = { kind: 'photo', files, ...photoFor }
+				}} />
+			{/if}
 			<CloseTemporary bind:ask={closeAsk} />
 			<WorkspaceDialog bind:ask={workspaceAsk} suggest={() => workspaces.freeName('New Workspace')} oncreate={createWorkspace} onrename={(id, name) => workspaces.rename(id, name)} />
 			<Dialog.Root bind:open={removeAsk}>
@@ -1761,20 +1977,38 @@
 				</div>
 			{:else if notesShape && narrow}
 				<!-- A phone: the notes list, and the open note over it (the kit's MasterDetail, stacked), as a Markdown workspace's. No tabs or splits: the note in the tab in front. -->
-				<MasterDetail bind:open={noteShown}>
+				<!-- Under them, Folders or Tags when the list was opened from there (a second MasterDetail, which is a history entry only then). -->
+				<MasterDetail bind:open={listOpen} history={false}>
 					{#snippet list()}
-						{#if blockTree.status === 'ready' && listSeen}<NotesListPane newTip={tip('page.new')} phone onpick={showNote} />{/if}
+						{#if browse && blockTree.status === 'ready'}
+							<div class="pw-phone-screen" data-testid="phone-lists">
+								<PhoneBrowse kind={browse} onback={goHome} onpick={(id) => (blockTree.go(id), (listOpen = true))} />
+								{@render phoneBar()}
+							</div>
+						{/if}
 					{/snippet}
 					{#snippet detail()}
-						<main class="pw-phone-row flex min-h-0 min-w-0 flex-1 flex-col" data-testid="phone-note">
-							{#if rowOf(blockTree.current)}
-								{#key blockTree.current}
-									<PageGroup id={blockTree.current!} group={blockTree.tabs.layout.activeId} active toggle={false} {tip} modes={pageModes} lead={back} onside={() => (sideSheet = true)} onadd={newPage} />
-								{/key}
-							{:else}
-								<EmptyState icon="lucide:file-text" title="No note open" description="Pick a note in the list." />
-							{/if}
-						</main>
+						<MasterDetail bind:open={noteShown}>
+							{#snippet list()}
+								{#if blockTree.status === 'ready' && listSeen}
+									<div class="pw-phone-screen">
+										<NotesListPane newTip={tip('page.new')} phone back={{ to: browse === 'folders' ? 'Folders' : browse === 'tags' ? 'Tags' : 'Home', go: listBack }} onpick={() => showNote('list')} />
+										{@render phoneBar()}
+									</div>
+								{/if}
+							{/snippet}
+							{#snippet detail()}
+								<main class="pw-phone-row flex min-h-0 min-w-0 flex-1 flex-col" data-testid="phone-note">
+									{#if rowOf(blockTree.current)}
+										{#key blockTree.current}
+											<PageGroup id={blockTree.current!} group={blockTree.tabs.layout.activeId} active toggle={false} {tip} modes={pageModes} lead={back} onside={() => (sideSheet = true)} onadd={newPage} />
+										{/key}
+									{:else}
+										<EmptyState icon="lucide:file-text" title="No note open" description="Pick a note in the list." />
+									{/if}
+								</main>
+							{/snippet}
+						</MasterDetail>
 					{/snippet}
 				</MasterDetail>
 			{:else if blocks}
@@ -1889,15 +2123,44 @@
 {/snippet}
 
 {#snippet backShown()}
-	<!-- Back as the start note's copy shows it (StartNote): the same button, before there is a list to go back to. -->
-	<Button variant="ghost" size="icon-sm" aria-label="Back to {startCopy?.back || 'Notes'}"><ParasolIcon name="lucide:chevron-left" class="size-5" /></Button>
+	<!-- Back as the start note's copy shows it (StartNote): the same button, before there is a screen to go back to. A visit that starts on a note goes back to Home. -->
+	<PhoneBack to="Home" inert />
 {/snippet}
 
 {#snippet back()}
-	<!-- A phone: the note's (or file's) Back, to its list, where the notes list's button goes. -->
+	<!-- A phone: the note's (or file's) Back, to its list, where the notes list's button goes. A Notes workspace's names where it goes. -->
+	{#if phoneNotes}
+		<PhoneBack to={noteFrom === 'home' ? 'Home' : noteFrom === 'search' ? 'Search' : listName} onclick={hideNote} testid="note-back" />
+	{:else}
 	<Button variant="ghost" size="icon-sm" aria-label="Back to {listName}" onclick={hideNote} data-testid="note-back" {@attach shellTooltip(`Back to ${listName}`)}>
 		<ParasolIcon name="lucide:chevron-left" class="size-5" />
 	</Button>
+	{/if}
+{/snippet}
+
+{#snippet phoneBar()}
+	<!-- Under a phone's lists: Home, Search, and New (a note or a voice note, filed where the list is). -->
+	<PhoneBar voice={recorder.available} onhome={goHome} onsearch={openSearch} onnote={() => void newInList()} onvoice={() => capture('voice', listPlace())} />
+{/snippet}
+
+{#snippet homeTools()}
+	<!-- Home's gear: what a wide window keeps at the foot of its sidebar. -->
+	<DropdownMenu.Root>
+		<DropdownMenu.Trigger>
+			{#snippet child({ props })}
+				<Button {...props} variant="ghost" size="icon-sm" aria-label="Settings and more" data-testid="home-gear" {@attach shellTooltip('Settings and more')}><ParasolIcon name="lucide:settings" class="size-5" /></Button>
+			{/snippet}
+		</DropdownMenu.Trigger>
+		<DropdownMenu.Content align="end" class="min-w-48" data-testid="home-gear-menu">
+			<DropdownMenu.Item onSelect={() => (pageTrashOpen = true)} data-testid="home-trash"><ParasolIcon name="lucide:trash" />Trash</DropdownMenu.Item>
+			<DropdownMenu.Item onSelect={() => setTimeout(() => (themeOpen = true), 150)} data-testid="home-theme"><ParasolIcon name="lucide:palette" />Theme</DropdownMenu.Item>
+			<DropdownMenu.Item onSelect={() => commands.run('app.settings')} data-testid="home-settings"><ParasolIcon name="lucide:settings" />Settings</DropdownMenu.Item>
+		</DropdownMenu.Content>
+	</DropdownMenu.Root>
+	<!-- The theme picker opens from the menu's Theme, under the gear. -->
+	<ThemeMenu {theme} {look} bind:open={themeOpen} bind:page={themePage} side="bottom" align="end">
+		{#snippet trigger(props)}<span {...props} class="pw-home-anchor" role="presentation" tabindex="-1"></span>{/snippet}
+	</ThemeMenu>
 {/snippet}
 
 {#snippet notesToggle()}
@@ -2132,6 +2395,36 @@
 {/snippet}
 
 <style>
+	/* A phone's toasts sit above what is at the bottom of its screen: Home's dock, a list's bar. */
+	:global(:root[data-phone-screen='home'] .parasol-toaster[data-parasol-toaster='bottom']) {
+		bottom: calc(env(safe-area-inset-bottom, 0px) + var(--parasol-space-16) * 2);
+	}
+	:global(:root[data-phone-screen='list'] .parasol-toaster[data-parasol-toaster='bottom']) {
+		bottom: calc(env(safe-area-inset-bottom, 0px) + var(--parasol-space-16) + var(--parasol-space-2));
+	}
+	/* A phone's screens sit side by side in boxes that hide the ones off to the side. Clipped, not
+	   hidden: a hidden box still scrolls when something in a screen off to the side asks to be seen
+	   (a list bringing its open row into view), and the screen in front slides away with it. */
+	:global(.parasol-desktop-shell[data-stack]),
+	:global(.parasol-desktop-shell[data-stack] .parasol-stack) {
+		overflow: clip;
+	}
+	/* A phone's list screen: the list, and the bar under it. */
+	.pw-phone-screen {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+		background: var(--background);
+	}
+	/* Where the theme picker hangs from, under Home's gear: no size of its own. */
+	:global(.pw-home-anchor) {
+		width: 0;
+		height: var(--parasol-space-8);
+		pointer-events: none;
+	}
+
 	/* The start note's copy covers the place its own page is drawn in, until that page is in: over
 	   all of that page, whose bar and icon are raised (to 6) within the same place. */
 	.pw-start-note {

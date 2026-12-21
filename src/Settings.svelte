@@ -27,6 +27,7 @@
 	import SourcesSettings from './panes/SourcesSettings.svelte'
 	import BackupSettings from './panes/BackupSettings.svelte'
 	import { blockTree } from './lib/blocks/block-tree.svelte'
+	import { phoneHome } from './lib/phone/capture.svelte'
 	import { keptHere, onDevice, thisPlace } from './lib/place'
 
 	let {
@@ -99,6 +100,19 @@
 <SettingsDialog bind:open bind:page pages={SETTINGS_PAGES}>
 	{#snippet content(p)}
 		{#if p.id === 'general'}
+			{#if inDatabase && blockTree.notes}
+			<section class="pw-settings-section" aria-labelledby="pw-settings-capture">
+				<h2 class="pw-settings-heading" id="pw-settings-capture">Notes</h2>
+				<SettingRow label="Default folder" description="Where Quick capture on a phone saves a new note, recording or photo.">
+					<Select.Root type="single" value={phoneHome.folder ?? ''} onValueChange={(v) => v && (phoneHome.folder = v)}>
+						<Select.Trigger size="sm" aria-label="Default folder" data-testid="settings-capture-folder">{phoneHome.folderName}</Select.Trigger>
+						<Select.Content align="end">
+							{#each phoneHome.folders() as f (f.id)}<Select.Item value={f.id} label={f.title} />{/each}
+						</Select.Content>
+					</Select.Root>
+				</SettingRow>
+			</section>
+			{/if}
 			{#if !inDatabase}
 			<section class="pw-settings-section" aria-labelledby="pw-settings-notes">
 				<h2 class="pw-settings-heading" id="pw-settings-notes">Notes</h2>

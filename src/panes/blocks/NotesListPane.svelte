@@ -20,12 +20,16 @@
 	import { toaster } from '../../toaster'
 	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
 	import { dragNotesOut } from '../../lib/blocks/note-drag'
+	import PhoneBack from '../phone/PhoneBack.svelte'
 
 	let {
 		newTip,
 		phone = false,
+		back,
 		onpick,
 	}: {
+		/** A phone's list of notes: its Back, by the name of the screen it goes to. */
+		back?: { to: string; go: () => void }
 		newTip?: ShellTip
 		/** A phone (the shell's stack): the header leads with Back to home, and the pane is the whole screen. */
 		phone?: boolean
@@ -177,7 +181,26 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (a press on a note here may drag it to the sidebar, and a phone's tap on the open note shows it: the rows' own presses and keys are the view's) -->
 <section class="pw-notes-list flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={custom ? head.title : 'Notes'} data-testid="notes-list" data-pw-db={everything ? undefined : (shown ?? undefined)} data-phone={phone || undefined} data-one-bar={oneBar || undefined} data-row-date={phone ? rowDate : undefined} onpointerdowncapture={dragOut} onclick={tapOpen}>
-	{#if !oneBar}
+	{#if oneBar}
+		<!-- A phone's list of notes: Back, then its name, which is a menu of Sort and View Options. Search and New are on the bar under the list. -->
+		<header class="pw-notes-list-top">{#if back}<PhoneBack to={back.to} onclick={back.go} testid="list-back" />{/if}</header>
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger>
+				{#snippet child({ props })}
+					<!-- button-ok: the list's title is the trigger, at a heading's size -->
+					<button {...props} type="button" class="pw-notes-list-big parasol-focus-inset" data-testid="list-title">
+						<h1>{head.title}</h1>
+						{#if count !== undefined}<span class="pw-notes-list-count">{count}</span>{/if}
+						<ParasolIcon name="lucide:chevron-down" class="size-4 text-muted-foreground" />
+					</button>
+				{/snippet}
+			</DropdownMenu.Trigger>
+			<DropdownMenu.Content align="start" class="min-w-52" data-testid="list-title-menu">
+				<DropdownMenu.Item disabled={!vm} onSelect={() => vm && ((vm.panel = null), (vm.settings = 'sort'))} data-testid="list-sort"><ParasolIcon name="lucide:arrow-down-up" />Sort</DropdownMenu.Item>
+				<DropdownMenu.Item disabled={!vm} onSelect={() => vm && ((vm.panel = null), (vm.settings = 'root'))} data-testid="list-view-options"><ParasolIcon name="lucide:sliders-horizontal" />View Options</DropdownMenu.Item>
+			</DropdownMenu.Content>
+		</DropdownMenu.Root>
+	{:else}
 	<ListHeader title={head.title} count={count === undefined ? undefined : String(count)} sidebarToggle={phone}>
 		{#snippet leading()}
 			<span class="pw-notes-list-icon"><Icon value={head.icon} size="1rem" /></span>
@@ -223,6 +246,35 @@
 		font-size: var(--parasol-type-title);
 		font-weight: var(--parasol-font-weight-semibold);
 		color: var(--foreground-strong);
+	}
+	/* A phone's list of notes: Back on a row of its own, then the list's name, large, as a menu. The view's own bar isn't shown: Sort and View Options are in that menu, Search and New on the bar under the list. */
+	.pw-notes-list-top {
+		display: flex;
+		align-items: center;
+		min-height: var(--parasol-space-10);
+		padding: var(--parasol-space-1) var(--parasol-space-2) 0;
+	}
+	.pw-notes-list-big {
+		display: flex;
+		align-items: center;
+		align-self: flex-start;
+		gap: var(--parasol-space-2);
+		max-width: 100%;
+		padding: var(--parasol-space-1) var(--parasol-space-5) var(--parasol-space-2);
+		text-align: left;
+	}
+	.pw-notes-list-big h1 {
+		min-width: 0;
+		margin: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--foreground-strong);
+		font-size: var(--parasol-type-page-h1);
+		font-weight: var(--parasol-font-weight-bold);
+	}
+	.pw-notes-list[data-one-bar] :global(.dv-toolbar) {
+		display: none;
 	}
 	.pw-notes-list-count {
 		flex: none;

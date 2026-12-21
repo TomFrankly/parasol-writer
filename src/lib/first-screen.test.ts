@@ -1,6 +1,6 @@
 // The first screen's copy: what a start draws before the database has opened.
 import { describe, expect, it } from 'vitest'
-import { FIRST_SCREEN_CAP, noteHash, packNote, readFirstScreen, sameNote, writeFirstScreen, type FirstNote } from './first-screen'
+import { FIRST_SCREEN_CAP, noteHash, packNote, readFirstScreen, sameNote, writeFirstScreen, type FirstNote, type FirstScreen } from './first-screen'
 
 const store = () => {
 	const kept = new Map<string, string>()
@@ -18,7 +18,22 @@ const note = (body: unknown, values: Record<string, unknown> = { name: 'Plan' })
 	bookmarked: false,
 })
 
+/** The note of a kept note screen. */
+const noteOf = (kept: FirstScreen | null): FirstNote => {
+	if (kept?.screen !== 'note') throw new Error('not a note')
+	return kept.note
+}
+
 describe('the first screen’s copy', () => {
+	it('keeps Home: its recent notes, counts and capture folder, and reads nothing from a broken one', () => {
+		const s = store()
+		const home = { recent: [{ key: 'f/a', title: 'Plan', line: 'First words', when: '2026-12-21T10:00:00.000Z', audio: false }], counts: { all: 3, bookmarks: 1, folders: 2, tags: 0 }, folder: 'Inbox' }
+		expect(writeFirstScreen(s, 'h', { screen: 'home', home })).toBe(true)
+		expect(readFirstScreen(s, 'h')).toEqual({ screen: 'home', home })
+		s.kept.set('h', s.kept.get('h')!.replace('"all":3', '"all":"x"'))
+		expect(readFirstScreen(s, 'h')).toBeNull()
+	})
+
 	it('comes back as it was kept', () => {
 		const s = store()
 		const packed = packNote(note({ type: 'doc', content: [para('One'), para('Two')] }))
@@ -31,12 +46,12 @@ describe('the first screen’s copy', () => {
 		const body = { type: 'doc', content: [para('One')] }
 		const values = { name: 'Plan' }
 		writeFirstScreen(s, 'k', { screen: 'note', note: packNote(note(body, values)) })
-		const drawn = readFirstScreen(s, 'k')!.note
+		const drawn = noteOf(readFirstScreen(s, 'k'))
 		;(drawn.body as typeof body).content.push(para('Typed into the copy'))
 		drawn.values.name = 'Changed'
 		expect(body.content).toHaveLength(1)
 		expect(values.name).toBe('Plan')
-		expect((readFirstScreen(s, 'k')!.note.body as typeof body).content).toHaveLength(1)
+		expect((noteOf(readFirstScreen(s, 'k')).body as typeof body).content).toHaveLength(1)
 	})
 
 	it('cuts a long note to its first blocks, and still knows the whole note by its fingerprint', () => {
@@ -63,9 +78,9 @@ describe('the first screen’s copy', () => {
 		const s = store()
 		const packed = { ...packNote(note({ type: 'doc', content: [para('One')] })), pictures: [[4032, 3024], null] as ([number, number] | null)[] }
 		writeFirstScreen(s, 'k', { screen: 'note', note: packed })
-		expect(readFirstScreen(s, 'k')?.note.pictures).toEqual([[4032, 3024], null])
+		expect(noteOf(readFirstScreen(s, 'k')).pictures).toEqual([[4032, 3024], null])
 		s.kept.set('k', s.kept.get('k')!.replace('[4032,3024]', '[0,"x"]'))
-		expect(readFirstScreen(s, 'k')?.note.pictures).toEqual([null, null])
+		expect(noteOf(readFirstScreen(s, 'k')).pictures).toEqual([null, null])
 	})
 
 	it('tells a note changed since from the same note', () => {
