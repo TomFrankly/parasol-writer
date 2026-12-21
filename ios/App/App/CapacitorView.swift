@@ -37,6 +37,8 @@ final class WriterViewController: CAPBridgeViewController {
         LaunchClock.mark("bridgeReady")
         bridge?.registerPluginInstance(KeyboardToolbarPlugin())
         bridge?.registerPluginInstance(RecorderPlugin())
+        bridge?.registerPluginInstance(PhoneCardsPlugin())
+        bridge?.registerPluginInstance(PhoneSearchBarPlugin())
         startOnSystemTheme()
         paintBehindPage()
         followLaunch()

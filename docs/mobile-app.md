@@ -55,6 +55,15 @@ What the first screen waits for is kept small:
 
 To time a start, launch with `PW_LAUNCH_TIMES` set (`SIMCTL_CHILD_PW_LAUNCH_TIMES=1 xcrun simctl launch --console-pty <device> com.example.parasolwriter`): the shell logs each step as `PWT <step> <ms since the process began>` (`LaunchClock` in `Launch.swift`), and the page can add its own with `webkit.messageHandlers.pwLaunch.postMessage({ mark })` (the handler is only there while the clock is on).
 
+## Cards and the search field
+
+`ios/App/App/PhoneCards.swift` has two plugins the page calls through `src/lib/phone/native-cards.ts`:
+
+- `PhoneCards.pick({ title, message, rows, colors })` shows a sheet as tall as its rows and resolves to the row picked, or to nothing when it is put away. The default folder uses it. The colors are the app theme's.
+- `PhoneSearchBar.show({ text, placeholder })` puts a search field and a Cancel button on the keyboard, at the bottom of the screen when the keyboard is away. It sends `change` with the text and `cancel`.
+
+In a browser there is neither, and the page draws its own.
+
 ## The toolbar on the keyboard
 
 On iOS the editor's tools are a native bar on the keyboard, not the web one: `KeyboardToolbarPlugin` in `ios/App/App/CapacitorView.swift`. The editor says which tools there are and which are pressed (`setKeyboardToolbarHost`, `@parasolui/editor/keyboard`; `src/lib/native.ts` passes them on), the bar draws them, and a press comes back as the tool's id for the editor to run.

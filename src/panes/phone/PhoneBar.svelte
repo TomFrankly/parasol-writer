@@ -1,6 +1,7 @@
 <!--
   The bar at the bottom of a phone's lists (Folders, Tags, a list of notes): Home, Search, and New,
   which offers a note or a voice note. Not on Home (the capture dock is there) or in a note.
+  It floats: the rows run on under it to the bottom of the screen, fading out behind it.
 -->
 <script lang="ts">
 	import { Button } from '@parasolui/ui/button'
@@ -11,6 +12,7 @@
 	let { voice = true, onhome, onsearch, onnote, onvoice }: { /** Whether this device can record. */ voice?: boolean; onhome: () => void; onsearch: () => void; onnote: () => void; onvoice: () => void } = $props()
 </script>
 
+<div class="pw-phone-bar-fade" aria-hidden="true"></div>
 <nav class="pw-phone-bar" aria-label="Notes" data-testid="phone-bar">
 	<Button variant="outline" size="icon" class="pw-phone-bar-round" aria-label="Home" onclick={onhome} data-testid="bar-home" {@attach shellTooltip('Home')}><ParasolIcon name="lucide:house" class="size-5" /></Button>
 	<!-- button-ok: it looks like the search field it opens, and is as wide as the bar allows -->
@@ -29,12 +31,23 @@
 </nav>
 
 <style>
+	/* Above the Home indicator, and clear of the screen's round corners. */
 	.pw-phone-bar {
+		position: absolute;
+		inset: auto 0 max(env(safe-area-inset-bottom, 0px), var(--parasol-space-3));
+		z-index: 3;
 		display: flex;
-		flex: none;
 		align-items: center;
 		gap: var(--parasol-space-2);
-		padding: var(--parasol-space-2) var(--parasol-space-3);
+		padding: 0 var(--parasol-space-4);
+	}
+	.pw-phone-bar-fade {
+		position: absolute;
+		inset: auto 0 0;
+		z-index: 2;
+		height: calc(max(env(safe-area-inset-bottom, 0px), var(--parasol-space-3)) + var(--parasol-space-12) + var(--parasol-space-10));
+		background: linear-gradient(to top, var(--background) 30%, transparent);
+		pointer-events: none;
 	}
 	.pw-phone-bar :global(.pw-phone-bar-round) {
 		flex: none;

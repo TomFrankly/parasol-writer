@@ -8,6 +8,7 @@
 	import { untrack, type Snippet } from 'svelte'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
+	import { listFade } from '@parasolui/ui/list'
 	import { shellTooltip, sidebarLink } from '@parasolui/ui/desktop'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
 	import { phoneHome } from '../../lib/phone/capture.svelte'
@@ -86,7 +87,7 @@
 		<Button variant="ghost" size="icon-sm" aria-label="Search" disabled={!ready} onclick={onsearch} data-testid="home-search" {@attach shellTooltip('Search')}><ParasolIcon name="lucide:search" class="size-5" /></Button>
 		{@render tools()}
 	</header>
-	<div class="pw-home-body">
+	<div class="pw-home-body" {@attach listFade()}>
 		<div class="pw-home-greet">
 			<p class="pw-home-day">{dayLine(now)}</p>
 			<h1 class="pw-home-hello">{greeting(now)}</h1>
@@ -198,8 +199,8 @@
 		display: flex;
 		gap: var(--parasol-space-3);
 		/* Room around the cards for their shadows, which a scrolling row would cut. */
-		margin: calc(-1 * var(--parasol-space-2)) calc(-1 * var(--parasol-space-4)) calc(-1 * var(--parasol-space-3));
-		padding: var(--parasol-space-2) var(--parasol-space-4) var(--parasol-space-5);
+		margin: calc(-1 * var(--parasol-space-2)) calc(-1 * var(--parasol-space-4)) calc(-1 * var(--parasol-space-8));
+		padding: var(--parasol-space-2) var(--parasol-space-4) var(--parasol-space-10);
 		overflow-x: auto;
 		overscroll-behavior-x: contain;
 		scroll-snap-type: x proximity;
@@ -214,7 +215,7 @@
 		width: calc(var(--parasol-space-16) * 3);
 		min-height: calc(var(--parasol-space-16) * 2);
 		padding: var(--parasol-space-3) var(--parasol-space-3-5);
-		border-radius: var(--parasol-radius-12);
+		border-radius: calc(var(--parasol-radius-12) * 1.67);
 		background: var(--card);
 		box-shadow:
 			0 0 0 1px var(--border-subtle),
@@ -263,7 +264,7 @@
 		flex-direction: column;
 		gap: var(--parasol-space-2);
 		padding: var(--parasol-space-3) var(--parasol-space-3-5);
-		border-radius: var(--parasol-radius-12);
+		border-radius: calc(var(--parasol-radius-12) * 1.67);
 		background: var(--card);
 		box-shadow:
 			0 0 0 1px var(--border-subtle),
@@ -300,9 +301,9 @@
 	}
 	.pw-home-dock {
 		flex: none;
-		margin: 0 var(--parasol-space-3) var(--parasol-space-2);
-		padding: var(--parasol-space-1) var(--parasol-space-2) var(--parasol-space-2);
-		border-radius: var(--parasol-radius-12);
+		margin: 0 var(--parasol-space-3);
+		padding: var(--parasol-space-2) var(--parasol-space-2-5) var(--parasol-space-2-5);
+		border-radius: calc(var(--parasol-radius-12) * 2.5);
 		background: var(--card);
 		box-shadow:
 			0 0 0 1px var(--border-subtle),
@@ -313,7 +314,8 @@
 		align-items: center;
 		justify-content: space-between;
 		min-width: 0;
-		padding-left: var(--parasol-space-2);
+		margin-bottom: var(--parasol-space-2);
+		padding-left: var(--parasol-space-3);
 	}
 	.pw-home-dock-name {
 		flex: none;
@@ -323,6 +325,9 @@
 	}
 	.pw-home-dock :global(.pw-home-dest) {
 		min-width: 0;
+		height: var(--parasol-space-12);
+		padding-inline: var(--parasol-space-4);
+		border-radius: var(--parasol-radius-full);
 		color: var(--muted-foreground);
 	}
 	.pw-home-dest-text {
@@ -347,8 +352,8 @@
 		align-items: center;
 		justify-content: center;
 		gap: var(--parasol-space-1);
-		min-height: var(--parasol-space-14);
-		border-radius: var(--parasol-radius-8);
+		min-height: var(--parasol-space-16);
+		border-radius: calc(var(--parasol-radius-12) * 1.67);
 		background: var(--muted);
 		color: var(--foreground-strong);
 		font-size: var(--parasol-type-label);

@@ -1062,6 +1062,12 @@ class BlockTree {
 		this.prune()
 		toaster.success(`Moved “${title}” to the Trash`, { action: { label: 'Undo', undo: true, onClick: () => void this.restoreRow(db, row).then(() => open && this.go(key)) } })
 	}
+	/** Deletes a row for good, saying nothing: a new note left with nothing in it. */
+	async discardRow(db: string, row: string) {
+		this.dbs.get(db).source.removeRows([row])
+		this.prune()
+		await this.purgeRow(db, row)
+	}
 	/** The rows in the Trash, newest first (page-store's `trashRecords`). */
 	trashedRows = () => this.dbs.trashed()
 	restoreRow = (db: string, row: string) => this.dbs.restore(db, row)

@@ -22,13 +22,35 @@ function followKeyboard() {
 		setKeyboardInset(px)
 	}
 	const reveal = () => {
+		const field = document.activeElement
+		if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) return field.scrollIntoView({ block: 'nearest' })
 		const node = getSelection()?.focusNode
 		const el = node instanceof Element ? node : node?.parentElement
-		if (el?.closest('.ProseMirror, input, textarea')) el.scrollIntoView({ block: 'nearest' })
+		if (el?.closest('.ProseMirror')) el.scrollIntoView({ block: 'nearest' })
 	}
 	window.addEventListener('keyboardWillShow', (e) => {
 		set((e as Event & { keyboardHeight?: number }).keyboardHeight ?? 0)
 		requestAnimationFrame(reveal)
+	})
+	// A phone's note runs on behind the keyboard, so to the editor a line back there is in view: as
+	// you type or move the caret, a caret below the keyboard's top edge is brought above it.
+	let frame = 0
+	document.addEventListener('selectionchange', () => {
+		if (frame || !document.documentElement.hasAttribute('data-keyboard')) return
+		frame = requestAnimationFrame(() => {
+			frame = 0
+			const now = getSelection()
+			const node = now?.focusNode
+			const el = node instanceof Element ? node : node?.parentElement
+			const scroller = el?.closest('.ProseMirror')?.closest<HTMLElement>('.dv-scroll')
+			if (!now?.rangeCount || !el || !scroller) return
+			const at = document.createRange()
+			at.setStart(node!, now.focusOffset)
+			// An empty line's caret has no box of its own: the line's is used.
+			const caret = at.getBoundingClientRect()
+			const under = (caret.height ? caret : el.getBoundingClientRect()).bottom - (innerHeight - parseFloat(getComputedStyle(scroller).scrollPaddingBottom || '0'))
+			if (under > 0) scroller.scrollTop += under
+		})
 	})
 	window.addEventListener('keyboardDidShow', reveal)
 	window.addEventListener('keyboardWillHide', () => set(0))
@@ -46,6 +68,21 @@ export function cssHex(css: string): string {
 		return `#${[...paint.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((n) => n.toString(16).padStart(2, '0')).join('')}`
 	} finally {
 		probe.remove()
+	}
+}
+
+export type CardColors = { background: string; foreground: string; muted: string; border: string; destructive: string; chart: string[] }
+
+/** The theme's colors as `#rrggbb`, for the shell's cards: they are drawn outside the page, so they can't read the tokens. */
+export function cardColors(): CardColors {
+	const hex = (token: string) => cssHex(`var(${token})`)
+	return {
+		background: hex('--background'),
+		foreground: hex('--foreground'),
+		muted: hex('--muted-foreground'),
+		border: hex('--border'),
+		destructive: hex('--destructive'),
+		chart: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => hex(`--parasol-chart-${n}`)),
 	}
 }
 

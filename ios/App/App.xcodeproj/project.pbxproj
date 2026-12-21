@@ -22,6 +22,7 @@
 		8EB09819441E466C69B06A63 /* RecordingActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D27D15866313BA110BD7A1F1 /* RecordingActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		903C67C4E49CC5AD8C69B736 /* BlockCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A444EE801929ED487FC9D2 /* BlockCard.swift */; };
 		AA11C0DE00000000000000A1 /* Launch.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11C0DE00000000000000A2 /* Launch.swift */; };
+		AA11C0DE00000000000000B1 /* PhoneCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11C0DE00000000000000B2 /* PhoneCards.swift */; };
 		9575E845302683A8004C1ED7 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E844302683A6004C1ED7 /* App.swift */; };
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683C1004C1ED7 /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683BC004C1ED7 /* Recorder.swift */; };
@@ -75,6 +76,7 @@
 		B19422D11372570DAEE9B809 /* RecordingIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingIntents.swift; sourceTree = "<group>"; };
 		D0A444EE801929ED487FC9D2 /* BlockCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BlockCard.swift; sourceTree = "<group>"; };
 		AA11C0DE00000000000000A2 /* Launch.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Launch.swift; sourceTree = "<group>"; };
+		AA11C0DE00000000000000B2 /* PhoneCards.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhoneCards.swift; sourceTree = "<group>"; };
 		D27D15866313BA110BD7A1F1 /* RecordingActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RecordingActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -151,6 +153,7 @@
 				A03CDDB7F869C92F0A6AA9F6 /* RecordSheet.swift */,
 				D0A444EE801929ED487FC9D2 /* BlockCard.swift */,
 				AA11C0DE00000000000000A2 /* Launch.swift */,
+				AA11C0DE00000000000000B2 /* PhoneCards.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -292,6 +295,7 @@
 				E32375348FF5A2C98163E383 /* RecordSheet.swift in Sources */,
 				903C67C4E49CC5AD8C69B736 /* BlockCard.swift in Sources */,
 				AA11C0DE00000000000000A1 /* Launch.swift in Sources */,
+				AA11C0DE00000000000000B1 /* PhoneCards.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -1,4 +1,4 @@
-<!-- The folder a phone's captures go to (quick notes, recordings, photos): a sheet of the workspace's folders. -->
+<!-- The folder a phone's captures go to (new notes, recordings, photos): a sheet of the workspace's folders, as tall as they need. A browser's: the phone app asks on a card of iOS's own (lib/phone/native-cards.ts). -->
 <script lang="ts">
 	import * as Drawer from '@parasolui/ui/drawer'
 	import { ParasolIcon } from '@parasolui/ui/icon'
@@ -11,10 +11,10 @@
 </script>
 
 <Drawer.Root bind:open>
-	<Drawer.Content expandable={false} data-testid="capture-folders">
+	<Drawer.Content expandable={false} class="pw-folder-sheet" data-testid="capture-folders">
 		<Drawer.Header>
 			<Drawer.Title>Default Folder</Drawer.Title>
-			<Drawer.Description>Quick notes, recordings and photos go here.</Drawer.Description>
+			<Drawer.Description>New notes, recordings and photos go here.</Drawer.Description>
 		</Drawer.Header>
 		<Drawer.Body class="pw-folder-pick">
 			{#each folders as f (f.id)}
@@ -30,6 +30,9 @@
 </Drawer.Root>
 
 <style>
+	:global([data-slot='dialog-content'][data-parasol-surface][data-side='bottom'][data-drawer].pw-folder-sheet) {
+		height: auto;
+	}
 	:global(.pw-folder-pick) {
 		padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--parasol-space-3));
 	}

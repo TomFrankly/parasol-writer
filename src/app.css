@@ -27,9 +27,30 @@
 	padding-bottom: 0;
 }
 /* A note on a phone: its text runs to the bottom of the screen, under the Home indicator, and fades out there (no empty strip). With no Home indicator the fade has no height. */
-:root:not([data-keyboard]) .parasol-desktop.parasol-desktop-shell[data-fill='window'] > .parasol-desktop-main:has(.pm-doc) {
+:root:not([data-keyboard]):not([data-phone-screen]) .parasol-desktop.parasol-desktop-shell[data-fill='window'] > .parasol-desktop-main:has(.pm-doc) {
 	padding-bottom: 0;
 	mask-image: linear-gradient(to top, transparent, black calc(env(safe-area-inset-bottom, 0px) * 2));
+}
+/* A Notes workspace on a phone has its lists beside the note in the same place, with a bar of their own at the bottom (PhoneBar): only the note fades. */
+:root[data-phone-screen] .parasol-desktop.parasol-desktop-shell[data-fill='window'] > .parasol-desktop-main {
+	padding-bottom: 0;
+}
+:root[data-phone-screen]:not([data-keyboard]) .pw-phone-row {
+	mask-image: linear-gradient(to top, transparent, black calc(env(safe-area-inset-bottom, 0px) * 2));
+}
+:root {
+	/* What a phone's list leaves clear at its end for the bar over it. */
+	--pw-under-bar: calc(max(env(safe-area-inset-bottom, 0px), var(--parasol-space-3)) + var(--parasol-space-12) + var(--parasol-space-8));
+}
+/* The keyboard covers the page rather than cutting it off: on these screens the page keeps its height
+   and runs on behind the keyboard and the bar on it (both are glass), and what scrolls can be
+   scrolled clear of them. */
+:root[data-phone-screen] .parasol-desktop.parasol-desktop-shell[data-fill='window'] {
+	bottom: 0;
+}
+:root[data-phone-screen][data-keyboard] :is(.pw-phone-row .dv-page .dv-scroll, .pw-browse-rows) {
+	padding-bottom: var(--pw-keyboard, 0px);
+	scroll-padding-bottom: calc(var(--pw-keyboard, 0px) + var(--parasol-space-4));
 }
 /* A phone (the shell's stacked layout at the kit's Large density, set by App.svelte): whatever a finger presses is 44pt tall, as Apple's guidelines ask. */
 .parasol-desktop-shell[data-stack][data-parasol-density='large'] {
@@ -49,6 +70,27 @@
 }
 :root[data-keyboard] [data-slot='dialog-layout'][data-parasol-surface] {
 	padding-bottom: var(--pw-keyboard, 0px);
+}
+/* Settings fills a phone's screen, so it runs on behind the keyboard too. */
+@media (max-width: 719.98px) {
+	:root[data-keyboard] [data-slot='dialog-layout'][data-parasol-surface]:has(.parasol-settings) {
+		padding-bottom: 0;
+	}
+	:root[data-keyboard] :is(.parasol-settings-body, .parasol-settings-pages) {
+		padding-bottom: var(--pw-keyboard, 0px);
+		scroll-padding-bottom: calc(var(--pw-keyboard, 0px) + var(--parasol-space-4));
+	}
+}
+/* A sheet on a phone, as iOS 26 draws its own: the same small gap at the sides and under it, and
+   corners that follow the screen's. What is in it keeps clear of the Home indicator. */
+@media (max-width: 559.98px) {
+	:root [data-slot='dialog-content'][data-parasol-surface][data-drawer] {
+		--parasol-drawer-bottom: var(--parasol-drawer-inset);
+		--parasol-modal-radius: calc(var(--parasol-radius-12) * 3);
+	}
+	:root[data-keyboard] [data-slot='dialog-content'][data-parasol-surface][data-drawer] {
+		--parasol-drawer-bottom: var(--parasol-drawer-inset);
+	}
 }
 html,
 body {

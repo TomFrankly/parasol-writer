@@ -7,7 +7,7 @@
  * `recorder.begin(target)` starts; the record screen (panes/RecorderSheet.svelte) shows while
  * `recorder.state` isn't idle and drives the rest.
  */
-import { cssHex, isNativeApp } from '../native'
+import { cardColors, isNativeApp, type CardColors } from '../native'
 
 /** Where a finished recording goes: the editor that asked for it (lib/editor/audio-embeds). */
 export type RecordingTarget = {
@@ -70,21 +70,6 @@ type Stopped = { discarded?: boolean; path?: string; duration?: number; words?: 
 
 /** Words as paragraphs: the shell separates them with a blank line. */
 const paragraphs = (words: string) => words.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
-type CardColors = { background: string; foreground: string; muted: string; border: string; destructive: string; chart: string[] }
-
-/** The theme's colors as `#rrggbb`, for the shell's record sheet: it is drawn outside the page, so it can't read the tokens. */
-function cardColors(): CardColors {
-	const hex = (token: string) => cssHex(`var(${token})`)
-	return {
-		background: hex('--background'),
-		foreground: hex('--foreground'),
-		muted: hex('--muted-foreground'),
-		border: hex('--border'),
-		destructive: hex('--destructive'),
-		chart: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => hex(`--parasol-chart-${n}`)),
-	}
-}
-
 /** The sheet's buttons are heard until the next recording: Skip comes after the others are let go. */
 let cardListener: Listener | null = null
 

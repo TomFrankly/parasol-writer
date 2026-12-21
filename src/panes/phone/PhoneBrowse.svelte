@@ -9,6 +9,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Icon } from '@parasolui/ui/icon-picker'
 	import { iconOf } from '@parasolui/ui/icon-value'
+	import { listFade } from '@parasolui/ui/list'
 	import { EmptyState, shellTooltip } from '@parasolui/ui/desktop'
 	import { TAG, blockTree } from '../../lib/blocks/block-tree.svelte'
 	import { phoneHome } from '../../lib/phone/capture.svelte'
@@ -47,7 +48,7 @@
 		{/if}
 	</header>
 	<h1 class="pw-browse-title">{kind === 'folders' ? 'Folders' : 'Tags'}</h1>
-	<div class="pw-browse-rows">
+	<div class="pw-browse-rows" {@attach listFade()}>
 		{#each rows as row (row.id)}
 			<!-- button-ok: a list's row is the whole tap target, with its count and chevron at the end -->
 			<button type="button" class="pw-browse-row parasol-focus-inset" onclick={() => onpick(row.id)} data-testid="browse-row">
@@ -96,7 +97,7 @@
 		min-height: 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		padding: 0 var(--parasol-space-2) var(--parasol-space-16);
+		padding: 0 var(--parasol-space-2) var(--pw-under-bar);
 	}
 	.pw-browse-row {
 		display: flex;

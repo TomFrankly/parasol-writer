@@ -107,12 +107,12 @@ Seen in the Simulator build of Dec 20 unless it says otherwise. Things on the ea
 
 ## Home dashboard (Dec 21)
 
-Built: Home, the capture dock (Note, Voice, Photo), Folders and Tags lists, the list bar (Home, Search, New), the quick note, the default folder, opening on Home.
+Built: Home, the capture dock (Note, Voice, Photo), Folders and Tags lists, the list bar (Home, Search, New), Note opening a new note in the default folder, the native default-folder card and search field, opening on Home.
 
 - [ ] Scan: a native document scanner, then the dock's fourth button
-- [ ] Search drawn by iOS above the keyboard (a web field today)
+- [x] Search drawn by iOS above the keyboard
 - [ ] Photo: test on a phone (the Simulator has no camera)
 - [ ] The edge swipe follows the finger (today it goes back when the swipe ends)
-- [ ] A list's New Note opens the quick sheet (today the full note screen)
+- [ ] An external keyboard: once in the Simulator, typing stopped after the first letter in a new note until the text was tapped
 - [ ] Check on a phone: the first tap after a screen change, Home from a note at depth, the transcript arriving after a voice capture
 

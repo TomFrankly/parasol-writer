@@ -2,15 +2,19 @@
   A phone's search: a screen over the lists with the field right above the keyboard, where a
   note's toolbar sits, and the notes found filling the screen above it as you type. From a folder
   or a tag it searches there first, with All Notes one tap away. It stays as it is while a note
-  found is open, so Back from that note returns to the same search.
+  found is open, so Back from that note returns to the same search. In the phone app the field is
+  iOS's own (lib/phone/native-cards.ts); a browser gets the page's.
 -->
 <script lang="ts">
-	import { tick } from 'svelte'
+	import { onMount, tick, untrack } from 'svelte'
 	import { Button } from '@parasolui/ui/button'
+	import { listFade } from '@parasolui/ui/list'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { TAG, blockTree } from '../../lib/blocks/block-tree.svelte'
 	import { phoneHome } from '../../lib/phone/capture.svelte'
 	import { ago } from '../../lib/phone/home'
+	import { searchBar } from '../../lib/phone/native-cards'
+	import { isNativeApp } from '../../lib/native'
 
 	let {
 		open = $bindable(false),
@@ -42,6 +46,26 @@
 		query = ''
 		everywhere = false
 		void tick().then(() => field?.focus())
+	})
+	// The phone app's bar, up while the search is the screen in front.
+	const native = isNativeApp()
+	let bar = $state.raw<Awaited<ReturnType<typeof searchBar>>>(null)
+	onMount(() => {
+		let gone = false
+		void searchBar({ change: (text) => (query = text), cancel: () => (open = false) }).then((made) => (gone ? made?.remove() : (bar = made)))
+		return () => ((gone = true), bar?.remove())
+	})
+	const front = $derived(open && !hidden)
+	/** Scrolling the notes found puts the keyboard away. */
+	function dropsKeyboard(el: HTMLElement) {
+		const drop = () => bar?.blur()
+		el.addEventListener('touchmove', drop, { passive: true })
+		return () => el.removeEventListener('touchmove', drop)
+	}
+	$effect(() => {
+		if (!bar) return
+		if (front) bar.show(untrack(() => query))
+		else bar.hide()
 	})
 	// Back from a note found: the field has the keyboard again.
 	let wasHidden = false
@@ -77,7 +101,8 @@
 {#if open}
 	<section class="pw-search" aria-label="Search" inert={hidden} data-hidden={hidden || undefined} data-testid="phone-search">
 		<h1 class="pw-search-title">Search</h1>
-		<div class="pw-search-found">
+		<!-- Scrolling the notes found puts the keyboard away, as iOS's own search does; the bar stays. -->
+		<div class="pw-search-found" data-native={native || undefined} {@attach dropsKeyboard} {@attach listFade()}>
 			{#if query.trim()}
 				<p class="pw-search-count" data-testid="search-count">
 					{found.length === 1 ? '1 note' : `${found.length} notes`} in {everywhere ? 'All Notes' : scopeName}
@@ -94,6 +119,7 @@
 				<p class="pw-search-count">Search {scope ? scopeName : 'your notes'} by name or text.</p>
 			{/if}
 		</div>
+		{#if !native}
 		<form class="pw-search-bar" role="search" onsubmit={(e) => (e.preventDefault(), field?.blur())}>
 			<label class="pw-search-field parasol-focus-within">
 				<ParasolIcon name="lucide:search" class="size-4.5" />
@@ -102,6 +128,7 @@
 			</label>
 			<Button variant="ghost" size="sm" onclick={() => (open = false)} data-testid="search-cancel">Cancel</Button>
 		</form>
+		{/if}
 	</section>
 {/if}
 
@@ -132,6 +159,10 @@
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding: 0 var(--parasol-space-2);
+	}
+	/* The system's bar floats over the end of the notes found. */
+	.pw-search-found[data-native] {
+		padding-bottom: calc(max(var(--pw-keyboard, 0px), env(safe-area-inset-bottom, 0px)) + var(--parasol-space-16) + var(--parasol-space-4));
 	}
 	.pw-search-count {
 		display: flex;

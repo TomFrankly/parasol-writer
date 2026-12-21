@@ -216,10 +216,10 @@
 	{/if}
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if everything}
-			<ViewHost bind:this={allHost} source={all.source} view={all.views.view} views={all.views} rowIn="app" toolbar="compact" lead={sort} end={oneBar ? newNote : undefined} readOnly bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" {toaster} />
+			<ViewHost bind:this={allHost} source={all.source} view={all.views.view} views={all.views} edgeFade={oneBar} rowIn="app" toolbar="compact" lead={sort} end={oneBar ? newNote : undefined} readOnly bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" {toaster} />
 		{:else if db && shown}
 			{#key shown}
-				<ViewHost bind:this={host} source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} rowIn="app" toolbar="compact" tabs={custom} lead={sort} end={oneBar ? newNote : undefined} bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder={custom ? 'Search' : 'Find notes'} formulaEditor={dbFormulaEditor} {toaster} />
+				<ViewHost bind:this={host} source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} edgeFade={oneBar} rowIn="app" toolbar="compact" tabs={custom} lead={sort} end={oneBar ? newNote : undefined} bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder={custom ? 'Search' : 'Find notes'} formulaEditor={dbFormulaEditor} {toaster} />
 			{/key}
 		{/if}
 	</div>
@@ -275,6 +275,11 @@
 	}
 	.pw-notes-list[data-one-bar] :global(.dv-toolbar) {
 		display: none;
+	}
+	/* The rows run on under the bar (PhoneBar), and the last one can be scrolled clear of it. */
+	.pw-notes-list[data-one-bar] :global(:is(.dv-list, .dv-gallery, .dv-cards)) {
+		padding-bottom: var(--pw-under-bar);
+		scroll-padding-bottom: var(--pw-under-bar);
 	}
 	.pw-notes-list-count {
 		flex: none;

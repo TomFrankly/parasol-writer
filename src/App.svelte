@@ -15,10 +15,11 @@
 	import PhoneBar from './panes/phone/PhoneBar.svelte'
 	import PhoneBack from './panes/phone/PhoneBack.svelte'
 	import PhoneSearch from './panes/phone/PhoneSearch.svelte'
-	import QuickNote, { type QuickAsk } from './panes/phone/QuickNote.svelte'
 	import FolderPicker from './panes/phone/FolderPicker.svelte'
 	import { addNote, phoneHome, voiceNote } from './lib/phone/capture.svelte'
-	import { BACK_TO_NOTE_MS, startsOn } from './lib/phone/home'
+	import { BACK_TO_NOTE_MS, blockTexts, captureTitle, startsOn, type CaptureKind } from './lib/phone/home'
+	import { mayRaiseKeyboard, pickOnCard } from './lib/phone/native-cards'
+	import { rowEditors } from './lib/blocks/page-editing'
 	import { recorder } from './lib/recorder/recorder.svelte'
 	import { hasRow } from '@parasolui/views/core'
 	import { onMount, tick, untrack } from 'svelte'
@@ -494,6 +495,7 @@
 		noteWas = now
 		if (now || !untrack(() => phoneNotes)) return
 		untrack(() => {
+			leftFresh()
 			if (noteFrom === 'search' && searchUnder) {
 				listOpen = searchUnder.listOpen
 				pushed = searchUnder.pushed
@@ -535,29 +537,73 @@
 		searchWithin = shown && (shown.startsWith(TAG) || blockTree.get(shown)?.folder) ? shown : null
 		searchOpen = true
 	}
-	/** The quick note's sheet, and the sheet of folders captures can go to. */
-	let quick = $state<QuickAsk | null>(null)
+	/** The sheet of folders captures can go to (a browser's: the phone app shows a card of iOS's own). */
 	let folderPick = $state(false)
+	async function pickCaptureFolder() {
+		const rows = blockTree.folders().map((f) => ({ id: f.id, label: blockTree.folderPath(f.id), icon: f.title?.trim().toLowerCase() === 'inbox' ? 'inbox' : 'folder', pressed: f.id === phoneHome.folder }))
+		const picked = await pickOnCard({ title: 'Default Folder', message: 'New notes, recordings and photos go here.', rows })
+		if (picked === undefined) folderPick = true
+		else if (picked) phoneHome.folder = picked
+	}
 	let photoPick = $state<HTMLInputElement | null>(null)
 	let photoFor: { folder?: string; tag?: string } = {}
 	/** A capture was kept: said, with a way to it. It's first in Recent. */
 	const captured = (what: string) => (key: string, folder: string) => toaster.success(`${what} to ${folder}`, { action: { label: 'Open', onClick: () => openPhoneNote(key, pushed ? 'list' : 'home') } })
 	const folderNameOf = (place: { folder?: string }) => (place.folder && blockTree.get(place.folder)?.title) || phoneHome.folderName
-	/** Home's dock and a list's New: a note or a photo opens the quick note; Voice starts recording at once. */
+	/** Home's dock and a list's New: a note or a photo is a new note, open on its own screen; Voice starts recording at once. */
 	function capture(kind: Capture, place: { folder?: string; tag?: string } = {}) {
 		if (kind === 'voice') return void recorder.begin(voiceNote(place, (key) => captured('Recording saved')(key, folderNameOf(place))))
 		if (kind === 'photo') {
 			photoFor = place
 			return photoPick?.click()
 		}
-		quick = { kind: 'note', ...place }
+		void newPhoneNote('note', place)
 	}
-	/** A list's New Note: a note in the folder shown (else the capture folder), with the tag shown, on its own screen with the caret in its name. */
-	async function newInList(): Promise<void> {
-		const key = await addNote({ title: '', ...listPlace() })
+	/** A note just made from the dock or a list's New, while its screen is open: one left with nothing in it isn't kept. */
+	let fresh: { key: string; title: string } | null = null
+	/**
+	 * A new note in `place` (else the default folder), named for the day ("New Note, Dec 21"), on its
+	 * own screen with the caret in its text; `files` (a photo) go in first.
+	 */
+	async function newPhoneNote(kind: CaptureKind, place: { folder?: string; tag?: string } = {}, files: File[] = []): Promise<void> {
+		const title = captureTitle(kind, new Date())
+		const key = await addNote({ title, ...place })
 		if (!key) return void toaster.error('That note couldn’t be made.')
-		openPhoneNote(key, 'list')
-		setTimeout(() => document.querySelector<HTMLElement>('[data-testid="phone-note"] [data-testid="page-title"]')?.focus(), 400)
+		fresh = { key, title }
+		openPhoneNote(key, pushed ? 'list' : 'home')
+		// Its editor is made as the screen slides in.
+		for (let waited = 0; !rowEditors.has(key) && waited < 5000; waited += 50) await new Promise((r) => setTimeout(r, 50))
+		const editor = rowEditors.get(key)
+		if (!editor || !noteShown || blockTree.current !== key) return
+		if (files.length) {
+			// As a paste of the files: the editor keeps and places them as it does any picture.
+			const data = new DataTransfer()
+			for (const f of files) data.items.add(f)
+			editor.view.dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+		}
+		// A page still sliding in doesn't take the caret in the phone app, so it is put there again until it stays.
+		await mayRaiseKeyboard(true)
+		for (let tries = 0; tries < 12; tries++) {
+			await new Promise((r) => setTimeout(r, tries ? 100 : 350))
+			const now = rowEditors.get(key)
+			// It's there, or the note was left already, or a field was tapped meanwhile.
+			if (!now || !noteShown || blockTree.current !== key || document.activeElement?.matches('input, textarea') || (tries && now.view.hasFocus())) break
+			now.view.focus()
+		}
+		await mayRaiseKeyboard(false)
+	}
+	/** A new note's screen was left: with no text and its first name, it goes, once the screen has slid away. */
+	function leftFresh() {
+		const was = fresh
+		fresh = null
+		if (!was) return
+		rowEditors.get(was.key)?.flush()
+		setTimeout(() => {
+			const at = rowOf(was.key)
+			if (!at || (noteShown && blockTree.current === was.key) || blockTree.title(was.key) !== was.title) return
+			const source = blockTree.dbs.get(at.db).source
+			if (source.rows.includes(at.row) && !blockTexts(source.body(at.row), 1).length) void blockTree.discardRow(at.db, at.row)
+		}, 600)
 	}
 	/** The dock's buttons this device has: Voice where it can record. (Scan needs the phone's document scanner, which the shell doesn't offer yet.) */
 	const captures = $derived<Capture[]>(['note', ...(recorder.available ? (['voice'] as const) : []), 'photo'])
@@ -565,7 +611,7 @@
 	function cameBack() {
 		const left = leftAt()
 		if (!phoneNotes || !pushed || left === null || Date.now() - left < BACK_TO_NOTE_MS) return
-		if (recorder.state !== 'idle' || quick || searchOpen || sideSheet || document.querySelector('[role="dialog"]')) return
+		if (recorder.state !== 'idle' || searchOpen || sideSheet || document.querySelector('[role="dialog"]')) return
 		;(document.activeElement as HTMLElement | null)?.blur?.()
 		goHome()
 	}
@@ -1819,7 +1865,7 @@
 	<DesktopShell fill="window" stack bind:pushed bind:narrow titleBar={wco} titleBarOver="all" trafficLights={false} onsearch={wco ? () => commands.run('app.palette') : undefined} searchLabel="Search" searchKeys="Mod+K">
 		{#snippet sidebar()}
 			{#if phoneNotes}
-				<PhoneHome copy={homeCopy} {captures} switcher={welcomeSwitcher} tools={homeTools} onopen={(key) => openPhoneNote(key, 'home')} onlist={openHomeList} oncapture={(kind) => capture(kind)} onfolder={() => (folderPick = true)} onsearch={openSearch} />
+				<PhoneHome copy={homeCopy} {captures} switcher={welcomeSwitcher} tools={homeTools} onopen={(key) => openPhoneNote(key, 'home')} onlist={openHomeList} oncapture={(kind) => capture(kind)} onfolder={() => void pickCaptureFolder()} onsearch={openSearch} />
 			{:else if blocks}
 				<Sidebar id="pw-sidebar" label="Parasol Writer" buttons={sideButtons} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={480}>
 					{#if blockTree.status === 'ready'}<PageTree rail={sidebarMode !== 'open' && !narrow} />{/if}
@@ -1868,15 +1914,14 @@
 			<TrashConfirm bind:ask={trashAsk} />
 			<RecorderSheet />
 			{#if phoneNotes}
-				<QuickNote bind:ask={quick} onsaved={captured('Saved')} />
 				<FolderPicker bind:open={folderPick} />
 				<PhoneSearch bind:open={searchOpen} within={searchWithin} hidden={noteShown && noteFrom === 'search'} onopen={(key) => openPhoneNote(key, 'search')} />
-				<!-- Photo: the camera, straight away; the picture opens in a quick note. -->
+				<!-- Photo: the camera, straight away; the picture opens in a new note. -->
 				<input bind:this={photoPick} type="file" accept="image/*" capture="environment" hidden data-testid="capture-photo-file" onchange={(e) => {
 					const input = e.currentTarget
 					const files = [...(input.files ?? [])]
 					input.value = ''
-					if (files.length) quick = { kind: 'photo', files, ...photoFor }
+					if (files.length) void newPhoneNote('photo', photoFor, files)
 				}} />
 			{/if}
 			<CloseTemporary bind:ask={closeAsk} />
@@ -2140,7 +2185,7 @@
 
 {#snippet phoneBar()}
 	<!-- Under a phone's lists: Home, Search, and New (a note or a voice note, filed where the list is). -->
-	<PhoneBar voice={recorder.available} onhome={goHome} onsearch={openSearch} onnote={() => void newInList()} onvoice={() => capture('voice', listPlace())} />
+	<PhoneBar voice={recorder.available} onhome={goHome} onsearch={openSearch} onnote={() => void newPhoneNote('note', listPlace())} onvoice={() => capture('voice', listPlace())} />
 {/snippet}
 
 {#snippet homeTools()}
@@ -2397,7 +2442,7 @@
 <style>
 	/* A phone's toasts sit above what is at the bottom of its screen: Home's dock, a list's bar. */
 	:global(:root[data-phone-screen='home'] .parasol-toaster[data-parasol-toaster='bottom']) {
-		bottom: calc(env(safe-area-inset-bottom, 0px) + var(--parasol-space-16) * 2);
+		bottom: calc(env(safe-area-inset-bottom, 0px) + var(--parasol-space-16) * 2 + var(--parasol-space-6));
 	}
 	:global(:root[data-phone-screen='list'] .parasol-toaster[data-parasol-toaster='bottom']) {
 		bottom: calc(env(safe-area-inset-bottom, 0px) + var(--parasol-space-16) + var(--parasol-space-2));
@@ -2409,8 +2454,9 @@
 	:global(.parasol-desktop-shell[data-stack] .parasol-stack) {
 		overflow: clip;
 	}
-	/* A phone's list screen: the list, and the bar under it. */
+	/* A phone's list screen: the list, to the bottom of the screen, and the bar floating over its end (PhoneBar). */
 	.pw-phone-screen {
+		position: relative;
 		display: flex;
 		flex: 1;
 		flex-direction: column;

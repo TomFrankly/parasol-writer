@@ -484,7 +484,7 @@ test.describe('on a phone', () => {
 			await shown(page, 'bar-new').click()
 			await page.getByTestId('bar-new-note').click()
 			const title = phoneNote(page).getByTestId('page-title')
-			await expect(title).toHaveValue('')
+			await expect(title).toHaveValue(/^New Note, /)
 			await title.fill(name)
 			await page.keyboard.press('Enter')
 			await page.waitForTimeout(500)
