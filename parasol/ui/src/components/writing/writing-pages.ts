@@ -18,7 +18,7 @@ export const WRITING_SECTIONS: WritingSection[] = ['text', 'view', 'focus', 'hem
 
 /** A page for each mode, for an app that gives each its own (WritingSettings' `sections`). */
 export const WRITING_SECTION_PAGES = {
-	focus: { id: 'focus', label: 'Focus Mode', icon: 'lucide:scan', keywords: ['Full screen', 'Hemingway Mode', 'Properties', 'Distraction free'] },
+	focus: { id: 'focus', label: 'Focus Mode', icon: 'lucide:focus', keywords: ['Full screen', 'Hemingway Mode', 'Properties', 'Distraction free'] },
 	hemingway: { id: 'hemingway', label: 'Hemingway Mode', icon: 'lucide:feather', keywords: ['Backspace', 'Delete', 'Navigation', 'Dim', 'Typewriter scrolling'] },
 	paper: { id: 'paper', label: 'Paper Mode', icon: 'lucide:file-text', keywords: ['Paper Color', 'Paper Background', 'Default Paper Background', 'Desk', 'Background', 'Painting', 'Sepia', 'Motion', 'Intensity', 'Displacement', 'Noise scale', 'Vignette', 'Frame rate', 'Resolution', 'Color Range', 'Hue', 'Range'] },
 	teleprompter: { id: 'teleprompter', label: 'Teleprompter', icon: 'lucide:presentation', keywords: ['Speed', 'Text size', 'Mirror', 'Reading line', 'Manual', 'Auto', 'Split by', 'Sentence', 'Text color', 'Spacing', 'Dim'] },

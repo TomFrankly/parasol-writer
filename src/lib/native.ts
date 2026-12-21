@@ -51,9 +51,19 @@ export function cssHex(css: string): string {
 
 type ToolbarPlugin = {
 	update(options: { tools: KeyboardTool[] }): Promise<void>
-	setAppearance(options: { dark: boolean }): Promise<void>
+	setAppearance(options: { dark: boolean; system?: boolean }): Promise<void>
 	hide(): Promise<void>
 	addListener(event: 'tool', listener: (pressed: { id: string }) => void): Promise<unknown>
+}
+
+/** Whether the theme is System: the window then follows the phone, and the page follows the window. */
+let followsSystem = false
+let sayAppearance = (): void => {}
+/** Says whether the theme is System (App.svelte, as the choice changes), so the shell stops holding the window light or dark. */
+export function themeFollowsSystem(on: boolean): void {
+	if (on === followsSystem) return
+	followsSystem = on
+	sayAppearance()
 }
 
 /**
@@ -64,10 +74,13 @@ async function nativeToolbar() {
 	const { registerPlugin } = await import('@capacitor/core')
 	const bar = registerPlugin<ToolbarPlugin>('KeyboardToolbar')
 	// The keyboard, the bar and its menus are light or dark as the app's theme is, not as the phone is.
+	// On System the theme is as the phone is, and the window is left to follow it: held light or
+	// dark, the page would be told the phone is too, and never see its setting change.
 	const root = document.documentElement
 	const appearance = (): void => {
-		void bar.setAppearance({ dark: root.classList.contains('dark-mode') || root.classList.contains('dark') })
+		void bar.setAppearance({ dark: root.classList.contains('dark-mode') || root.classList.contains('dark'), system: followsSystem })
 	}
+	sayAppearance = appearance
 	new MutationObserver(appearance).observe(root, { attributes: true, attributeFilter: ['class'] })
 	appearance()
 	let run: (id: string) => void = () => {}

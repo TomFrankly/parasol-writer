@@ -91,11 +91,16 @@
 	$effect(() => {
 		if (!focusTitle || !session?.file || !titleEl) return
 		const el = titleEl
-		// After the frame that draws the note (its pane stops being inert then).
-		requestAnimationFrame(() => {
+		// After the frame that draws the note (its pane stops being inert then). A phone's screen is
+		// still inert while it turns from home to the note, and takes no focus: tried again each frame
+		// until the title has it (for half a second at most).
+		let frames = 0
+		let frame = requestAnimationFrame(function take() {
 			el.focus()
-			ontitlefocused?.()
+			if (document.activeElement === el || !el.isConnected || ++frames > 30) return ontitlefocused?.()
+			frame = requestAnimationFrame(take)
 		})
+		return () => cancelAnimationFrame(frame)
 	})
 
 	// The title as typed; renamed on blur, Enter, or after a pause. A new note's file is "Untitled"

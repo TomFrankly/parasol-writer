@@ -6,6 +6,8 @@
 -->
 <script lang="ts">
 	import { warmUp } from './lib/warm-up'
+	import { themeFollowsSystem } from './lib/native'
+	import { launchDrawn, launchRestore, launchScreen, whenNoteDrawn } from './lib/launch'
 	import { onMount, tick, untrack } from 'svelte'
 	import type { PageEditorHandle, SectionStep } from '@parasolui/editor'
 	import { Button } from '@parasolui/ui/button'
@@ -67,7 +69,7 @@
 	import CloseTemporary, { type CloseAsk } from './panes/CloseTemporary.svelte'
 	import WorkspaceSwitcher from './panes/WorkspaceSwitcher.svelte'
 	import WorkspaceDialog, { type WorkspaceAsk } from './panes/WorkspaceDialog.svelte'
-	import { FIRST, workspaces, type WorkspaceKind } from './lib/workspace/workspaces.svelte'
+	import { FIRST, workspaceKey, workspaces, type WorkspaceKind } from './lib/workspace/workspaces.svelte'
 	import { forgetRoot, savedRoots, type SavedRoot } from './lib/fs/handles-db'
 	import PageTree from './panes/blocks/PageTree.svelte'
 	import BlockPage from './panes/blocks/BlockPage.svelte'
@@ -114,6 +116,8 @@
 	import { cornerGroups, noteOfTab, noteTabs, pruneTabs, rekeyTabs, tabKey, tabOf } from './lib/workspace/tabs.svelte'
 
 	const theme = createTheme(THEME)
+	// The phone app's window follows the phone's Light or Dark setting while the theme is System (lib/native.ts).
+	$effect.pre(() => themeFollowsSystem((theme.trying ?? theme.choice) === 'system'))
 	// A first visit's look: Inset, with glass on menus, popovers, the command bar and dialogs.
 	const look = createLook({ key: LOOK_KEY, theme, fallback: { ...LOOK_DEFAULT, layout: 'inset', panels: 'glass', panelsOn: 'menus' } })
 	const mac = hostPlatform() === 'mac'
@@ -143,6 +147,22 @@
 			vaultError = err
 			started = true
 		})
+		// The phone app shows a picture of the last visit until the first screen is drawn (lib/launch.ts):
+		// the note it starts on, put back where it was scrolled to, or home when there is none.
+		void restored.then(() => {
+			const key = noteScreen()
+			const drawn = () => {
+				launchDrawn()
+				// The list behind the note, a moment after the note's own frame.
+				requestAnimationFrame(() => setTimeout(() => void (listSeen = true), 50))
+			}
+			if (!key) return drawn()
+			whenNoteDrawn(() => {
+				launchRestore(key)
+				drawn()
+			})
+		})
+		launchScreen(() => (noteShown && !sideSheet ? noteScreen() : null))
 		// Automatic backups to the folder chosen in Settings › Backups, once the vault is open.
 		void restored.then(() => backups.start())
 		// iPhone and iPad: how to install, once, a moment after the app opens.
@@ -226,8 +246,36 @@
 	// browser's Back and the phone's back gesture go up a level. The open note is the active tab, so
 	// a wide window shows the same note, with its tabs and splits.
 	let narrow = $state(false)
-	let pushed = $state(false)
-	let noteShown = $state(false)
+	// A phone's visit starts on the note that was open last (kept here as it changes, since the vault
+	// that knows isn't open yet): its screen is in front from the first frame, so the visit doesn't
+	// open on home and slide to the note a moment later.
+	const START_NOTE = workspaceKey('parasol-writer:start-note')
+	function startNote(): string | null {
+		try {
+			return localStorage.getItem(START_NOTE)
+		} catch {
+			return null
+		}
+	}
+	$effect(() => {
+		if (!notesShape || blockTree.status !== 'ready') return
+		const now = rowOf(blockTree.current) ? blockTree.current : null
+		try {
+			if (now) localStorage.setItem(START_NOTE, now)
+			else localStorage.removeItem(START_NOTE)
+		} catch {
+			// Storage is full or off: the next visit opens on home and goes to the note from there.
+		}
+	})
+	const startsOnNote = notesShape && window.innerWidth < 560 && !!rowOf(startNote())
+	let pushed = $state(startsOnNote)
+	let noteShown = $state(startsOnNote)
+	// The notes list is behind that note: it is drawn once the note is, or as soon as it is asked
+	// for (Back), so the note doesn't wait for a list no one can see yet.
+	let listSeen = $state(!startsOnNote)
+	$effect.pre(() => {
+		if (!noteShown) listSeen = true
+	})
 	/** The side pane, on a phone: a sheet over the note. */
 	let sideSheet = $state(false)
 	/** Shows the open note's screen (a phone). MasterDetail adds its history entry over the shell's own. */
@@ -265,7 +313,11 @@
 		if (phoneStarted || !notesShape || !narrow || blockTree.status !== 'ready') return
 		phoneStarted = true
 		if (rowOf(blockTree.current)) untrack(showNote)
+		// The note it was to start on is gone (deleted in another window): home.
+		else if (startsOnNote) pushed = false
 	})
+	/** A name for the open note's screen on a phone, which is where a visit starts; null anywhere else. */
+	const noteScreen = () => (notesShape && narrow && rowOf(blockTree.current) ? `${workspaces.current}:${blockTree.current}` : null)
 	// Home shows no note; a wide window has no sheet.
 	$effect.pre(() => {
 		if (!pushed) noteShown = false
@@ -1618,7 +1670,7 @@
 				<!-- A phone: the notes list, and the open note over it (the kit's MasterDetail, stacked), as a Markdown workspace's. No tabs or splits: the note in the tab in front. -->
 				<MasterDetail bind:open={noteShown}>
 					{#snippet list()}
-						{#if blockTree.status === 'ready'}<NotesListPane newTip={tip('page.new')} phone onpick={showNote} />{/if}
+						{#if blockTree.status === 'ready' && listSeen}<NotesListPane newTip={tip('page.new')} phone onpick={showNote} />{/if}
 					{/snippet}
 					{#snippet detail()}
 						<main class="pw-phone-row flex min-h-0 min-w-0 flex-1 flex-col" data-testid="phone-note">
@@ -1829,7 +1881,7 @@
 	{@const paperHere = writingModes.on(id, 'paper')}
 	<DropdownMenu.Separator />
 	<DropdownMenu.CheckboxItem bind:checked={() => writingModes.focus, (on) => setMode('focus', on)} data-testid="writing-focus">
-		<ParasolIcon name="lucide:scan" />Focus Mode
+		<ParasolIcon name="lucide:focus" />Focus Mode
 	</DropdownMenu.CheckboxItem>
 	<DropdownMenu.CheckboxItem bind:checked={() => writingModes.on(id, 'hemingway'), (on) => setMode('hemingway', on, { id })} data-testid="writing-hemingway">
 		<ParasolIcon name="lucide:feather" />Hemingway Mode
@@ -1885,7 +1937,7 @@
 			<FocusExitButton shortcut={MODE_KEYS.focus} />
 		{:else}
 			<Button variant="ghost" size="icon-sm" aria-label="Focus Mode" onclick={() => commands.run('mode.focus')} data-testid="focus-button" {@attach shellTooltip(tip('mode.focus'))}>
-				<ParasolIcon name="lucide:scan" class="size-4" />
+				<ParasolIcon name="lucide:focus" class="size-4" />
 			</Button>
 		{/if}
 		<DropdownMenu.Root>

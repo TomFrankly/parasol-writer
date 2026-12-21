@@ -12,6 +12,7 @@ import { Plugin } from 'prosemirror-state'
 import type { EditorView, NodeView } from 'prosemirror-view'
 import { mount, unmount } from 'svelte'
 import AudioEmbed from './AudioEmbed.svelte'
+import { afterLaunch } from '../launch'
 import { recorder, type RecordingTarget } from '../recorder/recorder.svelte'
 
 /** Audio by its address (`attachments/Recording.m4a`). A `.webm` or `.mp4` is a video unless named as audio. */
@@ -116,7 +117,9 @@ class AudioView implements NodeView {
 		// Not a file the note keeps: only a web address is played.
 		if (!bytes) return void (this.props = /^https?:\/\//i.test(src) ? { ...this.props, url: src } : { ...this.props, failed: 'This recording’s address can’t be opened' })
 		bytes.then(
-			(b): void => {
+			async (b): Promise<void> => {
+				// The phone app's first screen is painted before its players are made (launch.ts).
+				await afterLaunch()
 				if (!this.live) return
 				this.url = URL.createObjectURL(b)
 				this.props = { ...this.props, url: this.url }

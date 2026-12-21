@@ -32,13 +32,22 @@ How the keyboard is handled: the shell does not resize the web view (`resize: 'n
 
 ## The first second
 
-The app's own code starts about a second after the tap: until then iOS shows the launch screen, and then an empty web view. Neither is white:
+A cold start takes about 1.3 seconds in the Simulator before the note is drawn (1.7 before this work): iOS zooms the launch screen up from the icon (about 0.45 s), WebKit starts its processes (the page's first script runs about a second in), the app's code runs, the database opens and the note is drawn. Most of that isn't ours to cut, so the app covers it:
 
-- **The launch screen** (`ios/App/App/Base.lproj/LaunchScreen.storyboard`) is one color, `LaunchBackground` in `Assets.xcassets`: Warm Studio Light's background (`#fbfaf7`), and Warm Studio Dark's (`#141310`) when the phone is in Dark Mode. iOS draws it before the app runs, so it follows the phone, not the theme picked in the app: a dark theme on a phone in Light Mode starts with a light launch screen.
-- **The web view** (`WriterViewController` in `CapacitorView.swift`) is see-through over the page's color from the last time the app ran, which it keeps whenever the theme changes and as the app is left.
+- **The launch screen** (`ios/App/App/Base.lproj/LaunchScreen.storyboard`) is one color, `LaunchBackground` in `Assets.xcassets`: Warm Studio Light's background (`#fbfaf7`), and Warm Studio Dark's (`#141310`) when the phone is in Dark Mode. iOS draws it before the app runs, so it follows the phone, not the theme picked in the app.
+- **The theme is System until one is picked.** In the phone app System shows Warm Studio, light or dark with the phone (`system` in `src/theme-options.ts`), the same two colors as the launch screen, so a start never changes color, and the app follows the phone's setting while it is open. The shell saves that choice before a first start (`startOnSystemTheme` in `CapacitorView.swift`); a browser still starts on Warm Studio Dark. While the theme is System the shell doesn't hold the window light or dark (`setAppearance`'s `system`), or the page would never see the phone's setting change. A picked theme on a phone set the other way still starts with the launch screen's color for a moment: iOS has only the one launch screen.
+- **A picture of the last visit** (`LaunchCover` in `ios/App/App/Launch.swift`, `src/lib/launch.ts`) goes over the web view as it is made, about 0.6 s in, so the app looks open as soon as the launch screen goes. The shell takes it as the app is left, and only when the page says the next start will draw the same screen: an open note on a phone, with no sheet, dialog or menu over it and the keyboard down. It is shown only if the app's build, the screen's size and Light or Dark are what they were, and it is under a week old. The page puts the note back where it was scrolled to and says when it is painted (`launchDrawn`); the picture fades out then, or after 4 seconds whatever happens. It takes no touches. A note changed from elsewhere since (none can be yet: there is no sync) would show its old text until the page is drawn.
+- **The web view** (`WriterViewController` in `CapacitorView.swift`) is made as the app finishes launching, not when SwiftUI first asks for it, which starts WebKit about 80 ms sooner. It is see-through over the page's color from the last time the app ran (the launch screen's color while the theme is System), kept whenever the theme changes and as the app is left.
 - **The page** paints `<html>` in the saved theme's background from a script at the top of `<head>`, before the stylesheet is in (`pageColors` in `vite.config.ts`).
 
-The command palette, the Trash dialogs and the formula editor load the first time each opens, as Settings does, so they aren't part of what the first screen waits for.
+What the first screen waits for is kept small:
+
+- A phone's visit starts with the note's screen in front (`startsOnNote` in `App.svelte`, from the note kept under `parasol-writer:start-note`), not on home with a slide to the note once the database is open. The notes list behind the note is drawn after the note is (`listSeen`).
+- The note's page and its editor are separate files. They are fetched while the database opens (`open()` in `src/lib/blocks/block-tree.svelte.ts`), not one after the other as each is first drawn.
+- Audio players are made after the first screen is painted (`afterLaunch` in `src/lib/launch.ts`): WebKit sets up sound when the first one is made and holds the page while it does, 0.6 s in the Simulator.
+- The command palette, the Trash dialogs and the formula editor load after the first frame or the first time each opens, as Settings does.
+
+To time a start, launch with `PW_LAUNCH_TIMES` set (`SIMCTL_CHILD_PW_LAUNCH_TIMES=1 xcrun simctl launch --console-pty <device> com.example.parasolwriter`): the shell logs each step as `PWT <step> <ms since the process began>` (`LaunchClock` in `Launch.swift`), and the page can add its own with `webkit.messageHandlers.pwLaunch.postMessage({ mark })`.
 
 ## The toolbar on the keyboard
 

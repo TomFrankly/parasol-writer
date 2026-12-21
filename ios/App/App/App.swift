@@ -5,6 +5,10 @@ import Capacitor
 struct CapacitorApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
+    init() {
+        LaunchClock.mark("appInit")
+    }
+
     var body: some Scene {
         WindowGroup {
             CapacitorView()

@@ -260,6 +260,10 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	/* A phone: New Note is in the bar, so the list doesn't end with a second one (an empty list keeps its Add row). */
+	.pw-notes-list[data-one-bar] :global(.dv-list .dv-new-row:has(> [role='gridcell'] > [data-testid='list-new']:not(.dv-mock))) {
+		display: none;
+	}
 	.pw-notes-list[data-row-date='edited'] :global(.dv-list .dv-field[data-field='created']),
 	.pw-notes-list[data-row-date='created'] :global(.dv-list .dv-field[data-field='edited']) {
 		display: none;

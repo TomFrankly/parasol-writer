@@ -14,6 +14,12 @@ export const THEME = {
 	fallback: 'warmStudioDark' as const,
 	/** Also put `.dark` on <html> for a dark theme, so Tailwind's `dark:` classes follow it. */
 	darkClass: true,
+	/**
+	 * What System shows: Warm Studio, light or dark by the device's setting. The phone app starts on
+	 * System (its shell saves that choice before a first start, ios/App/App/CapacitorView.swift), so
+	 * it opens in the colors of its launch screen, which follows the same setting.
+	 */
+	system: { light: 'warmStudioLight' as const, dark: 'warmStudioDark' as const },
 }
 
 /** Where the look (createLook: layout, tones, backdrop on top of the theme) is saved. */

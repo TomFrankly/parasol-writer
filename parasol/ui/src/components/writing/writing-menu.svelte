@@ -52,7 +52,7 @@
 	<DropdownMenu.SubTrigger data-testid="writing-menu"><ParasolIcon name="lucide:pen-line" />Writing</DropdownMenu.SubTrigger>
 	<DropdownMenu.SubContent class="min-w-72">
 		<DropdownMenu.CheckboxItem bind:checked={() => writingModes.focus, (v) => (writingModes.focus = v)} data-testid="writing-focus">
-			<ParasolIcon name="lucide:scan" />Focus Mode
+			<ParasolIcon name="lucide:focus" />Focus Mode
 		</DropdownMenu.CheckboxItem>
 		<DropdownMenu.CheckboxItem bind:checked={hemingway} data-testid="writing-hemingway">
 			<ParasolIcon name="lucide:feather" />Hemingway Mode

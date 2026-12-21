@@ -143,7 +143,7 @@
 		{#if writingModes.focus}
 			<FocusExitButton shortcut="Mod+Shift+M" />
 		{:else}
-			<Button variant="ghost" size="icon-sm" aria-label="Focus Mode" onclick={() => blockTree.askFocus()} data-testid="focus-button" {@attach shellTooltip(tip?.('mode.focus') ?? 'Focus Mode')}><ParasolIcon name="lucide:scan" class="size-4" /></Button>
+			<Button variant="ghost" size="icon-sm" aria-label="Focus Mode" onclick={() => blockTree.askFocus()} data-testid="focus-button" {@attach shellTooltip(tip?.('mode.focus') ?? 'Focus Mode')}><ParasolIcon name="lucide:focus" class="size-4" /></Button>
 		{/if}
 	{:else}
 		{#if here}<PrevNext position={here.index >= 0 ? formatOf(here.index + 1, here.count) : undefined} onprev={here.prev} onnext={here.next} testid="row" />{/if}

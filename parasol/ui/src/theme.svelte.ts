@@ -39,6 +39,8 @@ export type ThemeOptions = {
 	fallback?: ThemeChoice
 	/** Also keep `.dark` on <html> for a dark theme, so Tailwind's `dark:` variants follow. */
 	darkClass?: boolean
+	/** The themes System shows, by the computer's setting: Light and Dark when left out. Give the boot script the same. */
+	system?: { light: Theme; dark: Theme }
 	/**
 	 * Theme id → URL of its token file, to load each theme as it's shown whatever the page's CSS is. Left out, the kit's
 	 * own files (`@parasolui/tokens/theme-sheets`) load when the page has parasol.css (base.css), and none with
@@ -85,6 +87,7 @@ export class ThemeState {
 	#saved: Persisted<{ choice: ThemeChoice }>
 	#systemDark = $state(false)
 	#darkClass: boolean
+	#system: { light: Theme; dark: Theme }
 	/** The theme the last apply() asked for: a file that loads after a newer switch doesn't paint its theme. */
 	#want: Theme | undefined
 	/** Resolves once the theme shown at start is on <html> (at once, unless its token file has to load). */
@@ -97,8 +100,9 @@ export class ThemeState {
 	/** Whether a whole theme has been put on <html> yet (before that, only its Light or Dark mode). */
 	#painted = false
 
-	constructor({ key, fallback = 'system', darkClass = false, sheets, store, sync = false }: ThemeOptions) {
+	constructor({ key, fallback = 'system', darkClass = false, system = { light: 'light', dark: 'dark' }, sheets, store, sync = false }: ThemeOptions) {
 		this.#darkClass = darkClass
+		this.#system = system
 		if (sheets) useThemeSheets(sheets)
 		this.#saved = persisted<{ choice: ThemeChoice }>(key, { choice: fallback }, { valid: (v) => isChoice((v as { choice?: unknown } | null)?.choice), store, sync })
 		if (typeof window === 'undefined') return
@@ -136,13 +140,13 @@ export class ThemeState {
 		return this.#saved.current.choice
 	}
 
-	/** The theme shown: light while printing, else the pinned one, the choice, or light / dark from the computer for System. */
+	/** The theme shown: light while printing, else the pinned one, the choice, or System's light or dark theme, by the computer's setting. */
 	get shown(): Theme {
 		if (this.printing) return 'light'
 		if (this.pinned) return this.pinned
 		const c = this.trying ?? this.choice
 		if (c !== 'system') return c
-		return this.#systemDark ? 'dark' : 'light'
+		return this.#systemDark ? this.#system.dark : this.#system.light
 	}
 
 	/** The choice's name ("System", "Nord Dark"). Not the label of the control that opens the picker: that is "Theme". */

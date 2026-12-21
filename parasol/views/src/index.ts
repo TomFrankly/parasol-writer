@@ -96,6 +96,8 @@ export { persistedViews, type PersistedViews, type PersistedViewsOptions, type V
 export { draftOf, sameDraft, applyDraft, savedCopy, type ViewDraft } from './view-draft'
 export { LAYOUTS, layoutOf, loadLayouts, type Layout } from './layouts'
 export { loadAll } from './load-all'
+// A row's page, for an app that opens on one and fetches it as it starts.
+export { rowPages } from './host-later'
 export { newViewName, copyAs } from './view-names'
 export { VIEW_TYPE, makeViewClip, encodeViewClip, decodeViewClip, readViewClip, viewClipHtml, viewClipLabel, pastedView, copyViewClip, type ViewClip } from './view-clipboard'
 export { VIEW_ICONS } from './icons'

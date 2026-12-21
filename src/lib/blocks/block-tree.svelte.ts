@@ -26,6 +26,7 @@ import { setFormulaCell, setRelationEditor } from './db-source.svelte'
 import FormulaCell from '../../panes/blocks/FormulaCell.svelte'
 import RelationPicker from '../../panes/blocks/RelationPicker.svelte'
 import { hasRow, primaryField, type ViewKind } from '@parasolui/views/core'
+import { pageEditor, rowPages } from '@parasolui/views'
 import { pageText, pageTextOver, pageTextValue, withPageText, type PageText, type PageTextStore } from '@parasolui/ui/writing'
 import { toaster } from '../../toaster'
 import { deliver } from '../export/export'
@@ -184,6 +185,10 @@ class BlockTree {
 	async open() {
 		if (this.status !== 'idle') return
 		this.status = 'loading'
+		// What a note is drawn with, fetched while the vault opens: asked for as each is drawn, they
+		// arrive one after the other (the note's page, then its editor).
+		rowPages.preload()
+		pageEditor.preload()
 		try {
 			const { openVault } = await import('../fs/sqlite-vault')
 			this.vault = await openVault(vaultFile(workspaces.current), () => void this.reload(), 'blocks')

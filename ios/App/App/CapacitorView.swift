@@ -5,7 +5,8 @@ import ObjectiveC
 
 public struct CapacitorView: UIViewControllerRepresentable {
     public func makeUIViewController(context: Context) -> CAPBridgeViewController {
-        WriterViewController()
+        LaunchClock.mark("makeController")
+        return WriterViewController.early ?? WriterViewController()
     }
 
     public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
@@ -13,14 +14,66 @@ public struct CapacitorView: UIViewControllerRepresentable {
 
 /// The web view's controller, with the app's own plugins added.
 final class WriterViewController: CAPBridgeViewController {
+    /// The controller made as the app finishes launching (AppDelegate), with its page already loading.
+    private(set) static var early: WriterViewController?
+
+    /// Makes the web view and starts loading the page now, without waiting for SwiftUI to ask for
+    /// it: WebKit takes about half a second to start its processes, and this way it starts on that
+    /// about 80 ms sooner, while the window is still being set up.
+    static func startEarly() {
+        guard early == nil else { return }
+        let controller = WriterViewController()
+        controller.loadViewIfNeeded()
+        // The size it will have in the window, so the page is laid out once.
+        controller.view.frame = UIScreen.main.bounds
+        early = controller
+    }
+
     private var themeColor: NSKeyValueObservation?
     private var leaving: NSObjectProtocol?
+    private var pictures: NSObjectProtocol?
     private var savePageColor: DispatchWorkItem?
+    private var cover: LaunchCover?
+    /// Whether the page has drawn its first screen: before that, a picture of it would be of a half-open app.
+    private var drawn = false
 
     override func capacitorDidLoad() {
+        LaunchClock.mark("bridgeReady")
         bridge?.registerPluginInstance(KeyboardToolbarPlugin())
         bridge?.registerPluginInstance(RecorderPlugin())
+        startOnSystemTheme()
         paintBehindPage()
+        followLaunch()
+        LaunchClock.mark("pluginsReady")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        LaunchClock.mark("loadStarted")
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        LaunchClock.mark("appeared")
+    }
+
+    /// The page's side of a start: it says when its first screen is drawn, which takes the picture of
+    /// the last visit off it (LaunchCover), and as the app is left it says whether the next start will
+    /// draw this screen again, which decides whether a new picture is kept.
+    private func followLaunch() {
+        guard let webView else { return }
+        cover = LaunchCover(over: webView)
+        webView.configuration.userContentController.add(LaunchMessages { [weak self] in
+            self?.drawn = true
+            self?.cover?.lift()
+            self?.cover = nil
+        }, name: "pwLaunch")
+        pictures = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.keepPicture()
+        }
+        if LaunchClock.on {
+            webView.configuration.userContentController.addUserScript(WKUserScript(source: "webkit.messageHandlers.pwLaunch.postMessage({ mark: 'documentStart' })", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
     }
 
     /// Until the page has drawn, a web view is a white rectangle: about a second at every start, in a
@@ -48,12 +101,56 @@ final class WriterViewController: CAPBridgeViewController {
         }
     }
 
+    /// As the app is left: a picture of it for the next start, if the page says that start will look the same.
+    private func keepPicture() {
+        // A sheet of the shell's own (the block card, the record card) isn't in the web view's picture.
+        guard let webView, drawn, presentedViewController == nil else { return LaunchCover.drop() }
+        webView.evaluateJavaScript("window.__pwLaunchState ? window.__pwLaunchState() : null") { result, _ in
+            if result is String { LaunchCover.keep(webView) } else { LaunchCover.drop() }
+        }
+    }
+
     /// Keeps the page's color for the next start, and puts it behind the page now.
     private func keepPageColor() {
         // A page that hasn't loaded has no color of its own yet.
-        guard let webView, webView.url != nil, !webView.isLoading, let now = webView.underPageBackgroundColor, PageColor.keep(now) else { return }
-        webView.backgroundColor = now
-        webView.scrollView.backgroundColor = now
+        guard let webView, webView.url != nil, !webView.isLoading else { return }
+        webView.evaluateJavaScript("localStorage.getItem('\(Self.themeKey)')") { [weak self] saved, _ in
+            guard let webView = self?.webView else { return }
+            // On System the page is in the launch screen's two colors, and that color follows the
+            // phone's setting by itself: a kept color would be the wrong one after the setting changes.
+            let system = (saved as? String)?.contains("\"system\"") ?? true
+            PageColor.followsSystem = system
+            guard let now = system ? UIColor(named: "LaunchBackground") : webView.underPageBackgroundColor, system || PageColor.keep(now) else { return }
+            webView.backgroundColor = now
+            webView.scrollView.backgroundColor = now
+        }
+    }
+
+    /// Where the page keeps the chosen theme (src/theme-options.ts, THEME.key).
+    private static let themeKey = "parasol-writer:theme"
+
+    /// The app's theme is System until one is picked: Warm Studio, light or dark with the phone, the
+    /// launch screen's two colors, so a start never changes color. A browser starts on Warm Studio
+    /// Dark; here the choice is saved as System before the page's first script reads it.
+    private func startOnSystemTheme() {
+        let script = "try { if (!localStorage.getItem('\(Self.themeKey)')) localStorage.setItem('\(Self.themeKey)', '{\"choice\":\"system\"}') } catch (e) {}"
+        webView?.configuration.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
+}
+
+/// What the page says about its start (`webkit.messageHandlers.pwLaunch`, src/lib/launch.ts).
+final class LaunchMessages: NSObject, WKScriptMessageHandler {
+    private let drawn: () -> Void
+
+    /// `drawn` runs when the page says its first screen is on it.
+    init(drawn: @escaping () -> Void) {
+        self.drawn = drawn
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any] else { return }
+        if body["drawn"] != nil { drawn() }
+        if let mark = body["mark"] as? String { LaunchClock.mark("page:" + mark, at: (body["at"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }) }
     }
 }
 
@@ -61,8 +158,14 @@ final class WriterViewController: CAPBridgeViewController {
 enum PageColor {
     private static let key = "pageBackground"
 
+    /// Whether the theme is System, as of the last visit. The launch screen's color is the page's then.
+    static var followsSystem: Bool {
+        get { UserDefaults.standard.bool(forKey: "themeFollowsSystem") }
+        set { UserDefaults.standard.set(newValue, forKey: "themeFollowsSystem") }
+    }
+
     static var saved: UIColor? {
-        guard let parts = UserDefaults.standard.array(forKey: key) as? [Double], parts.count == 3 else { return nil }
+        guard !followsSystem, let parts = UserDefaults.standard.array(forKey: key) as? [Double], parts.count == 3 else { return nil }
         return UIColor(red: parts[0], green: parts[1], blue: parts[2], alpha: 1)
     }
 
@@ -243,13 +346,15 @@ final class KeyboardToolbarPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Light or dark for the whole window (the keyboard, the bar, native menus), as the app's theme is.
+    /// Light or dark for the whole window (the keyboard, the bar, native menus), as the app's theme is, or as the phone is (`system`).
     @objc func setAppearance(_ call: CAPPluginCall) {
         let dark = call.getBool("dark", true)
+        // The System theme: nothing is held, so the window, and the page in it, follow the phone's setting.
+        let style: UIUserInterfaceStyle = call.getBool("system", false) ? .unspecified : dark ? .dark : .light
         DispatchQueue.main.async {
-            self.bridge?.viewController?.view.window?.overrideUserInterfaceStyle = dark ? .dark : .light
-            self.bar.overrideUserInterfaceStyle = dark ? .dark : .light
-            self.panel.overrideUserInterfaceStyle = dark ? .dark : .light
+            self.bridge?.viewController?.view.window?.overrideUserInterfaceStyle = style
+            self.bar.overrideUserInterfaceStyle = style
+            self.panel.overrideUserInterfaceStyle = style
             call.resolve()
         }
     }

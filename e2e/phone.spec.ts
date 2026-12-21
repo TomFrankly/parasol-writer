@@ -110,6 +110,14 @@ test('a note’s row is two lines: its title, then one date and its opening word
 	expect(errors).toEqual([])
 })
 
+test('a browser that can’t open folders (a phone’s, the phone app) has no Open Folder…', async ({ page }) => {
+	await page.addInitScript(() => delete (window as { showDirectoryPicker?: unknown }).showDirectoryPicker)
+	const { errors } = await start(page)
+	await expect(page.getByTestId('all-notes')).toBeVisible()
+	await expect(page.getByTestId('sidebar-open-folder')).toHaveCount(0)
+	expect(errors).toEqual([])
+})
+
 test('the browser’s Back goes up a level, from the note to its list and on to home', async ({ page }) => {
 	const { errors } = await start(page)
 	await page.getByTestId('all-notes').click()
@@ -128,6 +136,8 @@ test('New Note, from home or the list, lands on the new note’s screen', async 
 	await page.getByTestId('sidebar-new-note').click()
 	await expect(noteOpen(page)).toHaveCount(1)
 	await expect(page.getByTestId('phone-note').getByTestId('crumbs')).toContainText('Untitled')
+	// Its title has the caret, once the screen has turned to it.
+	await expect(page.locator('[data-testid="phone-note"] [data-testid="page"] textarea').first()).toBeFocused()
 	await fits(page)
 	await page.getByTestId('note-back').click()
 	await expect(page.getByTestId('note')).toHaveCount(2)
@@ -226,6 +236,8 @@ test.describe('a Notes workspace', () => {
 		// The rows start right under it.
 		const [barBox, rowBox] = [await bar.boundingBox(), await listed(page).first().boundingBox()]
 		expect(rowBox!.y - (barBox!.y + barBox!.height)).toBeLessThan(24)
+		// New Note is in the bar, so the list doesn't end with a New row of its own.
+		await expect(list.getByTestId('list-new')).toBeHidden()
 		await fits(page)
 		await shot(page, 'notes-list')
 		// New Note there still lands on the new note's screen.

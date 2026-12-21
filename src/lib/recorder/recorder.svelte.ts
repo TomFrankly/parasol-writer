@@ -31,7 +31,7 @@ type Heard = {
 /** ready: words can be written. downloading: iOS is fetching its speech model. failed: that didn't work. unavailable: this device can't. */
 export type Speech = 'ready' | 'downloading' | 'failed' | 'unavailable'
 
-type Done = { file: File; transcribe?: () => Promise<string[]>; forget?: () => void }
+type Done = { file: File; /** The words heard live, when they cover the whole recording. */ words?: string[]; transcribe?: () => Promise<string[]>; forget?: () => void }
 
 /** What records: the shell's recorder or the browser's. */
 type Backend = {
@@ -66,7 +66,10 @@ type NativeRecorder = {
 	addListener(event: 'card', listener: (pressed: { action: 'stop' | 'discard' | 'skip' }) => void): Promise<Listener>
 }
 type Listener = { remove(): Promise<void> }
-type Stopped = { discarded?: boolean; path?: string; duration?: number }
+type Stopped = { discarded?: boolean; path?: string; duration?: number; words?: string; wordsComplete?: boolean }
+
+/** Words as paragraphs: the shell separates them with a blank line. */
+const paragraphs = (words: string) => words.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
 type CardColors = { background: string; foreground: string; muted: string; border: string; destructive: string; chart: string[] }
 
 /** The theme's colors as `#rrggbb`, for the shell's record sheet: it is drawn outside the page, so it can't read the tokens. */
@@ -100,10 +103,13 @@ async function nativeBackend(): Promise<Backend> {
 		if (done.discarded || !path) return null
 		const bytes = await (await fetch(Capacitor.convertFileSrc(path))).blob()
 		const can = (await plugin.transcription({})).status
+		// The shell heard the whole recording as it was made (with the screen locked too): its words are ready now.
+		const heard = done.wordsComplete && done.words ? paragraphs(done.words) : []
 		return {
 			file: new File([bytes], `${recordingName()}.m4a`, { type: 'audio/mp4' }),
-			// The phone's own speech model, downloaded the first time if it isn't there yet.
-			...(can !== 'unavailable' && can !== 'unsupportedLanguage' && { transcribe: async () => (await plugin.transcribe({ path })).parts }),
+			...(heard.length && { words: heard }),
+			// Otherwise the phone's own speech model reads the saved audio, downloaded the first time if it isn't there yet.
+			...(!heard.length && can !== 'unavailable' && can !== 'unsupportedLanguage' && { transcribe: async () => (await plugin.transcribe({ path })).parts }),
 			forget: () => void plugin.remove({ path }),
 		}
 	}
@@ -259,7 +265,8 @@ class Recorder {
 		} catch (e) {
 			this.state = 'idle'
 			const denied = (e as Error).name === 'NotAllowedError' || (e as Error).name === 'NotFoundError'
-			this.error = denied ? 'Parasol Writer can’t use the microphone. Allow it in the browser’s site settings.' : (e as Error).message
+			// The phone app has no site settings: the microphone is turned on in the phone's own Settings.
+			this.error = denied ? `Parasol Writer can’t use the microphone. ${isNativeApp() ? 'Turn it on in Settings > Parasol Writer > Microphone.' : 'Allow it in the browser’s site settings.'}` : (e as Error).message
 		}
 	}
 
@@ -292,16 +299,21 @@ class Recorder {
 			if (!done) return void (this.error = 'That recording was too short or too quiet to keep.')
 			const src = await target.save(done.file)
 			target.insert(src, done.file.name)
-			if (done.transcribe) {
+			if (done.words?.length) {
+				target.transcript(src, done.words)
+			} else if (done.transcribe) {
 				this.state = 'transcribing'
 				// What was heard live stands in when the finished recording can't be read again.
-				const live = () => [this.words, this.draft].join(' ').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+				const live = () => paragraphs([this.words, this.draft].join(' '))
 				const parts = await done.transcribe().catch((e: Error) => {
 					const kept = live()
 					this.error = kept.length ? null : `The recording is in your note, but its words couldn’t be written: ${e.message}`
 					return kept
 				})
-				if (!this.skipped) target.transcript(src, parts.length ? parts : live())
+				const out = parts.length ? parts : live()
+				// Never silent: a recording that ends up with no words says so.
+				if (!out.length && !this.error && !this.skipped) this.error = 'The recording is in your note, but no words were heard in it.'
+				if (!this.skipped) target.transcript(src, out)
 			}
 		} catch (e) {
 			this.error = (e as Error).message

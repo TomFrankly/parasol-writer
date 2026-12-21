@@ -37,6 +37,7 @@ export const PAGE_COLORS_ATTR = 'data-parasol-page-colors'
  * @property {string} key The storage key `createTheme` remembers the choice under.
  * @property {string} [fallback] The choice before anything is saved (`createTheme`'s fallback): 'system' when left out.
  * @property {boolean} [darkClass] Also put `.dark` on <html> for a dark theme (`createTheme`'s darkClass).
+ * @property {{ light: string, dark: string }} [system] The themes System shows (`createTheme`'s system): Light and Dark when left out.
  * @property {boolean} [pageColors] Paint <html>'s background and text in the theme's page colours, for a page whose own
  *   CSS has no kit tokens yet. The theme state takes them off when it paints.
  */
@@ -44,7 +45,7 @@ export const PAGE_COLORS_ATTR = 'data-parasol-page-colors'
 /**
  * What the script runs, given its options and the theme list. Written to run as a string in an old browser too (`var`,
  * no arrows). Also called directly by the tests.
- * @param {{ key: string, fallback: string, darkClass: boolean, pageColors: boolean, wait: number, id: string }} o
+ * @param {{ key: string, fallback: string, darkClass: boolean, pageColors: boolean, wait: number, id: string, system?: { light: string, dark: string } }} o
  * @param {{ themes: string[], dark: string[], base: string[], page: Record<string, { background: string, foreground: string }> }} d
  */
 export function bootTheme(o, d) {
@@ -56,7 +57,8 @@ export function bootTheme(o, d) {
 		saved = JSON.parse(localStorage.getItem(o.key) || 'null')
 	} catch (e) {}
 	if (saved && (saved.choice === 'system' || d.themes.indexOf(saved.choice) >= 0)) choice = saved.choice
-	var theme = choice === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : choice
+	var system = o.system || { light: 'light', dark: 'dark' }
+	var theme = choice === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? system.dark : system.light) : choice
 	if (d.themes.indexOf(theme) < 0) return
 	var dark = d.dark.indexOf(theme) >= 0
 	list.add(dark ? 'dark-mode' : 'light-mode')
@@ -109,8 +111,9 @@ export function bootTheme(o, d) {
  * @param {ThemeBootOptions} options
  * @returns {string}
  */
-export function themeBootScript({ key, fallback = 'system', darkClass = false, pageColors = false }) {
-	const o = { key, fallback, darkClass, pageColors, wait: BOOT_WAIT_MS, id: THEME_SHEETS_ID }
+export function themeBootScript({ key, fallback = 'system', darkClass = false, pageColors = false, system }) {
+	// Only when given, so a page without it keeps the script's text (and its hash).
+	const o = { key, fallback, darkClass, pageColors, wait: BOOT_WAIT_MS, id: THEME_SHEETS_ID, ...(system ? { system } : {}) }
 	const d = { themes: data.themes, dark: data.dark, base: data.base, page: pageColors ? data.page : {} }
 	// The function's own text, without its comment lines and indents.
 	const fn = bootTheme.toString().replace(/^\s*\/\/.*\n/gm, '').replace(/\n\s*/g, '\n')
