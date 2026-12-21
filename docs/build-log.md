@@ -1251,3 +1251,4 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **Settings sections in their own components had no section styles**: the `.pw-settings-section` and `.pw-settings-heading` rules were scoped to Settings.svelte, so Workspace and Sources drew their headings as plain text. The rules are global now.
 - Tests: `src/lib/backup/ladder.test.ts`, `snapshot.test.ts`, `e2e/backups.spec.ts`.
 
+- **kit bug** A menu's shortcuts didn't end at one edge: a check row keeps room for its check after the shortcut and a plain row didn't, so "Enter Full Screen" and "Teleprompter" sat further right than the modes above them. Patched `parasol/ui/styles/app.css`: in a menu with a check or radio row, a row without one gives its shortcut the same room (`margin-inline-end: calc(var(--parasol-menu-item-px) + var(--parasol-menu-indicator))`). Reported as item 177.

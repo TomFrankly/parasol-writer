@@ -166,6 +166,18 @@
 }
 
 /*
+ * One shortcut column: in a menu with a check or radio row, a row without the check keeps the
+ * same room after its shortcut, so every row's shortcut ends at one edge and the checks have a
+ * column of their own after them (where a submenu's chevron sits). Without this a check row's
+ * shortcut sat further in than its neighbors'.
+ */
+[data-slot][data-parasol-menu][role='menu']:has(.parasol-menu-row > [data-slot$='-indicator'])
+	.parasol-menu-row:not(:has(> [data-slot$='-indicator']))
+	> [data-slot$='-shortcut'] {
+	margin-inline-end: calc(var(--parasol-menu-item-px) + var(--parasol-menu-indicator));
+}
+
+/*
  * A row whose text runs to a second line (a long name, or a description under it) keeps its
  * icons on the first line, as Notion's and macOS's menus do: each icon is one line tall and sits at
  * the top. On a one-line row that is where centering puts it too. A switch row centers its switch.
