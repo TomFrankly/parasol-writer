@@ -31,11 +31,7 @@ final class WriterViewController: CAPBridgeViewController {
 
     private var themeColor: NSKeyValueObservation?
     private var leaving: NSObjectProtocol?
-    private var pictures: NSObjectProtocol?
     private var savePageColor: DispatchWorkItem?
-    private var cover: LaunchCover?
-    /// Whether the page has drawn its first screen: before that, a picture of it would be of a half-open app.
-    private var drawn = false
 
     override func capacitorDidLoad() {
         LaunchClock.mark("bridgeReady")
@@ -57,23 +53,12 @@ final class WriterViewController: CAPBridgeViewController {
         LaunchClock.mark("appeared")
     }
 
-    /// The page's side of a start: it says when its first screen is drawn, which takes the picture of
-    /// the last visit off it (LaunchCover), and as the app is left it says whether the next start will
-    /// draw this screen again, which decides whether a new picture is kept.
+    /// The page's side of a start, for the launch clock: it says when its first script ran, and
+    /// whatever else it times (`webkit.messageHandlers.pwLaunch.postMessage({ mark })`).
     private func followLaunch() {
-        guard let webView else { return }
-        cover = LaunchCover(over: webView)
-        webView.configuration.userContentController.add(LaunchMessages { [weak self] in
-            self?.drawn = true
-            self?.cover?.lift()
-            self?.cover = nil
-        }, name: "pwLaunch")
-        pictures = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.keepPicture()
-        }
-        if LaunchClock.on {
-            webView.configuration.userContentController.addUserScript(WKUserScript(source: "webkit.messageHandlers.pwLaunch.postMessage({ mark: 'documentStart' })", injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        }
+        guard LaunchClock.on, let webView else { return }
+        webView.configuration.userContentController.add(LaunchMessages(), name: "pwLaunch")
+        webView.configuration.userContentController.addUserScript(WKUserScript(source: "webkit.messageHandlers.pwLaunch.postMessage({ mark: 'documentStart' })", injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
 
     /// Until the page has drawn, a web view is a white rectangle: about a second at every start, in a
@@ -98,15 +83,6 @@ final class WriterViewController: CAPBridgeViewController {
         }
         leaving = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
             self?.keepPageColor()
-        }
-    }
-
-    /// As the app is left: a picture of it for the next start, if the page says that start will look the same.
-    private func keepPicture() {
-        // A sheet of the shell's own (the block card, the record card) isn't in the web view's picture.
-        guard let webView, drawn, presentedViewController == nil else { return LaunchCover.drop() }
-        webView.evaluateJavaScript("window.__pwLaunchState ? window.__pwLaunchState() : null") { result, _ in
-            if result is String { LaunchCover.keep(webView) } else { LaunchCover.drop() }
         }
     }
 
@@ -138,18 +114,10 @@ final class WriterViewController: CAPBridgeViewController {
     }
 }
 
-/// What the page says about its start (`webkit.messageHandlers.pwLaunch`, src/lib/launch.ts).
+/// What the page says about its start, while the launch clock is on (`webkit.messageHandlers.pwLaunch`).
 final class LaunchMessages: NSObject, WKScriptMessageHandler {
-    private let drawn: () -> Void
-
-    /// `drawn` runs when the page says its first screen is on it.
-    init(drawn: @escaping () -> Void) {
-        self.drawn = drawn
-    }
-
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any] else { return }
-        if body["drawn"] != nil { drawn() }
         if let mark = body["mark"] as? String { LaunchClock.mark("page:" + mark, at: (body["at"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }) }
     }
 }

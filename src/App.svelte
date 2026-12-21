@@ -7,7 +7,10 @@
 <script lang="ts">
 	import { warmUp } from './lib/warm-up'
 	import { themeFollowsSystem } from './lib/native'
-	import { launchDrawn, launchRestore, launchScreen, whenNoteDrawn } from './lib/launch'
+	import { firstScreenDrawn, holdPictureRoom, noteScroller, pictureSizes, picturesIn, whenNoteDrawn } from './lib/launch'
+	import { packNote, readFirstScreen, sameNote, writeFirstScreen, type FirstNote } from './lib/first-screen'
+	import StartNote from './panes/blocks/StartNote.svelte'
+	import { hasRow } from '@parasolui/views/core'
 	import { onMount, tick, untrack } from 'svelte'
 	import type { PageEditorHandle, SectionStep } from '@parasolui/editor'
 	import { Button } from '@parasolui/ui/button'
@@ -147,22 +150,12 @@
 			vaultError = err
 			started = true
 		})
-		// The phone app shows a picture of the last visit until the first screen is drawn (lib/launch.ts):
-		// the note it starts on, put back where it was scrolled to, or home when there is none.
-		void restored.then(() => {
-			const key = noteScreen()
-			const drawn = () => {
-				launchDrawn()
-				// The list behind the note, a moment after the note's own frame.
-				requestAnimationFrame(() => setTimeout(() => void (listSeen = true), 50))
-			}
-			if (!key) return drawn()
-			whenNoteDrawn(() => {
-				launchRestore(key)
-				drawn()
-			})
-		})
-		launchScreen(() => (noteShown && !sideSheet ? noteScreen() : null))
+		// The first screen: the note a phone's visit starts on is already drawn from its kept copy
+		// (StartNote); the database's own page takes its place once it is drawn under it.
+		void restored.then(() => handOver())
+		const leaving = () => document.visibilityState === 'hidden' && keepFirstScreen()
+		document.addEventListener('visibilitychange', leaving)
+		window.addEventListener('pagehide', keepFirstScreen)
 		// Automatic backups to the folder chosen in Settings › Backups, once the vault is open.
 		void restored.then(() => backups.start())
 		// iPhone and iPad: how to install, once, a moment after the app opens.
@@ -191,6 +184,8 @@
 		window.addEventListener('focus', back)
 		document.addEventListener('visibilitychange', back)
 		return () => {
+			document.removeEventListener('visibilitychange', leaving)
+			window.removeEventListener('pagehide', keepFirstScreen)
 			window.removeEventListener('focus', back)
 			document.removeEventListener('visibilitychange', back)
 		}
@@ -246,28 +241,111 @@
 	// browser's Back and the phone's back gesture go up a level. The open note is the active tab, so
 	// a wide window shows the same note, with its tabs and splits.
 	let narrow = $state(false)
-	// A phone's visit starts on the note that was open last (kept here as it changes, since the vault
-	// that knows isn't open yet): its screen is in front from the first frame, so the visit doesn't
-	// open on home and slide to the note a moment later.
-	const START_NOTE = workspaceKey('parasol-writer:start-note')
-	function startNote(): string | null {
+	// A phone's visit starts on the note that was open last. A copy of that note is kept as it
+	// changes (lib/first-screen.ts), since the vault that has it isn't open yet at a start: the
+	// note's screen is in front from the first frame, drawn from the copy, so the visit doesn't open
+	// on home and slide to the note a moment later, or wait for the vault to show any text.
+	const FIRST_SCREEN = workspaceKey('parasol-writer:first-screen')
+	const storage = (): Storage | null => {
 		try {
-			return localStorage.getItem(START_NOTE)
+			return localStorage
 		} catch {
 			return null
 		}
 	}
+	const kept = notesShape && window.innerWidth < 560 ? readFirstScreen(storage(), FIRST_SCREEN) : null
+	const startsOnNote = kept?.screen === 'note'
+	/** The copy on screen, until the note's own page is drawn under it. */
+	let startCopy = $state.raw<FirstNote | null>(kept?.screen === 'note' ? kept.note : null)
+	/** What the note's own page draws from the database: the title, icon and cover, and the text. */
+	function noteNow(key: string | null) {
+		const at = rowOf(key)
+		const db = at && blockTree.dbs.get(at.db)
+		if (!at || !db || !db.loaded || !hasRow(db.source, at.row)) return null
+		const fields = db.source.fields.filter((f) => f.primary || f.pageIcon || f.pageCover)
+		return { at, fields, values: Object.fromEntries(fields.map((f) => [f.id, db.source.cell(at.row, f.id).value])), body: db.source.body(at.row) }
+	}
+	/** Keeps the copy of the open note (a phone), or forgets it when no note is open. */
+	function keepFirstScreen(): void {
+		clearTimeout(keepTimer)
+		if (!notesShape || !narrow || blockTree.status !== 'ready' || startCopy) return
+		const key = blockTree.current
+		if (!rowOf(key)) return void writeFirstScreen(storage(), FIRST_SCREEN, null)
+		const now = noteNow(key)
+		if (!now) return
+		const note = packNote({ key: key!, row: now.at.row, fields: $state.snapshot(now.fields), values: now.values, body: now.body, top: noteScroller('[data-testid="phone-note"]')?.scrollTop ?? 0, back: listName, bookmarked: blockTree.isBookmarked(key!) })
+		const pictures = pictureSizes('[data-testid="phone-note"]')
+		if (pictures.some(Boolean)) note.pictures = pictures
+		writeFirstScreen(storage(), FIRST_SCREEN, { screen: 'note', note })
+	}
+	let keepTimer: ReturnType<typeof setTimeout> | undefined
+	// Kept a moment after the note changes or another opens, and as the app is left (onMount): not on each keystroke.
 	$effect(() => {
-		if (!notesShape || blockTree.status !== 'ready') return
-		const now = rowOf(blockTree.current) ? blockTree.current : null
-		try {
-			if (now) localStorage.setItem(START_NOTE, now)
-			else localStorage.removeItem(START_NOTE)
-		} catch {
-			// Storage is full or off: the next visit opens on home and goes to the note from there.
+		if (!notesShape || !narrow || blockTree.status !== 'ready') return
+		const at = rowOf(blockTree.current)
+		const later = () => {
+			clearTimeout(keepTimer)
+			keepTimer = setTimeout(keepFirstScreen, 1500)
 		}
+		later()
+		if (!at) return
+		const db = blockTree.dbs.get(at.db)
+		if (!db.loaded) return
+		return db.source.subscribe(later)
 	})
-	const startsOnNote = notesShape && window.innerWidth < 560 && !!rowOf(startNote())
+	/** A tap on the copy's text: the caret goes there once the note's own page is in. */
+	let startTap: { x: number; y: number } | null = null
+	let tapDown: { x: number; y: number } | null = null
+	/** The vault is open: the note's own page takes the copy's place once it is drawn, where the copy was scrolled to. */
+	function handOver() {
+		const done = () => {
+			firstScreenDrawn()
+			// The list behind the note, a moment after the note's own frame.
+			requestAnimationFrame(() => setTimeout(() => void (listSeen = true), 50))
+		}
+		const copy = startCopy
+		if (!copy) return done()
+		// The note is gone, or another is open (a link opened the app): nothing to wait for.
+		if (blockTree.current !== copy.key) {
+			startCopy = null
+			return done()
+		}
+		const real = '[data-testid="phone-note"]'
+		whenNoteDrawn(real, () => {
+			// Where the copy was scrolled to since it was drawn; else where the note was left (a long note's copy is only its start, and can't scroll that far).
+			const place = () => {
+				const from = noteScroller('[data-pw-start-note]')
+				const to = noteScroller(real)
+				const scrolled = !!from && Math.abs(from.scrollTop - Number(from.dataset.pwTop ?? 0)) > 2
+				if (to) to.scrollTop = scrolled ? from!.scrollTop : copy.top
+			}
+			// The page is put where the copy is while still under it, so the pictures there start to
+			// load (they load when they are near the screen), with room kept for the ones that aren't in.
+			holdPictureRoom(real, copy.pictures)
+			place()
+			requestAnimationFrame(() => {
+				void picturesIn(real).then(() => {
+					const now = noteNow(copy.key)
+					const same = !!now && sameNote(copy, now.values, now.body)
+					place()
+					startCopy = null
+					// The same note: a tap on the copy's text was a tap on this text.
+					if (same && startTap) void tick().then(() => caretAt(startTap!))
+					done()
+				})
+			})
+		})
+	}
+	/** Puts the caret in the note's text at a point of the screen. */
+	function caretAt(at: { x: number; y: number }) {
+		const range = document.caretRangeFromPoint?.(at.x, at.y)
+		const text = (range?.startContainer instanceof Element ? range.startContainer : range?.startContainer.parentElement)?.closest<HTMLElement>('[data-testid="phone-note"] .ProseMirror')
+		if (!range || !text || !text.isContentEditable) return
+		text.focus({ preventScroll: true })
+		const selection = getSelection()
+		selection?.removeAllRanges()
+		selection?.addRange(range)
+	}
 	let pushed = $state(startsOnNote)
 	let noteShown = $state(startsOnNote)
 	// The notes list is behind that note: it is drawn once the note is, or as soon as it is asked
@@ -314,10 +392,11 @@
 		phoneStarted = true
 		if (rowOf(blockTree.current)) untrack(showNote)
 		// The note it was to start on is gone (deleted in another window): home.
-		else if (startsOnNote) pushed = false
+		else if (startsOnNote) {
+			startCopy = null
+			pushed = false
+		}
 	})
-	/** A name for the open note's screen on a phone, which is where a visit starts; null anywhere else. */
-	const noteScreen = () => (notesShape && narrow && rowOf(blockTree.current) ? `${workspaces.current}:${blockTree.current}` : null)
 	// Home shows no note; a wide window has no sheet.
 	$effect.pre(() => {
 		if (!pushed) noteShown = false
@@ -1657,7 +1736,21 @@
 			{/if}
 			{#if paletteSeen}{#await import('./lazy/command-palette') then { CommandPalette }}<CommandPalette actions={commands} hues={paletteHue} bind:open={paletteOpen} bind:at={paletteAt} placeholder="Search commands and notes" remember="parasol-writer:palette" {suggested} />{/await}{/if}
 		{/snippet}
-		<div class="flex min-h-0 min-w-0 flex-1">
+		<div class="relative flex min-h-0 min-w-0 flex-1">
+			{#if startCopy}
+				<!-- The note the visit starts on, from its kept copy, over where its own page is being drawn. A tap on its text is kept for that page. -->
+				<div
+					class="pw-start-note pw-phone-row"
+					role="presentation"
+					onpointerdowncapture={(e) => (tapDown = { x: e.clientX, y: e.clientY })}
+					onpointerupcapture={(e) => {
+						const moved = !tapDown || Math.hypot(e.clientX - tapDown.x, e.clientY - tapDown.y) > 10
+						startTap = moved ? null : { x: e.clientX, y: e.clientY }
+					}}
+				>
+					<StartNote note={startCopy} lead={backShown} />
+				</div>
+			{/if}
 			{#if !started}
 				<!-- Reading the folders: nothing, rather than the welcome screen for a moment. -->
 			{:else if vaultError}
@@ -1793,6 +1886,11 @@
 		phone={narrow}
 		onpick={() => void showNote()}
 	/>
+{/snippet}
+
+{#snippet backShown()}
+	<!-- Back as the start note's copy shows it (StartNote): the same button, before there is a list to go back to. -->
+	<Button variant="ghost" size="icon-sm" aria-label="Back to {startCopy?.back || 'Notes'}"><ParasolIcon name="lucide:chevron-left" class="size-5" /></Button>
 {/snippet}
 
 {#snippet back()}
@@ -2034,6 +2132,18 @@
 {/snippet}
 
 <style>
+	/* The start note's copy covers the place its own page is drawn in, until that page is in: over
+	   all of that page, whose bar and icon are raised (to 6) within the same place. */
+	.pw-start-note {
+		position: absolute;
+		inset: 0;
+		z-index: 10;
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		background: var(--background);
+	}
+
 	/* A database workspace whose vault didn't open. */
 	.pw-vault-error {
 		position: relative;

@@ -224,6 +224,54 @@ test.describe('a Notes workspace', () => {
 		return { errors }
 	}
 
+	test('a visit starts on the note, drawn from its kept copy before the workspace has opened, and typing works once it has', async ({ page }) => {
+		test.setTimeout(60000) // two reloads, one with the vault held back
+		const { errors } = await startNotes(page)
+		const copy = page.getByTestId('start-note')
+		const note = page.locator('[data-testid="phone-note"] .ProseMirror')
+		await expect(note).toContainText('Your notes are kept')
+		// The copy is kept a moment after the note opens (not as it is typed in).
+		await expect.poll(() => page.evaluate(() => localStorage.getItem('parasol-writer:first-screen') ?? ''), { timeout: 10000 }).toContain('Your notes are kept')
+
+		// The next visit, with the vault's worker and database held back.
+		let held = 0
+		await page.route(/sqlite/, async (route) => {
+			held++
+			await new Promise((done) => setTimeout(done, 2000))
+			await route.continue()
+		})
+		await page.reload()
+		await expect(copy.locator('.ProseMirror')).toContainText('Your notes are kept', { timeout: 1500 })
+		expect(held).toBeGreaterThan(0)
+		// The note's screen is in front, with no slide from home, and the workspace isn't open yet.
+		await expect(stack(page)).toHaveAttribute('data-stack', 'page')
+		await expect(note).toHaveCount(0)
+		await expect(page.getByTestId('notes-list')).toHaveCount(0)
+		// Nothing can be typed into the copy.
+		expect(await copy.locator('.ProseMirror').evaluate((el: HTMLElement) => el.inert)).toBe(true)
+
+		// A tap on the copy's text isn't lost: the caret is there once the note's own page is in.
+		const line = (await copy.locator('.ProseMirror p').first().boundingBox())!
+		await page.mouse.click(line.x + 40, line.y + line.height / 2)
+		expect(await page.evaluate(() => document.activeElement?.closest('.ProseMirror'))).toBeNull()
+
+		// The workspace opens: the note's own page takes the copy's place, and takes typing.
+		await expect(copy).toHaveCount(0, { timeout: 15000 })
+		await expect(note).toContainText('Your notes are kept')
+		await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-testid="phone-note"] .ProseMirror'))).toBe(true)
+		await page.keyboard.type(' Typed after.')
+		await expect(note.locator('p').first()).toContainText('Typed after.')
+		await expect(note).toContainText('Typed after.')
+		// What was typed is in the next copy, and the note was not changed by having been drawn from one.
+		await expect.poll(() => page.evaluate(() => localStorage.getItem('parasol-writer:first-screen') ?? ''), { timeout: 10000 }).toContain('Typed after.')
+		await page.unroute(/sqlite/)
+		await page.reload()
+		await expect(copy).toHaveCount(0, { timeout: 15000 })
+		await expect(note).toContainText('Typed after.')
+		expect(await note.innerText()).toMatch(/^Your /)
+		expect(errors).toEqual([])
+	})
+
 	test('the list has one bar: Back, its name, the view’s tools and New Note', async ({ page }) => {
 		const { errors } = await startNotes(page)
 		await page.getByTestId('note-back').click()
