@@ -120,3 +120,29 @@ test('Settings opens offline, from its cached chunk', async ({ page, context }) 
 	await context.setOffline(false)
 	expect(errors).toEqual([])
 })
+
+test('with no network: a note saves and is there after a reload, and Gallery and Table open', async ({ page, context }) => {
+	const errors = await start(page)
+	await controlled(page)
+	await context.setOffline(true)
+	await page.reload()
+	const editor = page.locator('[data-testid="page"] .ProseMirror')
+	await expect(editor).toBeVisible()
+	await editor.click()
+	await page.keyboard.press('ControlOrMeta+End')
+	await page.keyboard.type(' Written with no network.')
+	// Past the save's wait, then a reload, still offline: the words came from the file.
+	await page.waitForTimeout(1500)
+	await page.reload()
+	await expect(page.locator('[data-testid="page"] .ProseMirror')).toContainText('Written with no network.')
+	for (const [name, id] of [['Gallery', 'notes-gallery'], ['Table', 'notes-table']] as const) {
+		await page.getByTestId('view-options').click()
+		await expect(page.getByTestId('view-options-panel')).toBeVisible()
+		await page.waitForTimeout(300) // past its opening motion
+		await page.getByTestId('view-layout').getByRole('radio', { name }).click()
+		await page.keyboard.press('Escape')
+		await expect(page.getByTestId(id)).toBeVisible()
+	}
+	await context.setOffline(false)
+	expect(errors).toEqual([])
+})

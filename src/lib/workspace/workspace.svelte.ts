@@ -365,12 +365,18 @@ export class Workspace {
 					this.lines.set(n.id, plainLines(text))
 				}
 			}
+			// Every root's Created index first, so the pass below never waits. A wait between two
+			// notes lets everything that reads the notes run again after each one (the tag list, the
+			// sort, the list itself), each over every note: with 2,000 notes that froze the page for
+			// 13 seconds. All the notes change in one go, and what reads them runs once.
+			const borns = new Map<string, CreatedIndex>()
+			for (const root of new Set(this.notes.map((n) => n.root))) borns.set(root, await this.bornOf(root))
 			for (const n of this.notes) {
 				const hit = this.cache.get(n.id)
 				const modified = now.get(n.id)
 				if (!hit || modified === undefined) continue
 				// Created: the front matter's, else the index's; a note seen for the first time is put down at its modified time.
-				const born = await this.bornOf(n.root)
+				const born = borns.get(n.root)!
 				if (born.get(n.path) === undefined) {
 					born.set(n.path, modified)
 					touched.add(born)

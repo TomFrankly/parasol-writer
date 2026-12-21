@@ -22,6 +22,28 @@ describe('Workspace', () => {
 		await new Promise((r) => setTimeout(r, 10))
 		expect(ws.tags.map((t) => [t.label, t.count])).toEqual([['Books', 2], ['film', 1]])
 	})
+	it('fills in every note in one go, so what reads the notes runs once and not once a note', async () => {
+		const files: Record<string, string> = {}
+		for (let i = 0; i < 200; i++) files[`n${i}.md`] = `#t${i % 5} body ${i}`
+		const fs = new MemoryFS(files)
+		const ws = new Workspace()
+		ws.addRoot({ id: 'r', name: 'Notes', kind: 'private', fs })
+		// Looks at the notes between every two steps of the load, as an effect would: a look that
+		// finds some notes filled in and some not is a re-run of everything that reads them.
+		let partial = 0
+		let looks = 0
+		const look = () => {
+			const filled = ws.notes.filter((n) => n.snippet).length
+			if (filled > 0 && filled < ws.notes.length) partial++
+			// Stops once every note is filled in (and after a bound, so a failure can't hang the run).
+			if ((!ws.notes.length || filled < ws.notes.length) && ++looks < 20000) void Promise.resolve().then(look)
+		}
+		look()
+		await ws.refresh()
+		await new Promise((r) => setTimeout(r, 30))
+		expect(ws.notes.filter((n) => n.snippet).length).toBe(200)
+		expect(partial).toBe(0)
+	})
 	it('makes notes with free names, and undoes them', async () => {
 		const { fs, ws } = await make({ 'Untitled.md': '' })
 		const { id, step } = await ws.newNote(idOf('r', ''))
