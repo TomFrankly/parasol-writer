@@ -13,7 +13,7 @@
 	import { persisted } from '@parasolui/ui/persisted'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { viewport } from '@parasolui/ui/viewport'
-	import { Breadcrumbs, CommandPalette, DesktopShell, DockPane, EmptyState, ListPane, MasterDetail, shellTooltip, Sidebar, SidebarItem, SidebarSection, SidebarToggle, type ShellTip, type SidebarButton, type SidebarMode } from '@parasolui/ui/desktop'
+	import { Breadcrumbs, DesktopShell, DockPane, EmptyState, ListPane, MasterDetail, shellTooltip, Sidebar, SidebarItem, SidebarSection, SidebarToggle, type ShellTip, type SidebarButton, type SidebarMode } from '@parasolui/ui/desktop'
 	import { Toaster } from '@parasolui/ui/toast'
 	import { ActionRegistry, bindingKeys, hostPlatform, type Item } from '@parasolui/ui/actions'
 	import { createTheme, themeAction } from '@parasolui/ui/theme'
@@ -69,12 +69,10 @@
 	import WorkspaceDialog, { type WorkspaceAsk } from './panes/WorkspaceDialog.svelte'
 	import { FIRST, workspaces, type WorkspaceKind } from './lib/workspace/workspaces.svelte'
 	import { forgetRoot, savedRoots, type SavedRoot } from './lib/fs/handles-db'
-	import TrashDialog from './panes/TrashDialog.svelte'
 	import PageTree from './panes/blocks/PageTree.svelte'
 	import BlockPage from './panes/blocks/BlockPage.svelte'
 	import PageGroup from './panes/blocks/PageGroup.svelte'
 	import NotesListPane from './panes/blocks/NotesListPane.svelte'
-	import DbFormula from './panes/blocks/DbFormula.svelte'
 	import { formulaAsk } from './lib/blocks/db-source.svelte'
 	import { rowClicks } from './lib/blocks/row-clicks'
 	import { pageDeskUi } from './lib/blocks/desk.svelte'
@@ -84,7 +82,6 @@
 	import { useWorkspaceStore } from './lib/sources/settings.svelte'
 	import { refreshSources } from './picture-sources'
 	import { blocksOf } from './lib/blocks/page-store'
-	import PageTrash from './panes/blocks/PageTrash.svelte'
 	import { BOOKMARKS, TAG, blockTree, rowOf } from './lib/blocks/block-tree.svelte'
 	import { movedInOrders } from './lib/workspace/note-sort.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
@@ -208,6 +205,15 @@
 	// Settings, the Teleprompter and the background picker load when first opened (their own chunks).
 	let settingsSeen = $state(false)
 	$effect.pre(() => void (settingsOpen && (settingsSeen = true)))
+	// The command palette isn't needed to draw the first screen, so it loads (src/lazy/command-palette.ts) and
+	// mounts, closed, once the first frame is out; at once if it's asked for before that. Not on its first
+	// opening: a palette that mounts as it opens takes the keyboard a moment late, and the words typed
+	// straight after ⌘K would go to the note.
+	let paletteSeen = $state(false)
+	$effect.pre(() => void (paletteOpen && (paletteSeen = true)))
+	onMount(() => {
+		requestAnimationFrame(() => setTimeout(() => void (paletteSeen = true), 0))
+	})
 	let themeOpen = $state(false)
 	let themePage = $state<ThemePickerPage>('themes')
 	let renaming = $state<string | null>(null)
@@ -776,6 +782,9 @@
 
 	// The Trash.
 	let trashOpen = $state(false)
+	// Either Trash dialog loads the first time one opens.
+	let trashSeen = $state(false)
+	$effect.pre(() => void ((trashOpen || pageTrashOpen) && (trashSeen = true)))
 	async function restoreTrashed(t: Trashed) {
 		const { id, step } = await ws.restore(t)
 		const message = `Restored ${t.name || 'Untitled'}`
@@ -994,7 +1003,7 @@
 	// Roots.
 	async function addFolder() {
 		if (!canPickFolders()) {
-			toaster.error('This browser can’t open folders. Bring notes in with Import Notes… instead.')
+			toaster.error(`${workspaces.onDevice ? 'The phone app' : 'This browser'} can’t open folders. Bring notes in with Import Notes… instead.`)
 			return
 		}
 		await openFolder(ws)
@@ -1268,7 +1277,7 @@
 			enabled: () => !!session,
 			run: () => setPlain(!plainOn),
 		},
-		{ id: 'view.fullscreen', label: 'Enter Full Screen', labelNow: () => (fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen'), group: 'View', icon: 'lucide:maximize', aliases: ['fullscreen', 'full screen', 'present'], keys: [MODE_KEYS.fullScreen], inFields: true, enabled: () => fullScreen.can, run: () => void fullScreen.toggle() },
+		{ id: 'view.fullscreen', label: 'Enter Full Screen', labelNow: () => (fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen'), group: 'View', icon: 'lucide:maximize', aliases: ['fullscreen', 'full screen', 'present'], keys: [MODE_KEYS.fullScreen], inFields: true, enabled: () => fullScreen.can && !narrow, run: () => void fullScreen.toggle() },
 		{ id: 'mode.focus', label: 'Focus Mode', labelNow: () => (writingModes.focus ? 'Turn Off Focus Mode' : 'Focus Mode'), group: 'Writing', icon: 'lucide:focus', keys: [MODE_KEYS.focus], inFields: true, run: () => setMode('focus', !writingModes.focus) },
 		{ id: 'mode.hemingway', label: 'Hemingway Mode', labelNow: () => (hemingwayOn ? 'Turn Off Hemingway Mode' : 'Hemingway Mode'), group: 'Writing', icon: 'lucide:feather', aliases: ['no backspace', 'forward only'], keys: [MODE_KEYS.hemingway], inFields: true, enabled: () => !!paperId && !plainOn, run: () => setMode('hemingway', !hemingwayOn) },
 		{ id: 'mode.paper', label: 'Paper Mode', labelNow: () => (paperOn ? 'Turn Off Paper Mode' : 'Paper Mode'), group: 'Writing', icon: 'lucide:file-text', aliases: ['sheet', 'desk'], keys: [MODE_KEYS.paper], inFields: true, enabled: () => !!paperId, run: () => setMode('paper', !paperOn) },
@@ -1295,7 +1304,7 @@
 		{ id: 'view.bookmarks', label: 'Bookmarks', group: 'View', icon: 'lucide:bookmark', enabled: () => !blocks || notesShape, run: () => (notesShape ? blockTree.go(BOOKMARKS) : pickSpecial('bookmarks')) },
 		{ id: 'trash.open', label: 'Open Trash', group: 'Notes', icon: 'lucide:trash', aliases: ['deleted', 'restore', 'recycle bin', 'bin'], enabled: () => blocks || ws.roots.some((r) => r.fs), run: () => (blocks ? (pageTrashOpen = true) : (trashOpen = true)) },
 		{ id: 'folder.open', label: 'Open Folder…', group: 'Folders', icon: 'lucide:folder-input', keys: ['Mod+O'], inFields: true, enabled: () => canPickFolders() && !inVault(), run: () => void addFolder() },
-		{ id: 'folder.private', label: 'Keep Notes in This Browser', group: 'Folders', icon: 'lucide:database', enabled: () => !inVault() && !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws).catch(() => toaster.error(PRIVATE_WINDOW)) },
+		{ id: 'folder.private', label: `Keep Notes ${workspaces.kept(true)}`, group: 'Folders', icon: 'lucide:database', enabled: () => !inVault() && !ws.roots.some((r) => r.kind === 'private'), run: () => void openPrivate(ws).catch(() => toaster.error(PRIVATE_WINDOW)) },
 		{ id: 'workspace.new', label: 'New Workspace…', group: 'Workspaces', icon: 'lucide:plus', aliases: ['vault', 'space'], run: () => (workspaceAsk = { mode: 'new' }) },
 		{ id: 'workspace.backup', label: 'Download Backup', group: 'Workspaces', icon: 'lucide:download', enabled: () => inVault(), run: () => void downloadBackup() },
 		{ id: 'workspace.restore', label: 'Restore from Backup…', group: 'Workspaces', icon: 'lucide:upload', aliases: ['import', 'parasol'], run: () => restorePick?.click() },
@@ -1529,9 +1538,9 @@
 				<Dialog.Content placement="card" variant="confirm" showCloseButton={false} growCard={false} data-testid="workspace-remove-ask">
 					<Dialog.Title>Remove “{workspaces.info.name}”?</Dialog.Title>
 					{#if inVault()}
-						<Dialog.Description>Its {blocks ? 'pages are' : 'notes are'} deleted from this browser. Download a backup first to keep them.</Dialog.Description>
+						<Dialog.Description>Its {blocks ? 'pages are' : 'notes are'} deleted from {workspaces.place()}. Download a backup first to keep them.</Dialog.Description>
 					{:else}
-						<Dialog.Description>It’s taken off the list of workspaces. Its notes stay where they are: folders on this device aren’t touched, and notes kept in this browser stay in its storage.</Dialog.Description>
+						<Dialog.Description>It’s taken off the list of workspaces. Its notes stay where they are: folders on this device aren’t touched, and notes kept {workspaces.kept()} stay in its storage.</Dialog.Description>
 					{/if}
 					<Dialog.Footer>
 						{#if inVault()}<Button variant="outline" onclick={() => void downloadBackup()} data-testid="workspace-remove-backup">Download Backup</Button>{/if}
@@ -1579,8 +1588,8 @@
 						{/if}{/if}
 				</Dialog.Content>
 			</Dialog.Root>
-			{#if blocks && formulaAsk.field}<DbFormula field={formulaAsk.field} close={() => (formulaAsk.field = null)} />{/if}
-			{#if blocks}<PageTrash bind:open={pageTrashOpen} />{:else}<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />{/if}
+			{#if blocks && formulaAsk.field}{@const field = formulaAsk.field}{#await import('./panes/blocks/DbFormula.svelte') then { default: DbFormula }}<DbFormula {field} close={() => (formulaAsk.field = null)} />{/await}{/if}
+			{#if trashSeen}{#if blocks}{#await import('./panes/blocks/PageTrash.svelte') then { default: PageTrash }}<PageTrash bind:open={pageTrashOpen} />{/await}{:else}{#await import('./panes/TrashDialog.svelte') then { default: TrashDialog }}<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />{/await}{/if}{/if}
 			<SpellMenu {speller} onsettings={() => openSettings('spelling')} />
 			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void (blocks ? (notesShape ? blockTree.exportNotes(blockTree.current) : blockTree.exportMarkdown(blockTree.currentPage)) : exportNote())} onexportall={() => void (blocks ? (notesShape ? blockTree.exportNotes(null) : blockTree.exportMarkdown(null)) : exportAllNotes())} onimport={() => void importNow(ws)} onbackup={() => void downloadBackup()} onrestored={(id) => void switchWorkspace(id)} />{/await}{/if}
 			{#if DEV}<MarkupMode app="Parasol Writer" />{/if}
@@ -1594,7 +1603,7 @@
 					</Drawer.Content>
 				</Drawer.Root>
 			{/if}
-			<CommandPalette actions={commands} hues={paletteHue} bind:open={paletteOpen} bind:at={paletteAt} placeholder="Search commands and notes" remember="parasol-writer:palette" {suggested} />
+			{#if paletteSeen}{#await import('./lazy/command-palette') then { CommandPalette }}<CommandPalette actions={commands} hues={paletteHue} bind:open={paletteOpen} bind:at={paletteAt} placeholder="Search commands and notes" remember="parasol-writer:palette" {suggested} />{/await}{/if}
 		{/snippet}
 		<div class="flex min-h-0 min-w-0 flex-1">
 			{#if !started}
@@ -1820,13 +1829,13 @@
 	{@const paperHere = writingModes.on(id, 'paper')}
 	<DropdownMenu.Separator />
 	<DropdownMenu.CheckboxItem bind:checked={() => writingModes.focus, (on) => setMode('focus', on)} data-testid="writing-focus">
-		<ParasolIcon name="lucide:scan" />Focus Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.focus, mac)} />
+		<ParasolIcon name="lucide:scan" />Focus Mode
 	</DropdownMenu.CheckboxItem>
 	<DropdownMenu.CheckboxItem bind:checked={() => writingModes.on(id, 'hemingway'), (on) => setMode('hemingway', on, { id })} data-testid="writing-hemingway">
-		<ParasolIcon name="lucide:feather" />Hemingway Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.hemingway, mac)} />
+		<ParasolIcon name="lucide:feather" />Hemingway Mode
 	</DropdownMenu.CheckboxItem>
 	<DropdownMenu.CheckboxItem bind:checked={() => paperHere, (on) => setMode('paper', on, { id })} data-testid="writing-paper">
-		<ParasolIcon name="lucide:file-text" />Paper Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.paper, mac)} />
+		<ParasolIcon name="lucide:file-text" />Paper Mode
 	</DropdownMenu.CheckboxItem>
 	{#if paperHere}
 		<DropdownMenu.Sub>
@@ -1836,7 +1845,8 @@
 			</DropdownMenu.SubContent>
 		</DropdownMenu.Sub>
 	{/if}
-	{#if fullScreen.can}
+	<!-- Not on a phone: the app already has the whole screen there. -->
+	{#if fullScreen.can && !narrow}
 		<DropdownMenu.Item onSelect={() => void fullScreen.toggle()} data-testid="full-screen">
 			<ParasolIcon name={fullScreen.on ? 'lucide:minimize' : 'lucide:maximize'} />{fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen'}<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.fullScreen, mac)} />
 		</DropdownMenu.Item>
@@ -1890,11 +1900,12 @@
 				<!-- Text, then the writing modes (Paper's options under it while it's on), the Teleprompter, then the file. -->
 				<TextMenu id={session.id} appWidth />
 				<DropdownMenu.Separator />
+				<!-- A row that shows a check carries no shortcut (the check and the keys would share the row's end); the keys still work and show in the command palette. -->
 				<DropdownMenu.CheckboxItem bind:checked={() => hemingwayHere && !plainHere, (on) => setMode('hemingway', on, session)} disabled={plainHere} data-testid="writing-hemingway">
-					<ParasolIcon name="lucide:feather" />Hemingway Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.hemingway, mac)} />
+					<ParasolIcon name="lucide:feather" />Hemingway Mode
 				</DropdownMenu.CheckboxItem>
 				<DropdownMenu.CheckboxItem bind:checked={() => paperHere, (on) => setMode('paper', on, session)} data-testid="writing-paper">
-					<ParasolIcon name="lucide:file-text" />Paper Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.paper, mac)} />
+					<ParasolIcon name="lucide:file-text" />Paper Mode
 				</DropdownMenu.CheckboxItem>
 				{#if paperHere}
 					<DropdownMenu.Sub>
@@ -1905,9 +1916,10 @@
 					</DropdownMenu.Sub>
 				{/if}
 				<DropdownMenu.CheckboxItem bind:checked={() => plainHere, (on) => setPlain(on)} data-testid="mode-plain">
-					<ParasolIcon name="lucide:code" />Plain Text Mode<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.plain, mac)} />
+					<ParasolIcon name="lucide:code" />Plain Text Mode
 				</DropdownMenu.CheckboxItem>
-				{#if fullScreen.can}
+				<!-- Not on a phone: the app already has the whole screen there. -->
+				{#if fullScreen.can && !narrow}
 					<DropdownMenu.Item onSelect={() => void fullScreen.toggle()} data-testid="full-screen">
 						<ParasolIcon name={fullScreen.on ? 'lucide:minimize' : 'lucide:maximize'} />{fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen'}<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.fullScreen, mac)} />
 					</DropdownMenu.Item>

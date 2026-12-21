@@ -3,7 +3,8 @@
 // settings page. PageShell draws Paper and Focus; @parasolui/editor's hemingway draws Hemingway; the
 // Teleprompter is @parasolui/ui/teleprompter.
 export { default as WritingMenu } from './writing-menu.svelte'
-export { default as WritingSettings, WRITING_SETTINGS_PAGE, WRITING_SECTION_PAGES, WRITING_SECTIONS, type WritingSection } from './writing-settings.svelte'
+export { default as WritingSettings } from './writing-settings.svelte'
+export { WRITING_SETTINGS_PAGE, WRITING_SECTION_PAGES, WRITING_SECTIONS, type WritingSection } from './writing-pages'
 export { default as PaperPicker } from './paper-picker.svelte'
 export { default as FocusExitButton } from './focus-exit-button.svelte'
 export { default as WritingStatus } from './writing-status.svelte'

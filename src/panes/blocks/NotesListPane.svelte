@@ -81,6 +81,10 @@
 	/** The view in the pane, for its Sort button. */
 	const vm = $derived<ViewModel | null>((everything ? allHost : host)?.model() ?? null)
 	const keyOf = (row: string) => (everything ? row : rowKey(shown!, row))
+	/** A phone's list of notes has one bar: the view's own, led by the list's name and ended by New Note. A database such as Tasks keeps its header, as its bar holds its views' tabs. */
+	const oneBar = $derived(phone && !custom)
+	/** The one date a phone's row shows: Created when the list is sorted by it, else Last edited. */
+	const rowDate = $derived(vm?.view.sorts[0]?.field === 'created' ? 'created' : 'edited')
 	/** The folders a note can move to: every one but its own. */
 	const targets = (row: string) => blockTree.folders().filter((f) => f.id !== rowOf(keyOf(row))?.db)
 	/** A note pressed in the list (a list's row, a card): dragged onto a sidebar folder it moves there, onto Bookmarks it's bookmarked. The selected notes go together. */
@@ -128,7 +132,21 @@
 	})
 </script>
 
+{#snippet newNote()}
+	<Button size="icon-sm" aria-label={custom ? 'New Row' : 'New Note'} onclick={() => blockTree.newNote(custom)} data-testid="new-note" {@attach shellTooltip(custom ? 'New Row' : (newTip ?? 'New Note'))}>
+		<ParasolIcon name="lucide:plus" class="size-4" />
+	</Button>
+{/snippet}
+
 {#snippet sort()}
+	{#if oneBar}
+		<!-- A phone: the list's name leads the view's bar, in place of a header row of its own. -->
+		<span class="pw-notes-list-name">
+			<span class="pw-notes-list-icon"><Icon value={head.icon} size="1rem" /></span>
+			<h1 class="pw-notes-list-title">{head.title}</h1>
+			{#if count !== undefined}<span class="pw-notes-list-count">{count}</span>{/if}
+		</span>
+	{/if}
 	{#if vm}
 		<!-- As a Markdown workspace's notes list: Sort beside the list's search, with how many sorts are on. -->
 		<PanelButton icon="lucide:arrow-down-up" label="Sort" labels="hide" count={vm.view.sorts.length} countText={(n) => (n === 1 ? '1 sort' : `${n} sorts`)} align="start" class="w-80" data-testid="sort-notes">
@@ -158,7 +176,8 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (a press on a note here may drag it to the sidebar, and a phone's tap on the open note shows it: the rows' own presses and keys are the view's) -->
-<section class="pw-notes-list flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={custom ? head.title : 'Notes'} data-testid="notes-list" data-pw-db={everything ? undefined : (shown ?? undefined)} data-phone={phone || undefined} onpointerdowncapture={dragOut} onclick={tapOpen}>
+<section class="pw-notes-list flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={custom ? head.title : 'Notes'} data-testid="notes-list" data-pw-db={everything ? undefined : (shown ?? undefined)} data-phone={phone || undefined} data-one-bar={oneBar || undefined} data-row-date={phone ? rowDate : undefined} onpointerdowncapture={dragOut} onclick={tapOpen}>
+	{#if !oneBar}
 	<ListHeader title={head.title} count={count === undefined ? undefined : String(count)} sidebarToggle={phone}>
 		{#snippet leading()}
 			<span class="pw-notes-list-icon"><Icon value={head.icon} size="1rem" /></span>
@@ -168,25 +187,81 @@
 			{#if !phone}<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label={blockTree.listWide ? 'Shrink Pane' : 'Expand Pane'} aria-pressed={blockTree.listWide} onclick={() => (blockTree.listWide = !blockTree.listWide)} data-testid="list-wide" {@attach shellTooltip(blockTree.listWide ? 'Shrink Pane' : 'Expand Pane')}>
 				<ParasolIcon name={blockTree.listWide ? 'lucide:chevrons-right-left' : 'lucide:chevrons-left-right'} class="size-4" />
 			</Button>{/if}
-			<Button size="icon-sm" aria-label={custom ? 'New Row' : 'New Note'} onclick={() => blockTree.newNote(custom)} data-testid="new-note" {@attach shellTooltip(custom ? 'New Row' : (newTip ?? 'New Note'))}>
-				<ParasolIcon name="lucide:plus" class="size-4" />
-			</Button>
+			{@render newNote()}
 		{/snippet}
 	</ListHeader>
+	{/if}
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if everything}
-			<ViewHost bind:this={allHost} source={all.source} view={all.views.view} views={all.views} rowIn="app" toolbar="compact" lead={sort} readOnly bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" {toaster} />
+			<ViewHost bind:this={allHost} source={all.source} view={all.views.view} views={all.views} rowIn="app" toolbar="compact" lead={sort} end={oneBar ? newNote : undefined} readOnly bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" {toaster} />
 		{:else if db && shown}
 			{#key shown}
-				<ViewHost bind:this={host} source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} rowIn="app" toolbar="compact" tabs={custom} lead={sort} bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder={custom ? 'Search' : 'Find notes'} formulaEditor={dbFormulaEditor} {toaster} />
+				<ViewHost bind:this={host} source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} rowIn="app" toolbar="compact" tabs={custom} lead={sort} end={oneBar ? newNote : undefined} bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder={custom ? 'Search' : 'Find notes'} formulaEditor={dbFormulaEditor} {toaster} />
 			{/key}
 		{/if}
 	</div>
 </section>
 
 <style>
-	/* A phone: Back to home is in the header, so the view's toolbar doesn't show a second one. */
-	.pw-notes-list[data-phone] :global(.dv-toolbar .parasol-sidebar-show) {
+	/* A phone's list with a header of its own (a database such as Tasks): Back to home is in the header, so the view's toolbar doesn't show a second one. */
+	.pw-notes-list[data-phone]:not([data-one-bar]) :global(.dv-toolbar .parasol-sidebar-show) {
+		display: none;
+	}
+	/* A phone: the list's name in the view's bar, as the header draws it. It shortens, with an ellipsis, before the tools would leave the bar. */
+	.pw-notes-list-name {
+		display: flex;
+		align-items: center;
+		gap: var(--parasol-space-2);
+		min-width: 0;
+	}
+	.pw-notes-list-title {
+		min-width: 0;
+		margin: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: var(--parasol-type-title);
+		font-weight: var(--parasol-font-weight-semibold);
+		color: var(--foreground-strong);
+	}
+	.pw-notes-list-count {
+		flex: none;
+		color: var(--subtle-foreground);
+		font-size: var(--parasol-type-caption);
+		font-variant-numeric: tabular-nums;
+	}
+	.pw-notes-list[data-one-bar] :global(.dv-toolbar > .dv-lead) {
+		display: flex;
+		align-items: center;
+		gap: var(--parasol-space-1);
+	}
+	/* A phone's row is two lines, each cut with an ellipsis: the note's name, then one date (the one
+	   the list is sorted by) and whatever else the view shows after it. */
+	.pw-notes-list[data-one-bar] :global(.dv-list .dv-title-text) {
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.pw-notes-list[data-one-bar] :global(.dv-list .dv-fields) {
+		flex-wrap: nowrap;
+		overflow: hidden;
+	}
+	.pw-notes-list[data-one-bar] :global(.dv-list .dv-field) {
+		flex: none;
+	}
+	.pw-notes-list[data-one-bar] :global(.dv-list .dv-field:is([data-field='created'], [data-field='edited'])) {
+		order: -1;
+	}
+	.pw-notes-list[data-one-bar] :global(.dv-list .dv-field:last-child) {
+		flex: 0 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.pw-notes-list[data-row-date='edited'] :global(.dv-list .dv-field[data-field='created']),
+	.pw-notes-list[data-row-date='created'] :global(.dv-list .dv-field[data-field='edited']) {
 		display: none;
 	}
 	.pw-notes-list-icon {

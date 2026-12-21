@@ -53,15 +53,12 @@
 	<DropdownMenu.SubContent class="min-w-72">
 		<DropdownMenu.CheckboxItem bind:checked={() => writingModes.focus, (v) => (writingModes.focus = v)} data-testid="writing-focus">
 			<ParasolIcon name="lucide:scan" />Focus Mode
-			{#if keys('focus')}<DropdownMenu.Shortcut keys={keys('focus')} />{/if}
 		</DropdownMenu.CheckboxItem>
 		<DropdownMenu.CheckboxItem bind:checked={hemingway} data-testid="writing-hemingway">
 			<ParasolIcon name="lucide:feather" />Hemingway Mode
-			{#if keys('hemingway')}<DropdownMenu.Shortcut keys={keys('hemingway')} />{/if}
 		</DropdownMenu.CheckboxItem>
 		<DropdownMenu.CheckboxItem bind:checked={paper} data-testid="writing-paper">
 			<ParasolIcon name="lucide:file-text" />Paper Mode
-			{#if keys('paper')}<DropdownMenu.Shortcut keys={keys('paper')} />{/if}
 		</DropdownMenu.CheckboxItem>
 		{#if paper}<PaperMenu />{/if}
 		{#if onteleprompter}

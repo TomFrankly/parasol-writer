@@ -145,6 +145,10 @@
 	const headTitle = $derived(special ? special.title : tag ? tag.label : (folder?.name ?? 'Notes'))
 	/** Where the list's search and sort say they look. */
 	const look = $derived(listLook.current)
+	/** A phone's row: two lines (the title, then the date and the opening words), whatever View Options says of a wider list's cards. */
+	const phoneRow = $derived(rowHeightOf({ ...look, preview: 0, wrapTitles: false, dateAbove: false }))
+	/** The date a phone's row shows is the one the list is sorted by: Created, else Modified. */
+	const byCreated = $derived(sorter.vm.view.sorts[0]?.field === 'created')
 	const scope = $derived(special ? special.title : tag ? `notes tagged ${tag.label}` : (folder?.name ?? 'notes'))
 	function setHeadIcon(icon: IconValue | null) {
 		if (tag) icons.setTag(tag.id, icon)
@@ -443,7 +447,22 @@
 	{/if}
 {/snippet}
 
-<section class="pw-notes flex h-full min-h-0 min-w-0 flex-1 flex-col" data-layout={look.layout} aria-label="Notes">
+{#snippet tools(icons: boolean)}
+	<!-- With sorts, the count and the primary color, as a database's Sort button (no sorts is Manual). -->
+	<PanelButton icon="lucide:arrow-down-up" label="Sort" count={sorter.vm.view.sorts.length} countText={(n) => (n === 1 ? '1 sort' : `${n} sorts`)} labels={icons ? 'hide' : 'show'} align={phone ? 'end' : 'start'} class="w-80" data-testid="sort-notes">
+		<SortPanel vm={sorter.vm} />
+	</PanelButton>
+	<PanelButton icon="lucide:sliders-horizontal" label="View Options" labels={icons ? 'hide' : 'show'} align={phone ? 'end' : 'start'} class="w-72" data-testid="view-options">
+		<ViewOptions />
+	</PanelButton>
+{/snippet}
+{#snippet search()}
+	<Button variant="ghost" size="icon-sm" aria-label="Search Notes" aria-pressed={searching} onclick={toggleSearch} data-testid="search-notes" {@attach shellTooltip({ text: special ? `Search ${special.title}` : tag ? 'Search this tag’s notes' : 'Search this folder' })}>
+		<ParasolIcon name="lucide:search" class="size-4" />
+	</Button>
+{/snippet}
+
+<section class="pw-notes flex h-full min-h-0 min-w-0 flex-1 flex-col" data-layout={look.layout} data-phone={phone || undefined} aria-label="Notes">
 	<ListHeader title={headTitle} count={special || tag || folder ? String(notes.length + shownFiles.length) : undefined} sidebarToggle={phone}>
 		{#snippet leading()}
 			{#if headIcon && special}
@@ -455,28 +474,20 @@
 			{/if}
 		{/snippet}
 		{#snippet actions()}
+			<!-- A phone: the list's tools are in its header, as icons, so the notes start a row higher. -->
+			{#if phone}{@render tools(true)}{@render search()}{/if}
 			<Button size="icon-sm" aria-label="New Note" disabled={!cannew} onclick={onnew} data-testid="new-note" {@attach shellTooltip(newTip)}>
 				<ParasolIcon name="lucide:plus" class="size-4" />
 			</Button>
 		{/snippet}
 	</ListHeader>
+	{#if !phone}
 	<!-- The list's tools on a line of their own under its name, so a long folder name still shows. -->
 	<ListToolbar label="Notes tools">
-		{#snippet children(step)}
-			<!-- With sorts, the count and the primary color, as a database's Sort button (no sorts is Manual). -->
-			<PanelButton icon="lucide:arrow-down-up" label="Sort" count={sorter.vm.view.sorts.length} countText={(n) => (n === 1 ? '1 sort' : `${n} sorts`)} labels={step >= 2 ? 'hide' : 'show'} align="start" class="w-80" data-testid="sort-notes">
-					<SortPanel vm={sorter.vm} />
-				</PanelButton>
-			<PanelButton icon="lucide:sliders-horizontal" label="View Options" labels={step >= 2 ? 'hide' : 'show'} align="start" class="w-72" data-testid="view-options">
-					<ViewOptions />
-				</PanelButton>
-		{/snippet}
-		{#snippet end()}
-				<Button variant="ghost" size="icon-sm" aria-label="Search Notes" aria-pressed={searching} onclick={toggleSearch} data-testid="search-notes" {@attach shellTooltip({ text: special ? `Search ${special.title}` : tag ? 'Search this tag’s notes' : 'Search this folder' })}>
-					<ParasolIcon name="lucide:search" class="size-4" />
-				</Button>
-		{/snippet}
+		{#snippet children(step)}{@render tools(step >= 2)}{/snippet}
+		{#snippet end()}{@render search()}{/snippet}
 	</ListToolbar>
+	{/if}
 	{#if searching}
 		<ListSearch bind:value={query} bind:input={searchInput} list={(look.layout === 'list' ? list : other) ?? undefined} listId="pw-notes" activeIndex={items.findIndex((i) => i.key === selectedKey)} label="Search notes" placeholder={`Search ${scope}`} shortcut={null} />
 	{/if}
@@ -489,7 +500,7 @@
 				{#await loadTable() then { default: NotesTable }}<NotesTable bind:this={other} {notes} {shownFiles} {tags} {sorter} look={look.table} selected={selectedKey} {placeOf} showPlace={!!(tag || special)} autoselect={autoselect && selectedKey === null} loading={!ws.ready} onselect={select} onopen={(id) => onopen(id, entering)} onmenu={(at) => (menuAt = at)} ondragstart={dragStart} ondragend={endDrag} empty={noNotes} />{/await}
 			{:else}
 			<!-- It opens the first note only when none is open: another folder leaves the open note open. -->
-			<ListPane bind:this={list} {items} key={(i) => i.key} listId="pw-notes" {query} bind:selected={() => selectedKey, select} label="Notes" heading={(i) => (i.key === HEADING_KEY ? 'Attachments' : null)} headingHeight="calc(var(--parasol-space-5) + var(--parasol-leading-caption) + var(--parasol-space-2))" rowHeight={rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={autoselect && selectedKey === null} onopen={(i) => (i.note ? onopen(i.note.id, entering) : i.file && onpick?.(i.file.id))}>
+			<ListPane bind:this={list} {items} key={(i) => i.key} listId="pw-notes" {query} bind:selected={() => selectedKey, select} label="Notes" heading={(i) => (i.key === HEADING_KEY ? 'Attachments' : null)} headingHeight="calc(var(--parasol-space-5) + var(--parasol-leading-caption) + var(--parasol-space-2))" rowHeight={phone ? phoneRow : rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={autoselect && selectedKey === null} onopen={(i) => (i.note ? onopen(i.note.id, entering) : i.file && onpick?.(i.file.id))}>
 				{#snippet row(item)}
 					{#if item.file}
 						{@const f = item.file}
@@ -525,9 +536,18 @@
 								</div>
 							{:else}
 							<div {...props} class="pw-note-row flex h-full w-full min-w-0 flex-1" draggable="true" ondragstart={(e) => dragStart(e, n)} ondragend={endDrag} data-note-id={n.id} data-testid="note">
+								{#if phone}
+								<!-- A phone: the title, then one line: the date the list is sorted by and the note's opening words (searching, where it matched). -->
+								{@const at = byCreated ? n.created : n.modified}
+								{@const words = excerpt ?? n.snippet}
+								<ListRow title={n.title || 'Untitled'}>
+									{#snippet sub()}<span class="pw-phone-line" data-testid="note-line">{#if at}<span class="pw-phone-date">{shortDate(at)}</span>{/if}{#if at && words}{' '}{/if}{words}</span>{/snippet}
+								</ListRow>
+								{:else}
 								<!-- A card (View Options): the date, the title (up to two lines), then the note's opening words in the room its tags leave. -->
 								<ListRow title={n.title || 'Untitled'} meta={n.modified ? shortDate(n.modified) : ''} metaAbove={look.dateAbove} titleLines={look.wrapTitles ? 2 : 1} preview={look.preview || excerpt ? (excerpt ?? n.snippet) : undefined} lines={look.preview ? cardLines(look) : undefined} sub={sub ? tagsLine : undefined}>
 								</ListRow>
+								{/if}
 							</div>
 							{/if}
 						{/snippet}
@@ -661,6 +681,18 @@
 	.pw-note-row {
 		align-items: flex-start;
 		padding-block-start: var(--parasol-space-2);
+	}
+	/* A phone's second line: one line, cut with an ellipsis; the date reads a little stronger than the words after it. */
+	.pw-phone-line {
+		display: block;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--subtle-foreground);
+	}
+	.pw-phone-date {
+		color: var(--muted-foreground);
 	}
 	.pw-place {
 		min-width: 0;

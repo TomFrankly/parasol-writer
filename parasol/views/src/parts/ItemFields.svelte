@@ -10,6 +10,9 @@
   `columns` (a one-line list's trail, ListRows.inline): each value in a slot of a set width, an
   empty one kept, a date short ("Nov 24", "9:42 AM"), so the values line up down the list as
   columns, as Linear's and Things' rows do.
+
+  On a phone (the DesktopShell's narrow stack) a date is short too, as Mail's and Notes' rows show
+  it there, so the line keeps its room for the values after it.
 -->
 <script lang="ts">
 	import { ParasolIcon } from '@parasolui/ui/icon'
@@ -22,6 +25,7 @@
 	import { checkedIcon, fieldIcon } from './field-ui'
 	import type { IconName } from '@parasolui/ui/icon'
 	import { shortWhen, shownCover } from '../core/view'
+	import { shellStack } from '@parasolui/ui/desktop'
 
 	let {
 		vm,
@@ -51,6 +55,8 @@
 	} = $props()
 
 	const names = $derived(vm.view.gallery.showNames)
+	/** The shell shows one screen at a time (a phone): dates are short. */
+	const shell = shellStack()
 	type Shown = { f: Field; d: CellData; empty?: boolean; ph?: { icon: boolean; text: string } | null }
 	// Each value as it was last drawn: one written value redraws only itself, as the values that
 	// didn't change keep their entry (the source hands back a new CellData on every read).
@@ -85,7 +91,7 @@
 {#if shown.length}
 	<div class="dv-fields" class:stack class:line={line || columns} class:columns data-testid="item-fields">
 		{#each shown as { f, d, empty, ph } (f.id)}
-			{@const short = columns && f.type === 'date' && !d.error && !vm.kind(f)?.def?.format ? shortWhen(d.value) : undefined}
+			{@const short = (columns || shell.narrow) && f.type === 'date' && !d.error && !vm.kind(f)?.def?.format ? shortWhen(d.value) : undefined}
 			{#if ph}
 				<!-- An empty property's placeholder: a button that opens its editor. Out of the tab order, as the row's values are (the row is one stop; Edit property in its menu sets it from the keys). -->
 				<button type="button" class="dv-field dv-ph" class:bare={!ph.text} tabindex="-1" data-field={f.id} data-type={f.type} data-testid="list-placeholder" data-look={ph.icon ? (ph.text ? 'icon-text' : 'icon') : 'text'} aria-label={ph.text && ph.text !== f.name ? `${ph.text}: set ${f.name}` : `Set ${f.name}`} onclick={(e) => onplaceholder?.(f, e.currentTarget.getBoundingClientRect())} {@attach hoverTip(ph.text ? null : f.name)}>

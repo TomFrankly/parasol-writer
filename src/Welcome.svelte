@@ -17,6 +17,7 @@
 	import { canKeepNotes } from './lib/workspace/storage.svelte'
 	import WorkspaceKindCards from './panes/WorkspaceKindCards.svelte'
 	import type { WorkspaceKind } from './lib/workspace/workspaces.svelte'
+	import { keptHere } from './lib/place'
 
 	let {
 		onfolder,
@@ -76,7 +77,7 @@
 					{#if canPick}
 						<Button onclick={onfolder} data-testid="welcome-open-folder"><ParasolIcon name="lucide:folder-open" class="size-4" />Open Folder…</Button>
 					{/if}
-					<Button variant={canPick ? 'outline' : 'default'} onclick={() => void keep()} data-testid="welcome-private"><ParasolIcon name="lucide:database" class="size-4" />Keep Notes in This Browser</Button>
+					<Button variant={canPick ? 'outline' : 'default'} onclick={() => void keep()} data-testid="welcome-private"><ParasolIcon name="lucide:database" class="size-4" />Keep Notes {keptHere(true)}</Button>
 				{:else}
 					<Button onclick={() => onkind(kind)} data-testid="welcome-create">Create Workspace</Button>
 				{/if}
@@ -93,7 +94,7 @@
 				{#if canPick}
 					<Button onclick={onfolder} data-testid="welcome-open-folder"><ParasolIcon name="lucide:folder-open" class="size-4" />Open Folder…</Button>
 				{/if}
-				<Button variant={canPick ? 'outline' : 'default'} onclick={() => void keep()} data-testid="welcome-private"><ParasolIcon name="lucide:database" class="size-4" />Keep Notes in This Browser</Button>
+				<Button variant={canPick ? 'outline' : 'default'} onclick={() => void keep()} data-testid="welcome-private"><ParasolIcon name="lucide:database" class="size-4" />Keep Notes {keptHere(true)}</Button>
 			{/snippet}
 		</EmptyState>
 	{/if}

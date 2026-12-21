@@ -6,6 +6,7 @@
  */
 import { makeView, type Field } from '@parasolui/views/core'
 import { PAGE_FIELDS, type DbSeed } from './databases.svelte'
+import { keptHere } from '../place'
 
 /** A folder's properties: what every note has. */
 export const NOTE_FIELDS = (): Field[] => [
@@ -35,7 +36,7 @@ export function firstFolder(): DbSeed {
 			welcome: {
 				type: 'doc',
 				content: [
-					p('Your notes are kept in a database in this browser. No account needed. Everything you write here is saved as you type.'),
+					p(`Your notes are kept in a database ${keptHere()}. No account needed. Everything you write here is saved as you type.`),
 					bullet('A ', text('folder', true), ' holds notes. Pick one in the sidebar to see its notes as a list, with the open note beside it.'),
 					bullet('A note has ', text('properties', true), ' above its text: Tags, Created and Last edited to start with. Add your own to a folder, and every note in it has them.'),
 					bullet('A folder can also be shown as a table, a board, a gallery or a calendar: add a view from its tabs.'),

@@ -8,6 +8,7 @@ import { MemoryFS } from '../fs/memory-fs'
 import { storage } from './storage.svelte'
 import { FIRST, workspaces } from './workspaces.svelte'
 import type { Root, Workspace } from './workspace.svelte'
+import { keptHere } from '../place'
 
 const WELCOME = `---
 tags: [welcome]
@@ -22,7 +23,7 @@ Delete this note whenever you like.
 `
 
 /** A database workspace's first note. */
-const WELCOME_DB = WELCOME.replace('Your notes are plain Markdown files.', 'Your notes are kept in a database in this browser. No account needed.')
+const WELCOME_DB = WELCOME.replace('Your notes are plain Markdown files.', `Your notes are kept in a database ${keptHere()}. No account needed.`)
 
 /** The handles of picked folders, so a locked one can ask for leave again from a click. */
 const handles = new Map<string, FileSystemDirectoryHandle>()

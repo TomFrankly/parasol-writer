@@ -10,6 +10,7 @@
  */
 import type { IconValue } from '@parasolui/ui/icon-value'
 import { APP_KEY } from '../../theme-options'
+import { keptHere, onDevice, thisPlace } from '../place'
 
 /** Markdown Files, Notes (Markdown in a database here; `database` from before the name) or Block Tree. */
 export type WorkspaceKind = 'markdown' | 'database' | 'blocks'
@@ -50,6 +51,13 @@ export class Workspaces {
 	get info(): WorkspaceInfo {
 		return this.list.find((w) => w.id === this.current) ?? this.list[0]
 	}
+
+	/** Where the workspaces' notes are kept, in words: "in this browser", or the phone app's "on this iPhone" (lib/place.ts). `title`: a button's title case. */
+	readonly kept = keptHere
+	/** The same without "in" or "on": "this browser", "this iPhone". */
+	readonly place = thisPlace
+	/** The phone app, which has no browser to name in what it says. */
+	readonly onDevice = onDevice()
 
 	private save() {
 		try {

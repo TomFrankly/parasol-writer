@@ -26,7 +26,9 @@ export default defineConfig({
 			icons: 'src/app-icons.ts',
 			// The same options App.svelte gives createTheme: the plugin adds a script to index.html's <head> that
 			// puts the saved theme on the page before the first frame, so a reload doesn't flash the default theme.
-			theme: THEME,
+			// `pageColors` also paints <html> in the saved theme's background there, before the stylesheet is in,
+			// so the phone app (and a slow connection) never shows a white page under a dark theme.
+			theme: { ...THEME, pageColors: true },
 		}),
 		// sw.js, which caches the build so the installed app opens offline (build/service-worker.ts).
 		serviceWorker(),

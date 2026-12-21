@@ -7,6 +7,7 @@ import { toaster } from '../../toaster'
 import type { Workspace } from '../workspace/workspace.svelte'
 import { exportAll, exportFolder, exportNote, type Sent } from './export'
 import { importInto, pickFiles } from './import'
+import { keptHere } from '../place'
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
@@ -57,7 +58,7 @@ export async function exportFolderNow(ws: Workspace, folderId: string) {
 /** Asks for Markdown files or zips, and brings them into the folder (or the one Import picks). */
 export async function importNow(ws: Workspace, folderId: string | null = importTarget(ws)) {
 	if (!folderId) {
-		toaster.error('Open a folder or keep notes in this browser first.')
+		toaster.error(`Open a folder or keep notes ${keptHere()} first.`)
 		return
 	}
 	const files = await pickFiles()

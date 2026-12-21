@@ -13,9 +13,66 @@ public struct CapacitorView: UIViewControllerRepresentable {
 
 /// The web view's controller, with the app's own plugins added.
 final class WriterViewController: CAPBridgeViewController {
+    private var themeColor: NSKeyValueObservation?
+    private var leaving: NSObjectProtocol?
+    private var savePageColor: DispatchWorkItem?
+
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(KeyboardToolbarPlugin())
         bridge?.registerPluginInstance(RecorderPlugin())
+        paintBehindPage()
+    }
+
+    /// Until the page has drawn, a web view is a white rectangle: about a second at every start, in a
+    /// dark theme too. This makes it see-through over the color the page had last time, which is
+    /// kept each time the theme changes it. A first start has none yet and uses the launch screen's.
+    private func paintBehindPage() {
+        guard let webView else { return }
+        let color = PageColor.saved ?? UIColor(named: "LaunchBackground") ?? .systemBackground
+        webView.isOpaque = false
+        webView.backgroundColor = color
+        webView.scrollView.backgroundColor = color
+        // The page's color is WebKit's `underPageBackgroundColor`, worked out from <html>'s background
+        // (the theme's). WebKit doesn't say when it changes, so it is read a moment after the page's
+        // `theme-color` does (the app sets that from the theme too, src/lib/title-bar.ts), once the
+        // new theme has drawn, and again as the app is left.
+        themeColor = webView.observe(\.themeColor, options: [.new]) { [weak self] _, _ in
+            guard let self else { return }
+            self.savePageColor?.cancel()
+            let save = DispatchWorkItem { [weak self] in self?.keepPageColor() }
+            self.savePageColor = save
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: save)
+        }
+        leaving = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.keepPageColor()
+        }
+    }
+
+    /// Keeps the page's color for the next start, and puts it behind the page now.
+    private func keepPageColor() {
+        // A page that hasn't loaded has no color of its own yet.
+        guard let webView, webView.url != nil, !webView.isLoading, let now = webView.underPageBackgroundColor, PageColor.keep(now) else { return }
+        webView.backgroundColor = now
+        webView.scrollView.backgroundColor = now
+    }
+}
+
+/// The page's background as it was last drawn, kept for the next start (WriterViewController).
+enum PageColor {
+    private static let key = "pageBackground"
+
+    static var saved: UIColor? {
+        guard let parts = UserDefaults.standard.array(forKey: key) as? [Double], parts.count == 3 else { return nil }
+        return UIColor(red: parts[0], green: parts[1], blue: parts[2], alpha: 1)
+    }
+
+    /// Keeps a solid color, and says whether it did: a see-through one is not a page's background.
+    @discardableResult
+    static func keep(_ color: UIColor) -> Bool {
+        var (r, g, b, a): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        guard color.getRed(&r, green: &g, blue: &b, alpha: &a), a > 0.99 else { return false }
+        UserDefaults.standard.set([Double(r), Double(g), Double(b)], forKey: key)
+        return true
     }
 }
 

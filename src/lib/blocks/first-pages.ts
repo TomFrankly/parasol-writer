@@ -4,6 +4,7 @@
  * editor gives every block its id the first time the page is opened.
  */
 import type { StoredPage } from './page-store'
+import { keptHere } from '../place'
 
 type Json = {
 	type: string
@@ -73,7 +74,7 @@ export function firstPages(newId: () => string): {
 			{
 				type: 'doc',
 				content: [
-					p('This workspace is a ', text('block tree', true), ': pages inside pages, each made of blocks, as in Notion. It’s kept in a database in this browser. No account needed.'),
+					p('This workspace is a ', text('block tree', true), `: pages inside pages, each made of blocks, as in Notion. It’s kept in a database ${keptHere()}. No account needed.`),
 					h(2, 'Try it'),
 					todo('Type / for blocks: headings, lists, toggles, callouts, columns and more'),
 					todo('Type /page to make a page inside this one'),

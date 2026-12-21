@@ -30,6 +30,16 @@ Works:
 
 How the keyboard is handled: the shell does not resize the web view (`resize: 'none'`; the keyboard plugin's `native` and `body` modes did nothing on iOS 26.3, and without the plugin the page slid up under the status bar). The plugin reports the keyboard's height, and `src/lib/native.ts` sets `--pw-keyboard` (the app's shell ends there, `src/app.css`) and tells the editor (`setKeyboardInset`, `@parasolui/editor/keyboard`).
 
+## The first second
+
+The app's own code starts about a second after the tap: until then iOS shows the launch screen, and then an empty web view. Neither is white:
+
+- **The launch screen** (`ios/App/App/Base.lproj/LaunchScreen.storyboard`) is one color, `LaunchBackground` in `Assets.xcassets`: Warm Studio Light's background (`#fbfaf7`), and Warm Studio Dark's (`#141310`) when the phone is in Dark Mode. iOS draws it before the app runs, so it follows the phone, not the theme picked in the app: a dark theme on a phone in Light Mode starts with a light launch screen.
+- **The web view** (`WriterViewController` in `CapacitorView.swift`) is see-through over the page's color from the last time the app ran, which it keeps whenever the theme changes and as the app is left.
+- **The page** paints `<html>` in the saved theme's background from a script at the top of `<head>`, before the stylesheet is in (`pageColors` in `vite.config.ts`).
+
+The command palette, the Trash dialogs and the formula editor load the first time each opens, as Settings does, so they aren't part of what the first screen waits for.
+
 ## The toolbar on the keyboard
 
 On iOS the editor's tools are a native bar on the keyboard, not the web one: `KeyboardToolbarPlugin` in `ios/App/App/CapacitorView.swift`. The editor says which tools there are and which are pressed (`setKeyboardToolbarHost`, `@parasolui/editor/keyboard`; `src/lib/native.ts` passes them on), the bar draws them, and a press comes back as the tool's id for the editor to run.

@@ -27,6 +27,7 @@
 	import SourcesSettings from './panes/SourcesSettings.svelte'
 	import BackupSettings from './panes/BackupSettings.svelte'
 	import { blockTree } from './lib/blocks/block-tree.svelte'
+	import { keptHere, onDevice, thisPlace } from './lib/place'
 
 	let {
 		open = $bindable(false),
@@ -81,12 +82,17 @@
 	$effect(() => {
 		if (open && inBrowser) void storage.check()
 	})
+	// The phone app has no browser to name: it says what the phone does.
 	const keptText = $derived(
 		storage.kept === true
-			? 'Kept on this device. The browser won’t clear them to make room.'
+			? onDevice()
+				? `Kept on ${thisPlace()}.`
+				: 'Kept on this device. The browser won’t clear them to make room.'
 			: storage.kept === false
-				? 'Not kept yet: the browser may clear these if space runs low. Export them now and then to keep a copy.'
-				: 'This browser doesn’t say whether it keeps them. Export them now and then to keep a copy.',
+				? `Not kept yet: ${onDevice() ? thisPlace() : 'the browser'} may clear these if space runs low. Export them now and then to keep a copy.`
+				: onDevice()
+					? 'Export them now and then to keep a copy.'
+					: 'This browser doesn’t say whether it keeps them. Export them now and then to keep a copy.',
 	)
 </script>
 
@@ -126,7 +132,7 @@
 				<section class="pw-settings-section" aria-labelledby="pw-settings-storage">
 					<h2 class="pw-settings-heading" id="pw-settings-storage">Storage</h2>
 					{#if inBrowser}
-						<SettingRow label="Notes in this browser" description={keptText}>
+						<SettingRow label="Notes {keptHere()}" description={keptText}>
 							<!-- Not kept: just the button (the description says why), so no word floats beside it. -->
 							{#if storage.kept === false}
 								<Button variant="outline" size="sm" onclick={() => void storage.request()} data-testid="settings-storage-keep">Keep on This Device</Button>
