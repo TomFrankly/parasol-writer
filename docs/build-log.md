@@ -1289,3 +1289,4 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **kit gap** `persistSource`'s `save()` says nothing about when the store has it, so an app has to track its own store's answers. Item 188.
 - **docs gap** The offline guide doesn't say what to do about an app's own earlier service worker and its caches. Item 189.
 - Found by the full test run: with both side panes open, Edit History's Restore button slid under "Current Version" and couldn't be pressed. The compare bar now keeps to one line, and Preview and Restore are icons when a side is narrow.
+- The iPhone app has Writer's own icon: `public/brand/logo.svg` at 1024 px without its rounded corners and edge line, as iOS cuts the corners itself (`ios/App/App/Assets.xcassets/AppIcon.appiconset`).
