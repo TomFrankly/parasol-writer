@@ -1363,3 +1363,11 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **SQLite detail:** `records.doc` comes before `modified` and `trashed` in a record, so listing rows read past every text. The `records_list` index has those columns.
 - A note that moves to another folder is saved there before it leaves the old one.
 - **kit gap** `persistSource` has no save of only what changed, and still copies all of a source's rows for each save.
+
+### Turning the phone, and a note's side margins (Dec 22)
+
+- **Margins:** the kit's page has 10% of its width at each side, 39px on a phone. Now 24px (**kit gap**).
+- **Turning a whole book** left the old layout on screen, cut off, for 1.3 to 1.5 seconds. Two causes, both only in Safari's engine:
+  - `text-wrap: pretty` on every paragraph: 155 ms to lay out 2,100 blocks, 14 without. Off on phones, where the lines are short.
+  - **kit bug** `@scope` around the look and flourish rules: the engine looks for the scope again for each rule and element. Styling the page took 220 ms, 82 without, and a turn does it several times. Writer has one look, on `<html>`, so its copy uses `:root` and `:where()` rules. Every computed style of the first 600 elements is the same.
+- **Search** on the phone ran one search per letter typed, in order, so the one you wanted waited for "ro" and "roo". Now it runs one at a time and skips to the latest. A single letter is no longer marked inside other words.

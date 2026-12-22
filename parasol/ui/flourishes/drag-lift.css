@@ -4,7 +4,7 @@
    properties, so they ride on the translate that follows the pointer. A row held on an axis (a
    table row, a column) lifts without the tilt: a wide row tipped even a degree swings at its ends. */
 /* Off where <html data-parasol-flourish-off> lists 'drag-lift' (setFlourishFlags). */
-@scope (:root:not([data-parasol-flourish-off~='drag-lift'])) {
+:where(:root:not([data-parasol-flourish-off~='drag-lift'])) {
 	@media (prefers-reduced-motion: no-preference) {
 		.parasol-drag-ghost {
 			scale: 1.02;

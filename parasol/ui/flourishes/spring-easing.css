@@ -1,7 +1,7 @@
 /* The kit's transitions don't read the motion tokens yet: point the ones that move at the spring.
    --parasol-spring-snappy-duration is the settle time, 0ms under reduced motion (tokens.css). */
 /* Off where <html data-parasol-flourish-off> lists 'spring-easing' (setFlourishFlags). */
-@scope (:root:not([data-parasol-flourish-off~='spring-easing'])) {
+:where(:root:not([data-parasol-flourish-off~='spring-easing'])) {
 	[data-slot='switch-thumb'] {
 		transition-duration: var(--parasol-spring-snappy-duration);
 		transition-timing-function: var(--parasol-spring-snappy);

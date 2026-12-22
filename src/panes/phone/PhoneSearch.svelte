@@ -43,16 +43,28 @@
 		const where = everywhere ? null : scope
 		// Out of sight it waits, and looks again when it's back: the note open over it may have changed.
 		if (!open || hidden) return
-		const mine = ++asked
-		if (!words) return void (found = null)
-		phoneHome.search(words, where).then(
-			(got) => mine === asked && (found = got),
-			(e) => {
-				console.error('Search: a search failed', e)
-				if (mine === asked) found = { notes: [] as Found[], total: 0 }
-			},
-		)
+		next = { words, where, mine: ++asked }
+		if (words) void look()
+		else found = null
 	})
+	/** One search at a time, and then the latest: typing past "ro" and "roo" never waits for them. */
+	let next: { words: string; where: string | null; mine: number } | null = null
+	let looking = false
+	async function look() {
+		if (looking) return
+		looking = true
+		while (next) {
+			const { words, where, mine } = next
+			next = null
+			if (!words) continue
+			const got = await phoneHome.search(words, where).catch((e: unknown): { notes: Found[]; total: number } => {
+				console.error('Search: a search failed', e)
+				return { notes: [], total: 0 }
+			})
+			if (mine === asked) found = got
+		}
+		looking = false
+	}
 	const now = new Date()
 
 	let was = false
@@ -91,6 +103,12 @@
 		wasHidden = hidden
 		if (!hidden && open) void tick().then(() => field?.focus())
 	})
+	const LETTER = /[\p{L}\p{N}]/u
+	/** Where `word` next starts a word in `low`, as the search matches it. One that starts none is marked where it is, unless it's a single letter. */
+	function wordAt(low: string, word: string, from: number): number {
+		for (let at = low.indexOf(word, from); at >= 0; at = low.indexOf(word, at + 1)) if (!at || !LETTER.test(low[at - 1])) return at
+		return from || word.length < 2 ? -1 : low.indexOf(word)
+	}
 	/** The words of the search in a line, marked. */
 	function marked(line: string): { text: string; hit: boolean }[] {
 		const words = query.toLowerCase().split(/\s+/).filter(Boolean)
@@ -102,7 +120,7 @@
 			let next = -1
 			let len = 0
 			for (const w of words) {
-				const at = low.indexOf(w, i)
+				const at = wordAt(low, w, i)
 				if (at >= 0 && (next < 0 || at < next)) (next = at), (len = w.length)
 			}
 			if (next < 0) break

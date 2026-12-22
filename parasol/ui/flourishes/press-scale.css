@@ -2,7 +2,7 @@
    the kit's own transition (Tailwind's `transition` at --parasol-duration-fast); scale gets a quick
    dip and an overshooting return. */
 /* Off where <html data-parasol-flourish-off> lists 'press-scale' (setFlourishFlags). */
-@scope (:root:not([data-parasol-flourish-off~='press-scale'])) {
+:where(:root:not([data-parasol-flourish-off~='press-scale'])) {
 	@media (prefers-reduced-motion: no-preference) {
 		:is(
 			[data-slot='button'],

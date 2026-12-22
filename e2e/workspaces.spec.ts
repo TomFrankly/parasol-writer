@@ -37,6 +37,8 @@ async function switchTo(page: Page, name: string) {
 test("a new workspace has its own notes, and the switcher goes back to My Notes", async ({
   page,
 }) => {
+  // Six loads of the app in one test: about 11 s alone, too near the usual 20 in a full run.
+  test.slow();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 900 });

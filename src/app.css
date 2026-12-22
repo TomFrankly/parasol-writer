@@ -70,6 +70,10 @@
 :root[data-phone-screen] .pw-phone-row .dv-page:not(.bare) .dv-scroll {
 	--dv-column-pad: var(--parasol-space-6) !important;
 }
+/* The kit evens out a paragraph's last lines (`text-wrap: pretty`). Safari's engine takes ten times as long to lay out a page that way, so turning the phone froze on a long note. */
+:root[data-phone-screen] .pm-doc :is(p, li, figcaption) {
+	text-wrap-style: auto;
+}
 /* The line being written has two one-line blocks' room under it, over the keyboard (native.ts keeps it there). */
 :root[data-phone-screen][data-keyboard] .pw-phone-row .dv-page .dv-scroll {
 	--pw-caret-room: calc(2 * (var(--parasol-leading-page-body) * var(--parasol-editor-scale, 1) + var(--parasol-space-2-5)));

@@ -3,7 +3,7 @@
    and the Dialog the slow one, and keeps the quicker exit. The steps are 0ms under reduced motion
    (tokens.css), so this follows it. spring-easing.css, after this, opens the Dialog on the spring. */
 /* Off where <html data-parasol-flourish-off> lists 'duration-ladder' (setFlourishFlags). */
-@scope (:root:not([data-parasol-flourish-off~='duration-ladder'])) {
+:where(:root:not([data-parasol-flourish-off~='duration-ladder'])) {
 	/* Tooltips arrive on the fast step and leave over 70% of it (the .parasol-pop knobs, motion.css). */
 	[data-slot='tooltip-content'] {
 		--parasol-pop-in: var(--parasol-duration-fast);

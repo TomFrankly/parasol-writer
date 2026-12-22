@@ -503,6 +503,9 @@ test.describe('a Notes workspace', () => {
 		await field.fill('trip ferr')
 		await expect(search.getByTestId('search-hit')).toHaveCount(1)
 		await expect(search.getByTestId('search-hit').locator('mark')).toHaveText(['Trip', 'ferr'])
+		// A single letter is marked where it starts a word ("at"), not inside one ("leaves").
+		await field.fill('trip a')
+		await expect(search.getByTestId('search-hit').locator('mark')).toHaveText(['Trip', 'a'])
 		await field.fill('trip zebra')
 		await expect(search.getByTestId('search-count')).toContainText('0 notes in All Notes')
 		// Cancel is back on the list it was opened from.

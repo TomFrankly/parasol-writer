@@ -1,11 +1,11 @@
 # Sync and sign-in for database workspaces: the plan
 
-Status: a plan, nothing built. Markdown workspaces never sync through Writer: their folders are files that other apps (Obsidian, iCloud Drive, Dropbox, git) already sync.
+Status: a plan, nothing built. Sign-in changed on Dec 22: Cloudflare Access, not a sign-in of our own (see Sign-in). Markdown workspaces never sync through Writer: their folders are files that other apps (Obsidian, iCloud Drive, Dropbox, git) already sync.
 
 ## What a person sees
 
 1. A database workspace works with no account, as it does now.
-2. **Sign In** (in the workspace menu and Settings) takes an email address. Writer sends a 6-digit code; on a device that has a passkey, the passkey is offered first. No passwords.
+2. The private copy asks for a sign-in as it opens (Cloudflare's page). In the phone app, **Sign In** in Settings takes the copy's address and opens the same page.
 3. Once signed in, a database workspace has **Turn On Sync**. Its notes upload; a status shows beside the workspace name in the switcher: Synced, Syncing…, Offline, or a problem with a Fix button.
 4. On another device, signing in lists the synced workspaces under **Workspaces on Your Account**. Picking one downloads it and opens it. Text comes first; pictures as they're shown.
 5. Edits sync within a second or two while online, and whenever a device comes back online.
@@ -67,9 +67,14 @@ Attachments go to R2 as bytes, never as rows. When a limit is hit the app keeps 
 
 ## Sign-in
 
-- **Recommended: email code plus passkeys, built on the Worker.** Email a 6-digit code (Cloudflare Email Routing can't send; use Resend or Postmark, about $0 at this size). After the first sign-in, offer to save a passkey, so later sign-ins are one tap. Sessions are an httpOnly cookie on the sync domain, refreshed on use, revocable from Settings (a list of signed-in devices).
-- **Alternatives:** Sign in with Apple and Google (fast, but two more providers to set up and keep working, and Apple's hides the email); a hosted auth service (Clerk, Auth0: quickest to build, a monthly cost and another company holding the accounts).
-- No passwords: nothing to leak, nothing to reset.
+**Cloudflare Access, in front of a second copy of the app** (decided Dec 22; the details are the recommendation). Each person runs Writer in their own Cloudflare account, so the sign-in only has to know its owner. Access does that with nothing for us to build or keep safe: no passwords, no codes to email, no accounts table.
+
+- **Two Workers from one repository.** The public demo stays as it is: files only, no sign-in, no sync. A Wrangler environment (`[env.private]`) deploys the same app as a second Worker at its own address, with the Durable Object and the R2 bucket. Bindings and routes belong to one environment, so the demo has no way to reach anyone's notes.
+- **An Access application on that address**, with one rule: these email addresses. Signing in is a Cloudflare account or a code by email; Google and GitHub can be added. A session lasts up to a month. It has to be an application on the hostname: the one-click Access on a Worker refuses WebSockets, which sync needs.
+- **The Worker checks too.** It verifies the signed token Access adds to each request (`Cf-Access-Jwt-Assertion`: signature, issuer, audience, expiry) before it touches a Durable Object, and answers nothing without one. A mistake in the dashboard then can't open the notes.
+- **The phone app can't use the browser's sign-in cookie**, because its page isn't on that address. It uses Access's OAuth for apps: the sign-in page opens in iOS's own sheet, and the app gets short-lived tokens that it renews and keeps in the Keychain. **To try first**, with an empty Worker: this sign-in from the app, and a WebSocket through Access, on Wi-Fi and after the session ends.
+- **Cost:** Zero Trust is free up to 50 people, though signing up for it asks for a payment method. R2 also asks for one.
+- **Before:** an email code and passkeys built on the Worker. Still the way if Writer ever has accounts for other people.
 
 ## Privacy and encryption
 
@@ -85,7 +90,7 @@ Attachments go to R2 as bytes, never as rows. When a limit is hit the app keeps 
 ## Steps, each one usable on its own
 
 1. **Outbox in the vault** (schema 2): the `changes` table, written in the same transaction as each change; `sync_state`. Migrates schema 1 vaults. No server yet. *A few days.*
-2. **Sign-in:** the Worker's auth routes, D1 accounts, email codes, passkeys, the Sign In dialog and the signed-in devices list in Settings. *About a week.*
+2. **Sign-in:** the private Worker, its Access application, the token check, and the phone app's sign-in.
 3. **Sync server:** the vault Durable Object (accept changes, number them, answer "since #N", WebSocket notices), R2 uploads with hashes. Tested with two headless browsers. *About a week.*
 4. **Sync in the app:** Turn On Sync, the main tab's sync loop, pull on start and on notice, status in the switcher, Workspaces on Your Account. Conflicts as in A. *About a week.*
 5. **Pictures on demand:** download attachments when shown, cache with a size cap and eviction, prefetch for the notes in view. *A few days.*
@@ -98,6 +103,6 @@ Steps 1–5 are about four to five weeks of focused work.
 | | Recommended | Alternative |
 | --- | --- | --- |
 | Conflicts | A · Last write wins, other version kept; CRDT trial beside it | B · CRDT from the start |
-| Sign-in | Email code plus passkeys, on our Worker | Apple and Google; or a hosted service |
+| Sign-in | Cloudflare Access on a second, private address (chosen Dec 22) | Email code plus passkeys, on our Worker |
 | Encryption | In transit and at rest; end-to-end later, per vault | End-to-end from the start |
 | Where it runs | The same Cloudflare account as the app; sync on `sync.parasol-writer.thomasjfrank.com` | A separate domain or account |

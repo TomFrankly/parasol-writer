@@ -29,7 +29,7 @@
 }
 /* Off where <html data-parasol-flourish-off> lists 'edge-fade' (setFlourishFlags). */
 @supports (animation-timeline: scroll()) {
-	@scope (:root:not([data-parasol-flourish-off~='edge-fade'])) {
+	:where(:root:not([data-parasol-flourish-off~='edge-fade'])) {
 		[data-slot='scroll-area-viewport'] {
 			mask-image: linear-gradient(
 				to bottom,
