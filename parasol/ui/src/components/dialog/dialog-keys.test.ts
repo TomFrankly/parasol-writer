@@ -129,6 +129,29 @@ describe('helpers', () => {
 		rects.mockRestore()
 		root.remove()
 	})
+	it('focusInitial leaves a search to its tap under a finger, and still starts in a name to type', async () => {
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)', media: query }))
+		const rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList)
+		const root = document.createElement('div')
+		root.tabIndex = -1
+		document.body.append(root)
+		try {
+			for (const [html, on] of [
+				['<input type="search" aria-label="Search settings"><button>Appearance</button>', 'DIV'],
+				['<input aria-label="Name"><button>Save</button>', 'INPUT'],
+			]) {
+				;(document.activeElement as HTMLElement | null)?.blur()
+				root.innerHTML = html
+				focusInitial(root, () => root.focus())
+				await new Promise((r) => requestAnimationFrame(r))
+				expect(document.activeElement?.tagName, html).toBe(on)
+			}
+		} finally {
+			rects.mockRestore()
+			root.remove()
+			vi.unstubAllGlobals()
+		}
+	})
 	it('fitFooterChips hides Cancel’s chip, then all, then wraps', () => {
 		const footer = document.createElement('div')
 		let width = 400

@@ -367,6 +367,13 @@ export type Abilities = {
 	 * source whose property changes go to a server that can't take them back.
 	 */
 	undoFields?: boolean
+	/**
+	 * Whether a row's page offers its cover's height (Cover height for all pages, Lock aspect ratio,
+	 * Collapse cover, dragging the bottom edge). On when missing, for any source with `updateField` and
+	 * `putImage`, even with `editFields: false`: it's the cover's look, not a property to edit. Set it
+	 * false for a source that doesn't keep `Field.coverHeight`; a height the app gives the field still shows.
+	 */
+	coverHeight?: boolean
 }
 
 /**
@@ -458,6 +465,12 @@ export interface DataSource {
 	 * it through `updateField` straight after.
 	 */
 	addField?(type: FieldType, name?: string, at?: number, init?: Partial<Omit<Field, 'id' | 'type'>>): string
+	/**
+	 * Changes a property's settings (`patch`: only what changed). With `can.editFields: false` it still
+	 * gets the page cover's height (`coverHeight`; `can.coverHeight: false` stops that), so a source
+	 * that handles only some settings passes the rest on (`super.updateField`, extending MemorySource).
+	 * In development the console says when a source ignores one.
+	 */
 	updateField?(id: string, patch: Partial<Omit<Field, 'id'>>): void
 	/**
 	 * Deletes a property. For one side of a two-way relation (`Field.reverse`), `reverse` says what
@@ -489,6 +502,12 @@ export interface DataSource {
 	 * the page opens (and by a copy of the row): a source may fetch what only an open page needs here.
 	 */
 	body?(row: string): unknown
+	/**
+	 * Fetches a row's page, for a source that otherwise reads it only when the row opens: resolves
+	 * once `body` answers with it (at once when it's here), rejects when it couldn't be read. Duplicate
+	 * waits for it before it makes a copy. Left out, `body` always has the page, and a copy takes what it says.
+	 */
+	loadBody?(row: string): Promise<void>
 	/**
 	 * A row's page as a preview reads it (a card's or a list row's Page content, a card's First
 	 * image in page): its opening, never what only an open page needs. A source whose `body` fetches

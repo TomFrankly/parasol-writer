@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import Fixture from './Fixture.test.svelte'
 import { ThemeMenu, ThemePicker } from '../theme-picker/index'
-import { createTheme } from '../../theme.svelte'
+import { createTheme, themeGroups, themeLabel } from '../../theme.svelte'
+import { viewport } from '../../viewport.svelte'
 
 afterEach(cleanup)
 
@@ -188,6 +189,37 @@ describe('ThemePicker', () => {
 		await fireEvent.click(screen.getByRole('option', { name: /^Sepia/ }))
 		expect(onpick).toHaveBeenCalledWith('sepia')
 		theme.set('light')
+	})
+
+	describe('on a phone', () => {
+		beforeEach(() => void (viewport.phone = true))
+		afterEach(() => void (viewport.phone = false))
+		const cards = () => screen.getAllByRole('option')
+
+		it('opens with the cards that fit the screen, and the rest once it has opened', async () => {
+			render(ThemePicker, { theme: createTheme({ key: 'test:theme-picker', fallback: 'light' }), autofocus: false })
+			const first = cards().length
+			expect(first).toBeLessThanOrEqual(20)
+			await waitFor(() => expect(cards().length).toBeGreaterThan(first), { timeout: 2000 })
+			const all = cards().length
+			cleanup()
+			viewport.phone = false
+			render(ThemePicker, { theme: createTheme({ key: 'test:theme-picker', fallback: 'light' }), autofocus: false })
+			expect(cards()).toHaveLength(all)
+		})
+
+		it('has the chosen card from the start, however far down, and a search looks in all of them', async () => {
+			const last = themeGroups.flatMap((g) => g.themes).at(-1)!
+			const theme = createTheme({ key: 'test:theme-picker', fallback: 'light' })
+			theme.set(last)
+			render(ThemePicker, { theme, autofocus: false })
+			expect(cards().map((o) => o.dataset.galleryCard)).toContain(last)
+			theme.set('light')
+			cleanup()
+			render(ThemePicker, { theme, autofocus: false })
+			await fireEvent.input(screen.getByRole('combobox', { name: 'Search themes' }), { target: { value: themeLabel(last) } })
+			expect(cards().map((o) => o.dataset.galleryCard)).toContain(last)
+		})
 	})
 
 	it('ThemeMenu closes after a pick, as a pick-one menu does', async () => {

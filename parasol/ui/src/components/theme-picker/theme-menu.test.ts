@@ -8,10 +8,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished,
 import { flushSync } from 'svelte'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import ThemeMenu from './theme-menu.svelte'
-import { createTheme } from '../../theme.svelte'
+import { createTheme, themeGroups } from '../../theme.svelte'
 import { createLook } from '../../look.svelte'
 import { loadLater, type LoadLater } from '../../load-later.svelte'
 import { holdFirstContent } from '../../first-content'
+import { viewport } from '../../viewport.svelte'
 import { BUSY_DELAY_MS } from '../../delayed-busy.svelte'
 
 const held = vi.hoisted(() => ({ code: undefined as unknown as LoadLater<unknown> }))
@@ -31,6 +32,18 @@ vi.mock('./picker-code.svelte', () => ({
 		},
 		load: () => held.code.load(),
 		preload: () => held.code.preload(),
+	},
+}))
+
+const sheets = vi.hoisted(() => ({ going: 0, most: 0, asked: [] as string[] }))
+vi.mock('../../theme-sheets', async (original) => ({
+	...(await original<typeof import('../../theme-sheets')>()),
+	loadThemeSheet: async (id: string) => {
+		sheets.asked.push(id)
+		sheets.most = Math.max(sheets.most, ++sheets.going)
+		await new Promise((r) => setTimeout(r, 5))
+		sheets.going--
+		return true
 	},
 }))
 
@@ -87,6 +100,37 @@ describe('ThemeMenu', () => {
 		expect(fetch).not.toHaveBeenCalled()
 		release()
 		await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+	})
+
+	it.each([true, false])('the wait’s search takes the caret, except under a finger (touch: %s)', async (touch) => {
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: touch && query === '(pointer: coarse)', media: query, addEventListener() {}, removeEventListener() {} }))
+		onTestFinished(() => void vi.unstubAllGlobals())
+		// Focus that comes and goes raises the keyboard too.
+		const focused: EventTarget[] = []
+		const note = (e: FocusEvent) => focused.push(e.target!)
+		document.addEventListener('focusin', note)
+		onTestFinished(() => document.removeEventListener('focusin', note))
+		render(ThemeMenu, { theme: createTheme({ key: 'test:theme-menu' }), open: true })
+		const field = await screen.findByTestId('theme-picker-wait-search')
+		await pause(50)
+		expect(focused.includes(field)).toBe(!touch)
+	})
+
+	it.each([
+		{ phone: true, loads: 'loads the first cards’ colors, one file at a time, once the app’s first content has drawn' },
+		{ phone: false, loads: 'loads no colors before it opens' },
+	])('phone: $phone, it $loads', async ({ phone }) => {
+		sheets.asked = []
+		sheets.most = 0
+		viewport.phone = phone
+		onTestFinished(() => void (viewport.phone = false))
+		render(ThemeMenu, { theme: createTheme({ key: 'test:theme-menu' }) })
+		await pause(50)
+		expect(sheets.asked).toEqual([])
+		release()
+		if (phone) await waitFor(() => expect(sheets.asked.slice(0, 3)).toEqual(themeGroups.flatMap((g) => g.themes).slice(0, 3)), { timeout: 2000 })
+		else await pause(300)
+		expect(sheets.most).toBe(phone ? 1 : 0)
 	})
 
 	it('pressed just before the picker is in: open at once (the trigger says so), drawn once it arrives, whole, never on the wait', async () => {

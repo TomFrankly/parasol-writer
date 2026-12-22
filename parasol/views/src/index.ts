@@ -82,6 +82,7 @@ export { ViewModel, type Arrow, type CardCover, type DeleteWords, type FillStret
 export { RowAddress, ViewAddress, type AddressHistory, type AddressedViews } from './address.svelte'
 export { Selection } from './selection.svelte'
 export { MemorySource, type MemoryRow, type MemorySourceOptions } from './sources/memory.svelte'
+export type { SavedSettings, SkipSetting } from './sources/field-settings'
 export { persistSource, type PersistOptions, type PersistedSource, type SavedSource, type SourceStore, type StorageLike } from './sources/persist.svelte'
 export { syncWrites, cellKey, type SyncWritesOptions } from './sources/sync.svelte'
 export { CalculatedSource } from './sources/calculated.svelte'

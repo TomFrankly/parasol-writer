@@ -47,9 +47,10 @@
   a SidebarItem pushes the main area over it, and the main area's header shows Back where a hidden
   sidebar's button goes (SidebarToggle: a PageHeader's or ListHeader's `sidebarToggle`, a view's
   toolbar). The page slides in from the end edge as home shifts 30% the other way, on the page clock
-  (--parasol-duration-page on --parasol-ease-sheet), starting two frames after `pushed` changes so
-  the new screen is painted first (`data-stack` follows then; `inert` at once); with reduced motion
-  the screens just swap.
+  (--parasol-duration-page on --parasol-ease-sheet), starting two frames after `pushed` so the new
+  page is painted first (`data-stack` follows then; `inert` at once). Going home starts at once: the
+  screen that is away stays drawn, inert, so Tab and a screen reader stay on the one you see. With
+  reduced motion the screens just swap.
   `pushed` says, and sets, which screen is in front: an app's New sets it to show the new page.
   Parts inside read it with `shellStack()`. `tabBar` is a TabBar at the bottom of home (a pushed
   page covers it); `onsearch` puts a search field at the top of home that runs it (open the
@@ -219,7 +220,7 @@
 		clearTimeout(moveTimer)
 		if (ms > 0) {
 			moving = true
-			// The slide starts two frames after `pushed` changes (`front`): those are in the 100.
+			// A push starts two frames after `pushed` (`front`): those are in the 100.
 			moveTimer = setTimeout(() => (moving = false), ms + 100)
 		}
 		focusBefore = document.activeElement as HTMLElement | null
@@ -250,8 +251,9 @@
 		})
 	})
 	$effect(() => () => clearTimeout(moveTimer))
-	// The screens slide two frames after `pushed` changes, in a frame of their own, so what the new
-	// screen drew (a page of text) is painted and the slide shows whole; inert follows `pushed` at once.
+	// A push slides two frames after `pushed`, in a frame of its own, so what the new screen drew (a
+	// page of text) is painted and the slide shows whole; home is drawn already, so going back to it
+	// starts at once. Inert follows `pushed` at once either way.
 	const front = framesLater(() => pushed)
 
 	// History: a full-window app's push is an entry, so the browser's Back (and a phone's back

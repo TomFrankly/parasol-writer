@@ -9,6 +9,7 @@ import LibraryApp from './LibraryApp.svelte'
 import { LateSource, PAGES, hrefOf, loans, withBooks } from './library.svelte'
 import CreatureGuide from './CreatureGuide.svelte'
 import { creatures, textDoc } from './creatures'
+import { openNotes } from './notes.svelte'
 
 beforeAll(loadAll)
 afterEach(() => {
@@ -110,5 +111,34 @@ describe('reference rows', () => {
 	it('puts the stats card above the text with pageParts.body', async () => {
 		await pageText({ stats: true })
 		expect(screen.getByText('Strength')).toBeInTheDocument()
+	})
+})
+
+describe('rows in your own tables', () => {
+	it('keeps property settings in the store and folders in their table', async () => {
+		const kept = new Map<string, string>()
+		const store = {
+			load: async (key: string): Promise<unknown> => JSON.parse(kept.get(key) ?? 'null'),
+			save: async (key: string, saved: unknown): Promise<void> => void kept.set(key, JSON.stringify(saved)),
+		}
+		const folders = { all: [{ id: 'f1', label: 'Home' }], save: (all: { id: string; label: string }[]): void => void (folders.all = JSON.parse(JSON.stringify(all))) }
+		const rows = [{ id: '1', values: { title: 'One', folder: 'f1', words: 1200 } }]
+
+		const notes = await openNotes(rows, folders, store)
+		notes.updateField('cover', { coverHeight: { size: 300, ratio: 3 } })
+		notes.updateField('folder', { options: [{ id: 'f1', label: 'House' }] })
+		await waitFor(() => expect(kept.size).toBe(1))
+		expect(JSON.parse(kept.get('notes:settings')!).settings).toEqual({ cover: { coverHeight: { size: 300, ratio: 3 } } })
+
+		const again = await openNotes(rows, folders, store)
+		expect(again.fields.find((f) => f.id === 'cover')!.coverHeight).toEqual({ size: 300, ratio: 3 })
+		expect(again.fields.find((f) => f.id === 'folder')!.options).toEqual([{ id: 'f1', label: 'House' }])
+	})
+
+	it('throws when the settings can’t be read, rather than opening with the ones the app ships', async () => {
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+		const store = { load: () => Promise.reject(new Error('locked')), save: vi.fn() }
+		await expect(openNotes([], { all: [], save: () => {} }, store)).rejects.toThrow('locked')
+		logged.mockRestore()
 	})
 })

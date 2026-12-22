@@ -213,14 +213,124 @@ describe('persistSource with a store', () => {
 		expect((store.kept.dex as { rows: MemoryRow[] }).rows).toHaveLength(3)
 	})
 
-	it('starts from the seed when the store fails, and still saves to it', async () => {
-		const store = { load: vi.fn(async () => Promise.reject(new Error('offline'))), save: vi.fn() }
-		const p = persistSource(make(), { key: 'dex', store, saveAfter: 0 })
+	it.each([undefined, 'settings', ['caught']] as const)('never saves over a store it couldn’t read (only: %s)', async (only) => {
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+		const store = memoryStore({ dex: 'what was there' })
+		store.load.mockRejectedValueOnce(new Error('locked'))
+		const onError = vi.fn()
+		const p = persistSource(make(), { key: 'dex', store, saveAfter: 0, onError, only: only as 'settings' })
+		// One edit before the answer, and more after.
+		p.source.write([{ row: 'b', field: 'caught', value: true }])
 		await p.ready
-		expect(p.error).toBeInstanceOf(Error)
-		expect(p.source.data).toHaveLength(3)
+		expect(p.error).toEqual(new Error('locked'))
+		expect(onError).toHaveBeenCalledTimes(1)
+		expect(logged).toHaveBeenCalledTimes(1)
 		p.source.write([{ row: 'a', field: 'caught', value: true }])
-		await vi.waitFor(() => expect(store.save).toHaveBeenCalled())
+		p.source.updateField('caught', { name: 'Got it' })
+		p.save()
+		await new Promise((done) => setTimeout(done, 20))
+		await expect(p.flush()).rejects.toThrow('locked')
+		expect(store.save).not.toHaveBeenCalled()
+		expect(store.kept.dex).toBe('what was there')
+		// The next visit reads it; forgetting it on purpose lets this one save.
+		p.clear()
+		p.source.write([{ row: 'c', field: 'caught', value: true }])
+		p.source.updateField('caught', { name: 'Caught it' })
+		await p.flush()
+		expect(store.save).toHaveBeenCalled()
+		logged.mockRestore()
+	})
+
+	describe('flush', () => {
+		/** A store whose saves wait to be let through. */
+		const slowStore = () => {
+			const waiting: { done: () => void; fail: (e: Error) => void }[] = []
+			const save = vi.fn((_key: string, _saved: unknown) => new Promise<void>((done, fail) => void waiting.push({ done, fail })))
+			return { load: vi.fn(async () => undefined), save, waiting }
+		}
+		const settled = (p: Promise<void>) => {
+			const state = { now: 'waiting' }
+			p.then(
+				() => (state.now = 'kept'),
+				() => (state.now = 'failed'),
+			)
+			return state
+		}
+		const check = (p: { source: MemorySource }, row: string) => p.source.write([{ row, field: 'caught', value: true }])
+		const later = () => new Promise((done) => setTimeout(done))
+
+		it('sends the change still waiting for a quiet moment, and settles once the store has it', async () => {
+			const store = slowStore()
+			const p = persistSource(make(), { key: 'dex', store, saveAfter: 60_000 })
+			await p.ready
+			check(p, 'a')
+			const state = settled(p.flush())
+			await vi.waitFor(() => expect(store.save).toHaveBeenCalledTimes(1))
+			await later()
+			expect(state.now).toBe('waiting')
+			// One more made meanwhile goes too: the page is about to leave.
+			check(p, 'b')
+			store.waiting[0].done()
+			await vi.waitFor(() => expect(store.save).toHaveBeenCalledTimes(2))
+			expect(state.now).toBe('waiting')
+			store.waiting[1].done()
+			await vi.waitFor(() => expect(state.now).toBe('kept'))
+			expect((store.save.mock.calls[1][1] as { rows: MemoryRow[] }).rows.filter((r) => r.values.caught).map((r) => r.id)).toEqual(['a', 'b'])
+		})
+
+		it('waits for a save already on its way, and sends nothing when nothing changed', async () => {
+			const store = slowStore()
+			const p = persistSource(make(), { key: 'dex', store })
+			await p.flush()
+			expect(store.save).not.toHaveBeenCalled()
+			check(p, 'a')
+			p.save()
+			const state = settled(p.flush())
+			await later()
+			expect(state.now).toBe('waiting')
+			store.waiting[0].done()
+			await vi.waitFor(() => expect(state.now).toBe('kept'))
+			expect(store.save).toHaveBeenCalledTimes(1)
+		})
+
+		it('waits for the store to answer first', async () => {
+			const store = memoryStore()
+			const p = persistSource(make(), { key: 'dex', store })
+			check(p, 'b')
+			await p.flush()
+			expect((store.kept.dex as { rows: MemoryRow[] }).rows.find((r) => r.id === 'b')?.values.caught).toBe(true)
+		})
+
+		it.each([undefined, 'settings' as const])('rejects when the store fails, reports it as any save does, and sends again on the next call (only: %s)', async (only) => {
+			const store = memoryStore()
+			const onError = vi.fn()
+			const p = persistSource(make(), { key: 'dex', store, onError, saveAfter: 60_000, only })
+			await p.ready
+			store.save.mockRejectedValueOnce(new Error('offline'))
+			p.source.updateField('name', { name: 'Title' })
+			await expect(p.flush()).rejects.toThrow('offline')
+			expect(p.error).toBeInstanceOf(Error)
+			expect(onError).toHaveBeenCalledTimes(1)
+			await p.flush()
+			expect(store.save).toHaveBeenCalledTimes(2)
+			expect(store.kept.dex).toBeTruthy()
+			expect(p.error).toBe(null)
+		})
+
+		it('without a store, each change is saved already: it only says when that failed', async () => {
+			const storage = new MapStorage()
+			const p = persistSource(make(), { key: 'dex', storage })
+			check(p, 'a')
+			await p.flush()
+			const full = vi.spyOn(storage, 'setItem').mockImplementation(() => {
+				throw new Error('full')
+			})
+			check(p, 'b')
+			await expect(p.flush()).rejects.toThrow('full')
+			full.mockRestore()
+			await p.flush()
+			expect(storage.getItem('dex')).toContain('"id":"b","values":{"name":"B","caught":true}')
+		})
 	})
 })
 

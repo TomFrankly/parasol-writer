@@ -936,6 +936,11 @@ class BlockTree {
 				: [],
 		redrawLinks,
 		(db, row, before) => this.rowEdited(db, row, before),
+		(db, what) => {
+			const name = this.tree.get(db)?.title || 'Untitled'
+			if (what === 'read') toaster.error(`Couldn’t open “${name}”`, { description: 'What’s in it hasn’t been changed. Until you reload, it looks empty, and changes to it aren’t saved.', action: { label: 'Reload', onClick: () => location.reload() }, duration: Infinity })
+			else toaster.error(`Couldn’t save “${name}”`, { description: 'Your changes are here while this window is open, and are saved with the next one.' })
+		},
 	)
 	isDatabase = (id: string) => this.tree.get(id)?.kind === 'database'
 	/** A new database: a page of its own (inside `parent`, or at the top level), or an inline one of `parent`. */

@@ -1323,3 +1323,9 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - ⌘Z just after a new note's title and text took the title back to Untitled. Typing joins the app's history when it is saved, 0.7 s after a pause, so until then the rename was the newest entry. Typing not saved yet now counts as newest (`ahead` in `note-session.svelte.ts`).
 - Text whose save failed was dropped when another note opened: its copy went to the same storage and failed too. The session now stays, so opening the note shows the text, saving is tried again every 5 s, and the window asks before it closes (`note-views.svelte.ts`). The open note's failed save is tried again by itself too.
 - Still open: closing the tab can lose the last words typed. A save that survives closing is coming in the kit.
+
+### Kit update to PR 449 (Dec 21)
+
+- `parasol/` is at kit `ffd121cb`. Kit versions replace Writer's patches for photo upload, a tap under a page, the shell's stack, a picker's cards and colors on a phone, and search fields that wait for a tap. The phone sheets (`phone-sheet.ts`, `phone-sheet.css`) and Settings' phone layout are still Writer's own.
+- The emoji list comes with the kit now, not from Iconify, so emoji search works offline.
+- A folder of a Notes workspace that can't be read says so, with Reload. The kit then saves nothing to it, so what it has stays. A failed save is said too, and saving everything before a new version loads (`saveNow` in `databases.svelte.ts`) uses the kit's `flush`, which fails if something wasn't kept.

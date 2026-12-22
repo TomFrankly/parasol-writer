@@ -39,10 +39,10 @@
 	import { pointerIntent } from '../../pointer-intent'
 	import { hitArea } from '../button/button.variants'
 	import { listFade, revealRow } from '../../list-fade'
+	import { viewport } from '../../viewport.svelte'
 	import { announce } from '../../announce'
 	import { comboboxProps, optionId, optionProps } from '../../listbox-combobox'
 	import { isContextMenuKey } from '../context-menu'
-	import { onPhoneSheet } from '../../phone-sheet'
 	import { shellTooltip } from '../../desktop/shellTooltip.svelte'
 
 	let {
@@ -162,23 +162,6 @@
 			.filter((g) => g.cards.length > 0)
 	})
 	const cards = $derived(shown.flatMap((g) => g.cards))
-	/**
-	 * On a phone the picker is a screen that slides in, and every card made before it moves holds the
-	 * slide up. It comes with the cards that fit it (down to the chosen one); the rest follow once it is in.
-	 */
-	const FIRST_CARDS = 14
-	const AFTER_SLIDE_MS = 450
-	let drawn = $state(onPhoneSheet() ? FIRST_CARDS : Infinity)
-	const groupsNow = $derived.by(() => {
-		if (drawn === Infinity || query) return shown
-		const to = Math.max(drawn, cards.findIndex((c) => key(c.item) === chosen) + FIRST_CARDS / 2)
-		return shown.map((g) => ({ ...g, cards: g.cards.filter((c) => c.index < to) })).filter((g) => g.cards.length > 0)
-	})
-	$effect(() => {
-		if (drawn === Infinity) return
-		const timer = setTimeout(() => (drawn = Infinity), AFTER_SLIDE_MS)
-		return () => clearTimeout(timer)
-	})
 
 	// Open on the chosen card; typing starts over at the top, on the first match.
 	let lastQuery: string | undefined
@@ -210,6 +193,24 @@
 		return () => cancelAnimationFrame(frame)
 	})
 
+	/**
+	 * On a phone, every card made before the picker shows holds it up. It opens with the cards that fit
+	 * the screen (down to the chosen one), and the rest follow once it has opened.
+	 */
+	const FIRST_CARDS = 14
+	const OPENED_MS = 450
+	let drawn = $state(viewport.phone ? FIRST_CARDS : Infinity)
+	const groupsNow = $derived.by(() => {
+		if (drawn === Infinity || query) return shown
+		const to = Math.max(drawn, cards.findIndex((c) => key(c.item) === chosen) + FIRST_CARDS / 2)
+		return shown.map((g) => ({ ...g, cards: g.cards.filter((c) => c.index < to) })).filter((g) => g.cards.length > 0)
+	})
+	$effect(() => {
+		if (drawn === Infinity) return
+		const timer = setTimeout(() => (drawn = Infinity), OPENED_MS)
+		return () => clearTimeout(timer)
+	})
+
 	const cardEls = () => [...(scroller?.querySelectorAll<HTMLElement>('[data-gallery-card]') ?? [])]
 
 	function reveal() {
@@ -219,6 +220,7 @@
 
 	function moveTo(i: number) {
 		if (i < 0 || i >= cards.length) return
+		drawn = Infinity
 		active = i
 		keyboard = true
 		void tick().then(reveal)

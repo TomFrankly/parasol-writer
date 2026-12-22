@@ -34,23 +34,6 @@ export const onPhoneSheet = () => viewport.phone
 const FAR = 0.3
 const FLICK = 0.5
 
-/** A search field. */
-export const SEARCH_FIELD = 'input[type="search"], input[role="searchbox"], input[role="combobox"], [role="search"] input'
-
-/**
- * What takes focus as a sheet opens. A search field would raise the keyboard over the list it
- * searches, so on a phone the sheet itself takes it and the field waits for a tap. A popover that is
- * there to be typed in (a name, a link) still starts in its field. Returns whether it took focus.
- */
-export function focusSheet(content: HTMLElement | null | undefined): boolean {
-	if (!content || !onPhoneSheet()) return false
-	const field = content.querySelector<HTMLElement>('input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"]), textarea')
-	if (field && !field.matches(SEARCH_FIELD)) return false
-	if (!content.hasAttribute('tabindex')) content.tabIndex = -1
-	content.focus({ preventScroll: true })
-	return true
-}
-
 const svg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>'
 
 function nameOf(content: HTMLElement): string {

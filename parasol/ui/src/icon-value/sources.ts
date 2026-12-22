@@ -13,9 +13,10 @@
  *     emoji(),
  *   ])
  *
- * Nothing large is in the kit's bundle. A set's names and an emoji list load when the picker first
- * shows that source: from the app's own copy (`load`, a dynamic import, so the bundler splits it
- * into its own chunk), else from Iconify's API (api.iconify.design, or the app's own `api`).
+ * Nothing large is in the kit's bundle. A set's names load when the picker first shows that source:
+ * from the app's own copy (`load`, a dynamic import, so the bundler splits it into its own chunk),
+ * else from Iconify's API (api.iconify.design, or the app's own `api`). The emoji list is the kit's
+ * own, in a chunk that loads the same way.
  * Icons from the API are drawn by ParasolIcon, which fetches the ones on screen in batches.
  */
 import { addCollection } from '@iconify/svelte'
@@ -394,7 +395,7 @@ export function iconifySearch(o: { api?: string; page?: number; name?: string } 
 
 // ── Emoji ────────────────────────────────────────────────────────────────────────────────────
 
-/** Unicode's order for the emoji groups. */
+/** Unicode's order for the emoji groups, for a list that comes without it. */
 const EMOJI_GROUPS = ['Smileys & Emotion', 'People & Body', 'Animals & Nature', 'Food & Drink', 'Travel & Places', 'Activities', 'Objects', 'Symbols', 'Flags']
 
 /** "1f1fa-1f1f8" → "🇺🇸"; a lone character that also has a text look gets the emoji look (U+FE0F). */
@@ -405,14 +406,69 @@ export function emojiFromCodes(codes: string): string | null {
 	return points.length === 1 && points[0] < 0x1f000 ? `${text}️` : text
 }
 
+/** One emoji of an app's own list (`emoji`'s `load`). */
+export type EmojiEntry = {
+	/** The character: "🚀". */
+	emoji: string
+	/** What it's called, in lower case as Unicode has it: "rocket". Shown with a capital. */
+	name: string
+	/** The heading it's under: "Travel & Places". Groups show in the order they first come. */
+	group: string
+	/** Other words that find it: ["launch", "space"]. */
+	words?: string[]
+}
+
+/** The kit's own list (packages/ui/scripts/emoji.mjs), in a chunk of its own. */
+const kitEmojiList = async (): Promise<EmojiEntry[]> => {
+	const { default: list } = await import('../../assets/emoji/emoji.json')
+	return list.groups.flatMap((g) =>
+		g.emoji.map((line): EmojiEntry => {
+			const [emoji, name, words] = line.split('|')
+			return { emoji, name, group: g.label, words: words ? words.split(' ') : [] }
+		}),
+	)
+}
+
+/** A list from an Iconify server: names and groups, no other words, no skin tones. */
+async function iconifyEmojiList(api: string, set: string, signal?: AbortSignal): Promise<EmojiEntry[]> {
+	const c = await getJSON<ApiCollection>(`${api}/collection?prefix=${encodeURIComponent(set)}&chars=1`, signal)
+	const byName = new Map<string, string>()
+	for (const [codes, name] of Object.entries(c.chars ?? {})) if (!byName.has(name)) byName.set(name, codes)
+	const groups = c.categories ?? {}
+	const order = [...EMOJI_GROUPS.filter((g) => g in groups), ...Object.keys(groups).filter((g) => !EMOJI_GROUPS.includes(g))]
+	const seen = new Set<string>()
+	return order.flatMap((group) =>
+		groups[group].flatMap((name): EmojiEntry[] => {
+			const codes = byName.get(name)
+			if (!codes || seen.has(name) || /skin-tone/.test(name)) return []
+			const e = emojiFromCodes(codes)
+			if (!e) return []
+			seen.add(name)
+			return [{ emoji: e, name: name.replace(/-/g, ' '), group }]
+		}),
+	)
+}
+
 /**
  * Emoji, drawn by the device's own emoji font and kept as text (a page's 🚀). The list, with
- * names and groups, loads from Iconify when the picker first shows it (about 300 KB, once per
- * page). Skin tones are left out of the grid.
+ * Unicode's names, groups and search words, is the kit's own, loaded when the picker (or an
+ * editor's `:` list) first needs it, so it works with no network. Skin tones are left out.
+ *
+ * - `load`: the app's own list instead, `() => import('./our-emoji')`: fewer emoji, or names in
+ *   another language.
+ * - `api`, `set`: with either, the list comes from an Iconify server (`api`, or Iconify's own) as it
+ *   names the emoji of one of its sets (`set`, Noto unless given). That needs the network.
  */
-export function emoji(o: { api?: string; set?: string } = {}): IconSource {
-	type Emoji = { name: string; tags: string[]; emoji: string; group: string }
+export function emoji(o: { load?: () => Promise<EmojiEntry[] | { default: EmojiEntry[] }>; api?: string; set?: string } = {}): IconSource {
+	type Emoji = { name: string; label: string; words: string[]; tags: string[]; emoji: string; group: string }
 	let list: Emoji[] = []
+	const entries = async (signal?: AbortSignal): Promise<EmojiEntry[]> => {
+		if (o.load) {
+			const mod = await o.load()
+			return 'default' in mod ? mod.default : mod
+		}
+		return o.api || o.set ? iconifyEmojiList(o.api ?? ICONIFY_API, o.set ?? 'noto', signal) : kitEmojiList()
+	}
 	return {
 		id: 'emoji',
 		name: 'Emoji',
@@ -423,26 +479,15 @@ export function emoji(o: { api?: string; set?: string } = {}): IconSource {
 		link: (it) => (it.value.type === 'emoji' ? `https://emojipedia.org/${encodeURIComponent(it.value.emoji.replace(/\uFE0F/g, ''))}` : undefined),
 		linkName: 'Emojipedia',
 		load: once(async (signal) => {
-			const c = await getJSON<ApiCollection>(`${o.api ?? ICONIFY_API}/collection?prefix=${encodeURIComponent(o.set ?? 'noto')}&chars=1`, signal)
-			const byName = new Map<string, string>()
-			for (const [codes, name] of Object.entries(c.chars ?? {})) if (!byName.has(name)) byName.set(name, codes)
-			const groups = c.categories ?? {}
-			const order = [...EMOJI_GROUPS.filter((g) => g in groups), ...Object.keys(groups).filter((g) => !EMOJI_GROUPS.includes(g))]
-			const seen = new Set<string>()
-			list = []
-			for (const group of order)
-				for (const name of groups[group]) {
-					const codes = byName.get(name)
-					if (!codes || seen.has(name) || /skin-tone/.test(name)) continue
-					const e = emojiFromCodes(codes)
-					if (!e) continue
-					seen.add(name)
-					list.push({ name, tags: wordsOf(group), emoji: e, group })
-				}
+			list = (await entries(signal)).map((e) => {
+				// Found as it's typed: "womans hat", "pinata", "flag norway".
+				const plain = e.name.toLowerCase().replace(/[’']/g, '').normalize('NFD').replace(/\p{M}/gu, '')
+				return { name: wordsOf(plain).join('-'), label: e.name.slice(0, 1).toUpperCase() + e.name.slice(1), words: [...(plain === e.name ? [] : wordsOf(e.name)), ...(e.words ?? [])], tags: wordsOf(e.group), emoji: e.emoji, group: e.group }
+			})
 		}),
 		search: localPages((query) => {
 			const found = searchNames(list, query)
-			const item = (e: Emoji): IconItem => ({ value: { type: 'emoji', emoji: e.emoji, label: nameLabel(e.name) }, label: nameLabel(e.name) })
+			const item = (e: Emoji): IconItem => ({ value: { type: 'emoji', emoji: e.emoji, label: e.label }, label: e.label })
 			if (query) return found.length ? [{ id: 'emoji', items: found.map(item) }] : []
 			const groups = new Map<string, IconItem[]>()
 			for (const e of found) {
@@ -461,5 +506,5 @@ const appSources = sourceList<IconSource>(() => [recentIcons, lucideIcons(), tab
 /** The app's icon sources, in the rail's order; set once at its root. Its own go in like the built-in ones. */
 export const setIconSources = (sources: IconSource[]): void => appSources.set(sources)
 
-/** The app's icon sources; without `setIconSources`, Recent, Lucide, Tabler, Iconify and Emoji (from Iconify's API). */
+/** The app's icon sources; without `setIconSources`, Recent, Lucide, Tabler, Iconify and Emoji. */
 export const iconSources = (): IconSource[] => appSources.list()

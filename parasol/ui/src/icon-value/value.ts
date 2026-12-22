@@ -79,8 +79,11 @@ export function iconText(icon: IconValue): string {
 	return icon.type === 'icon' ? icon.name : icon.type === 'emoji' ? icon.emoji : icon.src
 }
 
-/** What the icon is, apart from its colour: the same key for the same icon in any colour. */
-export const iconKey = (icon: IconValue): string => `${icon.type}:${iconText(icon)}`
+/**
+ * What the icon is, apart from its colour: the same key for the same icon in any colour, and for an
+ * emoji written with or without the character that asks for its emoji look (U+FE0F).
+ */
+export const iconKey = (icon: IconValue): string => `${icon.type}:${icon.type === 'emoji' ? icon.emoji.replace(/\uFE0F/g, '') : iconText(icon)}`
 
 /** Whether two values are the same icon, colour aside. */
 export const sameIcon = (a: IconValue | null | undefined, b: IconValue | null | undefined): boolean => !!a && !!b && iconKey(a) === iconKey(b)

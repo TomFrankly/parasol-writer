@@ -4,10 +4,10 @@
   at a time, the list, then the detail sliding in over it while `open`; Back (DetailPanel's
   `onback`) sets `open` false and the list slides back with its scroll where it was. The pane
   that's off screen is inert (rule 29), so Tab and a screen reader stay in the one you see; reduced
-  motion turns the slide off. The slide runs on the page clock, as DesktopShell's push does, and
-  starts two frames after `open` changes so the detail is painted first (`data-open` follows then;
-  `inert` at once). `stacked` reports which layout is showing, so the page can show Back
-  and decide what a click on a row does.
+  motion turns the slide off. The slide runs on the page clock, as DesktopShell's push does. Opening
+  starts it two frames after `open` changes so the detail is painted first (`data-open` follows then;
+  `inert` at once); going back starts it at once, as the list is still drawn. `stacked` reports which
+  layout is showing, so the page can show Back and decide what a click on a row does.
 
   The page owns `open`. Stacked, opening the detail adds a history entry (`history`), so the
   browser's Back and a phone's back gesture close it, and closing it (Back) takes the entry off
@@ -150,7 +150,7 @@
 		transform: translateX(calc(100% + var(--parasol-space-12)));
 		box-shadow: var(--parasol-elevation-popover);
 	}
-	/* Its own panes only (>): a MasterDetail inside this one's detail keeps its own state. */
+	/* Its own panes only (>): a MasterDetail inside this one's pane keeps its own state. */
 	.parasol-stack[data-open] > .parasol-stack-detail {
 		transform: none;
 	}

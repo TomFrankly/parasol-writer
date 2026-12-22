@@ -13,6 +13,16 @@
  *   const { source } = persistSource(new MemorySource(FIELDS, []), { key: 'artworks', only: ['favorite'] })
  *   source.load(await fetchArtworks())   // each row's saved `favorite` is back
  *
+ * `only: 'settings'` saves just the properties' settings (a page cover's height, options' order and
+ * colors, number and date formats, names), for an app whose rows are in its own database. Only what
+ * differs from the fields the source was made with is saved, setting by setting, so the app's next
+ * version still changes the rest. Settings of a property the app no longer has are kept in the store,
+ * unused, and come back with it. Properties added or deleted aren't saved: their values are in the app's
+ * rows, so they're the app's to keep. Wait for `ready` before drawing, so the first paint has them.
+ *
+ *   const { source, ready } = persistSource(new MemorySource(FIELDS, rows), { key: 'notes', only: 'settings', store })
+ *   await ready
+ *
  * `version` is the shape of what's saved. Saved data of another version goes to `migrate(saved,
  * from)`, which returns it in this version's shape, or null to start from the seed (no `migrate`:
  * start from the seed). Data saved before there was a version (or by other code) comes as `from` 0.
@@ -23,24 +33,31 @@
  * `store` keeps it somewhere else instead: a file or a database through your app's own code (an
  * Electron app's main process over IPC, a server). It answers later, so the source shows the seed
  * until `ready`; an edit made before then wins over what the store had. Saves wait for a quiet
- * moment (`saveAfter`), so typing in a page doesn't send every key.
+ * moment (`saveAfter`), so typing in a page doesn't send every key. With nothing saved yet, `load`
+ * answers null: one that throws or rejects means the data couldn't be read, so nothing is saved for
+ * the rest of the visit (a save would put the seed over it). `error` is set then: after `ready`, show
+ * that rather than the seed, which looks like an empty app.
  *
  *   const { source, ready } = persistSource(new MemorySource(FIELDS, []), {
  *   	key: 'tasks',
  *   	store: { load: (key) => window.api.load(key), save: (key, saved) => window.api.save(key, saved) },
  *   })
+ *
+ * Before the page goes away on purpose (a reload into a new version), `await flush()`: it sends what
+ * is still waiting for that quiet moment and settles once the store has it.
  */
 import type { Field, Value } from '../core/model'
 import type { MemoryRow, MemorySource } from './memory.svelte'
+import { changedSettings, settingText, withSettings, type SavedSettings, type SkipSetting } from './field-settings'
 
-/** What's saved: `fields` only when every field is saved (no `only`). */
-export type SavedSource = { fields?: Field[]; rows: MemoryRow[]; bodies?: Record<string, unknown> }
+/** What's saved: `fields` only when every field is saved (no `only`); with `only: 'settings'`, `settings` and no rows. */
+export type SavedSource = { fields?: Field[]; rows: MemoryRow[]; bodies?: Record<string, unknown>; settings?: SavedSettings }
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 /** Where `store` keeps a source: your app's own code, which may answer later. `saved` is plain JSON. */
 export type SourceStore = {
-	/** What was saved under `key`, or nothing yet. */
+	/** What was saved under `key`, or null when there's nothing yet. Throws or rejects only when it can't be read: nothing is saved over it then. */
 	load(key: string): Promise<unknown> | unknown
 	/** Keeps `saved` under `key`. */
 	save(key: string, saved: unknown): Promise<void> | void
@@ -55,15 +72,17 @@ export type PersistOptions = {
 	version?: number
 	/** Turns saved data of version `from` (0: saved without a version) into this version's shape; null drops it. */
 	migrate?: (saved: unknown, from: number) => SavedSource | null
-	/** Save only these fields' values, over the seed's rows (by id). Missing: save everything. */
-	only?: string[]
+	/** Save only these fields' values, over the seed's rows (by id), or only the properties' `'settings'`, over the source's fields. Missing: save everything. */
+	only?: string[] | 'settings'
+	/** With `only: 'settings'`: true for a setting the app keeps itself (options that are its own table's rows), which is neither saved nor restored. */
+	skip?: SkipSetting
 	/** Where to keep it; defaults to localStorage. null keeps nothing. */
 	storage?: StorageLike | null
 	/** Keep it in your app's own store instead of `storage` (a file, SQLite over IPC, a server). */
 	store?: SourceStore
 	/** With `store`: how long (ms) after the last change it's sent. 300 unless given. */
 	saveAfter?: number
-	/** Called when saving starts failing (and again if it fails after working once more). */
+	/** Called when `store` can't be read (nothing is saved then), and when saving starts failing (again if it fails after working once more). */
 	onError?: (error: unknown) => void
 }
 
@@ -71,12 +90,19 @@ export type PersistedSource<S extends MemorySource> = {
 	source: S
 	/** Whether saved data replaced the seed. */
 	readonly restored: boolean
-	/** Settles once saved data is back (at once without `store`). */
+	/** Settles once saved data is back (at once without `store`), or couldn't be read: check `error` before drawing the app. */
 	ready: Promise<void>
 	/** The last failure to read or save, or null while storage works. */
 	readonly error: unknown
 	/** Saves now (each change already does). */
 	save(): void
+	/**
+	 * Sends any change that hasn't been saved and settles once it's kept: with `store`, when the store
+	 * has it. Nothing to save settles at once. Rejects with the store's error when the save fails, after
+	 * `error` and `onError` have it; the change stays here, and calling it again tries again. A change
+	 * made after `store` couldn't be read is never sent: it rejects with that error.
+	 */
+	flush(): Promise<void>
 	/** Forgets what's saved; the source keeps its data, and the next change saves again. */
 	clear(): void
 	/** Stops saving. */
@@ -88,7 +114,9 @@ type Stored = SavedSource & { v: number }
 const isSaved = (v: unknown): v is SavedSource => !!v && typeof v === 'object' && Array.isArray((v as SavedSource).rows)
 
 export function persistSource<S extends MemorySource>(source: S, options: PersistOptions): PersistedSource<S> {
-	const { key, version = 1, migrate, only, onError, store, saveAfter = 300 } = options
+	const { key, version = 1, migrate, skip, onError, store, saveAfter = 300 } = options
+	const justSettings = options.only === 'settings'
+	const only = Array.isArray(options.only) ? options.only : undefined
 	let error: unknown = null
 	let restored = false
 	let failing = false
@@ -109,7 +137,7 @@ export function persistSource<S extends MemorySource>(source: S, options: Persis
 		if (parsed == null) return null
 		const from = parsed && typeof parsed === 'object' && typeof (parsed as Stored).v === 'number' ? (parsed as Stored).v : 0
 		const saved = from === version ? parsed : migrate ? migrate(parsed, from) : null
-		return isSaved(saved) ? saved : null
+		return isSaved(saved) && !!saved.settings === justSettings ? saved : null
 	}
 
 	// With `only`: the saved values by row id. Rows that arrive later (a fetch that lands after this
@@ -131,9 +159,41 @@ export function persistSource<S extends MemorySource>(source: S, options: Persis
 			)
 	}
 
+	// With `only: 'settings'`: the fields as the app gives them, what's saved over them, and that as
+	// it was last sent, so an edited row (which changes no setting) sends nothing.
+	const fieldsNow = () => $state.snapshot(source.fields) as Field[]
+	let shipped = justSettings ? fieldsNow() : []
+	let settings: SavedSettings = {}
+	let sent: string | null = settingText({})
+	/** What's changed now, with what was kept for properties that aren't there. */
+	const settingsNow = (): SavedSettings => {
+		const now = fieldsNow()
+		const gone = Object.entries(settings).filter(([id]) => !now.some((f) => f.id === id))
+		return { ...changedSettings(shipped, now, skip), ...Object.fromEntries(gone) }
+	}
+	const loadSource = source.load.bind(source)
+	if (justSettings) {
+		// New fields from the app are its new defaults: what's changed goes over them.
+		source.load = (rows: MemoryRow[], fields?: Field[]) => {
+			if (!fields) return loadSource(rows)
+			settings = settingsNow()
+			shipped = $state.snapshot(fields) as Field[]
+			loadSource(rows, withSettings(shipped, settings, skip))
+		}
+	}
+
 	/** Puts saved data in place of the seed. */
 	const apply = (saved: SavedSource) => {
-		if (only) {
+		if (justSettings) {
+			sent = settingText(saved.settings)
+			// A setting changed here before the store answered stays; the others are as saved.
+			const early = settingsNow()
+			settings = { ...saved.settings }
+			for (const [id, set] of Object.entries(early)) settings[id] = { ...settings[id], ...set }
+			loadSource($state.snapshot(source.data) as MemoryRow[], withSettings(fieldsNow(), settings, skip))
+			restored = true
+			return
+		} else if (only) {
 			for (const r of saved.rows) kept.set(r.id, r.values)
 			source.load($state.snapshot(source.data) as MemoryRow[])
 		} else source.load(saved.rows, saved.fields)
@@ -148,11 +208,17 @@ export function persistSource<S extends MemorySource>(source: S, options: Persis
 		error = e
 	}
 
+	/** Something changed here that no save has taken yet, or whose save failed. */
+	let unsaved = false
+	/** The last save sent, settling as it does. */
+	let sending: Promise<void> = Promise.resolve()
+
 	const failed = (e: unknown) => {
 		// Full or blocked: the change holds for this visit only.
 		if (!failing) onError?.(e)
 		failing = true
 		error = e
+		sent = null
 	}
 	const worked = () => {
 		error = null
@@ -163,6 +229,8 @@ export function persistSource<S extends MemorySource>(source: S, options: Persis
 	let answered = !store
 	let changedEarly = false
 	let applying = false
+	/** `store` couldn't be read: what it has is unknown, so nothing is saved over it. `clear` says to start again. */
+	let unread = false
 	let timer: ReturnType<typeof setTimeout> | undefined
 	const ready: Promise<void> = store
 		? Promise.resolve()
@@ -171,7 +239,7 @@ export function persistSource<S extends MemorySource>(source: S, options: Persis
 					(raw) => {
 						const saved = shaped(raw)
 						// An edit made while the store was answering wins: it's saved over what the store had.
-						if (saved && !changedEarly) {
+						if (saved && (justSettings || !changedEarly)) {
 							applying = true
 							try {
 								apply(saved)
@@ -181,8 +249,9 @@ export function persistSource<S extends MemorySource>(source: S, options: Persis
 						}
 					},
 					(e) => {
-						// The store couldn't answer: the seed stays, and saves still go to it.
-						error = e
+						unread = true
+						failed(e)
+						console.error(`Couldn’t read “${key}”, so changes to it aren’t saved in this visit.`, e)
 					},
 				)
 				.then(() => {
@@ -193,6 +262,7 @@ export function persistSource<S extends MemorySource>(source: S, options: Persis
 
 	const changed = () => {
 		if (applying) return
+		unsaved = true
 		if (!answered) {
 			changedEarly = true
 			return
@@ -204,7 +274,15 @@ export function persistSource<S extends MemorySource>(source: S, options: Persis
 
 	const save = () => {
 		clearTimeout(timer)
-		if (!storage && !(store && answered)) return
+		if (unread || (!storage && !(store && answered))) return
+		unsaved = false
+		if (justSettings) {
+			settings = settingsNow()
+			const text = settingText(settings)
+			if (text === sent) return
+			sent = text
+			return send({ v: version, rows: [], settings })
+		}
 		const data = $state.snapshot(source.data)
 		let rows = data
 		if (only) {
@@ -217,23 +295,49 @@ export function persistSource<S extends MemorySource>(source: S, options: Persis
 		}
 		const bodies = $state.snapshot(source.bodies) as Record<string, unknown>
 		const stored: Stored = { v: version, rows, ...(only ? {} : { fields: $state.snapshot(source.fields) as Field[] }), ...(Object.keys(bodies).length ? { bodies } : {}) }
+		send(stored)
+	}
+	const send = (stored: Stored) => {
 		if (store) {
-			Promise.resolve()
+			const one: Promise<void> = Promise.resolve()
 				.then(() => store.save(key, stored))
-				.then(worked, failed)
-			return
+				.then(worked, (e) => {
+					failed(e)
+					// A later save carries this one's changes; without one, they're still to be sent.
+					if (one === sending) unsaved = true
+					throw e
+				})
+			sending = one
+		} else {
+			try {
+				storage!.setItem(key, JSON.stringify(stored))
+				worked()
+				sending = Promise.resolve()
+			} catch (e) {
+				failed(e)
+				unsaved = true
+				sending = Promise.reject(e)
+			}
 		}
-		try {
-			storage!.setItem(key, JSON.stringify(stored))
-			worked()
-		} catch (e) {
-			failed(e)
+		sending.catch(() => {}) // `error` and `onError` have it; only `flush` hands it on
+	}
+	const flush = async () => {
+		await ready
+		let last: Promise<void> | undefined
+		// Again for a change made while the store was at it.
+		while (unsaved || last !== sending) {
+			if (unsaved && unread) throw error
+			if (unsaved) save()
+			if (!storage && !store) return
+			last = sending
+			await last
 		}
 	}
 
 	const unsubscribe = source.subscribe(changed)
 	const stop = () => {
 		clearTimeout(timer)
+		unsaved = false
 		unsubscribe()
 	}
 	return {
@@ -246,8 +350,13 @@ export function persistSource<S extends MemorySource>(source: S, options: Persis
 		},
 		ready,
 		save,
+		flush,
 		clear() {
 			clearTimeout(timer)
+			unsaved = false
+			unread = false
+			settings = {}
+			sent = null
 			if (store) {
 				Promise.resolve()
 					.then(() => store.remove?.(key))

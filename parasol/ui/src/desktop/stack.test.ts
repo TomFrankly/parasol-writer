@@ -105,6 +105,17 @@ describe('DesktopShell stack', () => {
 		expect(shell().dataset.stack).toBe('home')
 	})
 
+	it('a page picked in a Settings dialog over home leaves home in front', async () => {
+		shellWidth(390)
+		render(Fixture, { settings: true })
+		await settle()
+		await fireEvent.click(document.querySelector('[data-settings-page-row="appearance"]')!)
+		await settle()
+		expect(document.body.textContent).toContain('Appearance settings')
+		expect(screen.getByTestId('state').textContent).toBe('home narrow')
+		expect(shell().dataset.stack).toBe('home')
+	})
+
 	it('an app shows a page by setting pushed (the tab bar’s New)', async () => {
 		shellWidth(390)
 		render(Fixture)
@@ -120,7 +131,7 @@ describe('DesktopShell stack', () => {
 		expect(screen.getByTestId('probe').textContent).toBe('narrow home')
 	})
 
-	it('slides two frames after pushed changes, while inert follows at once', async () => {
+	it('a push slides two frames after pushed, going home at once, and inert follows at once both ways', async () => {
 		shellWidth(390)
 		render(Fixture)
 		await settle()
@@ -132,6 +143,11 @@ describe('DesktopShell stack', () => {
 		await frame()
 		await frame()
 		expect(shell().dataset.stack).toBe('page')
+		// Home is drawn already: it starts back in with the tap.
+		await fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+		expect(shell().dataset.stack).toBe('home')
+		expect(inert(main())).toBe(true)
+		expect(inert(nav())).toBe(false)
 	})
 
 	it('wide: no stack, no tab bar, no search field, no Back', async () => {

@@ -1,6 +1,6 @@
 // The kit Combobox against listbox-combobox.ts: sections are named groups, PageUp/PageDown
 // page the active row, the search field has a name.
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import Fixture from './Fixture.test.svelte'
@@ -29,6 +29,20 @@ describe('kit Combobox', () => {
 		expect(groups[0].querySelectorAll('[role=option]')).toHaveLength(12)
 		expect(document.querySelectorAll('[role=listbox] > [role=option]')).toHaveLength(0)
 		expect(input().getAttribute('aria-label')).toBe('Things')
+	})
+	it('opens with the caret in its search; under a finger on its options, so the keyboard stays down', async () => {
+		const { unmount } = render(Fixture)
+		await settle()
+		expect(document.activeElement).toBe(input())
+		unmount()
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)', media: query, addEventListener() {}, removeEventListener() {} }))
+		try {
+			render(Fixture)
+			await settle()
+			expect(document.activeElement).toBe(document.querySelector('[role=listbox]'))
+		} finally {
+			vi.unstubAllGlobals()
+		}
 	})
 	it('arrows skip headers; PageDown / PageUp page and skip disabled rows', async () => {
 		render(Fixture)

@@ -35,14 +35,13 @@
 	import { prefetchIntent } from '../../hover-intent'
 	import { clickAway } from '../../click-away'
 	import { stepFocus } from '../../restore-focus'
-	import { themeGroups, type ThemeState } from '../../theme.svelte'
+	import type { ThemeState } from '../../theme.svelte'
 	import type { LookState } from '../../look.svelte'
+	import { loadThemeSheet } from '../../theme-sheets'
+	import { themeInfo, themes } from '@parasolui/tokens/themes'
+	import { viewport } from '../../viewport.svelte'
 	import { focusSettingRow, settingRowToFocus } from '../../desktop/setting-keys'
 	import { onPhoneSheet } from '../../phone-sheet'
-	import { loadThemeSheet } from '../../theme-sheets'
-
-	/** The themes whose cards are on a phone's screen as the picker opens. */
-	const FIRST_COLORS = 14
 
 	let {
 		theme,
@@ -85,13 +84,21 @@
 	}
 	// In before anyone can reach for it: once the app's first content has drawn.
 	$effect(() => whenFirstContent(themePicker.preload))
-	// On a phone the first cards' colors too: each file that arrives styles the whole page again, which
-	// would hold up the screen as it slides in. One at a time, so none of it is felt.
+	/**
+	 * The themes whose cards are on a phone's screen as the picker opens: the first ones, group by group.
+	 * From the tokens, not `themeGroups`, whose module brings the picker's swatches into the button's code.
+	 */
+	const firstThemes = () => {
+		const groups = [...new Set(themes.map((t) => themeInfo[t].category))]
+		return groups.flatMap((c) => themes.filter((t) => themeInfo[t].category === c)).slice(0, 14)
+	}
+	// On a phone the first cards' colors too: each theme's file that arrives styles the whole page again,
+	// which would hold up the picker as it opens. One at a time, so none of it is felt.
 	$effect(() => {
-		if (!onPhoneSheet()) return
+		if (!viewport.phone) return
 		let gone = false
 		const stop = whenFirstContent(async () => {
-			for (const id of themeGroups.flatMap((g) => g.themes).slice(0, FIRST_COLORS)) {
+			for (const id of firstThemes()) {
 				if (gone) return
 				await loadThemeSheet(id)
 				await new Promise((next) => setTimeout(next, 120))

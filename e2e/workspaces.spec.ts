@@ -337,3 +337,38 @@ test('a first visit picks what the workspace is built on: Notes is made in this 
 	await expect(page.getByTestId('notes-list')).toBeVisible({ timeout: 15000 })
 	await expect(page.getByTestId('workspace-switcher')).toContainText('My Notes')
 })
+
+test('a folder that can’t be read says so, and nothing is written over what it has', async ({ page }) => {
+	// Asked to, the vault's worker answers a folder's read with an error.
+	await page.addInitScript(() => {
+		const post = Worker.prototype.postMessage
+		Worker.prototype.postMessage = function (this: Worker, m: { type?: string; id?: number; call?: { op: string; args: unknown[] } }, ...rest: unknown[]) {
+			if (sessionStorage.getItem('fail-reads') && m?.type === 'call' && m.call?.op === 'kept' && String(m.call.args[0]).startsWith('db:'))
+				return void queueMicrotask(() => this.onmessage?.(new MessageEvent('message', { data: { type: 'result', id: m.id, ok: false, message: 'Can’t be read' } })))
+			return (post as (...all: unknown[]) => void).call(this, m, ...rest)
+		} as typeof post
+	})
+	await page.goto('/')
+	await page.getByTestId('workspace-kind-database').click()
+	await page.getByTestId('welcome-create').click()
+	await expect(openNote(page)).toContainText('kept in a database in this browser', { timeout: 15000 })
+	await openNote(page).click()
+	await page.keyboard.press('ControlOrMeta+End')
+	await page.keyboard.type(' Still here.')
+	await page.waitForTimeout(1500)
+
+	await page.evaluate(() => sessionStorage.setItem('fail-reads', '1'))
+	await page.reload()
+	const said = page.locator('[data-parasol-toast]').filter({ hasText: 'Couldn’t open “Notes”' })
+	await expect(said).toBeVisible({ timeout: 15000 })
+	// A new note there would have been saved over the folder.
+	await page.getByTestId('new-note').first().click({ timeout: 3000 }).catch(() => {})
+	await page.waitForTimeout(1500)
+
+	await page.evaluate(() => sessionStorage.removeItem('fail-reads'))
+	page.on('dialog', (d) => void d.accept())
+	await said.getByRole('button', { name: 'Reload' }).click()
+	await expect(listed(page)).toHaveCount(1, { timeout: 15000 })
+	await listed(page).first().click()
+	await expect(openNote(page)).toContainText('Still here.')
+})

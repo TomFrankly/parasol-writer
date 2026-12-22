@@ -396,6 +396,7 @@ Anything else in the package is private and can move.
 
 ## `@parasolui/ui/icon-value`
 
+- `type EmojiEntry`
 - `ICONIFY_API`
 - `type IconGroup`
 - `type IconItem`

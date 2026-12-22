@@ -95,6 +95,7 @@ Anything else in the package is private and can move.
 - `type RowDrop`
 - `type RowMenuFor`
 - `RowWindow`
+- `type SavedSettings`
 - `type SavedSource`
 - `type SavedViewItem`
 - `type SavedViews`
@@ -102,6 +103,7 @@ Anything else in the package is private and can move.
 - `Selection`
 - `type ShownGroup`
 - `type ShownTab`
+- `type SkipSetting`
 - `SortOnceDialog`
 - `SortOnceItems`
 - `type SortOnceScope`

@@ -297,7 +297,7 @@
 						{#each groups as g (g.name ?? '')}
 							<SidebarSection label={g.name}>
 								{#each g.pages as p (p.id)}
-									<SidebarItem icon={p.icon} label={p.label} active={split && current?.id === p.id} onclick={() => go(p)} push={false} data-settings-page-row={p.id} trailing={split ? undefined : chevron} />
+									<SidebarItem icon={p.icon} label={p.label} active={split && current?.id === p.id} push={false} onclick={() => go(p)} data-settings-page-row={p.id} trailing={split ? undefined : chevron} />
 								{/each}
 							</SidebarSection>
 						{:else}

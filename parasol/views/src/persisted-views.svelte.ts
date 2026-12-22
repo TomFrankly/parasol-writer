@@ -27,7 +27,9 @@
  *   never lands after a newer one. A save that throws is tried again after 1s, 2s, 4s … (up
  *   to a minute), and at once on the next change. Until the store has the views, this browser notes
  *   that it has changes the store hasn't, so a reload before then keeps them (and sends them) rather
- *   than taking the store's older copy. A store's views that match the ones here keep the view
+ *   than taking the store's older copy. `load` rejects only when the views can't be read (null when
+ *   there are none yet): until this browser has had the store's views once, a visit in which it
+ *   rejected sends the store nothing, so the starters never replace views it couldn't read. A store's views that match the ones here keep the view
  *   objects as they are, so a view on screen isn't drawn again.
  *
  * - `migrate` (with `version`): changes views kept before an app changed what its views should
@@ -55,7 +57,7 @@ import type { SavedViews } from './saved-views'
 
 /** Where an app keeps a source's saved views besides the browser. */
 export type ViewStore = {
-	/** The saved views, or nothing when none have been kept yet. */
+	/** The saved views, or null when none have been kept yet. Rejects only when they can't be read. */
 	load(): Promise<ViewConfig[] | null | undefined>
 	/** Keeps the views as saved, in the sidebar's order. */
 	save(all: ViewConfig[]): void | Promise<void>
@@ -92,8 +94,9 @@ export type PersistedViews = SavedViews & {
 }
 
 /** `unsent`: the views here have changes the store hasn't had yet. */
+/** `shared`: the views here have been the store's: it answered with them, or took them. */
 /** `version`: the `migrate` the views have had (PersistedViewsOptions.version). */
-type Stored = { all: ViewConfig[]; current: string; saved?: Record<string, ViewDraft>; unsent?: boolean; version?: number }
+type Stored = { all: ViewConfig[]; current: string; saved?: Record<string, ViewDraft>; unsent?: boolean; shared?: boolean; version?: number }
 
 const isView = (x: unknown): x is ViewConfig => !!x && typeof x === 'object' && typeof (x as ViewConfig).id === 'string' && typeof (x as ViewConfig).kind === 'string'
 const readJSON = (key: string): unknown => {
@@ -172,6 +175,8 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 		let busy = false
 		let tries = 0
 		let retry: ReturnType<typeof setTimeout> | undefined
+		/** The store couldn't be read, and the views here were never its own: it's sent nothing. */
+		let unread = false
 		const send = (json: string) => {
 			waiting = json
 			clearTimeout(retry)
@@ -190,6 +195,7 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 						busy = false
 						tries = 0
 						sent = json
+						state.shared = true
 						if (waiting !== null) pump()
 						// Everything here has reached the store (not a change still waiting its moment).
 						else if (state.unsent && json === JSON.stringify(savedAll())) delete state.unsent
@@ -207,6 +213,7 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 			.then(
 				(kept) => {
 					const read = Array.isArray(kept) ? kept.filter(isView) : []
+					if (read.length) state.shared = true
 					const list = migrate ? read.map((v) => migrated(structuredClone(v))) : read
 					// A store's view kept with a search (before searches stopped being kept) opens without it, and the store is
 					// sent the views without it.
@@ -238,13 +245,15 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 					sent = hadSearch || raw !== json ? raw : JSON.stringify(savedAll())
 				},
 				() => {
-					// The store couldn't answer: the views here are used, and saves still go to it.
+					// The views here are used. Only a change made to them goes to the store, and only if they came from it.
+					if (!state.shared) unread = true
+					else if (!state.unsent) sent = JSON.stringify(savedAll())
 				},
 			)
 			.finally(() => (ready = true))
 		$effect.root(() => {
 			$effect(() => {
-				if (!ready) return
+				if (!ready || unread) return
 				const json = JSON.stringify(savedAll())
 				clearTimeout(timer)
 				if (json === sent) return

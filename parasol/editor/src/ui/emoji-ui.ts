@@ -5,7 +5,7 @@
  *
  * The emoji are the kit's own (@parasolui/ui/icon-value): the app's Emoji source when it set its icon
  * sources, else the IconPicker's default, so the `:` list and the icon picker find the same emoji by
- * the same names. The list loads once per page, when the browser is idle after an editor with the
+ * the same names. The list is the kit's own file, so it needs no network. It loads once per page, when the browser is idle after an editor with the
  * picker opens, or on the first `:` if that comes sooner. An app can hand its
  * own search instead (`emojiSearch`).
  */

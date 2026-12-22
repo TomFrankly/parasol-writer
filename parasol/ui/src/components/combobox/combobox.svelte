@@ -20,10 +20,11 @@
 	import { kitRoom } from "../../kitRoom.js";
 	import { paperMenu } from "../../paper-menus";
 	import { pointerIntent } from "../../pointer-intent";
+	import { waitsForTap } from "../../search-focus";
 	import { searchScrollsToTop } from "../../search-scroll";
 	import { focusBeside } from "../../restore-focus";
 	import { clickAway } from "../../click-away";
-	import { onPhoneSheet, phoneSheet } from "../../phone-sheet";
+	import { phoneSheet } from "../../phone-sheet";
 	import ParasolIcon from "../../icon.svelte";
 	import { shellTooltip } from "../../desktop/shellTooltip.svelte";
 	import { Button } from "../button/index.js";
@@ -411,8 +412,8 @@
 			}}
 			onOpenAutoFocus={(event) => {
 				event.preventDefault();
-				// On a phone the search waits for a tap: its keyboard would cover the list.
-				(onPhoneSheet() ? listEl : (inputEl ?? listEl))?.focus({ preventScroll: true });
+				// Under a finger it opens on its options: the search waits for a tap.
+				(waitsForTap(inputEl) ? listEl : (inputEl ?? listEl))?.focus({ preventScroll: true });
 			}}
 			class={cn(
 				menuMotionClass,

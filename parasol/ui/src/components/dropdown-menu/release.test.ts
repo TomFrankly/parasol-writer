@@ -22,6 +22,42 @@ describe('a menu item and the release of the press that opened it', () => {
 		expect(onselect).not.toHaveBeenCalled()
 	})
 
+	it('does nothing on the click after the tap that opened the menu over its own button, and runs on the next tap', async () => {
+		const onselect = vi.fn()
+		render(Fixture, { onselect })
+		await tick()
+		const item = await screen.findByTestId('duplicate')
+		// The finger went down and up on the button; the menu opened under it, so only the click is here.
+		const click = () => item.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+		click()
+		await tick()
+		expect(onselect).not.toHaveBeenCalled()
+		pointer('pointerdown', item)
+		click()
+		await tick()
+		expect(onselect).toHaveBeenCalledTimes(1)
+	})
+
+	it('runs on a mouse’s click with no pointer events (assistive tech, automation) once the opening tap’s click can’t be it', async () => {
+		const onselect = vi.fn()
+		render(Fixture, { onselect })
+		await tick()
+		const item = await screen.findByTestId('duplicate')
+		await new Promise((r) => setTimeout(r, 450))
+		item.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+		await tick()
+		expect(onselect).toHaveBeenCalledTimes(1)
+	})
+
+	it('runs on a click with no press: a key, a screen reader, code', async () => {
+		const onselect = vi.fn()
+		render(Fixture, { onselect })
+		await tick()
+		;(await screen.findByTestId('duplicate')).click()
+		await tick()
+		expect(onselect).toHaveBeenCalledTimes(1)
+	})
+
 	it('still runs on a click in the menu', async () => {
 		const onselect = vi.fn()
 		render(Fixture, { onselect })

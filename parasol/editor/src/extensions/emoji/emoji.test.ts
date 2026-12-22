@@ -7,12 +7,12 @@ import { cleanup, render } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import { TextSelection } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { pageEditorExtensions } from '../../presets/page-editor'
 import { doc, editorWith, inlineCode, keyEvent, p, press, type } from '../../testing'
 import PageEditor from '../../ui/PageEditor.svelte'
 import type { PageEditorHandle } from '../../ui/history.svelte'
-import type { EmojiSearch } from '../../ui/emoji-ui'
+import { kitEmoji, type EmojiSearch } from '../../ui/emoji-ui'
 import { dismissEmoji, emoji, emojiOpen, emojiQuery, insertEmoji, EMOJI_TRIGGER } from '.'
 
 const extensions = [...pageEditorExtensions, emoji];
@@ -68,6 +68,16 @@ describe('picking', () => {
 		expect(opened(v)).toBe(null);
 		press(v, 'Mod-z');
 		expect(v.state.doc.textContent).toBe('Party ');
+	});
+});
+
+describe('the kit’s emoji', () => {
+	it('come from the kit’s own list, with no request', async () => {
+		const asked = vi.spyOn(globalThis, 'fetch');
+		const hits = await kitEmoji('rocket', new AbortController().signal);
+		expect(hits[0]).toEqual({ emoji: '🚀', label: 'Rocket' });
+		expect(asked).not.toHaveBeenCalled();
+		asked.mockRestore();
 	});
 });
 

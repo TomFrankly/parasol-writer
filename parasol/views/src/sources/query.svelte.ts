@@ -177,6 +177,9 @@ export class QuerySource implements DataSource {
 	#redo: Step[] = []
 	#bodies = new Map<string, unknown>()
 	#bodyLoading = new Set<string>()
+	/** The page requests under way, and why a page's last one failed (it reads as empty since). */
+	#bodyAsks = new Map<string, Promise<void>>()
+	#bodyFailed = new Map<string, unknown>()
 	#bodyTimers = new Map<string, ReturnType<typeof setTimeout>>()
 	#bodyVersion = $state(0)
 	#opened = new Set<string>()
@@ -512,8 +515,9 @@ export class QuerySource implements DataSource {
 	#loadRecord(id: string, body = false) {
 		if (!this.#t.records || this.#opened.has(id) && !body) return
 		this.#opened.add(id)
+		const again = this.#bodyFailed.has(id)
 		if (body) this.#bodyLoading.add(id)
-		queueMicrotask(async () => {
+		const asked = Promise.resolve().then(async () => {
 			const t0 = performance.now()
 			const token = this.#start()
 			try {
@@ -521,16 +525,24 @@ export class QuerySource implements DataSource {
 				this.#o.onTiming?.({ kind: 'records', db: undefined, trip: performance.now() - t0, windows: 0 })
 				if (a.labels && Object.keys(a.labels).length) this.#o.onLabels?.(a.labels)
 				for (const r of a.rows) if (!this.#gone.has(r.id)) this.#values.set(r.id, this.#fresh(token, r.id, r.values ?? {}))
-				if (body) this.#bodies.set(id, a.bodies?.[id] ?? null)
+				// A page typed in while it was asked for again keeps what was typed.
+				if (body && (!again || this.#bodyFailed.delete(id))) this.#bodies.set(id, a.bodies?.[id] ?? null)
 			} catch (err) {
 				this.error = err instanceof Error ? err.message : String(err)
-				if (body) this.#bodies.set(id, null)
+				if (body && (!again || this.#bodyFailed.has(id))) {
+					this.#bodyFailed.set(id, err)
+					this.#bodies.set(id, null)
+				}
 			}
 			this.#end(token)
 			this.#bodyLoading.delete(id)
 			this.#version++
-			if (body) this.#bodyVersion++
+			if (body) {
+				this.#bodyAsks.delete(id)
+				this.#bodyVersion++
+			}
 		})
+		if (body) this.#bodyAsks.set(id, asked)
 	}
 
 	/** Opens a row: fetches all its values (a window sends lists cut short) and its page. */
@@ -557,7 +569,17 @@ export class QuerySource implements DataSource {
 		return false
 	}
 
+	/** Fetches a row's page without opening it; asks again after one that failed. */
+	async loadBody(row: string): Promise<void> {
+		if (!this.#t.records || this.isPending(row)) return
+		if (this.#bodies.has(row) && !this.#bodyFailed.has(row)) return
+		if (!this.#bodyAsks.has(row)) this.#loadRecord(row, true)
+		await this.#bodyAsks.get(row)
+		if (this.#bodyFailed.has(row)) throw this.#bodyFailed.get(row)
+	}
+
 	setBody(row: string, doc: unknown) {
+		this.#bodyFailed.delete(row)
 		this.#bodies.set(row, doc)
 		const save = this.#t.saveBody
 		if (!save) return

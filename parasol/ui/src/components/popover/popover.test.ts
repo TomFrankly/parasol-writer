@@ -2,13 +2,19 @@
 // (jsdom can't place the floating wrapper, so it counts the content as hidden and computes no
 // name for it: the tests read the naming attributes instead.)
 import { readFileSync } from 'node:fs'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import Fixture from './Fixture.test.svelte'
 import FallbackFixture from './FallbackFixture.test.svelte'
 
-afterEach(cleanup)
+afterEach(() => {
+	cleanup()
+	vi.unstubAllGlobals()
+	vi.restoreAllMocks()
+})
+/** A touch screen: its main pointer is a finger. */
+const coarse = (query: string) => ({ matches: query === '(pointer: coarse)', media: query, addEventListener() {}, removeEventListener() {} })
 
 const dialog = () => screen.getByRole('dialog', { hidden: true })
 const namedBy = () => document.getElementById(dialog().getAttribute('aria-labelledby') ?? '')?.textContent?.trim()
@@ -30,6 +36,30 @@ describe('Popover content', () => {
 		await new Promise((r) => requestAnimationFrame(r))
 		expect(dialog().getAttribute('aria-label')).toBe('Options')
 		expect(dialog().hasAttribute('aria-labelledby')).toBe(false)
+	})
+})
+
+describe('Popover content’s first focus', () => {
+	const focused = async (field: string) => {
+		// jsdom has no layout, and Bits counts what has no client rect as hidden: every element gets one.
+		vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{ width: 1, height: 1 }] as unknown as DOMRectList)
+		render(Fixture, { field })
+		await waitFor(() => expect(dialog().contains(document.activeElement)).toBe(true))
+		return document.activeElement
+	}
+
+	it('a search takes the caret with a mouse', async () => {
+		expect(((await focused('search')) as HTMLInputElement).type).toBe('search')
+	})
+
+	it('under a finger a search waits for its tap (it would raise the keyboard): the popover itself takes focus', async () => {
+		vi.stubGlobal('matchMedia', coarse)
+		expect(await focused('search')).toBe(dialog())
+	})
+
+	it('under a finger a field that is there to be typed in still takes the caret', async () => {
+		vi.stubGlobal('matchMedia', coarse)
+		expect(((await focused('text')) as HTMLInputElement).type).toBe('text')
 	})
 })
 

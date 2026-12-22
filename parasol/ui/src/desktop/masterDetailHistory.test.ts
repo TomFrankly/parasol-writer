@@ -16,7 +16,7 @@ const popped = () => new Promise<void>((done) => addEventListener('popstate', ()
 const frame = () => new Promise((r) => requestAnimationFrame(r))
 
 describe('MasterDetail stacked slide', () => {
-	it('starts two frames after open changes, while inert follows at once', async () => {
+	it('opens two frames after open changes, closes at once, and inert follows at once both ways', async () => {
 		const { component, container } = render(Fixture, { props: { inShell: false } })
 		const stack = container.querySelector<HTMLElement>('.parasol-stack')!
 		const detail = container.querySelector<HTMLElement>('.parasol-stack-detail')!
@@ -26,6 +26,10 @@ describe('MasterDetail stacked slide', () => {
 		await frame()
 		await frame()
 		expect(stack.hasAttribute('data-open')).toBe(true)
+		// The list is drawn already: it starts back in with the tap.
+		flushSync(() => component.setOpen(false))
+		expect(stack.hasAttribute('data-open')).toBe(false)
+		expect(detail.inert || detail.hasAttribute('inert')).toBe(true)
 	})
 })
 

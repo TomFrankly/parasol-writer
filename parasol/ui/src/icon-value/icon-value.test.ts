@@ -1,5 +1,5 @@
 // Icon values (one shape for a set's icon, an emoji or a picture), the name search, and the
-// sources: an Iconify set from the app's copy, emoji from Iconify's chars map, and Recent.
+// sources: an Iconify set from the app's copy, the kit's emoji (and an app's own list, or Iconify's), and Recent.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { iconKey, iconLabel, iconOf, iconText, isEmoji, sameIcon } from './value'
 import { searchNames } from '../source-browser/find'
@@ -38,6 +38,10 @@ describe('iconOf', () => {
 		expect(iconLabel({ type: 'icon', name: 'lucide:house-plus' })).toBe('House plus')
 		expect(isEmoji('a')).toBe(false)
 	})
+
+	it('an emoji kept without its emoji-look character is the same icon', () => {
+		expect(sameIcon({ type: 'emoji', emoji: '👁' }, { type: 'emoji', emoji: '👁\uFE0F' })).toBe(true)
+	})
 })
 
 describe('searchNames', () => {
@@ -75,14 +79,46 @@ describe('sources', () => {
 		expect((await set.search('home', 0, new AbortController().signal)).groups[0].items[0].label).toBe('House')
 	})
 
-	it('emoji come from Iconify’s chars map, in Unicode’s group order, without skin tones', async () => {
+	const shown = async (src: IconSource, q = '') => (await src.search(q, 0, new AbortController().signal)).groups
+
+	it('emoji are the kit’s own list, with no request: Unicode’s order, no skin tones, found by name and other words', async () => {
+		const asked = vi.fn()
+		vi.stubGlobal('fetch', asked)
+		const src = emoji()
+		await src.load!()
+		expect(asked).not.toHaveBeenCalled()
+		const list = (await import('../../assets/emoji/emoji.json')).default.groups
+		expect(list.map((g) => g.label)).toEqual(['Smileys & Emotion', 'People & Body', 'Animals & Nature', 'Food & Drink', 'Travel & Places', 'Activities', 'Objects', 'Symbols', 'Flags'])
+		const all = list.flatMap((g) => g.emoji.map((e) => e.split('|')))
+		expect(all.length).toBeGreaterThan(1900)
+		expect(new Set(all.map(([e]) => e)).size).toBe(all.length)
+		// Each can be kept as an icon, has a name, and is no skin tone variant.
+		expect(all.filter(([e, name]) => !name || !iconOf(e) || /[\u{1F3FB}-\u{1F3FF}]/u.test(e))).toEqual([])
+		expect((await shown(src))[0].items[0]).toEqual({ value: { type: 'emoji', emoji: '😀', label: 'Grinning face' }, label: 'Grinning face' })
+		const first = async (q: string) => (await shown(src, q))[0]?.items[0]?.label
+		expect(await first('rocket')).toBe('Rocket')
+		expect(await first('flag norway')).toBe('Flag: Norway')
+		expect(await first('womans hat')).toBe('Woman’s hat')
+		expect(await first('pinata')).toBe('Piñata')
+		expect(await first('piñata')).toBe('Piñata')
+		expect((await shown(src, 'launch'))[0].items.map((i) => i.label)).toContain('Rocket')
+	})
+
+	it('emoji from an app’s own list, in its groups’ order', async () => {
+		const src = emoji({ load: async () => ({ default: [{ emoji: '🎉', name: 'konfetti', group: 'Feste', words: ['party'] }, { emoji: '🚀', name: 'rakete', group: 'Reisen' }] }) })
+		await src.load!()
+		expect((await shown(src)).map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([['Feste', ['Konfetti']], ['Reisen', ['Rakete']]])
+		expect((await shown(src, 'party'))[0].items[0].value).toEqual({ type: 'emoji', emoji: '🎉', label: 'Konfetti' })
+	})
+
+	it('with `set` or `api`, emoji come from an Iconify server’s chars map, in Unicode’s group order, without skin tones', async () => {
 		const reply = {
 			prefix: 'noto',
 			categories: { Flags: ['flag-norway'], 'Smileys & Emotion': ['grinning-face', 'waving-hand-light-skin-tone'], Symbols: ['red-heart'] },
 			chars: { '1f600': 'grinning-face', '1f1f3-1f1f4': 'flag-norway', '2764': 'red-heart', '1f44b-1f3fb': 'waving-hand-light-skin-tone' },
 		}
 		vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(reply))))
-		const src = emoji()
+		const src = emoji({ set: 'noto' })
 		await src.load!()
 		const { groups } = await src.search('', 0, new AbortController().signal)
 		expect(groups.map((g) => g.label)).toEqual(['Smileys & Emotion', 'Symbols', 'Flags'])

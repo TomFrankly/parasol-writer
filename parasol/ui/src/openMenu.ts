@@ -59,22 +59,42 @@ export function blockBehindMenu(element: Element): () => void {
 }
 
 /**
+ * How long after its list is drawn a menu still takes a click with no press as the opening tap's (ms).
+ * A browser sends that click right after the release, or up to about 350 ms later where it waits to see
+ * a double tap (a page a phone can zoom).
+ */
+const TAP_CLICK_MS = 400
+
+/**
  * Attachment for a menu's list: a release over an item runs it only when the press began in the
  * list. The press that opened the menu (a grip or a trigger held, then let go over a row, or a
  * drag that ends there) never runs one; a later click does (a release once ran Duplicate by accident).
+ * Nor does the click a browser sends after a tap: a menu that opens as the finger lifts, over its own
+ * button, is what that click lands on. Only for the first TAP_CLICK_MS: assistive tech and automation
+ * can click with no pointer events, and those clicks run after it. A key's click and one from code
+ * (`detail` 0) always run.
  * Bits UI runs an item on a release it didn't see pressed unless that pointerup's default is
  * prevented, so the list prevents it, in the capture phase, before the item hears it.
  */
 export function onlyOwnPresses(element: HTMLElement): () => void {
 	let pressed = false
+	// On the clock of the events' own times, which say when the input came, however late a busy page hears it.
+	const drawn = new Event('drawn').timeStamp
 	const down = () => (pressed = true)
 	const up = (event: PointerEvent) => {
 		if (!pressed) event.preventDefault()
 	}
+	const click = (event: MouseEvent) => {
+		if (pressed || event.detail === 0 || event.timeStamp - drawn > TAP_CLICK_MS) return
+		event.preventDefault()
+		event.stopPropagation()
+	}
 	element.addEventListener('pointerdown', down, true)
 	element.addEventListener('pointerup', up, true)
+	element.addEventListener('click', click, true)
 	return () => {
 		element.removeEventListener('pointerdown', down, true)
 		element.removeEventListener('pointerup', up, true)
+		element.removeEventListener('click', click, true)
 	}
 }

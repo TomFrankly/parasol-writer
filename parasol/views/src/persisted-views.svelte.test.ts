@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { flushSync } from 'svelte'
 import { persistedViews } from './persisted-views.svelte'
 import { switchLayout } from './toolbar/board-group'
@@ -167,6 +167,39 @@ describe('persistedViews with a store', () => {
 		await wait(5)
 		expect(sent).toHaveLength(2)
 		expect(sent[1][0].filters).toHaveLength(1)
+	})
+
+	it('never sends the starters to a store it couldn’t read', async () => {
+		localStorage.clear()
+		const server = [makeView(fields, { name: 'Mine' })]
+		const save = vi.fn()
+		const load = vi.fn().mockRejectedValueOnce(new Error('locked')).mockImplementation(async () => server)
+		const open = () => persistedViews('t:unread', () => fields, starters, { saveAfter: 0, store: { load, save } })
+		const a = open()
+		await wait(5)
+		expect(a.ready).toBe(true)
+		a.view.name = 'Renamed'
+		flushSync()
+		await wait(5)
+		expect(save).not.toHaveBeenCalled()
+		// The next visit reads it, and has the store's views.
+		const b = open()
+		await wait(5)
+		expect(b.all.map((v) => v.name)).toEqual(['Mine'])
+		expect(save).not.toHaveBeenCalled()
+		// Views that came from the store: a visit that can't read it sends a change made here, and nothing without one.
+		flushSync()
+		await wait()
+		load.mockRejectedValueOnce(new Error('offline'))
+		const c = open()
+		await wait(5)
+		flushSync()
+		await wait(5)
+		expect(save).not.toHaveBeenCalled()
+		c.view.name = 'Mine, renamed'
+		flushSync()
+		await wait(5)
+		expect(save.mock.calls.at(-1)![0].map((v: ViewConfig) => v.name)).toEqual(['Mine, renamed'])
 	})
 
 	it("takes the store's views over the ones here, keeping unsaved changes to views it has", async () => {

@@ -342,6 +342,9 @@ const actions = new ActionRegistry().register(
 ```
 
 The page's text is the row's body, not a property: `source.body(id)` and `source.setBody(id, doc)`.
+A source that reads a page's text only when its row opens also needs `loadBody(id)`: a promise that
+settles once `body(id)` has the text, and rejects when it can't be read. Duplicate waits for it, and
+makes no copy when it rejects. Without it, the copy of a row that was never opened has no text.
 An entry from an API whose text people read but don't change keeps this page with its text locked
 ([Reference rows](#reference-rows-fixed-text-on-each-rows-page)). A row whose page should be the
 app's own from top to bottom (an email) is drawn with ViewHost's `page` snippet.
@@ -438,7 +441,9 @@ const { source: books } = syncWrites(new MemorySource(BOOK_FIELDS, data.books), 
 `<SyncStatus {sync} />` (in ViewHost's `end` snippet in the nav block above) says Saving, Saved or
 Couldn't save. `syncWrites` sends values only; added and removed rows, properties and pages are the
 app's to save, from `source.subscribe(({ changes }) => …)`. Edits kept in the browser only (no
-server) are `persistSource(source, { key, version })`.
+server) are `persistSource(source, { key, version })`. For rows in a database of your own,
+`persistSource(source, { key, only: 'settings', store })` keeps just what people change in the
+properties (a page cover's height, options' colors, number formats, names).
 
 ## Rows the app doesn't own: a read-only view
 

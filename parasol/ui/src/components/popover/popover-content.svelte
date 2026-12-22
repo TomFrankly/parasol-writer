@@ -9,11 +9,12 @@
 	import PopoverPortal from "./popover-portal.svelte";
 	import { nameDialog } from "./name-dialog";
 	import { clickAway } from "../../click-away";
+	import { focusPastSearch } from "../../search-focus";
 	import { getPopoverClose } from "./popover-close-context.js";
 	import type { ComponentProps } from "svelte";
 	import { keepScrollGutter } from "../../scroll-gutter";
 	import { sideFit } from "../../side-fit.svelte";
-	import { focusSheet, phoneSheet } from "../../phone-sheet";
+	import { phoneSheet } from "../../phone-sheet";
 
 	let {
 		ref = $bindable(null),
@@ -89,7 +90,8 @@
 			// Its trigger, found as it opens: Bits drops aria-controls before the close focus.
 			opener = ref?.id ? document.querySelector(`[aria-controls="${CSS.escape(ref.id)}"]`) : null;
 			(restProps.onOpenAutoFocus as ((e: Event) => void) | undefined)?.(event);
-			if (!event.defaultPrevented && sheet && focusSheet(ref)) event.preventDefault();
+			// Under a finger a picker opens on its choices: its search waits for a tap.
+			if (!event.defaultPrevented && restProps.trapFocus !== false && focusPastSearch(ref)) event.preventDefault();
 		}}
 		onCloseAutoFocus={(event: Event) => {
 			(restProps.onCloseAutoFocus as ((e: Event) => void) | undefined)?.(event);

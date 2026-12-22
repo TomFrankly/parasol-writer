@@ -132,6 +132,28 @@ describe('QuerySource', () => {
 		expect(bad.error).toMatch(/save/)
 	})
 
+	it('loadBody fetches a page without opening it, rejects when it can’t, and asks again next time', async () => {
+		const { t } = transport(data(10))
+		const records = vi.spyOn(t, 'records')
+		const s = new QuerySource('x', FIELDS, t)
+		await Promise.all([s.loadBody('r1'), s.loadBody('r1')])
+		expect(s.body('r1')).toEqual({ type: 'doc', id: 'r1' })
+		await s.loadBody('r1')
+		expect(records).toHaveBeenCalledTimes(1)
+
+		records.mockRejectedValueOnce(new Error('offline'))
+		await expect(s.loadBody('r2')).rejects.toThrow('offline')
+		await s.loadBody('r2')
+		expect(s.body('r2')).toEqual({ type: 'doc', id: 'r2' })
+		// Typed while it's asked again: what was typed stays.
+		records.mockRejectedValueOnce(new Error('offline'))
+		await expect(s.loadBody('r3')).rejects.toThrow('offline')
+		const again = s.loadBody('r3')
+		s.setBody('r3', { type: 'doc', typed: true })
+		await again
+		expect(s.body('r3')).toEqual({ type: 'doc', typed: true })
+	})
+
 	it('loads a page when opened and saves once after typing stops', async () => {
 		vi.useFakeTimers()
 		try {

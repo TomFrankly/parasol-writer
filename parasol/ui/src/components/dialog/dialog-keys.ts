@@ -16,8 +16,7 @@
  * The decision is pure (`dialogKeyAction`, unit tested in dialog-keys.test.ts); the attachment
  * reads the DOM around it.
  */
-
-import { onPhoneSheet, SEARCH_FIELD } from '../../phone-sheet'
+import { waitsForTap } from '../../search-focus'
 
 /** How the primary button confirms: ↵, or ⌘↵ only (destructive and can't be undone). */
 export type DialogConfirmKey = 'enter' | 'mod-enter'
@@ -200,6 +199,7 @@ const TABBABLE_SELECTOR =
  * after preventing Bits UI's default; leaves focus alone if something inside already took it
  * (a TextInput with focusOnMount). A one-line field that opens with text in it (a Rename
  * dialog's name) opens with all of it selected, as in Finder and Notion, so typing replaces it.
+ * On a touch screen a search doesn't take the caret (search-focus.ts): `fallback` runs instead.
  */
 export function focusInitial(root: HTMLElement | null, fallback?: () => void) {
 	requestAnimationFrame(() => {
@@ -207,8 +207,7 @@ export function focusInitial(root: HTMLElement | null, fallback?: () => void) {
 		const active = root.ownerDocument.activeElement
 		if (active && active !== root && root.contains(active)) return
 		const target = initialFocusTarget(root)
-		// On a phone a search field waits for a tap: its keyboard would cover what it searches.
-		if (target && !(onPhoneSheet() && target.matches(SEARCH_FIELD))) {
+		if (target && !waitsForTap(target)) {
 			target.focus({ preventScroll: true })
 			if (target instanceof HTMLInputElement && target.value) selectText(target)
 		} else fallback?.()

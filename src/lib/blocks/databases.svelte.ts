@@ -21,7 +21,7 @@ export class Db {
 		readonly source: DbSource,
 		readonly views: PersistedViews,
 		readonly ready: Promise<void>,
-		/** Writes the rows and properties to the vault now (they're otherwise saved a moment after a change). */
+		/** Writes the rows and properties to the vault now (they're otherwise saved a moment after a change). Rejects if they can't be. */
 		readonly save: () => Promise<void> | void = () => {},
 	) {
 		void ready.then(() => (this.loaded = true))
@@ -65,6 +65,8 @@ export class Databases {
 		private changed: () => void = () => {},
 		/** A row's page was edited: its text as it was before. */
 		private edited: (db: string, row: string, before: unknown) => void = () => {},
+		/** A database couldn't be read (nothing in it is saved then, so nothing is written over what's there), or a save of it failed. */
+		private failed: (db: string, what: 'read' | 'save') => void = () => {},
 	) {
 		// Relations: the kit asks one resolver what a ref is called, opens it and finds rows to link.
 		const title = (s: DbSource, row: string) => {
@@ -163,13 +165,26 @@ export class Databases {
 		const have = this.#open.get(id)
 		if (have) return have
 		const call = this.call()
-		const store = call ? { load: (key: string) => call('kept', key), save: (key: string, saved: unknown) => (this.#unsaved.delete(id), this.#keep(call, key, saved)) } : undefined
+		const store = call ? { load: (key: string) => call('kept', key), save: (key: string, saved: unknown) => {
+			this.#unsaved.delete(id)
+			// One that couldn't be kept is still to be saved.
+			return this.#keep(call, key, saved).catch((e) => {
+				this.#unsaved.add(id)
+				throw e
+			})
+		} } : undefined
+		/** What the vault kept has come, or is known not to be there: an error before that is a failed read. */
+		let read = false
 		const kept = persistSource(new DbSource(id, seed?.fields ?? NEW_FIELDS(), seed?.rows ?? [], this.world), {
 			key: `db:${id}`,
 			...(store ? { store } : { storage: null }),
-			onError: (e) => console.error('Block Tree: a database didn’t save', e),
+			onError: (e) => {
+				console.error(`Block Tree: a database couldn’t be ${read ? 'saved' : 'read'}`, e)
+				this.failed(id, read ? 'save' : 'read')
+			},
 		})
 		const { source, ready } = kept
+		void ready.then(() => (read = true))
 		// A new database's seed is saved once the vault has answered (nothing kept yet).
 		if (seed) void ready.then(() => kept.save())
 		// Until what the vault kept is in, pages are being filled in, not edited: Last edited isn't stamped.
@@ -182,7 +197,7 @@ export class Databases {
 			() => seed?.views?.(source.fields) ?? [makeView(source.fields, { name: VIEW_NAMES[kind], kind })],
 			call ? { store: { load: () => call<ViewConfig[] | null>('kept', `views:${id}`), save: (all) => this.#keep(call, `views:${id}`, all) } } : {},
 		)
-		const db = new Db(id, source, views, ready, () => kept.save())
+		const db = new Db(id, source, views, ready, () => kept.flush())
 		const gone = this.#goneOf(id)
 		source.edited = (row, before) => this.edited(id, row, before)
 		// A deleted row goes to the vault's Trash as it is now (its last edits may not be saved yet).
@@ -220,9 +235,7 @@ export class Databases {
 	}
 	/** Every change so far is in the vault: those still waiting for their pause are sent now. Throws if one couldn't be kept. */
 	async saveNow() {
-		for (const id of this.#unsaved) void this.#open.get(id)?.save()
-		// The kit hands a save over in the next microtask.
-		await Promise.resolve()
+		await Promise.all([...this.#unsaved].map((id) => this.#open.get(id)?.save()))
 		await Promise.all(this.#sending)
 	}
 	/** Copies a database's rows, properties, row pages and views to another id (Duplicate). */

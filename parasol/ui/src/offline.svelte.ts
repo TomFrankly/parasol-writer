@@ -3,7 +3,7 @@
  * The page's side of `parasol({ offline: true })` (`@parasolui/ui/offline`): starts the service worker that keeps a copy
  * of the app's files (../offline-worker.mjs), says when a new version is ready, and offers the browser's own install.
  *
- *   onMount(() => offline.start({ toaster, beforeReload: () => saveNow() }))
+ *   onMount(() => offline.start({ toaster, beforeReload: () => tasks.flush() }))   // `tasks`: persistSource's
  *
  * - The copy is saved after the first content has drawn, so it doesn't share the network with what the first visit waits on.
  * - `updateReady`: a new version is saved and waits. With a `toaster`, a toast says so, with Reload. `update()`
