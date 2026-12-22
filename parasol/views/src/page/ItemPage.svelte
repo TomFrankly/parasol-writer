@@ -44,7 +44,7 @@
 	import { DetailFields, PrevNext, shellTooltip, type DetailField } from '@parasolui/ui/desktop'
 	import { formatOf } from '@parasolui/ui/text'
 	import type PageEditor from '@parasolui/editor/page-editor'
-	import { pageEditor } from './page-editor'
+	import { blankText, pageEditor } from './page-editor'
 	import { isOverride, isUnlisted, orderAt, type Field, type Value } from '../core/model'
 	import { openIn } from '../core/view'
 	import { copyValueText, iconField, rowIconUpload, setRowIcon, writable } from '../core/commands'
@@ -241,7 +241,8 @@
 	const propsOf = (list: Field[]) =>
 		list.map((f) => {
 			const data = vm.cell(id, f.id)
-			const none = empty(data.value)
+			// A tick box always has a value: no value is not ticked, drawn as an empty box.
+			const none = f.type !== 'checkbox' && empty(data.value)
 			if (slot(f)) return { key: f.id, label: f.name, icon: vm.icon(f), testid: `page-prop-${f.id}`, live: true, editable: false, marked: isOverride(data), empty: false, field: f, data }
 			// A kind whose cell has a control of its own (a button) is live, value or not.
 			const own = !!vm.kind(f)?.live
@@ -365,9 +366,12 @@
 		})
 	})
 	/** A click below the text (as in Notion): a new last line, in the shown section when there is one. */
+	/** A page whose text can't be changed here and that has none (nor extensions that bring their own): no editor at all, not an empty one. */
+	const noText = (row: string) => vm.textLocked && blankText(vm.source.body?.(row)) && !(vm.source.editorExtensionsFor?.(row) ?? vm.source.editorExtensions)
 	function clickBelow(e: MouseEvent) {
 		if (e.target !== e.currentTarget) return
 		const text = (e.currentTarget as HTMLElement).querySelector('.ProseMirror')
+		if (vm.textLocked) return
 		if (text && e.clientY > text.getBoundingClientRect().bottom) page?.addLineAtEnd()
 		else page?.focus()
 	}
@@ -476,7 +480,7 @@
 				<TableOfContentsMenu />
 				{#if vm.source.removeRows}
 					<DropdownMenu.Separator />
-					<DropdownMenu.Item variant="destructive" onSelect={() => (vm.close(), vm.removeRows([id]))} data-testid="page-delete"><ParasolIcon name="lucide:trash-2" />Delete</DropdownMenu.Item>
+					<DropdownMenu.Item variant="destructive" onSelect={() => (vm.close(), vm.removeRows([id]))} data-testid="page-delete"><ParasolIcon name="lucide:trash-2" />{vm.deleteWords?.label ?? 'Delete'}</DropdownMenu.Item>
 				{/if}
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
@@ -554,9 +558,10 @@
 	     source that fetches a page when it's opened (a query source) has it a moment later, and the
 	     editor reads its document once, so it waits. -->
 	{#if Editor && staged.done}
-		{#key id}{#if vm.source.bodyLoaded?.(id) ?? true}
-			<!-- The source's editor services and extensions: the app's page tree and mentions, its own block kinds. -->
-			<Editor bind:this={page} {id} doc={vm.source.body?.(id) ?? null} readOnly={vm.readOnly} hemingway={hemingwayOn} onwords={writing?.status ? (c: { words: number; selected: number }) => (count = { words: c.words, selected: c.selected }) : undefined} label="{vm.title(id) || 'Untitled'} page" services={vm.source.editorServices as EditorProps['services']} extensions={(vm.source.editorExtensionsFor?.(id) ?? vm.source.editorExtensions) as EditorProps['extensions']} onchange={(d, row) => vm.source.setBody?.(row, d)} {...writing?.editor?.(id)} section={sectionPath} onsection={(p: SectionStep[]) => setSection(p)} onsectiongone={() => setSection(null)} />
+		{#key `${id}${vm.textLocked ? ' read' : ''}`}{#if (vm.source.bodyLoaded?.(id) ?? true) && !noText(id)}
+			<!-- The source's editor services and extensions: the app's page tree and mentions, its own block kinds.
+			     Text that can't be changed here (`readOnly`, `pageText="read"`) shows no "Write, or type / for blocks" line. -->
+			<Editor bind:this={page} {id} doc={vm.source.body?.(id) ?? null} readOnly={vm.textLocked} hemingway={hemingwayOn} onwords={writing?.status ? (c: { words: number; selected: number }) => (count = { words: c.words, selected: c.selected }) : undefined} label="{vm.title(id) || 'Untitled'} page" services={vm.source.editorServices as EditorProps['services']} extensions={(vm.source.editorExtensionsFor?.(id) ?? vm.source.editorExtensions) as EditorProps['extensions']} onchange={(d, row) => vm.source.setBody?.(row, d)} {...writing?.editor?.(id)} {...vm.textLocked && { placeholder: '' }} section={sectionPath} onsection={(p: SectionStep[]) => setSection(p)} onsectiongone={() => setSection(null)} />
 		{/if}{/key}
 	{/if}
 {/snippet}

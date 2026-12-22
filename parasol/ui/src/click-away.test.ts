@@ -9,8 +9,8 @@ let cleanups: (() => void)[] = []
 /** jsdom has no PointerEvent; a MouseEvent named pointerdown carries what clickAway reads (button, target). */
 const pointerDown = (init: MouseEventInit = {}) => new MouseEvent('pointerdown', { bubbles: true, cancelable: true, ...init })
 
-function on(el: HTMLElement, onAway: ((e: PointerEvent) => void) | false) {
-	const off = clickAway(onAway)(el)
+function on(el: HTMLElement, onAway: ((e: PointerEvent) => void) | false, options?: { through?: boolean }) {
+	const off = clickAway(onAway, options)(el)
 	if (typeof off === 'function') cleanups.push(off)
 	return off
 }
@@ -50,14 +50,30 @@ afterEach(() => {
 })
 
 describe('clickAway', () => {
-	it('with `through`, calls onAway and lets the press and its click go on', () => {
+	it('with through, keeps the edit and lets the press and its click go on to what it landed on', () => {
 		const onAway = vi.fn()
-		const off = clickAway(onAway, { through: true })(editor)
-		if (typeof off === 'function') cleanups.push(off)
+		on(editor, onAway, { through: true })
 		expect(press(row)).toEqual(['pointerdown', 'mousedown', 'mouseup', 'click'])
 		expect(onAway).toHaveBeenCalledOnce()
-		expect(press(document.getElementById('field')!)).toEqual(['pointerdown', 'mousedown', 'mouseup', 'click'])
+		// A press inside is still the field's own.
+		press(document.getElementById('field')!)
 		expect(onAway).toHaveBeenCalledOnce()
+	})
+
+	it('with through, a press outside a popover the field sits in goes on to the popover, which takes it', () => {
+		const popover = add('<div id="pop"></div>').firstElementChild as HTMLElement
+		popover.append(editor)
+		const closePopover = vi.fn()
+		const keep = vi.fn()
+		on(popover, closePopover)
+		on(editor, keep, { through: true })
+		expect(press(row)).toEqual([])
+		expect([keep.mock.calls.length, closePopover.mock.calls.length]).toEqual([1, 1])
+		// A press in the popover beside the field keeps the edit and is the popover's own.
+		const other = document.createElement('button')
+		popover.append(other)
+		expect(press(other)).toEqual(['pointerdown', 'mousedown', 'mouseup', 'click'])
+		expect(closePopover).toHaveBeenCalledOnce()
 	})
 
 	it('takes the first press outside: calls onAway, and the press and its click go no further', () => {

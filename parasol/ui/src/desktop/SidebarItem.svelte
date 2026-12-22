@@ -345,9 +345,11 @@
 	/* The row keeps its hover face while the pointer is on any part of it: its ⋯ and its chevron
 	   are siblings of the row's button, and read as part of the row (Notion's sidebar), each with
 	   its own smaller highlight on top. */
-	.parasol-sidebar-li:has(> .parasol-sidebar-menu:hover, > .parasol-sidebar-disclose:hover) > .parasol-sidebar-item:not([data-active]):not(:global([data-pointer-idle]) *) {
-		background: var(--parasol-tint-hover);
-		color: var(--foreground);
+	@media (hover: hover) {
+		.parasol-sidebar-li:has(> .parasol-sidebar-menu:hover, > .parasol-sidebar-disclose:hover) > .parasol-sidebar-item:not([data-active]):not(:global([data-pointer-idle]) *) {
+			background: var(--parasol-tint-hover);
+			color: var(--foreground);
+		}
 	}
 	/* The row under an open menu keeps its hover face. */
 	.parasol-sidebar-li:has(> .parasol-sidebar-menu :global([aria-expanded='true'])) > .parasol-sidebar-item:not([data-active]) {
@@ -384,9 +386,11 @@
 		text-decoration: none;
 		cursor: pointer;
 		/* Not while the keyboard has the list (pointer intent, design rule 21). */
-		&:hover:not([data-active]):not(:global([data-pointer-idle]) *) {
-			background: var(--parasol-tint-hover);
-			color: var(--foreground);
+		@media (hover: hover) {
+			&:hover:not([data-active]):not(:global([data-pointer-idle]) *) {
+				background: var(--parasol-tint-hover);
+				color: var(--foreground);
+			}
 		}
 		&[data-active] {
 			background: var(--parasol-tint-active);
@@ -469,14 +473,18 @@
 			border-radius: var(--parasol-radius-4);
 		}
 		/* Not on the open row: its selected fill stays whole under the pointer (rule 6). */
-		&:hover:not([data-active])::before {
-			background: var(--parasol-tint-hover);
+		@media (hover: hover) {
+			&:hover:not([data-active])::before {
+				background: var(--parasol-tint-hover);
+			}
 		}
 		&[data-expanded] > :global(svg) {
 			rotate: 90deg;
 		}
-		&:hover {
-			color: var(--foreground);
+		@media (hover: hover) {
+			&:hover {
+				color: var(--foreground);
+			}
 		}
 	}
 	/* Pointed at or focused (this row, not a nested one; :focus-within would catch a nested row's), or a row with no icon: the chevron, not the icon. */

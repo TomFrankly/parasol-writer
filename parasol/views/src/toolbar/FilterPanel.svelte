@@ -9,6 +9,7 @@
   that advanced filter (its chip's popover in the filter bar): its rules, and Delete filter.
 -->
 <script lang="ts">
+	import { barEdges } from '@parasolui/ui/toolbar'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
@@ -107,7 +108,7 @@
 	</div>
 	{#if only}
 		{@const g = only}
-		<div class="dvp-panel-foot">
+		<div class="dvp-panel-foot" {@attach barEdges()}>
 			<span class="flex items-center gap-1">
 				<PanelPick items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilter(vm.view, f, g, vm.kinds)} listLabel="Properties" itemTestid={(f) => `filter-add-${f.id}`}>
 					{#snippet button({ props })}
@@ -125,7 +126,7 @@
 			<Button variant="ghost" size="sm" class={quiet} onclick={() => removeFilter(vm.view, g.id)} data-testid="filter-delete"><ParasolIcon name="lucide:trash-2" class="size-3.5" />Delete filter</Button>
 		</div>
 	{:else}
-	<div class="dvp-panel-foot">
+	<div class="dvp-panel-foot" {@attach barEdges()}>
 		<span class="flex items-center gap-1">
 			<PanelPick bind:open={adding} items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilter(vm.view, f, undefined, vm.kinds)} listLabel="Properties" itemTestid={(f) => `filter-add-${f.id}`}>
 				{#snippet button({ props })}

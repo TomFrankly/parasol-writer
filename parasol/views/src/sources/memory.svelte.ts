@@ -266,14 +266,18 @@ export class MemorySource implements DataSource {
 		const own = this.#own(r)
 		own.values[field] = value
 		this.#touch(r.id, 'update', field)
-		if (this.#editStamps.length && !this.#fieldById.get(field)?.auto) {
-			const at = new Date().toISOString()
-			for (const f of this.#editStamps) {
-				const v = f.auto === 'edited' ? at : this.user
-				if (v === undefined) continue
-				own.values[f.id] = v
-				this.#touch(r.id, 'update', f.id)
-			}
+		if (!this.#fieldById.get(field)?.auto) this.#stampEdit(own)
+	}
+	/** Stamps a row's Last edited time and by: one of its values, or its page, changed. */
+	#stampEdit(r: MemoryRow) {
+		if (!this.#editStamps.length) return
+		const own = this.#own(r)
+		const at = new Date().toISOString()
+		for (const f of this.#editStamps) {
+			const v = f.auto === 'edited' ? at : this.user
+			if (v === undefined) continue
+			own.values[f.id] = v
+			this.#touch(r.id, 'update', f.id)
 		}
 	}
 	#unset(r: MemoryRow, field: string) {
@@ -472,6 +476,9 @@ export class MemorySource implements DataSource {
 		if (doc == null) delete this.bodies[row]
 		else this.bodies[row] = doc
 		this.#touch(row, 'update')
+		// Typing in a row's page edits the row, as a value does.
+		const r = this.#byId().get(row)
+		if (r) this.#stampEdit(r)
 		const p = this.#pending.get(row)
 		if (p) p.body = true
 		// Inside a step, it goes out with the step's own change.

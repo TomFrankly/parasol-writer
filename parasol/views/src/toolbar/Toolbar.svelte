@@ -66,6 +66,7 @@
 		searchPlaceholder = 'Find rows',
 		toolbar = 'full',
 		tabs,
+		sidebarToggle = true,
 	}: {
 		vm: ViewModel
 		views?: SavedViews
@@ -83,6 +84,8 @@
 		toolbar?: 'full' | 'compact'
 		/** The views as tabs (rule 100; on by default in the full bar, off in the compact one); false for an app whose sidebar lists them: the current view's name only (the full bar), nothing (the compact one). `'none'`: nothing in either bar (the app draws its own switcher). */
 		tabs?: boolean | 'none'
+		/** The button that shows a hidden sidebar (only while it's hidden, in a DesktopShell); false when the app has its own. */
+		sidebarToggle?: boolean
 	} = $props()
 	const compact = $derived(toolbar === 'compact')
 	/** The views' tabs: the full bar's unless turned off, the compact bar's only when asked for. */
@@ -327,7 +330,7 @@
 <!-- One Tab stop for the buttons (rule 30, rovingToolbar): ← → move between them; the views' tabs and the search field keep their own stops and keys. -->
 <div class="dv-toolbar" role="toolbar" aria-label="View" bind:this={bar} {@attach measure} {@attach rovingToolbar()} data-step={step} data-fold={fold || undefined} data-bulk={bulk || undefined} data-compact={compact || undefined} data-testid="toolbar" {@attach barEdges()} {@attach fitBar({ get steps() { return 4 + tabsToFold }, step: () => fit, set: (n) => (fit = n) })}>
 	<!-- A hidden sidebar's button (only while it's hidden, in a DesktopShell). -->
-	<SidebarToggle />
+	{#if sidebarToggle}<SidebarToggle />{/if}
 	{#if lead}<div class="dv-lead">{@render lead()}</div>{/if}
 	{#if viewsPart}<ViewTabs {vm} {views} {labels} {fold} tabs={showTabs} collapsed={step >= 3} />{/if}
 	<div class="dv-end">

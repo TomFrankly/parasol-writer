@@ -10,14 +10,14 @@
 	import SidebarModeProbe from './SidebarModeProbe.test.svelte'
 	import type { SidebarMode } from './sidebar'
 
-	let { embedded = true, fill = 'parent', searched = [], mode = 'open' }: { embedded?: boolean; fill?: 'parent' | 'window'; searched?: string[]; mode?: SidebarMode } = $props()
+	let { embedded = true, fill = 'parent', searched = [], mode = 'open', density = 'desktop' }: { embedded?: boolean; fill?: 'parent' | 'window'; searched?: string[]; mode?: SidebarMode; density?: 'desktop' | 'large' } = $props()
 	let pushed = $state(false)
 	let narrow = $state(false)
 	let page = $state('mail')
 	let tab = $state('home')
 </script>
 
-<DesktopShell stack {embedded} {fill} bind:pushed bind:narrow onsearch={() => searched.push('home')}>
+<DesktopShell stack {embedded} {fill} {density} bind:pushed bind:narrow onsearch={() => searched.push('home')}>
 	{#snippet sidebar()}
 		<Sidebar title="Acme" {mode}>
 			<SidebarSection>

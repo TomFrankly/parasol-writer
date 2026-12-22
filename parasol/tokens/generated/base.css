@@ -1044,7 +1044,8 @@
 	--parasol-modal-height-lg: var(--parasol-dialog-lg-height);
 }
 
-[data-parasol-density='large'] {
+[data-parasol-density='large'],
+[data-parasol-density='large'] .parasol-desktop {
 	--parasol-control-h-xs: var(--parasol-space-6);
 	--parasol-control-h-sm: var(--parasol-space-8);
 	--parasol-control-h-md: var(--parasol-space-9);

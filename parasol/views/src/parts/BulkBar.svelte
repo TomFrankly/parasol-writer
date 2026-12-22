@@ -114,7 +114,7 @@
 		{/each}
 		<span class="dv-bulk-rule" aria-hidden="true"></span>
 		{#if vm.source.removeRows}
-			<Button variant="ghost" size="icon-sm" class={quietIcon} aria-label="Delete {rows.length === 1 ? noun : `${rows.length} ${noun}s`}" disabledReason={partialReason} onclick={() => vm.removeRows(rows)} data-testid="bulk-delete" {@attach shellTooltip({ text: rows.length === 1 ? `Delete ${noun}` : `Delete ${rows.length} ${noun}s`, keys: '⌫' })}><ParasolIcon name="lucide:trash-2" class="size-4" /></Button>
+			<Button variant="ghost" size="icon-sm" class={quietIcon} aria-label={vm.deleteWords?.label ?? `Delete ${rows.length === 1 ? noun : `${rows.length} ${noun}s`}`} disabledReason={partialReason} onclick={() => vm.removeRows(rows)} data-testid="bulk-delete" {@attach shellTooltip({ text: vm.deleteWords?.label ?? (rows.length === 1 ? `Delete ${noun}` : `Delete ${rows.length} ${noun}s`), keys: '⌫' })}><ParasolIcon name="lucide:trash-2" class="size-4" /></Button>
 		{/if}
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>

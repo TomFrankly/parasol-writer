@@ -78,6 +78,23 @@ export type BarItem = {
 	isActive?: (state: EditorState) => boolean;
 };
 
+/**
+ * One tool of the keyboard toolbar (a phone's bar on its on-screen keyboard), after the page's
+ * own: an app's Record, a block of its own. `run` is a command, given the view as ever, so it can
+ * open the app's own UI too.
+ */
+export type KeyboardItem = {
+	id: string;
+	label: string;
+	/** A Lucide icon name (`lucide:<name>`), one the kit's base icons have: the bar is icons. */
+	icon: string;
+	run: Command;
+	/** Shown pressed while true. */
+	isActive?: (state: EditorState) => boolean;
+	/** Offered only where this says it applies (a code block takes none of it). */
+	fits?: (state: EditorState) => boolean;
+};
+
 /** A Svelte component an extension mounts beside the editor (a find bar, a table menu). Typed loosely so core needs no Svelte. */
 export type UIComponent = (...args: never[]) => unknown;
 
@@ -128,6 +145,8 @@ export interface Extension {
 	commands?(ctx: EditorContext): Record<string, CommandSpec>;
 	slashItems?(ctx: EditorContext): SlashItem[];
 	barItems?(ctx: EditorContext): BarItem[];
+	/** Tools for the keyboard toolbar on a touch screen, after the page's own (KeyboardToolbar, or a host's). */
+	keyboardItems?(ctx: EditorContext): KeyboardItem[];
 	paste?(ctx: EditorContext): PasteHandler[];
 	/** Svelte components ui/PageEditor renders beside the editor; each gets `{ view }`. */
 	ui?: UIComponent[];

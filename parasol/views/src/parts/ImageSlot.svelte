@@ -107,9 +107,13 @@
 		border: 1px solid transparent;
 		border-radius: var(--parasol-radius-4);
 	}
-	.dv-slot:hover,
 	.dv-slot.over {
 		border-color: var(--border);
+	}
+	@media (hover: hover) {
+		.dv-slot:hover {
+			border-color: var(--border);
+		}
 	}
 	.dv-slot.over {
 		background: var(--accent);

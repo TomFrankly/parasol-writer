@@ -9,6 +9,7 @@ import { moveSelectedBlocks } from './move';
 
 export { blockHandlesKey, blockHandlesPlugin, openBlockMenu, releaseBlockMenu, type BlockHandlesOptions, type BlockMenuOpen } from './handles';
 export { keepBoxed, moveSelectedBlocks } from './move';
+export { gripBlock } from './geometry';
 export { clampDepth, dropBlocks, dropDepths, dropsInPlace, type DepthRange, type DropOptions, type DropTarget } from './drop';
 
 declare module '../../core/options' {

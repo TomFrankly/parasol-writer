@@ -236,8 +236,10 @@
 		pointer-events: stroke;
 		cursor: pointer;
 	}
-	.dv-arrow:hover .dv-arrow-line {
-		stroke: var(--foreground);
+	@media (hover: hover) {
+		.dv-arrow:hover .dv-arrow-line {
+			stroke: var(--foreground);
+		}
 	}
 	.dv-arrow.picked .dv-arrow-line {
 		stroke: var(--primary);
@@ -281,8 +283,10 @@
 	.dv-dot:focus-visible {
 		opacity: 1;
 	}
-	.dv-dot:hover {
-		box-shadow: 0 0 0 2px var(--primary);
+	@media (hover: hover) {
+		.dv-dot:hover {
+			box-shadow: 0 0 0 2px var(--primary);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.dv-node {

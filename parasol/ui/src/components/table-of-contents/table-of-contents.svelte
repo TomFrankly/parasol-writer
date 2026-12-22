@@ -301,10 +301,15 @@
 		opacity: 1;
 		transition: opacity 0.18s ease 0.06s;
 	}
-	.parasol-toc :global(.parasol-toc-row:hover),
 	.parasol-toc :global(.parasol-toc-row:focus-visible) {
 		background: color-mix(in oklab, var(--foreground) 6%, transparent);
 		color: var(--foreground);
+	}
+	@media (hover: hover) {
+		.parasol-toc :global(.parasol-toc-row:hover:not(.current)) {
+			background: color-mix(in oklab, var(--foreground) 6%, transparent);
+			color: var(--foreground);
+		}
 	}
 	.parasol-toc :global(.parasol-toc-row.current) {
 		color: var(--foreground-strong);

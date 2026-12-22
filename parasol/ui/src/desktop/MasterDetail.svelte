@@ -4,7 +4,9 @@
   at a time, the list, then the detail sliding in over it while `open`; Back (DetailPanel's
   `onback`) sets `open` false and the list slides back with its scroll where it was. The pane
   that's off screen is inert (rule 29), so Tab and a screen reader stay in the one you see; reduced
-  motion turns the slide off. The slide runs on the page clock, as the shell's own push does. `stacked` reports which layout is showing, so the page can show Back
+  motion turns the slide off. The slide runs on the page clock, as DesktopShell's push does, and
+  starts two frames after `open` changes so the detail is painted first (`data-open` follows then;
+  `inert` at once). `stacked` reports which layout is showing, so the page can show Back
   and decide what a click on a row does.
 
   The page owns `open`. Stacked, opening the detail adds a history entry (`history`), so the
@@ -21,7 +23,8 @@
 <script lang="ts">
 	import SplitPane from './SplitPane.svelte'
 	import { shellStack } from './sidebar-link.svelte'
-	import { untrack, type Snippet } from 'svelte'
+	import { framesLater } from '../motion/frames-later.svelte'
+	import type { Snippet } from 'svelte'
 
 	let {
 		open = $bindable(false),
@@ -94,20 +97,8 @@
 		return () => window.removeEventListener('popstate', popped)
 	})
 
-	// The slide starts two frames after `open` changes, in a frame of its own: what the new screen
-	// had to draw (a note's page) is painted by then. A slide that starts in the same frame as heavy
-	// drawing is over before WebKit shows its first frame, and the screen just cuts.
-	let slid = $state(untrack(() => open))
-	$effect(() => {
-		const now = open
-		if (now === untrack(() => slid)) return
-		let second = 0
-		const first = requestAnimationFrame(() => (second = requestAnimationFrame(() => (slid = now))))
-		return () => {
-			cancelAnimationFrame(first)
-			cancelAnimationFrame(second)
-		}
-	})
+	// The slide starts in a frame of its own, once what the detail drew is painted.
+	const slid = framesLater(() => open)
 	let width = $state(innerWidth)
 	$effect.pre(() => {
 		stacked = width > 0 && width < stackBelow
@@ -116,7 +107,7 @@
 
 <div class="parasol-master-detail" bind:clientWidth={width} data-stacked={stacked || undefined}>
 	{#if stacked}
-		<div class="parasol-stack" data-open={slid || undefined}>
+		<div class="parasol-stack" data-open={slid.current || undefined}>
 			<div class="parasol-stack-pane parasol-stack-list" inert={open}>{@render list()}</div>
 			<div class="parasol-stack-pane parasol-stack-detail" inert={!open}>{@render detail()}</div>
 		</div>
@@ -158,17 +149,16 @@
 		visibility: hidden;
 		box-shadow: var(--parasol-elevation-popover);
 	}
-	/* Its own panes only (>): a MasterDetail inside this one's detail keeps its own state. */
-	.parasol-stack[data-open] > .parasol-stack-detail {
+	.parasol-stack[data-open] .parasol-stack-detail {
 		transform: none;
 		visibility: visible;
 		transition-delay: 0s;
 	}
-	.parasol-stack[data-open] > .parasol-stack-list {
+	.parasol-stack[data-open] .parasol-stack-list {
 		transform: translateX(-25%);
 		visibility: hidden;
 	}
-	.parasol-stack:not([data-open]) > .parasol-stack-list {
+	.parasol-stack:not([data-open]) .parasol-stack-list {
 		transition-delay: 0s;
 	}
 	@media (prefers-reduced-motion: reduce) {

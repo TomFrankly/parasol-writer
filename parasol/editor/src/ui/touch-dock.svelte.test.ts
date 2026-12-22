@@ -2,10 +2,12 @@
 // the visual viewport then forces the first layout of a long page early.
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushSync } from 'svelte'
-import { visibleArea } from './touch-dock.svelte'
+import { setKeyboardInset } from '@parasolui/ui/viewport'
+import { dockAboveKeyboard, visibleArea } from './touch-dock.svelte'
 
 const original = Object.getOwnPropertyDescriptor(window, 'visualViewport')
 afterEach(() => {
+	setKeyboardInset(0)
 	if (original) Object.defineProperty(window, 'visualViewport', original)
 	else delete (window as { visualViewport?: unknown }).visualViewport
 })
@@ -51,6 +53,37 @@ describe('visibleArea', () => {
 		docked = true
 		flushSync()
 		expect(added).toEqual(['resize', 'scroll'])
+		stop()
+	})
+
+	it('ends above a keyboard a native shell reports, where the visual viewport keeps the window’s height', () => {
+		const vv = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, width: 400, height: innerHeight })
+		Object.defineProperty(window, 'visualViewport', { configurable: true, value: vv })
+		let area: ReturnType<typeof visibleArea> | undefined
+		const stop = $effect.root(() => {
+			area = visibleArea()
+		})
+		flushSync()
+		expect(area!.current.height).toBe(innerHeight)
+		setKeyboardInset(300)
+		expect(area!.current.height).toBe(innerHeight - 300)
+		// A bar 44px tall docks on the keyboard's top edge.
+		expect(dockAboveKeyboard(area!.current, 400, 44).top).toBe(innerHeight - 300 - 44 - 8)
+		setKeyboardInset(0)
+		expect(area!.current.height).toBe(innerHeight)
+		stop()
+	})
+
+	it('takes nothing off where the visual viewport already shrank for the keyboard', () => {
+		const vv = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, width: 400, height: innerHeight - 300 })
+		Object.defineProperty(window, 'visualViewport', { configurable: true, value: vv })
+		let area: ReturnType<typeof visibleArea> | undefined
+		const stop = $effect.root(() => {
+			area = visibleArea()
+		})
+		flushSync()
+		setKeyboardInset(300)
+		expect(area!.current.height).toBe(innerHeight - 300)
 		stop()
 	})
 })

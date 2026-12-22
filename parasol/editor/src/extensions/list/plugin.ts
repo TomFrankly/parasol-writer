@@ -8,6 +8,7 @@ import { Plugin } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { decorateAll, forView, redecorate } from '../../core/decorations';
 import { spanFrom, type Span } from '../../model/changes';
+import { numberWidth } from './number-width';
 import { countsRestartAfter, isFlatListItem, listOrdinalsIn } from './rows';
 import { TODO_STEP, toggleTodosAt } from './todo';
 
@@ -33,6 +34,7 @@ export function buildFlatListPlugin(options?: { markersOnly?: boolean }): Plugin
 			init: (_, state) => decorateAll(state.doc, ordinals),
 			apply: (tr, previous) => redecorate(previous, tr, ordinals, widen),
 		},
+		view: numberWidth,
 		// A to-do toggle is an undo step of its own: typing after it starts the next one.
 		appendTransaction: (trs, _old, state) => (trs.some((tr) => tr.getMeta(TODO_STEP)) ? closeHistory(state.tr) : null),
 		props: {

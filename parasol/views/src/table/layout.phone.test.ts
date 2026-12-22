@@ -12,14 +12,14 @@ const FIELDS: Field[] = [
 
 describe('a table on a phone', () => {
 	it('narrows the frozen title so the next columns show beside it', () => {
-		const cols = columns(makeView(FIELDS), FIELDS, 375)
+		const cols = columns(makeView(FIELDS, { frozen: 1 }), FIELDS, 375)
 		expect(cols[0].frozen).toBe(true)
 		expect(cols[0].width).toBeLessThanOrEqual(Math.floor((375 - GUTTER) * PHONE_FROZEN))
 		// The second column starts well inside the screen, with room for it.
 		expect(cols[1].left + cols[1].width).toBeLessThanOrEqual(375)
 	})
 	it('narrows it in a docs column on a phone too (271px, a table a little less)', () => {
-		const cols = columns(makeView(FIELDS), FIELDS, 267)
+		const cols = columns(makeView(FIELDS, { frozen: 1 }), FIELDS, 267)
 		// PHONE_FROZEN of the width, but never under 96px.
 		expect(cols[0].width).toBeLessThanOrEqual(Math.max(96, Math.floor((267 - GUTTER) * PHONE_FROZEN)))
 		expect(cols[1].left + cols[1].width).toBeLessThanOrEqual(267)

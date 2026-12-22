@@ -183,7 +183,7 @@
 	{@const own = op.argLabel ?? 'Custom'}
 	<PanelPick bind:open={valueOpen} items={op.argTyped === false ? op.argChoices! : [...op.argChoices!, { value: TYPED, label: own }]} key={(c) => c.value} label={(c) => c.label} search={false} selected={(c) => (c.value === TYPED ? typed : c.value === named?.value)} onSelect={(c) => pickValue(c.value)} listLabel="Values" itemTestid={(c) => `filter-value-${c.value === TYPED ? 'typed' : c.value}`}>
 		{#snippet button({ props })}
-			<Button {...props} variant={editor ? 'outline' : 'ghost'} size={editor ? 'sm' : 'xs'} class={editor ? `rounded-lg ${pick} w-full` : 'dvp-part'} aria-label="Value: {named?.label ?? (typed ? own : 'Pick…')}" data-testid="filter-value-choice">
+			<Button {...props} variant={editor ? 'outline' : 'ghost'} size={editor ? 'default' : 'xs'} class={editor ? `rounded-lg ${pick} w-full` : 'dvp-part'} aria-label="Value: {named?.label ?? (typed ? own : 'Pick…')}" data-testid="filter-value-choice">
 				{#if named}{named.label}{:else if typed}{own}{:else}<span class="text-muted-foreground">Pick…</span>{/if}
 				{#if editor}<ParasolIcon name="lucide:chevron-down" class="ms-auto size-3.5 shrink-0 text-muted-foreground" />{/if}
 			</Button>

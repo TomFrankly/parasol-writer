@@ -135,8 +135,10 @@
 		background: transparent;
 		color: var(--subtle-foreground);
 		transition: border-color var(--parasol-duration-fast) ease-out;
-		&:hover {
-			border-color: var(--input-hover);
+		@media (hover: hover) {
+			&:hover {
+				border-color: var(--input-hover);
+			}
 		}
 		&:focus-within {
 			border-color: var(--input-focus);
@@ -153,9 +155,11 @@
 		border-radius: var(--parasol-radius-4);
 		color: var(--muted-foreground);
 		background: transparent;
-		&:hover {
-			background: var(--parasol-tint-hover);
-			color: var(--foreground);
+		@media (hover: hover) {
+			&:hover {
+				background: var(--parasol-tint-hover);
+				color: var(--foreground);
+			}
 		}
 	}
 	input {

@@ -52,9 +52,10 @@
 .pm-doc > :where(:not(:first-child)) {
 	margin-top: var(--parasol-space-2-5);
 }
-/* A list's rows sit closer than paragraphs, so a list reads as one block. */
+/* A list's rows sit closer than paragraphs, so a list reads as one block: 4px, room for a 2px sliver
+   between two selected rows' boxes (core/block-boxes.ts). */
 .pm-doc > .flat-list-item.pm-after-row {
-	margin-top: var(--parasol-space-0-5);
+	margin-top: var(--parasol-space-1);
 }
 /* A block nested under a list row, and the row after it, keep the list's rhythm. */
 .pm-doc > .pm-nested.pm-after-row,
@@ -63,7 +64,7 @@
 }
 /* Page blocks in a run sit as close as list rows, so the pages inside read as one list (as Notion's). */
 .pm-doc > .pm-page.pm-after-page {
-	margin-top: var(--parasol-space-0-5);
+	margin-top: var(--parasol-space-1);
 }
 /* The browser's own block margins go; the gap between blocks above sets them (no weight, so it wins). */
 :where(.pm-doc p, .pm-doc blockquote, .pm-doc pre) {
@@ -142,23 +143,60 @@
 	border-radius: var(--parasol-radius-full);
 	background: currentColor;
 }
+/* A numbered row's text starts --pm-row-start in: 24px as in the other lists, or as far as its number
+   needs (larger text, a wider font, a third digit) to start no more than 3px left of the row, which
+   leaves 3px clear inside a selected row's box. --pm-number is how wide "88." is in the page's font and
+   --pm-digit what each digit more adds, measured beside the editor (extensions/list/number-width.ts);
+   a page drawn without one goes by the kit's own font. Whole pixels, so the text stays sharp. One digit takes two digits' room, so 9. and 10. line
+   up; three or more widen the row, to the right. */
+.pm-doc .flat-list-item[data-kind='ordered'] {
+	--pm-row-start: max(
+		var(--pm-row-least, var(--parasol-space-6)),
+		round(up, var(--pm-number, 1.4em) + var(--pm-more-digits, 0) * var(--pm-digit, 0.62em) + var(--parasol-space-1) - var(--parasol-space-1-5) / 2, 1px)
+	);
+	padding-left: var(--pm-row-start);
+}
+.pm-doc .flat-list-item[data-kind='ordered'][data-digits='3'] {
+	--pm-more-digits: 1;
+	--pm-row-least: var(--parasol-space-9);
+}
+.pm-doc .flat-list-item[data-kind='ordered'][data-digits='4'] {
+	--pm-more-digits: 2;
+}
+.pm-doc .flat-list-item[data-kind='ordered'][data-digits='5'] {
+	--pm-more-digits: 3;
+}
+.pm-doc .flat-list-item[data-kind='ordered'][data-digits='6'] {
+	--pm-more-digits: 4;
+}
 .pm-doc .flat-list-item[data-kind='ordered']::after {
 	content: attr(data-ordinal) '.';
-	/* Held by its right edge, on one line: "10." grows into the margin instead of wrapping its period. */
+	/* Held by its right edge, 4px before the text and on one line: "10." grows into the margin instead of wrapping its period. */
 	left: auto;
-	right: calc(100% - var(--parasol-space-5));
+	right: calc(100% - var(--pm-row-start) + var(--parasol-space-1));
 	white-space: nowrap;
 	text-align: right;
 	font-variant-numeric: tabular-nums;
 	color: var(--muted-foreground);
 }
-.pm-doc .flat-list-item[data-kind='ordered'][data-digits='3'],
-.pm-doc .flat-list-item[data-kind='ordered'][data-digits='4'] {
-	padding-left: var(--parasol-space-9);
+/* The samples the numbers' widths are read from: every digit, in the page's text, taking no room. */
+.pm-sample {
+	position: absolute;
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
+	pointer-events: none;
+	font-size: calc(var(--parasol-type-page-body) * var(--parasol-editor-scale, 1));
+	font-family: var(--parasol-editor-font);
+	font-weight: var(--parasol-editor-weight);
+	font-variant-numeric: tabular-nums;
+	white-space: pre;
 }
-.pm-doc .flat-list-item[data-kind='ordered'][data-digits='3']::after,
-.pm-doc .flat-list-item[data-kind='ordered'][data-digits='4']::after {
-	right: calc(100% - var(--parasol-space-8));
+.pm-number-sample::before {
+	content: '00.\A 11.\A 22.\A 33.\A 44.\A 55.\A 66.\A 77.\A 88.\A 99.';
+}
+.pm-digit-sample::before {
+	content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9';
 }
 .pm-doc .flat-list-item[data-kind='todo']::after {
 	content: '';
@@ -330,9 +368,11 @@
 		height: var(--parasol-space-4);
 		transition: rotate 0.12s ease;
 	}
-	&:hover {
-		background: var(--parasol-tint-hover, var(--muted));
-		color: var(--foreground);
+	@media (hover: hover) {
+		&:hover {
+			background: var(--parasol-tint-hover, var(--muted));
+			color: var(--foreground);
+		}
 	}
 }
 .pm-doc .pm-toggle.is-open > .pm-toggle-chevron svg {
@@ -348,7 +388,7 @@
 	margin-top: var(--parasol-space-2-5);
 }
 .pm-doc .pm-toggle-content > .flat-list-item.pm-after-row {
-	margin-top: var(--parasol-space-0-5);
+	margin-top: var(--parasol-space-1);
 }
 /* On paper a closed toggle prints open: nothing folds on paper. */
 @media not print {
@@ -402,8 +442,10 @@
 	text-align: center;
 	vertical-align: super;
 	cursor: pointer;
-	&:hover {
-		background: var(--parasol-tint-hover, var(--muted));
+	@media (hover: hover) {
+		&:hover {
+			background: var(--parasol-tint-hover, var(--muted));
+		}
 	}
 	&.ProseMirror-selectednode {
 		outline: 2px solid var(--ring);
@@ -437,8 +479,10 @@
 	font-weight: 600;
 	text-align: left;
 	cursor: pointer;
-	&:hover {
-		background: var(--parasol-tint-hover, var(--muted));
+	@media (hover: hover) {
+		&:hover {
+			background: var(--parasol-tint-hover, var(--muted));
+		}
 	}
 }
 /* A note nothing refers to any more: no number, faded. */
@@ -559,9 +603,11 @@
 		width: var(--parasol-space-3-5);
 		height: var(--parasol-space-3-5);
 	}
-	&:hover {
-		background: var(--parasol-tint-hover, var(--muted));
-		color: var(--pm-callout-ink);
+	@media (hover: hover) {
+		&:hover {
+			background: var(--parasol-tint-hover, var(--muted));
+			color: var(--pm-callout-ink);
+		}
 	}
 }
 .pm-doc .pm-callout-chevron {
@@ -581,7 +627,7 @@
 	margin-top: var(--parasol-space-2-5);
 }
 .pm-doc .pm-callout-body > .flat-list-item.pm-after-row {
-	margin-top: var(--parasol-space-0-5);
+	margin-top: var(--parasol-space-1);
 }
 /* Not inside an app's drawn directive (a docs page's `::file`, drawn with the kit's CodeBlock): it keeps its own look. */
 .pm-doc pre:where(:not(.pm-directive[data-drawn] *)) {
@@ -657,10 +703,15 @@
 	font-size: var(--parasol-type-caption);
 	color: var(--muted-foreground);
 }
-.pm-doc button.pm-code-language:hover,
 .pm-doc button.pm-code-language[data-state='open'] {
 	color: var(--foreground);
 	background: var(--parasol-tint-hover);
+}
+@media (hover: hover) {
+	.pm-doc button.pm-code-language:hover {
+		color: var(--foreground);
+		background: var(--parasol-tint-hover);
+	}
 }
 /* The bar shows while the block is pointed at, holds focus, or its language list is open. */
 .pm-doc .pm-code-block:is(:hover, :focus-within, [data-menu-open]) .parasol-action-bar {
@@ -745,8 +796,10 @@
 	text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
 	cursor: text;
 }
-.pm-doc a:hover {
-	text-decoration-color: currentColor;
+@media (hover: hover) {
+	.pm-doc a:hover {
+		text-decoration-color: currentColor;
+	}
 }
 /* A link the app marked broken (link/broken.ts): a dotted underline in the destructive colour
    and a small icon after it, whose tooltip says why. Decorations only; the link is unchanged. */
@@ -797,8 +850,10 @@
 	border-radius: var(--parasol-radius-4);
 	background: linear-gradient(var(--pm-mention-fill), var(--pm-mention-fill)) center / 100% min(100%, 1lh) no-repeat;
 	transition: --pm-mention-fill 0.1s ease;
-	&:hover {
-		--pm-mention-fill: var(--parasol-tint-hover, var(--muted));
+	@media (hover: hover) {
+		&:hover {
+			--pm-mention-fill: var(--parasol-tint-hover, var(--muted));
+		}
 	}
 	&[data-date] {
 		cursor: default;
@@ -863,8 +918,10 @@
 		background: var(--pm-page-fill);
 		transition: background-color 0.1s ease;
 	}
-	&:hover {
-		--pm-page-fill: var(--parasol-tint-hover, var(--muted));
+	@media (hover: hover) {
+		&:hover {
+			--pm-page-fill: var(--parasol-tint-hover, var(--muted));
+		}
 	}
 	&.ProseMirror-selectednode {
 		--pm-page-fill: color-mix(in srgb, var(--color-parasol-accent-500, var(--ring)) 20%, transparent);
@@ -1129,9 +1186,11 @@
 .pm-doc .ref-play svg {
 	margin-inline-start: 3px;
 }
-.pm-doc .ref-video-poster:hover .ref-play,
-.pm-doc .ref-embed-card:hover .ref-play {
-	background: color-mix(in srgb, var(--parasol-media-black) 80%, transparent);
+@media (hover: hover) {
+	.pm-doc .ref-video-poster:hover .ref-play,
+	.pm-doc .ref-embed-card:hover .ref-play {
+		background: color-mix(in srgb, var(--parasol-media-black) 80%, transparent);
+	}
 }
 .pm-doc .ref-video-poster:focus-visible,
 .pm-doc .ref-embed-card:focus-visible {
@@ -1290,8 +1349,10 @@
 		width: var(--parasol-space-3-5);
 		height: var(--parasol-space-3-5);
 	}
-	&:hover {
-		background: var(--background);
+	@media (hover: hover) {
+		&:hover {
+			background: var(--background);
+		}
 	}
 	&[hidden] {
 		display: none;
@@ -1374,24 +1435,52 @@
 	caret-color: transparent;
 }
 
-/* Box selection (boxSelect.ts). A selected block takes the accent (--parasol-selected-hue, which a paper sheet sets to its own) as a selected data-view row does
-   (--parasol-selected-mix, from @parasolui/views), reaching a little past its text; while blocks are selected
-   the caret and the text highlight hide, so only the blocks read as selected. */
-.pm-doc .pm-block-selected {
+/* Box selection (boxSelect.ts). A selected block (and a dragged one, which stays where it is while
+   its ghost moves) takes the accent (--parasol-selected-hue, which a paper sheet sets to its own) as
+   a selected data-view row does (--parasol-selected-mix, from @parasolui/views), in a box behind it that
+   reaches a little past its text (core/block-boxes.ts); its own background gives way. While blocks
+   are selected the caret and the text highlight hide, so only the blocks read as selected. */
+.pm-doc :is(.pm-block-selected, .pm-drag-source) {
+	background-color: transparent;
+}
+/* The layer behind the page's text: it only stacks inside the editor's host. */
+.pm-has-boxes {
+	position: relative;
+	isolation: isolate;
+}
+/* No size of its own: the boxes are placed from its corner. The tint's strength is the layer's, so
+   two boxes that cross never add up. */
+.pm-block-boxes {
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: -1;
+	pointer-events: none;
+	opacity: var(--parasol-selected-mix, 12%);
+}
+/* A box is placed on its blocks' sides and reaches past them: 6px, or less where the page's edge is nearer. */
+.pm-block-boxes > div {
+	--pm-box-side: min(var(--pm-box-room), var(--parasol-space-1-5));
+	position: absolute;
+	box-sizing: content-box;
+	margin-left: calc(-1 * var(--pm-box-side));
+	padding-inline: var(--pm-box-side);
 	border-radius: var(--parasol-radius-4);
-	background: color-mix(in oklab, var(--parasol-selected-hue, var(--primary)) var(--parasol-selected-mix, 12%), transparent);
-	box-shadow: 0 0 0 var(--parasol-space-0-5) color-mix(in oklab, var(--parasol-selected-hue, var(--primary)) var(--parasol-selected-mix, 12%), transparent);
+	background: var(--parasol-selected-hue, var(--primary));
 }
 .pm-doc.is-block-selected {
 	caret-color: transparent;
 }
-/* High contrast drops the tint: selected and dragged blocks get an outline in the system's
-   highlight colour instead. */
+/* High contrast drops the tint: the boxes are outlined in the system's highlight color instead, just
+   inside their edges, so neighbors' outlines stay apart. */
 @media (forced-colors: active) {
-	.pm-doc .pm-block-selected,
-	.pm-doc .pm-drag-source {
+	.pm-block-boxes {
+		opacity: 1;
+	}
+	.pm-block-boxes > div {
+		background: none;
 		outline: 2px solid Highlight;
-		outline-offset: 1px;
+		outline-offset: -2px;
 	}
 }
 /* A grouped ::selection rule is dropped by the browser if any part fails, so these stay apart. */
@@ -1448,10 +1537,15 @@
 		inset: -11px -14px;
 	}
 }
-.pm-grip:hover,
 .pm-grip.is-open {
 	background: var(--parasol-tint-hover);
 	color: var(--foreground);
+}
+@media (hover: hover) {
+	.pm-grip:hover {
+		background: var(--parasol-tint-hover);
+		color: var(--foreground);
+	}
 }
 .pm-dragging,
 .pm-dragging * {
@@ -1459,12 +1553,6 @@
 }
 .pm-dragging .pm-doc {
 	user-select: none;
-}
-/* The dragged blocks stay where they are, highlighted as a box selection is, while the ghost moves. */
-.pm-doc .pm-drag-source {
-	border-radius: var(--parasol-radius-4);
-	background: color-mix(in oklab, var(--parasol-selected-hue, var(--primary)) var(--parasol-selected-mix, 12%), transparent);
-	box-shadow: 0 0 0 var(--parasol-space-0-5) color-mix(in oklab, var(--parasol-selected-hue, var(--primary)) var(--parasol-selected-mix, 12%), transparent);
 }
 .pm-drop-line {
 	position: absolute;
@@ -1519,11 +1607,17 @@
 		inset: -12px;
 	}
 }
-.pm-table-grip:hover,
 .pm-table-grip.is-open {
 	border-color: var(--ring);
 	background: var(--parasol-tint-hover);
 	color: var(--foreground);
+}
+@media (hover: hover) {
+	.pm-table-grip:hover {
+		border-color: var(--ring);
+		background: var(--parasol-tint-hover);
+		color: var(--foreground);
+	}
 }
 /* Table tools (extensions/table-tools): the + strips on a table's right and bottom edges, a
    target wider than the icon, faint until the pointer is on one; room kept under each table so the
@@ -1547,9 +1641,11 @@
 		width: var(--parasol-space-3-5);
 		height: var(--parasol-space-3-5);
 	}
-	&:hover {
-		background: var(--parasol-tint-hover, var(--muted));
-		color: var(--foreground);
+	@media (hover: hover) {
+		&:hover {
+			background: var(--parasol-tint-hover, var(--muted));
+			color: var(--foreground);
+		}
 	}
 }
 .pm-table-add[hidden],
@@ -1777,7 +1873,7 @@
 .pm-indent-guides .pm-doc > [data-depth]:not([data-depth='0'], .is-empty, [data-checked='true'], .pm-html-comment)::before {
 	content: '';
 	position: absolute;
-	top: calc(-1 * var(--parasol-space-0-5));
+	top: calc(-1 * var(--parasol-space-1));
 	bottom: 0;
 	left: calc(-1 * var(--pm-depth, 1) * 1.5rem + 0.6875rem);
 	width: calc((var(--pm-depth, 1) - 1) * 1.5rem + 1px);

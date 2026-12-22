@@ -20,7 +20,7 @@
  * Edit property for several rows. It floats over the value (it brings its own surface, as Parasol UI's
  * pickers do, so a row never grows), hands back text its kind's `parse` reads, and closes itself:
  * `oncommit(text, move)` to keep, `oncancel()` on Esc. A press outside should keep what's picked
- * (`clickAway` from @parasolui/ui/pointer; design rule 89).
+ * (`clickAway` from @parasolui/ui/pointer, with `through` for typed text; design rule 89).
  */
 import type { Component, Snippet } from 'svelte'
 import type { IconName } from '@parasolui/ui/icon'

@@ -18,9 +18,9 @@
 /* The installed app's title bar: Window Controls Overlay, and the flush layout's line under it. */
 @import './window-controls.css';
 
-/* The phone app: the keyboard covers the web view, so the app's shell (fixed to the window) ends where the keyboard starts (lib/native.ts). The selector outranks the kit's own `inset: 0`. */
-:root .parasol-desktop.parasol-desktop-shell[data-fill='window'] {
-	bottom: var(--pw-keyboard, 0px);
+/* The phone app: the keyboard covers the web view, so the app's shell ends where the keyboard starts (lib/native.ts reports its height to the kit). */
+:root {
+	--parasol-shell-bottom: var(--parasol-keyboard-inset, 0px);
 }
 /* The keyboard covers the Home indicator's strip, so nothing is left clear for it. */
 :root[data-keyboard] .parasol-desktop.parasol-desktop-shell[data-fill='window'] > :is(.parasol-desktop-main, .parasol-sidebar) {
@@ -45,8 +45,8 @@
 /* The keyboard covers the page rather than cutting it off: on these screens the page keeps its height
    and runs on behind the keyboard and the bar on it (both are glass), and what scrolls can be
    scrolled clear of them. */
-:root[data-phone-screen] .parasol-desktop.parasol-desktop-shell[data-fill='window'] {
-	bottom: 0;
+:root[data-phone-screen] {
+	--parasol-shell-bottom: 0px;
 }
 :root[data-phone-screen][data-keyboard] :is(.pw-phone-row .dv-page .dv-scroll, .pw-browse-rows) {
 	padding-bottom: var(--pw-keyboard, 0px);
@@ -61,15 +61,6 @@
 	--parasol-control-h-md: var(--parasol-field-row-h);
 	--parasol-button-h-sm: var(--parasol-space-10);
 	--parasol-button-h-md: var(--parasol-field-row-h);
-}
-/* A dialog on a phone: a full-height one starts under the status bar, and every dialog ends where the keyboard starts. */
-@media (max-width: 719.98px) {
-	:root [data-slot='dialog-layout'][data-parasol-surface]:has(> [data-size='lg']) {
-		padding-top: env(safe-area-inset-top, 0px);
-	}
-}
-:root[data-keyboard] [data-slot='dialog-layout'][data-parasol-surface] {
-	padding-bottom: var(--pw-keyboard, 0px);
 }
 /* Settings fills a phone's screen, so it runs on behind the keyboard too. */
 @media (max-width: 719.98px) {

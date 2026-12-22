@@ -191,16 +191,23 @@ export function stepAnchor(anchor: string, span: CalSpan, n: number): string {
 	return dayKey(new Date(d.getFullYear(), d.getMonth() + n, 1))
 }
 
+/** The space under each lane of events, in px. */
+export const LANE_GAP = 2
+
+/** The most lines an event's title takes: an hour block's, and any event's with Title lines on Auto. */
+export const MAX_TITLE_LINES = 4
+
 /** A bar in a week: its event, the column it starts in (0–6), how many days it covers there, its lane, and whether it runs on from the week before or into the next. */
 export type Bar = { ev: CalEvent; col: number; span: number; lane: number; before: boolean; after: boolean }
 
 /**
  * A week's events in lanes: each takes the lowest lane free across its days (earlier starts first,
- * then longer ones). With `lanes` rows of room, everything fits, or the last row is kept for
- * "+N more" and the events that don't fit above it are counted on each of their days (`more`), and
+ * then longer ones). With `lanes` rows of room, everything fits, or `keep` rows of events stay (by
+ * default all but the last, whose room "+N more" takes; fewer when an event is taller than that
+ * line) and the events that don't fit in them are counted on each of their days (`more`), and
  * listed there (`hidden`).
  */
-export function layWeek(week: readonly string[], events: readonly CalEvent[], lanes: number): { bars: Bar[]; more: number[]; hidden: CalEvent[][]; used: number } {
+export function layWeek(week: readonly string[], events: readonly CalEvent[], lanes: number, keep = lanes - 1): { bars: Bar[]; more: number[]; hidden: CalEvent[][]; used: number } {
 	const n = week.length
 	const from = week[0]
 	const to = week[n - 1]
@@ -245,7 +252,7 @@ export function layWeek(week: readonly string[], events: readonly CalEvent[], la
 	const more = Array(n).fill(0)
 	const hidden: CalEvent[][] = Array.from({ length: n }, (): CalEvent[] => [])
 	if (used <= lanes) return { bars: all, more, hidden, used }
-	const room = Math.max(0, lanes - 1)
+	const room = Math.max(0, Math.min(keep, lanes))
 	const bars: Bar[] = []
 	for (const b of all) {
 		if (b.lane < room) bars.push(b)
@@ -381,4 +388,32 @@ export function calendarArrow(events: readonly CalEvent[], from: string, key: st
 function allWeekend(e: CalEvent) {
 	for (let d = e.start; d <= e.end; d = addDays(d, 1)) if (!isWeekend(d)) return false
 	return true
+}
+
+/**
+ * Each lane's top in a week, in px from the first lane's: a lane is as tall as its tallest bar
+ * (`height`), with LANE_GAP under it. It has one entry more than the lanes: the last is where they end.
+ */
+export function laneTops(bars: readonly Bar[], height: (b: Bar) => number): number[] {
+	const tall: number[] = []
+	for (const b of bars) tall[b.lane] = Math.max(tall[b.lane] ?? 0, height(b))
+	const tops = [0]
+	for (let l = 0; l < tall.length; l++) tops.push(tops[l] + (tall[l] ?? 0) + LANE_GAP)
+	return tops
+}
+
+/**
+ * How many of a week's lanes (their `tops`, from laneTops) `room` px holds, and how many leave room
+ * for a "+N more" line `more` px tall under them: layWeek's `lanes` and `keep`. Two lanes and one
+ * kept at the least, the room the CSS gives a week before it's measured.
+ */
+export function fitLanes(tops: readonly number[], room: number, more: number): { lanes: number; keep: number } {
+	let lanes = 0
+	let keep = 0
+	for (let l = 1; l < tops.length; l++) {
+		if (tops[l] <= room) lanes = l
+		if (tops[l] + more <= room) keep = l
+	}
+	lanes = Math.max(2, lanes)
+	return { lanes, keep: Math.max(1, Math.min(lanes, keep)) }
 }

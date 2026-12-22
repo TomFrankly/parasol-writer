@@ -22,6 +22,7 @@ import { blockPosAt, withGroupsAt } from '../block-commands';
 import { gripSelection, selectBlocks } from '../box-select';
 import { BlockDrag } from './drag';
 import { blockAtPoint, boxedBlocks, firstLineMiddle, gripBlock, gutterBlock, scrollerOf } from './geometry';
+import { showBoxes } from '../../core/block-boxes';
 import { dropRects } from '../../core/rects';
 import { blockHandlesKey, sourcesField, sourcesOf } from './sources';
 
@@ -33,7 +34,8 @@ const DRAG_THRESHOLD = 5;
 /** The grip is a narrow pill a line tall (design rule 88). */
 const GRIP_W = 16;
 const GRIP_H = 22;
-const GRIP_GAP = 4;
+/** As far as a selected block's box reaches past its text (editor-doc.css), so the grip stands clear of it. */
+const GRIP_GAP = 6;
 /** The room the grip needs above and below it inside the visible scroll area to show. */
 const GRIP_ROOM = 4;
 
@@ -119,7 +121,9 @@ class BlockHandles implements PluginView {
 		handles.set(view, this);
 	}
 
-	update(_view: EditorView, prev: EditorState) {
+	update(view: EditorView, prev: EditorState) {
+		const sources = sourcesOf(view.state);
+		if (sources !== sourcesOf(prev)) showBoxes(view, 'dragged', sources.find().map((d) => d.from));
 		if (!this.stays(prev)) this.place();
 	}
 
@@ -156,6 +160,7 @@ class BlockHandles implements PluginView {
 		this.view.dom.removeEventListener('focusout', this.refresh);
 		window.removeEventListener('scroll', this.scrolled, { capture: true });
 		cancelAnimationFrame(this.scrollFrame);
+		showBoxes(this.view, 'dragged', []);
 		dropRects(this.view);
 		handles.delete(this.view);
 	}

@@ -135,4 +135,22 @@ describe('auto properties', () => {
 		expect([s.cell(r, by).value, s.cell(r, editedBy).value]).toEqual(['Ada', 'Grace'])
 		expect(TYPES.date.compare(s.cell(r, edited).value, made, s.fields.find((f) => f.id === edited)!)).toBeGreaterThan(0)
 	})
+
+	it('typing in a row\'s page moves its Last edited time and by, as a value does', async () => {
+		const s = source()
+		const vm = model(s)
+		const [created, edited, editedBy] = ['created', 'edited', 'edited-by'].map((a) => add(vm, a))
+		const r = s.addRow()
+		const made = s.cell(r, edited).value as string
+		let changed: string[] = []
+		s.subscribe((c) => (changed = c.changes?.flatMap((x) => x.fields) ?? []))
+		await new Promise((done) => setTimeout(done, 5))
+		s.user = 'Grace'
+		s.setBody(r, { type: 'doc', content: [] })
+		expect(s.cell(r, created).value).toBe(made)
+		expect(TYPES.date.compare(s.cell(r, edited).value, made, s.fields.find((f) => f.id === edited)!)).toBeGreaterThan(0)
+		expect(s.cell(r, editedBy).value).toBe('Grace')
+		// The change event names the stamped values, so a view sorted by Last edited moves the row.
+		expect(changed).toEqual(expect.arrayContaining([edited, editedBy]))
+	})
 })

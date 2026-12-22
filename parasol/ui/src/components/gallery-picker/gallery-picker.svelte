@@ -420,8 +420,10 @@
 		border: 1px solid var(--border-subtle);
 		border-radius: var(--parasol-radius-6);
 		transition: border-color var(--parasol-duration-fast) ease-out;
-		&:hover {
-			border-color: var(--input-hover);
+		@media (hover: hover) {
+			&:hover {
+				border-color: var(--input-hover);
+			}
 		}
 		&:focus-within {
 			border-color: var(--input-focus);
@@ -464,9 +466,11 @@
 		margin-inline-end: calc(-1 * var(--parasol-space-1));
 		border-radius: var(--parasol-radius-4);
 		color: var(--muted-foreground);
-		&:hover {
-			color: var(--foreground);
-			background: var(--parasol-tint-hover);
+		@media (hover: hover) {
+			&:hover {
+				color: var(--foreground);
+				background: var(--parasol-tint-hover);
+			}
 		}
 	}
 	.parasol-gallery-list {

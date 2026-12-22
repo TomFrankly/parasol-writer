@@ -372,8 +372,10 @@
 	.parasol-fields-copy :global(.parasol-fields-copy-button.parasol-fields-copy-button) {
 		background: var(--background);
 	}
-	.parasol-fields-copy :global(.parasol-fields-copy-button.parasol-fields-copy-button:hover) {
-		background: color-mix(in oklab, var(--foreground) 8%, var(--background));
+	@media (hover: hover) {
+		.parasol-fields-copy :global(.parasol-fields-copy-button.parasol-fields-copy-button:hover) {
+			background: color-mix(in oklab, var(--foreground) 8%, var(--background));
+		}
 	}
 	dd:hover > .parasol-fields-copy,
 	dd:focus-within > .parasol-fields-copy,

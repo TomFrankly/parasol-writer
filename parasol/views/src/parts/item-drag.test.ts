@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ViewModel } from '../view-model.svelte'
 import { holdsTouch, LONG_PRESS_MS, setDropLook } from '@parasolui/ui/drag'
-import { dragItems, dropSpot } from './item-drag'
+import { dragItems, dropSpot, ROW_DROP } from './item-drag'
 import { pressItem } from './items'
 
 function pointer(type: string, clientX = 0, clientY = 0) {
@@ -75,6 +75,79 @@ describe('dragItems', () => {
 		expect(card.classList.contains('parasol-lifted')).toBe(false)
 		window.dispatchEvent(pointer('pointerup', 400, 200))
 		expect(vm.moveRowsBefore).not.toHaveBeenCalled()
+	})
+})
+
+describe('dragging rows out of the view (rowDrop)', () => {
+	/** A sidebar outside the view with two folders that take rows, one that takes none. */
+	function sidebar() {
+		const side = document.body.appendChild(document.createElement('nav'))
+		const folder = (id: string) => {
+			const f = side.appendChild(document.createElement('div'))
+			f.setAttribute(ROW_DROP, id)
+			return f
+		}
+		return { work: folder('work'), locked: folder('locked') }
+	}
+	const rowDropVm = (canDragRows: boolean) => {
+		const drop = vi.fn()
+		const vm = Object.assign(vmFor(), { canDragRows, rowDrop: { accepts: (_rows: string[], to: string) => to !== 'locked', drop } })
+		return { vm, drop }
+	}
+
+	it('rings the target it is over, drops there, and moves nothing in the view', () => {
+		const { root, card } = board()
+		const { work } = sidebar()
+		const { vm, drop } = rowDropVm(true)
+		document.elementFromPoint = () => work
+		dragItems(pointer('pointerdown', 20, 60), { vm, id: '1', root, flow: 'y' })
+		window.dispatchEvent(pointer('pointermove', 600, 300))
+		expect(work.hasAttribute('data-drop-inside')).toBe(true)
+		expect(document.querySelector<HTMLElement>('[data-testid="drop-line"]')!.style.display).not.toBe('block')
+		window.dispatchEvent(pointer('pointerup', 600, 300))
+		expect(drop).toHaveBeenCalledWith(['1'], 'work')
+		expect(vm.moveRowsBefore).not.toHaveBeenCalled()
+		expect(work.hasAttribute('data-drop-inside')).toBe(false)
+		expect(card.classList.contains('parasol-lifted')).toBe(false)
+	})
+
+	it('a target that refuses the rows is neither ringed nor dropped on; Esc drops nowhere', () => {
+		const { root } = board()
+		const { work, locked } = sidebar()
+		const { vm, drop } = rowDropVm(true)
+		document.elementFromPoint = () => locked
+		dragItems(pointer('pointerdown', 20, 60), { vm, id: '1', root, flow: 'y' })
+		window.dispatchEvent(pointer('pointermove', 600, 300))
+		expect(locked.hasAttribute('data-drop-inside')).toBe(false)
+		window.dispatchEvent(pointer('pointerup', 600, 300))
+		expect(drop).not.toHaveBeenCalled()
+		document.elementFromPoint = () => work
+		dragItems(pointer('pointerdown', 20, 60), { vm, id: '1', root, flow: 'y' })
+		window.dispatchEvent(pointer('pointermove', 600, 300))
+		document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+		window.dispatchEvent(pointer('pointerup', 600, 300))
+		expect(drop).not.toHaveBeenCalled()
+		expect(work.hasAttribute('data-drop-inside')).toBe(false)
+	})
+
+	it('in a view whose rows can’t move, a press still drags them out, but never to a place in the view', () => {
+		const { root, b, card } = board()
+		const { work } = sidebar()
+		const { vm, drop } = rowDropVm(false)
+		const open = vi.fn()
+		Object.assign(vm, { view: { kind: 'list' }, open, sel: { isRow: () => false, pickRow: () => {}, clear: () => {}, rowAnchor: null } })
+		const press = Object.assign(pointer('pointerdown', 20, 60), { button: 0, pointerType: 'mouse' })
+		Object.defineProperty(press, 'target', { value: card })
+		document.elementFromPoint = () => b
+		pressItem(press, vm as unknown as ViewModel, '1', root, 'y')
+		window.dispatchEvent(pointer('pointermove', 400, 200))
+		expect(document.querySelector<HTMLElement>('[data-testid="drop-line"]')!.style.display).not.toBe('block')
+		document.elementFromPoint = () => work
+		window.dispatchEvent(pointer('pointermove', 600, 300))
+		window.dispatchEvent(pointer('pointerup', 600, 300))
+		expect(drop).toHaveBeenCalledWith(['1'], 'work')
+		expect(vm.moveRowsBefore).not.toHaveBeenCalled()
+		expect(open).not.toHaveBeenCalled()
 	})
 })
 

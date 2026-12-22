@@ -1,9 +1,9 @@
 <!--
   The calendar's hours, for Week, 3 days and Day: a column per day under its name, an All day strip
   for rows with no time (or running over days), and the day's hours, each timed row a block from
-  its time to its end's (an hour when it has none), side by side where they overlap. A block tall
-  enough shows the view's shown properties on a line under its title (in an hour's block they take
-  the time's line, which the block's place already says). A red line marks now. When the source can edit, a block drags to another time or day (quarter hours), its bottom
+  its time to its end's (an hour when it has none), side by side where they overlap. A block an hour
+  long or more shows the view's shown properties on a line under its title (in an hour's block they
+  take the time's line: the block's place says the time). A red line marks now. When the source can edit, a block drags to another time or day (quarter hours), its bottom
   edge drags its end (with an End date property), and a press or drag on an empty slot makes a new
   row there. Calendar.svelte owns the rows: this reports moves, ends and new rows to it.
 -->
@@ -18,7 +18,7 @@
 	import ItemTitle from '../parts/ItemTitle.svelte'
 	import RowIcon from '../parts/RowIcon.svelte'
 	import { menuItem } from '../parts/items'
-	import { isTimed, isWeekend, layDay, layWeek, minutesOf, type CalEvent, type Slot } from './place'
+	import { MAX_TITLE_LINES, isTimed, isWeekend, LANE_GAP, laneTops, layDay, layWeek, minutesOf, type CalEvent, type Slot } from './place'
 
 	let {
 		vm,
@@ -29,6 +29,7 @@
 		canAdd,
 		resizable,
 		lane = 24,
+		auto = false,
 		fields = [],
 		bar,
 		pick,
@@ -51,8 +52,10 @@
 		canAdd: boolean
 		/** A block's bottom edge sets its end (the view has an End date property). */
 		resizable: boolean
-		/** How tall a lane of the All day strip is, in px: a bar and its gap (taller with Title lines or shown properties). */
+		/** A lane of the All day strip, in px: an event's height and its gap (Calendar measures it). */
 		lane?: number
+		/** Title lines on Auto: an All day bar is as tall as its title wraps to, and each lane as tall as its tallest bar. */
+		auto?: boolean
 		/** The properties the view shows: a line of values under a block's title, when the block is tall enough. */
 		fields?: Field[]
 		/** A row's bar in the All day strip (and its "+N more" list), as the month draws it. */
@@ -80,6 +83,11 @@
 
 	const today = $derived(todayKey())
 	const allDay = $derived(layWeek(days, events.filter((e) => !isTimed(e)), MAX_LANES))
+	/** On Auto: each All day bar's height, by row, as drawn. */
+	let barHs = $state<Record<string, number>>({})
+	const tops = $derived(laneTops(allDay.bars, (b) => (auto && barHs[b.ev.id]) || LANE - LANE_GAP))
+	/** The strip's height: its lanes, then "+N more"'s line when a day has one. */
+	const allDayH = $derived(Math.max(LANE, tops[allDay.used] + (allDay.more.some(Boolean) ? LANE : 0)))
 	const slots = $derived(new Map(days.map((d) => [d, layDay(d, events)])))
 	const head = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
 	const long = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
@@ -214,7 +222,7 @@
 	/** The time has its line unless the block is short, or the properties took the only line under the title. */
 	const showsWhen = (length: number) => length >= 45 && (!showsFields(length) || room(length) >= 3)
 	/** How many lines a block's title may take: what its height holds over the time and the properties (one when short). */
-	const titleLines = (length: number) => (length < 45 ? 1 : Math.max(1, Math.min(4, room(length) - (showsWhen(length) ? 1 : 0) - (showsFields(length) ? 1 : 0))))
+	const titleLines = (length: number) => (length < 45 ? 1 : Math.max(1, Math.min(MAX_TITLE_LINES, room(length) - (showsWhen(length) ? 1 : 0) - (showsFields(length) ? 1 : 0))))
 	const pos = (s: { top: number; length: number }) => `top: ${(s.top / 60) * HOUR}px; height: ${Math.max(18, (s.length / 60) * HOUR - 2)}px`
 </script>
 
@@ -229,19 +237,19 @@
 				</div>
 			{/each}
 		</div>
-		<div class="dv-tg-allday" style:--lanes={Math.max(1, allDay.used + (allDay.more.some(Boolean) ? 1 : 0))}>
+		<div class="dv-tg-allday" style:--dv-tg-allday-h="{allDayH}px">
 			<span class="dv-tg-gutter dv-tg-allday-label">All day</span>
 			<div class="dv-tg-allday-days" role="row" aria-label="All day">
 				{#each days as day, c (day)}
 					<div class="dv-tg-allday-day" class:weekend={isWeekend(day)} class:drop={dropDays(day)} data-day={day} role="gridcell" aria-label="{long.format(dayDate(day))}, all day" data-testid="calendar-allday">
 						{#each allDay.bars.filter((b) => b.col === c) as b (b.ev.id)}
-							<div class="dv-cal-slot" class:before={b.before} class:after={b.after} style:top="{2 + b.lane * LANE}px" style:--span={b.span}>
+							<div class="dv-cal-slot" class:before={b.before} class:after={b.after} style:top="{2 + tops[b.lane]}px" style:--span={b.span} bind:clientHeight={() => barHs[b.ev.id] ?? 0, (h) => (barHs[b.ev.id] = h)}>
 								{@render bar(b.ev, false)}
 							</div>
 						{/each}
 						{#if allDay.more[c]}
 							<Popover.Root>
-								<Popover.Trigger class="dv-cal-more" style="top: {2 + allDay.used * LANE}px" data-testid="calendar-more">+{allDay.more[c]} more</Popover.Trigger>
+								<Popover.Trigger class="dv-cal-more" style="top: {2 + tops[allDay.used]}px" data-testid="calendar-more">+{allDay.more[c]}<span class="dv-cal-more-word">{' more'}</span></Popover.Trigger>
 								<Popover.Content class="w-64 gap-1 p-1.5" align="start" aria-label={long.format(dayDate(day))}>
 									{#each allDay.hidden[c] as e (e.id)}{@render bar(e, true)}{/each}
 								</Popover.Content>
@@ -284,7 +292,7 @@
 							<span class="dv-tg-title"><RowIcon {vm} id={s.ev.id} size="1.15em" place="card" toggle={false} class="dv-cal-icon" /><ItemTitle {vm} id={s.ev.id} lines={titleLines(length)} class="dv-cal-title" /></span>
 							<!-- A short block gives its line to the title; its time is still read out. -->
 							<span class={showsWhen(length) ? 'dv-tg-when' : 'sr-only'}>{clock(s.top)} – {clock(s.top + length)}</span>
-							{#if showsFields(length)}<span class="dv-cal-props" data-testid="calendar-item-fields"><ItemFields {vm} id={s.ev.id} {fields} line sets={false} /></span>{/if}
+							{#if showsFields(length)}<span class="dv-cal-props"><ItemFields {vm} id={s.ev.id} {fields} line sets={false} /></span>{/if}
 							{#if editable && resizable}
 								<!-- svelte-ignore a11y_no_static_element_interactions -->
 								<div class="dv-tg-grip" data-tg-grip="" onpointerdown={(e) => grip(e, s)} data-testid="calendar-resize"></div>
@@ -372,7 +380,7 @@
 	.dv-tg-allday-day {
 		position: relative;
 		min-width: 0;
-		height: calc(var(--lanes) * var(--dv-cal-lane, 24px) + var(--parasol-space-1));
+		height: calc(var(--dv-tg-allday-h) + var(--parasol-space-1));
 		background: var(--background);
 	}
 	.dv-tg-allday-day.weekend {
@@ -434,8 +442,9 @@
 		align-items: center;
 		gap: var(--parasol-space-1);
 	}
-	/* The title (after its page icon) keeps its line over the time; in a short block the time (the start only) gives way. */
-	/* (Its own class: the day names' .dv-tg-head pads its block, which took 12px of every block's height.) */
+	/* The title (after its page icon) keeps its line over the time; in a short block the time (the
+	   start only) gives way. Its own class, not the day names' (.dv-tg-head), whose padding and
+	   centering aren't a block's. */
 	.dv-tg-title {
 		display: flex;
 		align-items: flex-start;

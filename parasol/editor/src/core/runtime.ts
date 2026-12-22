@@ -4,13 +4,13 @@
  * plugin's state (a plugin with no props, so it changes no behaviour), so any command or helper
  * that has the state finds them, and `loadDoc` carries them on with the plugins.
  *
- * Host items: `setHostSlashItems` and `setHostBarItems` add an app's own rows to every editor's
- * `/` menu and format bar.
+ * Host items: `setHostSlashItems`, `setHostBarItems` and `setHostKeyboardItems` add an app's own
+ * rows to every editor's `/` menu, format bar and keyboard toolbar.
  *
  * New in the restructure.
  */
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
-import type { BarItem, CommandSpec, EditorContext, Extension, SlashItem, UIComponent } from './extension';
+import type { BarItem, CommandSpec, EditorContext, Extension, KeyboardItem, SlashItem, UIComponent } from './extension';
 import { resolveServices, type Services } from './services';
 
 export type Runtime = {
@@ -18,6 +18,7 @@ export type Runtime = {
 	extensions: readonly Extension[];
 	slashItems: SlashItem[];
 	barItems: BarItem[];
+	keyboardItems?: KeyboardItem[];
 	ui: UIComponent[];
 };
 
@@ -41,12 +42,17 @@ export const commandsOf = (state: EditorState): ReadonlyMap<string, CommandSpec>
 
 let hostSlash: SlashItem[] = [];
 let hostBar: BarItem[] = [];
+let hostKeyboard: KeyboardItem[] = [];
 
 /** Adds an app's own rows to every editor's `/` menu, after the extensions' rows. */
 export const setHostSlashItems = (items: SlashItem[]): void => void (hostSlash = items);
 /** Adds an app's own buttons to every editor's format bar, after the extensions' buttons. */
 export const setHostBarItems = (items: BarItem[]): void => void (hostBar = items);
+/** Adds an app's own tools to every editor's keyboard toolbar, after the extensions' tools. */
+export const setHostKeyboardItems = (items: KeyboardItem[]): void => void (hostKeyboard = items);
 
 export const slashItemsOf = (state: EditorState): SlashItem[] => [...(runtimeOf(state)?.slashItems ?? []), ...hostSlash];
 export const barItemsOf = (state: EditorState): BarItem[] => [...(runtimeOf(state)?.barItems ?? []), ...hostBar];
+/** The keyboard toolbar's extra tools that apply where the caret is: the extensions', then the host's. */
+export const keyboardItemsOf = (state: EditorState): KeyboardItem[] => [...(runtimeOf(state)?.keyboardItems ?? []), ...hostKeyboard].filter((item) => !item.fits || item.fits(state));
 export const uiOf = (state: EditorState): UIComponent[] => runtimeOf(state)?.ui ?? [];

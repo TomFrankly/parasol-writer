@@ -88,6 +88,19 @@ describe('card cover', () => {
 		expect(screen.getByTestId('player')).toHaveAttribute('data-own', 'true')
 	})
 
+	it('keeps an empty cover box on a gallery card with no picture, so the grid lines up, and draws none on a board or Masonry card', () => {
+		render(ViewHost, setup())
+		expect(card('b').querySelector('.parasol-record-card-cover')).not.toBeNull()
+		cleanup()
+		render(ViewHost, setup('board'))
+		expect(card('a').querySelector('.parasol-record-card-cover')).not.toBeNull()
+		expect(card('b').querySelector('.parasol-record-card-cover')).toBeNull()
+		cleanup()
+		render(ViewHost, setup('gallery', true))
+		expect(card('a').querySelector('.parasol-record-card-cover')).not.toBeNull()
+		expect(card('b').querySelector('.parasol-record-card-cover')).toBeNull()
+	})
+
 	it('draws no cover when the view’s card preview is off', () => {
 		const s = setup()
 		s.view.gallery.cover = null

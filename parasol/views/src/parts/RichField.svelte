@@ -13,7 +13,7 @@
   Keys: ⌘B ⌘I ⌘U ⌘⇧X toggle the marks, ⌘K links the selection (or edits the link the caret is
   in), ⌘Z ⌘⇧Z undo and redo; Enter keeps it and moves down,
   Shift+Enter starts a paragraph where the value wraps (else moves up), Tab and Shift+Tab move
-  across, Esc drops it. A press outside keeps it and does nothing else (design rule 89). A bar over
+  across, Esc drops it. A press outside keeps it and goes on to what it landed on (design rule 89). A bar over
   a selection has the marks as buttons, and Link: a field in the bar to type or paste the address
   (one with no scheme gets https://), which goes through the link guard (webHref, rule 75) before
   it's kept; ↵ links it, an empty one unlinks, Esc goes back to the text.

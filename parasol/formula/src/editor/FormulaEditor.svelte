@@ -1326,7 +1326,9 @@
 		cursor: pointer;
 	}
 
-	:global(.formula-editor-type-info):hover {
-		background: var(--formula-type-warning);
+	@media (hover: hover) {
+		:global(.formula-editor-type-info):hover {
+			background: var(--formula-type-warning);
+		}
 	}
 </style>

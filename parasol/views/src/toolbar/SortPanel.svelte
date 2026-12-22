@@ -4,6 +4,7 @@
   toolbar's Sort popover and the settings panel's Sort page.
 -->
 <script lang="ts">
+	import { barEdges } from '@parasolui/ui/toolbar'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
 	import { shellTooltip } from '@parasolui/ui/desktop'
@@ -92,7 +93,7 @@
 		{/each}
 		{#if drag && drag.at >= 0}<div class="dvp-drop" style:top="{drag.y - 3}px"></div>{/if}
 	</div>
-	<div class="dvp-panel-foot">
+	<div class="dvp-panel-foot" {@attach barEdges()}>
 		<PanelPick items={unused} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => vm.view.sorts.push({ field: f.id, dir: 'asc' })} listLabel="Properties" itemTestid={(f) => `sort-add-${f.id}`}>
 			{#snippet button({ props })}
 				<Button {...props} variant="ghost" size="sm" class={quiet} disabled={!unused.length} data-testid="sort-add"><ParasolIcon name="lucide:plus" class="size-3.5" />Add a sort</Button>

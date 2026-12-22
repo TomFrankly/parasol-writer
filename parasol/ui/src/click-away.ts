@@ -1,10 +1,9 @@
 /**
- * A click outside an open editor or popup only closes it (design rule 89). While `clickAway` is on
+ * A click outside an open popup only closes it (design rule 89). While `clickAway` is on
  * an element, the first press outside it is taken: it closes the element (`onAway`: keep what was
- * typed, shut the popup) and goes no further, so it doesn't also select a row, press a button,
+ * picked, shut the popup) and goes no further, so it doesn't also select a row, press a button,
  * start a drag or open another editor. The next press is an ordinary one.
  *
- *   <input {@attach clickAway(() => commit())} />
  *   <div role="dialog" {@attach clickAway(() => (open = false))}>
  *
  * Nested ones stack: only the newest takes the press (a list opened from a popover closes first,
@@ -12,10 +11,10 @@
  * the element opened, a toast) is that layer's own. Mark anything else a press may reach with
  * `data-parasol-click-through`.
  *
- * `through`: for a field typed into in place (a cell's text, a row's name), as Google Sheets and
- * Notion have it: the press outside keeps what was typed (`onAway`) and still does what it was
- * for (selects the next cell, presses the button, opens the folder). Pickers and popups that
- * float over the page keep the default: the press only closes them.
+ * `{ through: true }` is for a value typed in place (a table cell's text, a row's name, as in Google
+ * Sheets and Notion): the press keeps what was typed (`onAway`) and goes on to what it landed on,
+ * so clicking a button or another row after typing a name does that at once. The open element
+ * under it, if any (a popover the field sits in), then gets the press as usual.
  *
  *   <input {@attach clickAway(() => commit(), { through: true })} />
  */
@@ -49,18 +48,25 @@ function swallow(event: Event) {
 
 function onPointerDown(event: PointerEvent) {
 	swallowing = false
-	const top = stack.findLast(live)
-	if (!top) return
 	if (event.button !== 0 && event.button !== 2) return
 	const target = event.target instanceof Element ? event.target : null
-	if (!target || inside(top, target)) return
-	// A field typed into in place: what was typed is kept, and the press goes on to what it landed on.
-	if (top.through) return top.onAway(event)
-	event.preventDefault()
-	event.stopImmediatePropagation()
-	// Its click is taken too; a press that never makes one stops being taken at the next press.
-	swallowing = true
-	top.onAway(event)
+	if (!target) return
+	// The newest open one; one that lets the press through hands it on to the one under it.
+	for (let i = stack.length - 1; i >= 0; i--) {
+		const top = stack[i]
+		if (!live(top)) continue
+		if (inside(top, target)) return
+		if (top.through) {
+			top.onAway(event)
+			continue
+		}
+		event.preventDefault()
+		event.stopImmediatePropagation()
+		// Its click is taken too; a press that never makes one stops being taken at the next press.
+		swallowing = true
+		top.onAway(event)
+		return
+	}
 }
 
 function install() {
@@ -71,7 +77,10 @@ function install() {
 		window.addEventListener(type, swallow, true)
 }
 
-/** While on an element, a press outside it only closes it (`onAway`); with `through` it closes it and still acts. Off with `false`. */
+/**
+ * While on an element, a press outside it only closes it (`onAway`). Off with `false`. With
+ * `through`, it keeps the edit and the press goes on to what it landed on.
+ */
 export function clickAway(onAway: ((event: PointerEvent) => void) | false, options: { through?: boolean } = {}): Attachment<HTMLElement> {
 	return (el) => {
 		if (!onAway) return

@@ -94,9 +94,11 @@
 	button.parasol-bar-row {
 		cursor: pointer;
 	}
-	a.parasol-bar-row:hover::before,
-	button.parasol-bar-row:hover::before {
-		background: color-mix(in oklab, var(--c) 32%, transparent);
+	@media (hover: hover) {
+		a.parasol-bar-row:hover::before,
+		button.parasol-bar-row:hover::before {
+			background: color-mix(in oklab, var(--c) 32%, transparent);
+		}
 	}
 	.parasol-bar-name {
 		flex: 1;

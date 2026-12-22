@@ -54,7 +54,7 @@ export function buildEditor(given: readonly Extension[], options: Partial<Editor
 	const sortedRules = rules.map((r, i) => ({ r, i })).sort((a, b) => rulePriority(b.r) - rulePriority(a.r) || a.i - b.i).map(({ r }) => ruleOf(r));
 	const core: PlacedPlugin[] = [
 		// Carries the context, menu items and UI (no props, so its place changes nothing); first so it's easy to find.
-		{ plugin: runtimePlugin({ ctx, extensions, slashItems: extensions.flatMap((e) => e.slashItems?.(ctx) ?? []), barItems: extensions.flatMap((e) => e.barItems?.(ctx) ?? []), ui: extensions.flatMap((e) => e.ui ?? []) }), priority: Infinity, from: 'core:runtime' },
+		{ plugin: runtimePlugin({ ctx, extensions, slashItems: extensions.flatMap((e) => e.slashItems?.(ctx) ?? []), barItems: extensions.flatMap((e) => e.barItems?.(ctx) ?? []), keyboardItems: extensions.flatMap((e) => e.keyboardItems?.(ctx) ?? []), ui: extensions.flatMap((e) => e.ui ?? []) }), priority: Infinity, from: 'core:runtime' },
 		// 150: after the paste handlers and the mention space (200), before the keymap: a typed `# ` is a rule's before it's a key's.
 		{ plugin: inputRules({ rules: sortedRules }), priority: 150, from: 'core:input-rules' },
 		// 100: the one merged keymap, then the base keymap inside it (keys.ts).

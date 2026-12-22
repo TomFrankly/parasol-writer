@@ -5,7 +5,7 @@ import { cleanup, render, screen } from '@testing-library/svelte'
 import { flushSync } from 'svelte'
 import ViewHost from './ViewHost.svelte'
 import { MemorySource } from './sources/memory.svelte'
-import { groupBy, makeView, type ViewKind } from './core'
+import { groupBy, makeView, type ViewConfig, type ViewKind } from './core'
 import { FIELDS, sampleRows } from './sample/features'
 import { FIELDS as BENCH, makeRows } from './bench/fixture'
 import { loadAll } from './load-all'
@@ -21,9 +21,9 @@ afterEach(() => {
 	vi.useRealTimers()
 })
 
-const viewOf = (kind: ViewKind) => {
+const viewOf = (kind: ViewKind, patch: Partial<ViewConfig> = {}) => {
 	// Reactive, as an app's view is (the toolbar binds to it).
-	const v = $state(makeView(FIELDS, { kind }))
+	const v = $state(makeView(FIELDS, { kind, ...patch }))
 	if (kind === 'board') groupBy(v, FIELDS.find((f) => f.id === 'status') ?? null)
 	return v
 }
@@ -208,7 +208,7 @@ describe('ViewHost loading', () => {
 				// As an app does: the view drawn first, then the load started.
 				const source = new MemorySource(FIELDS)
 				const all = sampleRows()
-				render(ViewHost, { source, view: viewOf('table') })
+				render(ViewHost, { source, view: viewOf('table', { sidePeek: { show: 'list' } }) })
 				flushSync()
 				source.loading = true
 				source.total = all.length

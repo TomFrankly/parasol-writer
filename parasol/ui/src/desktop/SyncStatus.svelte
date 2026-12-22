@@ -157,7 +157,9 @@
 		font-weight: 600;
 		cursor: pointer;
 	}
-	.parasol-sync-retry:hover {
-		background: color-mix(in oklab, var(--tone) 14%, transparent);
+	@media (hover: hover) {
+		.parasol-sync-retry:hover {
+			background: color-mix(in oklab, var(--tone) 14%, transparent);
+		}
 	}
 </style>

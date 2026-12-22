@@ -118,9 +118,11 @@
 		margin-inline-end: calc(-1 * var(--parasol-space-1));
 		border-radius: var(--parasol-radius-4);
 		color: var(--muted-foreground);
-		&:hover {
-			color: var(--foreground);
-			background: var(--parasol-tint-hover);
+		@media (hover: hover) {
+			&:hover {
+				color: var(--foreground);
+				background: var(--parasol-tint-hover);
+			}
 		}
 	}
 	.parasol-picker-wait-grid {

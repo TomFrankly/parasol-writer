@@ -127,17 +127,20 @@
 }
 
 /* The layout box: centred for a Dialog, against its edge for a Sheet. Outside the layer, and
-   three attributes deep, so it wins over dialog-card-content.svelte's own layout rule. */
+   three attributes deep, so it wins over dialog-card-content.svelte's own layout rule.
+   It ends above a native shell's keyboard (setKeyboardInset; 0 in a browser). */
 [data-slot='dialog-layout'][data-parasol-surface]:not([data-side]) {
 	padding: var(--parasol-modal-margin-y) var(--parasol-modal-gutter);
+	padding-bottom: calc(var(--parasol-modal-margin-y) + var(--parasol-keyboard-inset, 0px));
 }
 [data-slot='dialog-layout'][data-parasol-surface][data-side] {
-	padding: 0;
+	padding: 0 0 var(--parasol-keyboard-inset, 0px);
 }
-/* A phone's lg dialog fills the window: no room kept round it (the sheet above). */
+/* A phone's lg dialog fills the window: no room kept round it (the sheet above), except under the
+   status bar or notch of an app that draws under it (viewport-fit=cover), so its title shows. */
 @media (max-width: 719.98px) {
 	[data-slot='dialog-layout'][data-parasol-surface]:has(> [data-size='lg']) {
-		padding: 0;
+		padding: env(safe-area-inset-top, 0px) 0 var(--parasol-keyboard-inset, 0px);
 	}
 }
 [data-slot='dialog-layout'][data-parasol-surface][data-side='bottom'] {

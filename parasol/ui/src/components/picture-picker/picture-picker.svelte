@@ -300,8 +300,10 @@
 		background: transparent;
 		font-size: var(--parasol-type-body);
 		outline: none;
-		&:hover {
-			border-color: var(--input-hover);
+		@media (hover: hover) {
+			&:hover {
+				border-color: var(--input-hover);
+			}
 		}
 		&:focus {
 			border-color: var(--input-focus);

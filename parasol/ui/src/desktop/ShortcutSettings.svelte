@@ -327,8 +327,10 @@
 		border-radius: var(--parasol-radius-6);
 		font-size: var(--parasol-type-body);
 		cursor: default;
-		&:not(.parasol-ss-head):hover {
-			background: var(--parasol-tint-hover);
+		@media (hover: hover) {
+			&:not(.parasol-ss-head):hover {
+				background: var(--parasol-tint-hover);
+			}
 		}
 		&[data-recording] {
 			background: var(--parasol-tint-active);
@@ -387,8 +389,10 @@
 		background: transparent;
 		color: inherit;
 		font: inherit;
-		&:not(:disabled):hover {
-			background: var(--parasol-tint-hover);
+		@media (hover: hover) {
+			&:not(:disabled):hover {
+				background: var(--parasol-tint-hover);
+			}
 		}
 		&:focus-visible {
 			outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

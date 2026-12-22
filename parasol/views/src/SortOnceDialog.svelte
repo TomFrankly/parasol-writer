@@ -63,12 +63,12 @@
 								<span class="dv-then">{i ? 'then' : 'Sort by'}</span>
 								<PanelPick items={sortable.filter((g) => g.id === r.field || !rules.some((x) => x.field === g.id))} key={(g) => g.id} label={(g) => g.name} icon={vm.icon} selected={(g) => g.id === r.field} onSelect={(g) => (r.field = g.id)} listLabel="Properties">
 									{#snippet button({ props })}
-										<Button {...props} variant="outline" size="sm" class="min-w-0 flex-1 justify-start gap-1.5 font-normal" aria-label="Sort by: {f.name}" data-testid="sort-once-field"><ParasolIcon name={vm.icon(f)} class="size-3.5 opacity-60" />{f.name}</Button>
+										<Button {...props} variant="outline" class="min-w-0 flex-1 justify-start gap-1.5 font-normal" aria-label="Sort by: {f.name}" data-testid="sort-once-field"><ParasolIcon name={vm.icon(f)} class="size-3.5 opacity-60" />{f.name}</Button>
 									{/snippet}
 								</PanelPick>
 								<PanelPick items={[...DIRS]} key={(d) => d} label={(d) => dirLabel(f, d)} search={false} selected={(d) => d === r.dir} onSelect={(d) => (r.dir = d)} listLabel="Direction">
 									{#snippet button({ props })}
-										<Button {...props} variant="outline" size="sm" class="w-36 justify-start font-normal" aria-label="Direction: {dirLabel(f, r.dir)}" data-testid="sort-once-dir">{dirLabel(f, r.dir)}</Button>
+										<Button {...props} variant="outline" class="w-36 justify-start font-normal" aria-label="Direction: {dirLabel(f, r.dir)}" data-testid="sort-once-dir">{dirLabel(f, r.dir)}</Button>
 									{/snippet}
 								</PanelPick>
 								<Button variant="ghost" size="icon-sm" class={quietIcon} aria-label="Remove this rule" disabled={rules.length === 1} onclick={() => rules.splice(i, 1)} {@attach shellTooltip({ text: 'Remove' })}><ParasolIcon name="lucide:x" class="size-4" /></Button>

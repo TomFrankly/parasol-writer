@@ -29,9 +29,14 @@ export function formatOrdinal(n: number, depth: number): string {
 	return String(n);
 }
 
-/** 1–2 characters stay in the gutter. 3 or more need a wider row. */
+/**
+ * How many digits' room a label takes: 1–2 stay in the gutter, 3 or more need a wider row. Letters
+ * run narrower than digits (viii. is as wide as 88.), so four of them take three digits' room, and
+ * each one more a digit more.
+ */
 export function markerDigits(ordinal: string): number {
-	return Math.min(6, Math.max(1, ordinal.length));
+	const wide = /^\d/.test(ordinal) || ordinal.length < 4 ? ordinal.length : ordinal.length - 1;
+	return Math.min(6, Math.max(1, wide));
 }
 
 function toAlpha(n: number): string {

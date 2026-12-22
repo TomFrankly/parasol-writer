@@ -465,11 +465,15 @@
 		text-align: start;
 		cursor: pointer;
 	}
-	.dvco-ghost:hover {
-		color: var(--foreground);
+	@media (hover: hover) {
+		.dvco-ghost:hover {
+			color: var(--foreground);
+		}
 	}
-	.dvco-ghost:hover .dvco-gutter {
-		color: inherit;
+	@media (hover: hover) {
+		.dvco-ghost:hover .dvco-gutter {
+			color: inherit;
+		}
 	}
 	.dvco-drop {
 		position: absolute;

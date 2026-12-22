@@ -86,8 +86,10 @@
 		font: inherit;
 		font-size: var(--parasol-type-body);
 		text-align: start;
-		&:hover:not([aria-current]) {
-			background: var(--parasol-tint-hover);
+		@media (hover: hover) {
+			&:hover:not([aria-current]) {
+				background: var(--parasol-tint-hover);
+			}
 		}
 		&:focus-visible {
 			outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

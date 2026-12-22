@@ -1,7 +1,7 @@
 /**
- * The dragged blocks' highlight: node decorations with `pm-drag-source`, held in the
- * grip plugin's state while a drag is on, so they stay on through any redraw of those blocks (a
- * class set straight on their DOM didn't). Set with `showSources(view, positions)`; an empty list
+ * The dragged blocks' highlight: node decorations with `pm-drag-source`, held in the grip plugin's
+ * state while a drag is on, so they stay on through any redraw of those blocks (a class set
+ * straight on their DOM didn't). handles.ts draws their boxes (core/block-boxes.ts). Set with `showSources(view, positions)`; an empty list
  * clears them.
  */
 import type { Node as PMNode } from 'prosemirror-model';

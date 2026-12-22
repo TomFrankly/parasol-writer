@@ -176,8 +176,10 @@
 		white-space: nowrap;
 		cursor: pointer;
 		transition: background-color var(--parasol-duration-fast, 0.12s);
-		&:hover {
-			border-color: var(--input-hover);
+		@media (hover: hover) {
+			&:hover {
+				border-color: var(--input-hover);
+			}
 		}
 		&[data-state='open'] {
 			background: var(--parasol-tint-active);

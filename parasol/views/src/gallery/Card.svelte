@@ -1,7 +1,8 @@
 <!--
   One row as a card (the kit's RecordCard): its preview on top, its primary value as the title, and
   the shown properties under it (empty ones left out), a line each or, with flow (a board),
-  wrapping together. The preview (Layout settings' Card preview) is a picture property, the row's
+  wrapping together. A checkbox is the table's tick box, ticked or empty, and always shown; where
+  the view edits it (ViewModel.canSet) a click on it ticks or clears it, as in the table. The preview (Layout settings' Card preview) is a picture property, the row's
   page cut at the view's Preview height, or the first picture in that page. With Masonry on, a
   card keeps its own height: a picture its shape, a page its length.
   With the title and every property hidden, the card is its preview alone.
@@ -25,10 +26,9 @@
 <script lang="ts">
 	import { RecordCard } from '@parasolui/ui/record-card'
 	import { clipLength, coverSizes, isClip, srcsetOf, stillOf } from '@parasolui/ui/picture'
-	import { ParasolIcon } from '@parasolui/ui/icon'
+	import { CheckMark } from '@parasolui/ui/value'
 	import { shellTooltip } from '@parasolui/ui/desktop'
 	import SyncMark from '../parts/SyncMark.svelte'
-	import { checkedIcon } from '../parts/field-ui'
 	import { isOverride, type Field } from '../core/model'
 	import { isEmpty } from '../core/types'
 	import type { ViewModel } from '../view-model.svelte'
@@ -77,11 +77,14 @@
 	 * its content's own in a card that keeps its height, cut at a set height for a page.
 	 */
 	const coverHeight = $derived(preview.kind === 'content' ? (len.px ?? (own ? 'auto' : undefined)) : own ? 'auto' : undefined)
-	/** Whether the card draws a cover box: always in a grid (so cards line up), only with something in it when cards keep their own heights (Masonry, and a board's column, where cards stack and none has a neighbour to line up with). */
+	/**
+	 * Whether the card draws a cover box: always in a gallery's grid (so the cards of a line match),
+	 * only with something in it where cards keep their own heights (Masonry, a board's column).
+	 */
 	const image = $derived(preview.kind === 'none' || preview.kind === 'content' ? undefined : (own || flow) && !cover ? undefined : cover)
 	/** The app's own cover, in place of a picture preview (never a page's content, never with the preview off). */
 	const appCover = $derived(preview.kind === 'field' || preview.kind === 'image' ? vm.cardCover : null)
-	const lines = $derived(fields.filter((f) => !f.primary && f.id !== shownCover(vm.view)).map((f) => ({ f, d: vm.cell(id, f.id) })).filter(({ f, d }) => !isEmpty(d.value) && !(f.type === 'checkbox' && d.value !== true)))
+	const lines = $derived(fields.filter((f) => !f.primary && f.id !== shownCover(vm.view)).map((f) => ({ f, d: vm.cell(id, f.id) })).filter(({ f, d }) => f.type === 'checkbox' || !isEmpty(d.value)))
 	/** The title shows unless it's hidden (cards can be their preview alone); a card with nothing else keeps it. */
 	const showTitle = $derived(fields.some((f) => f.primary) || (!lines.length && !image && !appCover && !showsContent))
 	// The values alone, never a type's glyph, after their names when the view shows names.
@@ -105,10 +108,13 @@
 		<ItemFields {vm} {id} {fields} />
 	{:else}
 		{#each lines as { f, d } (f.id)}
-			<div class="dv-line" data-field={f.id} {@attach shellTooltip(g.showNames || f.type === 'checkbox' ? null : f.name)}>
+			<div class="dv-line" data-field={f.id} {@attach shellTooltip(g.showNames ? null : f.name)}>
 				{#if g.showNames}<span class="dv-name w-22 flex-none">{f.name}</span>{:else if f.type !== 'checkbox'}<span class="sr-only" data-testid="card-label">{f.name}: </span>{/if}
-				<!-- A ticked box is its property's icon (an unticked one isn't shown); numbers sit at the start like every other value. -->
-				{#if f.type === 'checkbox' && !vm.kind(f)?.cell}<ParasolIcon name={checkedIcon(f)} label={f.name} class="dv-checked size-3.5 flex-none" />{:else}<CellValue field={f} value={d.value} error={d.error} kinds={vm.kinds} row={id} wrap={false} muted={d.origin === 'formula' && f.type === 'text'} />{/if}
+				<!-- A tick box, ticked or empty. One the view edits is named by the span around it, which items.ts
+				     pressItem ticks or clears on a click (data-set-field); one that only shows is its own read-only
+				     checkbox (aria-disabled). Numbers sit at the start like every other value. -->
+				{#if f.type === 'checkbox' && !vm.kind(f)?.cell && vm.canSet(f)}<span class="dv-checkset" data-set-field={f.id} role="checkbox" aria-checked={d.value === true} aria-label={f.name} tabindex="-1"><CheckMark class="dv-check" checked={d.value === true} label={f.name} aria-hidden="true" /></span>
+				{:else if f.type === 'checkbox' && !vm.kind(f)?.cell}<CheckMark class="dv-check" checked={d.value === true} label={f.name} />{:else}<CellValue field={f} value={d.value} error={d.error} kinds={vm.kinds} row={id} wrap={false} muted={d.origin === 'formula' && f.type === 'text'} />{/if}
 				{#if isOverride(d)}<span class="dv-typed" aria-label="Typed over the formula"></span>{/if}
 				<SyncMark source={vm.source} row={id} field={f.id} />
 			</div>
@@ -218,15 +224,16 @@
 		min-height: calc(var(--parasol-space-5) + var(--parasol-space-0-5));
 		font-size: var(--parasol-type-label);
 	}
-	.dv-line > :global(*:not(.dv-name):not(.dv-typed):not(.dv-checked)) {
+	.dv-line > :global(*:not(.dv-name):not(.dv-typed):not(.dv-check):not(.dv-checkset)) {
 		flex: 1;
 		min-width: 0;
 	}
 	.dv-line :global(.dv-text.num) {
 		text-align: start;
 	}
-	.dv-line > :global(.dv-checked) {
-		color: var(--muted-foreground);
+	.dv-checkset {
+		display: inline-flex;
+		cursor: pointer;
 	}
 	.dv-name {
 		color: var(--muted-foreground);

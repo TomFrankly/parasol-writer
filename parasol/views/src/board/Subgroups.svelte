@@ -156,7 +156,7 @@
 		align-items: center;
 		gap: var(--parasol-space-2);
 		min-height: var(--parasol-space-10);
-		/* The cards' own inset (Board.svelte): the name starts at their left edge, Collapse ends at their right. */
+		/* The cards' inset (Board.svelte): the name starts at their edge, Collapse ends at theirs. */
 		padding: 0 var(--dv-column-inset, var(--parasol-space-2));
 		white-space: nowrap;
 	}

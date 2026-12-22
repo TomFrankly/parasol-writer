@@ -10,7 +10,7 @@
 	toolbarPanels.preload()
 </script>
 
-<aside class="dv-settings dv-settings-wait" aria-label="View settings" aria-busy={!toolbarPanels.error} data-testid="settings-wait">
+<aside class="dv-settings dv-settings-wait" aria-label="Customize view" aria-busy={!toolbarPanels.error} data-testid="settings-wait">
 	{#if toolbarPanels.error}<LoadFailed code={toolbarPanels} what="The view's settings" />{/if}
 </aside>
 

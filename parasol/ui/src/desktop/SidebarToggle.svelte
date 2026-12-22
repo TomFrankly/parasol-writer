@@ -115,9 +115,11 @@
 		border-radius: var(--parasol-radius-6);
 		color: var(--muted-foreground);
 		background: transparent;
-		&:hover {
-			background: var(--parasol-icon-hover-bg);
-			color: var(--foreground);
+		@media (hover: hover) {
+			&:hover {
+				background: var(--parasol-icon-hover-bg);
+				color: var(--foreground);
+			}
 		}
 		&:focus-visible {
 			outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

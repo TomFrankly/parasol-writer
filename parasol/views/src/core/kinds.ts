@@ -40,8 +40,8 @@
  *
  * Still the stored type's, whatever the kind: the shape of the stored value; what counts as empty
  * (isEmpty); whether a view can group by it (`groupable`: not an image, a link or the title); the
- * calendar's dates (date fields); a card's or list row's ticked-checkbox icon and its hiding of
- * unticked ones; Space on a checkbox; Edit options for a choice; the unit menu for a number; text
+ * calendar's dates (date fields); a checkbox showing on a card or list row unticked too,
+ * where other empty values are left out; Space on a checkbox; Edit options for a choice; the unit menu for a number; text
  * wrapping; a formula's reading of other fields' values; the page icon and page cover fields.
  */
 import type { Field, FieldType } from './model'

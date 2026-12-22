@@ -105,6 +105,24 @@ An app whose views are fixed passes `views={{ all, select }}` instead (`SavedVie
 unsaved until Save, and `{ store: { load, save } }` keeps the views on the app's server as well as
 in the browser.
 
+`starters` makes the views for a browser's first visit, and they're saved in localStorage then,
+before anyone changes them. Make them the same on every screen: starters picked by screen size (a
+List on a phone, a Table on a desktop) are kept as the first screen made them, so a phone's first
+visit leaves that browser's desktop window on the List too. For a phone, add a List view to the
+starters and let people pick it, or keep a phone's views under a key of their own.
+
+## A source's rows
+
+- `source.rows` is the row ids, in order (strings), and `source.data` is the rows themselves
+  (`{ id, values }`). Read `data`; don't change it in place.
+- `source.cell(row, field).value` is one value of one row, a formula's result included.
+- `source.write([{ row, field, value }], 'Rename')` changes values, as one undo step, as an edit
+  in the view does. Use it to change one property and leave the rest.
+- `source.put(rows)` takes rows from outside, not as an undo step: a new id is added, and a row
+  whose id is there takes the values given **in place of its own**, so a key left out is removed.
+  Give it a row's whole values, or use `write` for one property.
+- `source.load(rows)` replaces every row.
+
 ## Several collections, one page each
 
 Each collection gets its own source, saved views and address (`ViewAddress`), so a view and an
@@ -231,7 +249,9 @@ When a book's Authors changes, the author's Books follows (in `src/guide/library
 `books.subscribe`, then `authors.put`).
 
 The views don't know what an id means. The app's resolver names each link, opens its row's page
-when it's clicked, and finds rows by name when a link is typed or picked:
+when it's clicked, and finds rows by name when a link is typed or picked. `setRefResolver` and
+`refKind` are in the headless entry, not the root one:
+`import { refKind, setRefResolver } from '@parasolui/views/core'`.
 
 <!-- snippet: src/guide/library.svelte.ts#resolver -->
 ```ts
@@ -322,8 +342,9 @@ const actions = new ActionRegistry().register(
 ```
 
 The page's text is the row's body, not a property: `source.body(id)` and `source.setBody(id, doc)`.
-A row whose page should be the app's own (an email, an entry from an API) is drawn with ViewHost's
-`page` snippet.
+An entry from an API whose text people read but don't change keeps this page with its text locked
+([Reference rows](#reference-rows-fixed-text-on-each-rows-page)). A row whose page should be the
+app's own from top to bottom (an email) is drawn with ViewHost's `page` snippet.
 
 ## A big collection, loaded when it's needed
 
@@ -385,7 +406,8 @@ How far this goes: `apps/bench` keeps about 500,000 earthquakes in one `MemorySo
 browser, fetched in parts when the Earthquakes section opens, and shows them in every layout.
 A MemorySource keeps its rows as plain objects (not deep Svelte state) unless it's made with
 `{ raw: false }`, which is what lets it hold that many. `source.put(rows)` adds rows to a source
-that already has some, to show each part as it arrives. Rows that live on a server and are too
+that already has some, to show each part as it arrives (a row whose id is already there takes the
+new values whole, as [A source's rows](#a-sources-rows) says). Rows that live on a server and are too
 many to fetch at all are a `PagedSource` or `QuerySource`; see
 [Fast apps at any size](../../docs/fast-apps.md).
 
@@ -416,8 +438,122 @@ const { source: books } = syncWrites(new MemorySource(BOOK_FIELDS, data.books), 
 `<SyncStatus {sync} />` (in ViewHost's `end` snippet in the nav block above) says Saving, Saved or
 Couldn't save. `syncWrites` sends values only; added and removed rows, properties and pages are the
 app's to save, from `source.subscribe(({ changes }) => …)`. Edits kept in the browser only (no
-server) are `persistSource(source, { key, version })`. A source that never takes edits sets
-`source.can.edit = false`.
+server) are `persistSource(source, { key, version })`.
+
+## Rows the app doesn't own: a read-only view
+
+Rows from an API, a feed or another app's export are shown, not changed. Give their ViewHost
+`readOnly` (`<ViewHost {source} view={views.view} {views} readOnly />`).
+
+`readOnly` turns off every way the view writes: editing values, titles and page text, New and Add
+row, Duplicate, Import, Delete (the row menu, ⌫, the bulk bar), moving rows, adding or changing
+properties, Trash and undo. A row's page shows its text without the editor's "Write, or type / for
+blocks" line, and nothing for a row with none. Sorting, filtering, grouping, search, the layout and
+its settings, and opening a row still work, and the app's own row menu items (`menu`) still show. A
+table drops its row numbers and checkboxes too, unless `rowNumbers` or `checkboxes` turn them back
+on. The source itself stays writable, so the app can still `load` or `put` fresh rows into it.
+
+Marking every property `readOnly`, or setting `source.can.edit = false`, is not the same: Delete is
+still in the row menu, and it works. A property's own `readOnly` is for one value people can't
+change in an otherwise editable collection (a computed count, a link kept from the other side, a
+picture from the server).
+
+## Reference rows: fixed text on each row's page
+
+Some rows are entries from somewhere else: a field guide's creatures, a catalog's products, a
+dictionary's words, fetched from an API. Each row's page shows its properties and then the entry's
+own text (a description, a definition) that people read but don't change. That text is the row's
+page, `source.body(id)`, not a property: a property holding a paragraph is drawn as one long cell
+in the table, and the page's editor would stay empty, saying "Write, or type / for blocks".
+
+Give the source a `body(id)` that returns the text as a page. The editor's document is JSON, a
+`doc` holding blocks; plain text becomes a paragraph per part:
+
+<!-- snippet: src/guide/creatures.ts#source -->
+```ts
+const FIELDS: Field[] = [
+	{ id: 'name', name: 'Name', type: 'text', primary: true, readOnly: true },
+	{
+		id: 'habitat',
+		name: 'Habitat',
+		type: 'choice',
+		readOnly: true,
+		options: [
+			{ id: 'hills', label: 'Hills', hue: 'orange' },
+			{ id: 'forest', label: 'Forest', hue: 'green' },
+			{ id: 'coast', label: 'Coast', hue: 'blue' },
+			{ id: 'caves', label: 'Caves', hue: 'gray' },
+		],
+	},
+	{ id: 'size', name: 'Size (m)', type: 'number', readOnly: true },
+	// The reader's own: the one property they change.
+	{ id: 'seen', name: 'Seen', type: 'checkbox' },
+]
+
+/** Plain text as a page: a paragraph per blank-line-separated part, none for no text. */
+export function textDoc(text: string) {
+	const parts = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+	if (!parts.length) return null
+	return { type: 'doc', content: parts.map((p) => ({ type: 'paragraph', content: [{ type: 'text', text: p }] })) }
+}
+
+/** The entries as rows, with each one's description as its page (`body`), never a property. */
+export class CreatureSource extends MemorySource {
+	// Made once: the page follows its document, so the same row gives the same object each time.
+	#pages = new Map<string, ReturnType<typeof textDoc>>()
+	constructor(entries: CreatureEntry[]) {
+		super(
+			FIELDS,
+			entries.map((e) => ({ id: e.id, values: { name: e.name, habitat: e.habitat, size: e.size, seen: false } })),
+		)
+		for (const e of entries) this.#pages.set(e.id, textDoc(e.description))
+		// The entries come from the API: no New row or Duplicate in the views.
+		this.can.addRow = false
+	}
+	body(row: string) {
+		return this.#pages.get(row) ?? null
+	}
+}
+```
+
+Text that is Markdown is read with `fromMarkdown(text, schema)` from `@parasolui/editor/markdown`
+(`schema` from `@parasolui/editor/schema`), and `.toJSON()` gives its JSON. Make each page once
+and return the same object for a row each time: the page follows its document, and a new object
+reads as a new version.
+
+Then lock the text with ViewHost's `pageText="read"`. The page shows the text, which can be
+selected and copied but not changed, with no "Write, or type / for blocks" line, and a row with no
+text (Stonebristle above) shows nothing under its properties. The properties stay editable, so
+Seen can still be ticked:
+
+<!-- snippet: src/guide/CreatureGuide.svelte#host -->
+```svelte
+<ViewHost source={creatures} {view} pageText="read" bind:opened />
+```
+
+Mark the properties that come from the API `readOnly`, as above, and leave editable only those that
+are the person's own (Seen, a rating, notes). When nothing in the rows is the person's, use
+`readOnly` on the ViewHost instead ([the section above](#rows-the-app-doesnt-own-a-read-only-view)):
+it locks the page text the same way, along with everything else.
+
+For more than text under the properties (a stats card, a map, a gallery), give ViewHost
+`pageParts={{ body, bodyFlows: () => true }}`. `body` is drawn in place of the text and gets
+the row's id and the text (`text` below) to place where it likes; `bodyFlows` keeps it in the
+page's column:
+
+<!-- snippet: src/guide/CreatureGuide.svelte#parts -->
+```svelte
+{#snippet statsCard(id: string, text: Snippet)}
+	{@const e = statsOf(id)}
+	{#if e}
+		<MeterList label="Stats" items={[{ key: 'speed', label: 'Speed', value: e.speed }, { key: 'strength', label: 'Strength', value: e.strength }]} />
+	{/if}
+	{@render text()}
+{/snippet}
+```
+
+A page that is the app's own from top to bottom (an email, a document viewer) is ViewHost's `page`
+snippet instead, as [A row's page](#a-rows-page-and-previous-and-next) says.
 
 ## On a phone
 
@@ -433,6 +569,18 @@ let drawerOpen = $state(false)
 The nav block above passes `onmenu={phone ? () => (drawerOpen = true) : undefined}` and closes
 the drawer when a page is picked. On a phone a row's page is stacked in place of the view, with
 Back.
+
+A tap does what a click does, and in an editable view a click on a value edits it:
+
+- In a List or on a board's card, a tap on a value edits it, and a tap on the title opens the row.
+  Pass `clickToEdit={!phone}` so a tap anywhere on the item opens its row on a phone.
+- In a Table, a tap on a value types into it, and a long press opens the row's menu. Pass
+  `open={phone ? 'row' : 'button'}` so a tap opens the row instead.
+
+A List or a Gallery suits a phone's first view: each row fits the screen's width. A Table keeps its
+columns' widths and scrolls sideways inside its own scroller, so the page itself doesn't scroll
+sideways, but a reader has to swipe across to see the columns. Make the List a starter view on
+every screen (see `persistedViews` above) rather than a phone-only one.
 
 ## More
 

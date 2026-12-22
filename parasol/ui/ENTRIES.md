@@ -1606,6 +1606,12 @@ Anything else in the package is private and can move.
 - `tokenMs`
 - `travelDuration`
 
+## `@parasolui/ui/offline`
+
+- `type OfflineStartOptions`
+- `offline`
+- `updateToast`
+
 ## `@parasolui/ui/overlay`
 
 - `ESC_LAYER`
@@ -1779,6 +1785,8 @@ Anything else in the package is private and can move.
 - `fullscreen`
 - `fullscreenElement`
 - `fullscreenLabel`
+- `keyboardInset`
+- `setKeyboardInset`
 - `viewport`
 
 ## `@parasolui/ui/vite`

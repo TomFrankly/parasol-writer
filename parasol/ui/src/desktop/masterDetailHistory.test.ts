@@ -13,6 +13,22 @@ afterEach(() => cleanup())
 
 const popped = () => new Promise<void>((done) => addEventListener('popstate', () => done(), { once: true }))
 
+const frame = () => new Promise((r) => requestAnimationFrame(r))
+
+describe('MasterDetail stacked slide', () => {
+	it('starts two frames after open changes, while inert follows at once', async () => {
+		const { component, container } = render(Fixture, { props: { inShell: false } })
+		const stack = container.querySelector<HTMLElement>('.parasol-stack')!
+		const detail = container.querySelector<HTMLElement>('.parasol-stack-detail')!
+		flushSync(() => component.setOpen(true))
+		expect(detail.inert || detail.hasAttribute('inert')).toBe(false)
+		expect(stack.hasAttribute('data-open')).toBe(false)
+		await frame()
+		await frame()
+		expect(stack.hasAttribute('data-open')).toBe(true)
+	})
+})
+
 describe('MasterDetail history', () => {
 	it('inside a shell whose pushes are entries, opening adds one and Back closes the detail', async () => {
 		const { component } = render(Fixture)

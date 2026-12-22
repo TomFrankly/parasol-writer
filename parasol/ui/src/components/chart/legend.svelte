@@ -85,9 +85,11 @@
 	}
 	/* Both states take the hover tint: neither is a fill (shown and hidden differ by the key and the
 	   text colour), so there is no selected fill for hover to paint over (rule 6). */
-	.parasol-legend-key[aria-pressed]:hover {
-		background: var(--parasol-tint-hover);
-		color: var(--foreground);
+	@media (hover: hover) {
+		.parasol-legend-key[aria-pressed]:hover {
+			background: var(--parasol-tint-hover);
+			color: var(--foreground);
+		}
 	}
 	.parasol-legend-key:focus-visible {
 		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

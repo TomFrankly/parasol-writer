@@ -615,11 +615,17 @@
 		border-radius: var(--parasol-radius-6);
 		color: var(--muted-foreground);
 		cursor: pointer;
-		&:hover,
 		&[aria-expanded='true'] {
 			border-color: var(--input-hover);
 			background: var(--parasol-tint-hover);
 			color: var(--foreground);
+		}
+		@media (hover: hover) {
+			&:hover {
+				border-color: var(--input-hover);
+				background: var(--parasol-tint-hover);
+				color: var(--foreground);
+			}
 		}
 	}
 	.parasol-source-browser {
@@ -679,9 +685,11 @@
 		justify-content: flex-start;
 		padding: 0 var(--parasol-space-2);
 	}
-	.parasol-source-browser :global(.parasol-source-tab:hover:not([data-state='active'])) {
-		background: var(--parasol-tint-hover);
-		color: var(--foreground);
+	@media (hover: hover) {
+		.parasol-source-browser :global(.parasol-source-tab:hover:not([data-state='active'])) {
+			background: var(--parasol-tint-hover);
+			color: var(--foreground);
+		}
 	}
 	.parasol-source-browser :global(.parasol-source-tab[data-state='active']) {
 		background: var(--parasol-tint-active);
@@ -791,8 +799,10 @@
 			color: inherit;
 			text-decoration: underline;
 			text-decoration-color: var(--border);
-			&:hover {
-				color: var(--foreground);
+			@media (hover: hover) {
+				&:hover {
+					color: var(--foreground);
+				}
 			}
 		}
 	}
@@ -842,9 +852,11 @@
 		border-radius: var(--parasol-radius-6);
 		color: var(--muted-foreground);
 		cursor: pointer;
-		&:hover {
-			background: var(--parasol-tint-hover);
-			color: var(--foreground);
+		@media (hover: hover) {
+			&:hover {
+				background: var(--parasol-tint-hover);
+				color: var(--foreground);
+			}
 		}
 	}
 	.parasol-source-about {

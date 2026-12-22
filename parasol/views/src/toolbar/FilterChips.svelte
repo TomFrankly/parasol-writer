@@ -22,6 +22,7 @@
 	import { Button } from '@parasolui/ui/button'
 	import * as Popover from '@parasolui/ui/popover'
 	import { shellTooltip } from '@parasolui/ui/desktop'
+	import { barEdges } from '@parasolui/ui/toolbar'
 	import { tick } from 'svelte'
 	import type { Field } from '../core/model'
 	import { addAdvancedFilter, addFilter, canClearFilters, clearFilters, flatRules, isFilterGroup } from '../core/view'
@@ -94,7 +95,7 @@
 	<Popover.Root bind:open={() => groupOpen === id, (o) => (groupOpen = o ? id : groupOpen === id ? null : groupOpen)}>
 		<Popover.Trigger>
 			{#snippet child({ props })}
-				<Button {...props} variant="ghost" size="xs" class={chip} data-testid={testid}>
+				<Button {...props} variant="ghost" size="xs" class={chip} data-boxed data-testid={testid}>
 					<ParasolIcon name="lucide:list-filter" class="size-3.5 opacity-85" />{rulesIn(n)}<ParasolIcon name="lucide:chevron-down" class="size-3 opacity-60" />
 				</Button>
 			{/snippet}
@@ -107,7 +108,7 @@
 {/snippet}
 
 <div class="dv-chips" role="toolbar" aria-label="Filters and sorts" data-testid="filter-chips" data-unsaved={unsaved || undefined}>
-	<div class="dv-chips-scroll" data-testid="filter-chips-scroll" {@attach sideways}>
+	<div class="dv-chips-scroll" data-testid="filter-chips-scroll" {@attach sideways} {@attach barEdges()}>
 		{#if scope?.label}
 			<span class="dv-chip-scope" data-testid="filter-chip-scope" {@attach scope.tooltip ? shellTooltip({ text: scope.tooltip }) : undefined}>{#if scope.icon}<ParasolIcon name={scope.icon} class="size-3.5 opacity-60" />{/if}{scope.label}{#if scope.tooltip}<span class="sr-only">. {scope.tooltip}</span>{/if}</span>
 		{/if}
@@ -115,7 +116,7 @@
 			<Popover.Root bind:open={sortOpen}>
 				<Popover.Trigger>
 					{#snippet child({ props })}
-						<Button {...props} variant="ghost" size="xs" class={chip} data-testid="sort-chip">
+						<Button {...props} variant="ghost" size="xs" class={chip} data-boxed data-testid="sort-chip">
 							{#if firstSort}
 								<ParasolIcon name={sorts[0].dir === 'asc' ? 'lucide:arrow-up' : 'lucide:arrow-down'} class="size-3.5 opacity-85" />{firstSort.name}
 							{:else}
@@ -150,7 +151,7 @@
 	</div>
 	{#if unsaved}
 		<!-- Pinned at the end, over a fade to the bar's color; the chips pass under it. -->
-		<div class="dv-chips-end" data-testid="view-unsaved">
+		<div class="dv-chips-end" data-testid="view-unsaved" {@attach barEdges()}>
 			{#if views?.revert}<Button variant="ghost" size="icon-sm" class={quietIcon} aria-label="Reset" onclick={() => views.revert?.(vm.view)} data-testid="view-reset" {@attach shellTooltip({ text: 'Reset' })}><ParasolIcon name="lucide:rotate-ccw" class="size-4" /></Button>{/if}
 			{#if views?.save}<Button variant="ghost" size="icon-sm" class="text-primary hover:text-primary" aria-label="Save" onclick={() => views.save?.(vm.view)} data-testid="view-save" {@attach shellTooltip({ text: 'Save' })}><ParasolIcon name="lucide:save" class="size-4" /></Button>{/if}
 		</div>
@@ -164,8 +165,10 @@
 		flex: none;
 		border-bottom: 1px solid var(--border-subtle);
 		min-width: 0;
+		/* The toolbar's side room: the bar gutter where one is set (a DesktopShell page), so the chips line up with the bar above. */
+		--dv-chips-gutter: var(--parasol-bar-gutter, var(--parasol-space-3));
 		/* What Reset and Save take at the end: two icon buttons, their gap and the bar's inset. */
-		--dv-chips-end: calc(2 * var(--parasol-space-7) + var(--parasol-space-0-5) + var(--parasol-space-3));
+		--dv-chips-end: calc(2 * var(--parasol-space-7) + var(--parasol-space-0-5) + var(--dv-chips-gutter));
 		--dv-chips-fade: var(--parasol-space-6);
 	}
 	/* One line that scrolls sideways (no bar drawn: a trackpad, the wheel or Tab moves it). */
@@ -174,7 +177,10 @@
 		flex-wrap: nowrap;
 		align-items: center;
 		gap: var(--parasol-space-1);
-		padding: var(--parasol-space-1-5) var(--parasol-space-3);
+		/* As the toolbar's: the gutter, less what the first and last controls' padding hangs out
+		   (barEdges), so a chip's box, or a ghost button's glyph, sits on the toolbar's edges. */
+		padding-block: var(--parasol-space-1-5);
+		padding-inline: calc(var(--dv-chips-gutter) - var(--parasol-bar-hang-start, 0px)) calc(var(--dv-chips-gutter) - var(--parasol-bar-hang-end, 0px));
 		overflow-x: auto;
 		overscroll-behavior-x: none;
 		overflow-y: hidden;
@@ -198,7 +204,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--parasol-space-0-5);
-		padding-inline: var(--dv-chips-fade) var(--parasol-space-3);
+		padding-inline: var(--dv-chips-fade) calc(var(--dv-chips-gutter) - var(--parasol-bar-hang-end, 0px));
 		background: linear-gradient(to right, transparent, var(--background) var(--dv-chips-fade));
 		pointer-events: none;
 		& > :global(*) {

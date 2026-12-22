@@ -34,9 +34,6 @@ export const AUTO: Record<AutoKind, { label: string; icon: IconName; type: Field
 	'edited-by': { label: 'Last edited by', icon: 'lucide:pen-line', type: 'text' },
 }
 
-/** What a ticked checkbox shows among a card's or list row's values: the property's own icon, else a tick. */
-export const checkedIcon = (f: { icon?: string }): IconName => (f.icon as IconName | undefined) ?? 'lucide:check'
-
 /**
  * The types a person can add from any view. An image is added only where the source can store a
  * picture, and a reference only to what the app's resolver can link (see `addChoices`).

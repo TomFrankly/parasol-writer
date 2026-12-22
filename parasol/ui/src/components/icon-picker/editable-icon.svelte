@@ -176,8 +176,12 @@
 		cursor: pointer;
 		transition: background-color var(--parasol-duration-fast, 0.12s) ease-out;
 	}
-	.parasol-editable-icon:hover,
 	.parasol-editable-icon[aria-expanded='true'] {
 		background: var(--parasol-tint-hover);
+	}
+	@media (hover: hover) {
+		.parasol-editable-icon:hover {
+			background: var(--parasol-tint-hover);
+		}
 	}
 </style>

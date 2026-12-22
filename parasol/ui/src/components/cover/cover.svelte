@@ -766,9 +766,11 @@
 		line-height: 1.5rem;
 		text-align: center;
 		user-select: none;
-		&:hover {
-			background: var(--parasol-tint-hover);
-			color: var(--foreground);
+		@media (hover: hover) {
+			&:hover {
+				background: var(--parasol-tint-hover);
+				color: var(--foreground);
+			}
 		}
 	}
 	.parasol-cover-sep {
@@ -783,15 +785,19 @@
 		border-radius: var(--parasol-radius-6);
 		color: var(--muted-foreground);
 		cursor: pointer;
-		&:hover {
-			background: var(--parasol-tint-hover);
-			color: var(--foreground);
+		@media (hover: hover) {
+			&:hover {
+				background: var(--parasol-tint-hover);
+				color: var(--foreground);
+			}
 		}
 		&.primary {
 			background: var(--primary-solid, var(--primary));
 			color: var(--primary-solid-foreground, var(--primary-foreground));
-			&:hover {
-				background: var(--primary-solid-hover, var(--primary));
+			@media (hover: hover) {
+				&:hover {
+					background: var(--primary-solid-hover, var(--primary));
+				}
 			}
 		}
 	}

@@ -253,9 +253,11 @@
 		white-space: nowrap;
 		color: var(--muted-foreground);
 		cursor: pointer;
-		&:hover:not(.on):not(:disabled) {
-			color: var(--foreground);
-			background: var(--parasol-tint-hover);
+		@media (hover: hover) {
+			&:hover:not(.on):not(:disabled) {
+				color: var(--foreground);
+				background: var(--parasol-tint-hover);
+			}
 		}
 		/* The chosen option: a fill of its own, no raised shadow (rule 82: a tint, so it sits lighter than a dark surface). */
 		&.on {

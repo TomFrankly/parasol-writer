@@ -7,6 +7,8 @@ import { loadAll } from '../load-all'
 import QuickStart from './QuickStart.svelte'
 import LibraryApp from './LibraryApp.svelte'
 import { LateSource, PAGES, hrefOf, loans, withBooks } from './library.svelte'
+import CreatureGuide from './CreatureGuide.svelte'
+import { creatures, textDoc } from './creatures'
 
 beforeAll(loadAll)
 afterEach(() => {
@@ -78,5 +80,35 @@ describe('the database app', () => {
 		render(LibraryApp)
 		for (const p of PAGES) expect(screen.getAllByText(p.label).length).toBeGreaterThan(0)
 		await waitFor(() => expect(screen.getByText('Herman Melville')).toBeInTheDocument())
+	})
+})
+
+describe('reference rows', () => {
+	it('makes a page from plain text: a paragraph per part, none for no text', () => {
+		expect(textDoc('One.\n\nTwo.')).toEqual({ type: 'doc', content: ['One.', 'Two.'].map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) })
+		expect(textDoc('  ')).toBeNull()
+		expect(creatures.body('3')).toBe(creatures.body('3'))
+		expect(creatures.body('5')).toBeNull()
+	})
+
+	const pageText = async (props: { stats?: boolean }) => {
+		render(CreatureGuide, { props: { ...props, opened: '3' } })
+		return waitFor(() => {
+			const text = document.querySelector<HTMLElement>('[data-testid="page-editor"] .pm-doc')
+			if (!text?.textContent) throw new Error('no page text yet')
+			return text
+		}, { timeout: 5000 })
+	}
+
+	it("shows an entry's description on its page, locked, and keeps Seen editable", async () => {
+		const text = await pageText({})
+		expect(text.textContent).toContain('It plays in the surf at dawn')
+		expect(text.getAttribute('contenteditable')).toBe('false')
+		expect(screen.getByTestId('page-prop-name-seen')).toBeInTheDocument()
+	})
+
+	it('puts the stats card above the text with pageParts.body', async () => {
+		await pageText({ stats: true })
+		expect(screen.getByText('Strength')).toBeInTheDocument()
 	})
 })

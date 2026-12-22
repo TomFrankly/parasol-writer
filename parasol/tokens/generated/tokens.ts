@@ -58869,7 +58869,7 @@ export const scopes = {
 			},
 			large: {
 				label: 'Large',
-				selectors: ['[data-parasol-density=\'large\']'],
+				selectors: ['[data-parasol-density=\'large\']', '[data-parasol-density=\'large\'] .parasol-desktop'],
 			},
 		},
 	},

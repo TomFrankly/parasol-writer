@@ -1709,8 +1709,10 @@
 		overflow-y: auto;
 		overscroll-behavior-y: none;
 	}
-	.parasol-markup-mark:hover {
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		.parasol-markup-mark:hover {
+			background: var(--parasol-tint-hover);
+		}
 	}
 	/* Copy Prompt (or Send) shows its name when the window has room for it; on a phone it's its icon. */
 	.parasol-markup-tool-label {

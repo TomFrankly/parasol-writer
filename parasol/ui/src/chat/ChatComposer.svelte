@@ -483,8 +483,10 @@
 			border-color var(--parasol-duration-fast) var(--parasol-ease-standard),
 			box-shadow var(--parasol-duration-fast) var(--parasol-ease-standard);
 	}
-	.chat-field:hover {
-		border-color: var(--input-hover);
+	@media (hover: hover) {
+		.chat-field:hover {
+			border-color: var(--input-hover);
+		}
 	}
 	/* Active: a stronger border and a soft shadow under it, after a click too.
 	   It isn't a focus ring: the ring (the halo below) still follows the keyboard only (rule 24). */
@@ -587,9 +589,13 @@
 			background: var(--border);
 			transition: background-color var(--parasol-duration-fast) var(--parasol-ease-standard);
 		}
-		&:hover::after,
 		&[data-dragging]::after {
 			background: var(--parasol-resize-handle);
+		}
+		@media (hover: hover) {
+			&:hover::after {
+				background: var(--parasol-resize-handle);
+			}
 		}
 		&:focus-visible::after {
 			background: var(--parasol-focus-ring-color);

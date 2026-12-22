@@ -26,8 +26,12 @@ export function needsStop(el: HTMLElement): boolean {
 	return scrolls(el) && !el.querySelector(FOCUSABLE)
 }
 
-/** Calls `check` whenever the element or its content may have changed how far it scrolls. */
-function watchScroll(el: HTMLElement, check: () => void): () => void {
+/**
+ * Calls `check` whenever the element or its content may have changed how far it scrolls: its size or
+ * a child's (a child that grows changes how far it scrolls), and a child added or removed. With
+ * `subtree`, any change below it too (scrollStop, which looks for something focusable inside).
+ */
+function watchScroll(el: HTMLElement, check: () => void, subtree = true): () => void {
 	check()
 	const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(check)
 	const watchChildren = () => {
@@ -39,7 +43,7 @@ function watchScroll(el: HTMLElement, check: () => void): () => void {
 		watchChildren()
 		check()
 	})
-	changed.observe(el, { childList: true, subtree: true })
+	changed.observe(el, { childList: true, subtree })
 	return () => {
 		sized?.disconnect()
 		changed.disconnect()
@@ -83,7 +87,9 @@ export function markScrolls() {
 			el.toggleAttribute('data-scrolls-x', /auto|scroll/.test(style.overflowX) && el.scrollWidth > el.clientWidth + 1)
 			el.toggleAttribute('data-scrolls-y', /auto|scroll/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1)
 		}
-		const stop = watchScroll(el, check)
+		// Only its own children: a change deeper down that moves the extent resizes one of them, and
+		// watching every change below would read layout on each hover button a row puts up.
+		const stop = watchScroll(el, check, false)
 		return () => {
 			stop()
 			el.removeAttribute('data-scrolls-x')

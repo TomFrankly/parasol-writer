@@ -122,8 +122,10 @@
 		text-align: start;
 		cursor: pointer;
 		border-radius: var(--parasol-radius-4);
-		&:hover {
-			color: var(--muted-foreground);
+		@media (hover: hover) {
+			&:hover {
+				color: var(--muted-foreground);
+			}
 		}
 	}
 	.parasol-sidebar-fold :global(.parasol-sidebar-fold-icon) {

@@ -1,7 +1,7 @@
 // The calendar view's placement: the weeks a month shows, rows as events on their days, lanes and
 // "+N more", and moving a date by whole days.
 import { describe, expect, it } from 'vitest'
-import { atMinutes, eventsOf, layDay, layWeek, shiftDate, shiftMinutes, stepAnchor, weeksFor, weekStartOf, type CalEvent } from './place'
+import { atMinutes, eventsOf, fitLanes, LANE_GAP, laneTops, layDay, layWeek, shiftDate, shiftMinutes, stepAnchor, weeksFor, weekStartOf, type CalEvent } from './place'
 import { calendarOf, makeView } from '../core/view'
 import type { Field } from '../core/model'
 
@@ -50,6 +50,24 @@ describe('calendar placement', () => {
 		expect(used).toBe(2)
 	})
 
+	it('makes each lane as tall as its tallest bar, and fits as many lanes as the room holds', () => {
+		const week = weeksFor('2026-11-23', 'week', 0)[0]
+		const evs = [ev('a', '2026-11-23', '2026-11-25'), ev('b', '2026-11-24'), ev('c', '2026-11-27'), ev('d', '2026-11-24')]
+		const all = layWeek(week, evs, evs.length)
+		const tall: Record<string, number> = { a: 22, b: 40, c: 58, d: 22 }
+		const tops = laneTops(all.bars, (b) => tall[b.ev.id])
+		// Lane 0 holds a and c (58 the taller), lane 1 b, lane 2 d.
+		expect(tops).toEqual([0, 58 + LANE_GAP, 58 + 40 + 2 * LANE_GAP, 58 + 40 + 22 + 3 * LANE_GAP])
+		expect(fitLanes(tops, 1000, 24)).toEqual({ lanes: 3, keep: 3 })
+		// Room for two lanes, and one with "+N more" under it.
+		expect(fitLanes(tops, 110, 24)).toEqual({ lanes: 2, keep: 1 })
+		// Bars of one height: the lanes the room divides into.
+		const even = laneTops(all.bars, () => 22)
+		expect(fitLanes(even, 80, 24)).toEqual({ lanes: Math.floor(80 / 24), keep: Math.floor((80 - 24) / 24) })
+		// Unmeasured, two lanes and one kept.
+		expect(fitLanes(tops, -32, 24)).toEqual({ lanes: 2, keep: 1 })
+	})
+
 	it('keeps the last lane for "+N more" when a day overflows', () => {
 		const week = weeksFor('2026-11-23', 'week', 0)[0]
 		const evs = ['a', 'b', 'c', 'd'].map((id) => ev(id, '2026-11-24'))
@@ -59,6 +77,10 @@ describe('calendar placement', () => {
 		expect(hidden[2].map((e) => e.id)).toEqual(['c', 'd'])
 		// With room for all, nothing is held back.
 		expect(layWeek(week, evs, 4).more.every((n) => n === 0)).toBe(true)
+		// Events taller than the "+N more" line: fewer rows stay, so the count still has its room.
+		const tall = layWeek(week, evs, 3, 1)
+		expect(tall.bars.map((b) => b.ev.id)).toEqual(['a'])
+		expect(tall.more).toEqual([0, 0, 3, 0, 0, 0, 0])
 	})
 
 	it('shows three days or a day, and leaves weekends out when asked', () => {
@@ -110,9 +132,11 @@ describe('calendar placement', () => {
 		expect(calendarOf(v, withTeam)).toMatchObject({ color: { id: 'team' }, sidebar: true })
 		v.calendar = { color: 'due' }
 		expect(calendarOf(v, withTeam).color).toBeNull()
-		// Title lines: one unless the view says two or three.
-		expect(calendarOf(v, withTeam).titleLines).toBe(1)
+		// Title lines: one unless set to 2 or 3.
+		expect(calendarOf(v, fields).titleLines).toBe(1)
 		v.calendar = { titleLines: 2 }
-		expect(calendarOf(v, withTeam).titleLines).toBe(2)
+		expect(calendarOf(v, fields).titleLines).toBe(2)
+		v.calendar = { titleLines: 'auto' }
+		expect(calendarOf(v, fields).titleLines).toBe('auto')
 	})
 })

@@ -30,9 +30,11 @@ import type { Attachment } from 'svelte/attachments'
  * filled or outline button, a text field, a Select's and a Combobox's trigger, and a NumberField or
  * TimeField (their border is on a label around the input). A SegmentedControl has no track, and its
  * chosen option's fill is a tab's: it hangs like a ghost button's hover. A Select drawn by its caller
- * (`look="parasol"`) is the caller's button, which this list already reads.
+ * (`look="parasol"`) is the caller's button, which this list already reads. A ghost button its caller
+ * fills at rest (a filter bar's chip, a pill) says so with `data-boxed`.
  */
 const BOXED = [
+	'[data-boxed]',
 	"[data-slot='button']:not([data-variant='ghost'], [data-variant='link'])",
 	"input:not([type='checkbox'], [type='radio'], [type='hidden'])",
 	'textarea',

@@ -1,5 +1,6 @@
-// A table's side peek list (ViewConfig.sidePeek): with a row open in the side peek, the view shows
-// as a list with its own properties, the open row selected; closing gives the table back.
+// A table's side peek list (ViewConfig.sidePeek): with a row open in the side peek, a view set to Show
+// as list shows as a list with its own properties, the open row selected; closing gives the table back.
+// A view that hasn't said stays a table.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte'
 import { flushSync, tick } from 'svelte'
@@ -30,9 +31,10 @@ const ROWS = ['Apple', 'Banana', 'Cherry', 'Damson'].map((name, i) => ({ id: `r$
 const listed = () => screen.queryAllByTestId('list-item').map((el) => el.getAttribute('data-row-id'))
 const selected = () => screen.queryAllByTestId('list-item').filter((el) => el.getAttribute('aria-selected') === 'true').map((el) => el.getAttribute('data-row-id'))
 
+/** A table set to show as a list beside its side peek, unless `patch` says otherwise. */
 function host(patch: Partial<ViewConfig> = {}) {
 	const source = new MemorySource(structuredClone(FIELDS), structuredClone(ROWS))
-	const view = $state(makeView(source.fields, { kind: 'table', ...patch }))
+	const view = $state(makeView(source.fields, { kind: 'table', sidePeek: { show: 'list' }, ...patch }))
 	const props = $state<{ source: MemorySource; view: ViewConfig; opened: string | null }>({ source, view, opened: null })
 	const { component } = render(ViewHost, { props })
 	flushSync()
@@ -41,8 +43,10 @@ function host(patch: Partial<ViewConfig> = {}) {
 }
 
 describe('peekShows and the list’s properties', () => {
-	it('shows a list unless the view keeps the table, and only for a table', () => {
-		expect(peekShows(makeView(FIELDS))).toBe('list')
+	it('keeps the table unless the view says Show as list, and only a table shows one', () => {
+		expect(peekShows(makeView(FIELDS))).toBe('table')
+		expect(makeView(FIELDS).sidePeek).toBeUndefined()
+		expect(peekShows(makeView(FIELDS, { sidePeek: { show: 'list' } }))).toBe('list')
 		expect(peekShows(makeView(FIELDS, { sidePeek: { show: 'table' } }))).toBe('table')
 		expect(peekShows(makeView(FIELDS, { kind: 'gallery', sidePeek: { show: 'list' } }))).toBe('table')
 	})
@@ -180,13 +184,23 @@ describe('a table beside its side peek', () => {
 		flushSync()
 		expect(screen.getByTestId('table')).toBeTruthy()
 		h.open(null)
-		h.view.sidePeek = undefined
+		h.view.sidePeek = { show: 'list' }
 		h.view.openIn = 'center'
 		flushSync()
 		h.open('r1')
 		await tick()
 		flushSync()
 		expect(screen.getByTestId('table')).toBeTruthy()
+	})
+
+	it('stays a table beside its side peek when the view hasn’t said', async () => {
+		const h = host({ sidePeek: undefined })
+		h.open('r1')
+		await tick()
+		flushSync()
+		expect(screen.getByTestId('table')).toBeTruthy()
+		expect(screen.queryAllByTestId('list-item')).toEqual([])
+		expect(h.vm.layout).toBe('table')
 	})
 })
 
@@ -196,15 +210,15 @@ describe('the settings', () => {
 		const view = $state(makeView(source.fields))
 		const vm = new ViewModel(source, view)
 		render(LayoutOptions, { vm })
-		expect(screen.getByTestId('layout-side-peek').textContent).toContain('Show as list')
+		expect(screen.getByTestId('layout-side-peek').textContent).toContain('Keep table')
 		await fireEvent.click(screen.getByTestId('layout-side-peek'))
-		await fireEvent.click(await screen.findByTestId('layout-side-peek-table'))
-		expect(vm.view.sidePeek?.show).toBe('table')
+		await fireEvent.click(await screen.findByTestId('layout-side-peek-list'))
+		expect(vm.view.sidePeek?.show).toBe('list')
 	})
 
 	it('the Properties panel has Table and List tabs, each with its own properties', async () => {
 		const source = new MemorySource(structuredClone(FIELDS), structuredClone(ROWS))
-		const view = $state(makeView(source.fields))
+		const view = $state(makeView(source.fields, { sidePeek: { show: 'list' } }))
 		const vm = new ViewModel(source, view)
 		render(FieldsPanel, { vm })
 		const tabs = screen.getAllByRole('tab')
@@ -221,12 +235,15 @@ describe('the settings', () => {
 		expect(vm.view.sidePeek?.fields?.find((p) => p.id === 'due')?.hidden).toBeUndefined()
 	})
 
-	it('has no tabs with Keep table', () => {
+	it('has no tabs with Keep table, set or by default', () => {
 		const source = new MemorySource(structuredClone(FIELDS), structuredClone(ROWS))
-		const view = $state(makeView(source.fields, { sidePeek: { show: 'table' } }))
-		const vm = new ViewModel(source, view)
-		render(FieldsPanel, { vm })
-		expect(screen.queryAllByRole('tab')).toEqual([])
+		for (const patch of [{ sidePeek: { show: 'table' as const } }, {}]) {
+			const view = $state(makeView(source.fields, patch))
+			const vm = new ViewModel(source, view)
+			render(FieldsPanel, { vm })
+			expect(screen.queryAllByRole('tab')).toEqual([])
+			cleanup()
+		}
 	})
 
 	it('saves the setting and the list’s properties with the view', async () => {

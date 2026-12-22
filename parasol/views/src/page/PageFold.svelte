@@ -56,9 +56,11 @@
 		color: var(--subtle-foreground);
 		cursor: pointer;
 	}
-	.dv-fold:hover {
-		color: var(--foreground);
-		background: color-mix(in oklab, var(--foreground) 6%, transparent);
+	@media (hover: hover) {
+		.dv-fold:hover {
+			color: var(--foreground);
+			background: color-mix(in oklab, var(--foreground) 6%, transparent);
+		}
 	}
 	.dv-fold:focus-visible {
 		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

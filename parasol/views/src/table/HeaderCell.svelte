@@ -262,9 +262,23 @@
 		padding-inline-end: var(--parasol-space-1-5);
 	}
 	/* The whole header cell lights up, not just its button. */
-	.dv-head:hover,
 	.dv-head:has(:global([data-state='open'])) {
 		background: var(--parasol-tint-hover);
+	}
+	@media (hover: hover) {
+		.dv-head:hover {
+			background: var(--parasol-tint-hover);
+		}
+	}
+	/* A bare row gutter (nothing in it: a read-only table's margin) is the first column's own edge,
+	   so the first header lights up across it too, and its fill reaches the table's left edge. */
+	:global(.dv-all.bare:has(+ .dv-hcell .dv-head [data-state='open'])) {
+		background: linear-gradient(var(--parasol-tint-hover) 0 0), var(--background);
+	}
+	@media (hover: hover) {
+		:global(.dv-all.bare:has(+ .dv-hcell .dv-head:hover)) {
+			background: linear-gradient(var(--parasol-tint-hover) 0 0), var(--background);
+		}
 	}
 	.dv-head-name {
 		overflow: hidden;

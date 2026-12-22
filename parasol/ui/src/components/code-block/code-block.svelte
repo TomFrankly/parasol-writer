@@ -251,8 +251,10 @@
 		min-height: 1lh;
 		padding-inline: var(--parasol-inset);
 	}
-	.parasol-code-block :global(.parasol-code-line:hover) {
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		.parasol-code-block :global(.parasol-code-line:hover) {
+			background: var(--parasol-tint-hover);
+		}
 	}
 	/* Numbers: drawn by CSS, so selecting or copying the code never picks them up. No rule between
 	   them and the code: the gap and their muted colour set them apart. */

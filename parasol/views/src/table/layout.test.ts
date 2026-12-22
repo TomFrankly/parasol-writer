@@ -9,6 +9,16 @@ const FIELDS: Field[] = [
 	{ id: 'notes', name: 'Notes', type: 'text' },
 ]
 
+describe('frozen columns', () => {
+	it('freezes none in a new view, until the view says how many', () => {
+		expect(makeView(FIELDS).frozen).toBe(0)
+		expect(columns(makeView(FIELDS), FIELDS).some((c) => c.frozen || c.lastFrozen)).toBe(false)
+		const cols = columns(makeView(FIELDS, { frozen: 1 }), FIELDS)
+		expect(cols.map((c) => c.frozen)).toEqual([true, false, false])
+		expect(cols[0].lastFrozen).toBe(true)
+	})
+})
+
 describe('table columns fill the pane (rule 78)', () => {
 	it('keeps its widths with no room given or too little room', () => {
 		const v = makeView(FIELDS)

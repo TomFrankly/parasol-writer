@@ -95,9 +95,11 @@
 		border-radius: var(--parasol-radius-6);
 		color: var(--muted-foreground);
 		background: transparent;
-		&:hover {
-			background: var(--parasol-tint-hover);
-			color: var(--foreground);
+		@media (hover: hover) {
+			&:hover {
+				background: var(--parasol-tint-hover);
+				color: var(--foreground);
+			}
 		}
 	}
 </style>

@@ -20,6 +20,10 @@
  * held its sub-items (the row is marked, `INTO`, in place of the line); a drop before a row takes
  * that row's parent, so a row can move under another parent or out to the top level. A held row's
  * sub-items go with it. A drop under one of the held rows themselves is refused.
+ *
+ * With the app's `vm.rowDrop` (ViewHost's `rowDrop`), what's held can also leave the view: a part
+ * of the page outside it marked `[data-row-drop="<target>"]` (a sidebar's folder) takes the drop
+ * when `accepts` says so, ringed as a sidebar row's drop inside is (`data-drop-inside`).
  */
 import type { ViewModel } from '../view-model.svelte'
 import { dragFrom, dropLine, dropLook, LIFTED, type DropLine } from '@parasolui/ui/drag'
@@ -38,6 +42,11 @@ export function masonryOrder(ids: string[], cols: number) {
 	}
 }
 
+/** The mark on a part of the page outside the view that takes rows dragged out of it (ViewHost's `rowDrop`): its value names the target. */
+export const ROW_DROP = 'data-row-drop'
+/** The mark on the drop target the held rows are over, as a sidebar row's drop inside. */
+const OUT_RING = 'data-drop-inside'
+
 /** The class on the row a drop goes into, as its sub-item (the layout styles it). */
 export const INTO = 'parasol-drop-into'
 
@@ -46,8 +55,9 @@ type Spot = { /** The row it goes into, as its sub-item. */ into?: string; /** T
 /**
  * `onhold`: what a long press on a touch screen does (opens the item's menu); a touch drags only
  * once held, so a swipe scrolls. It returns how to undo it when the held finger moves on to drag.
+ * `outOnly`: the rows can't move in the view, only out of it (`vm.rowDrop`).
  */
-export function dragItems(e: PointerEvent, opts: { vm: ViewModel; id: string; root: HTMLElement; flow: Flow; onclick?: () => void; onhold?: () => void | (() => void) }) {
+export function dragItems(e: PointerEvent, opts: { vm: ViewModel; id: string; root: HTMLElement; flow: Flow; onclick?: () => void; onhold?: () => void | (() => void); outOnly?: boolean }) {
 	const { vm, id, root, flow } = opts
 	const held = root.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(id)}"]`)
 	if (!held) return
@@ -79,6 +89,19 @@ export function dragItems(e: PointerEvent, opts: { vm: ViewModel; id: string; ro
 		target = el
 		target?.classList.add(INTO)
 	}
+	/** The target outside the view the held rows are over, and would drop on. */
+	let out: HTMLElement | null = null
+	const ring = (el: HTMLElement | null) => {
+		if (el === out) return
+		out?.removeAttribute(OUT_RING)
+		out = el
+		out?.setAttribute(OUT_RING, '')
+	}
+	const outAt = (x: number, y: number) => {
+		const drop = vm.rowDrop
+		const el = drop ? document.elementFromPoint(x, y)?.closest<HTMLElement>(`[${ROW_DROP}]`) : null
+		return el && !root.contains(el) && (drop!.accepts?.(ids, el.getAttribute(ROW_DROP)!) ?? true) ? el : null
+	}
 	let ghost: ReturnType<typeof liftGhost> | null = null
 	let spot: Spot | null = null
 	let line: DropLine | null = null
@@ -94,7 +117,9 @@ export function dragItems(e: PointerEvent, opts: { vm: ViewModel; id: string; ro
 		},
 		move: (ev) => {
 			ghost?.move(ev)
-			spot = spotAt(root, ev.clientX, ev.clientY, flow, held2, gap?.shift, nests)
+			ring(outAt(ev.clientX, ev.clientY))
+			// Over a target outside the view, or in a view whose rows only leave it: no place in the view.
+			spot = out || opts.outOnly ? null : spotAt(root, ev.clientX, ev.clientY, flow, held2, gap?.shift, nests)
 			if (spot && parentAt(spot) === false) spot = null
 			if (!spot || (!vm.canMoveRows && isHome(spot) && !reparents(spot)) || shut(spot)) {
 				gap?.open(null)
@@ -118,6 +143,13 @@ export function dragItems(e: PointerEvent, opts: { vm: ViewModel; id: string; ro
 			line?.remove()
 			mark(null)
 			for (const el of root.querySelectorAll(`.${LIFTED}`)) el.classList.remove(LIFTED)
+			const to = dragged && !cancelled ? out : null
+			ring(null)
+			if (to) {
+				ghost?.drop(() => to)
+				vm.rowDrop?.drop(ids, to.getAttribute(ROW_DROP)!)
+				return
+			}
 			const moves = dragged && !cancelled && !!spot && !spot.stay && !shut(spot) && (reparents(spot) || !(isHome(spot) && (!vm.canMoveRows || spot.before === id)))
 			// The ghost settles onto the card in its new place, or back where it was.
 			ghost?.drop(moves ? () => root.querySelector(`[data-row-id="${CSS.escape(id)}"]`) : 'start')

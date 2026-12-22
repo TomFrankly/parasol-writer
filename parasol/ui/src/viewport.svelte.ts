@@ -16,17 +16,20 @@ import { below, BREAKPOINTS, type SizeClass } from '@parasolui/tokens/viewport'
 
 export { BREAKPOINTS, type SizeClass }
 
+/** The query, or none where there is no window (a server render, a Node test): then it's wide. */
+const query = (q: string) => (typeof matchMedia === 'function' ? matchMedia(q) : null)
+
 class Viewport {
-	#phone = matchMedia(below(BREAKPOINTS.phone))
-	#compact = matchMedia(below(BREAKPOINTS.compact))
+	#phone = query(below(BREAKPOINTS.phone))
+	#compact = query(below(BREAKPOINTS.compact))
 	/** Narrower than the phone breakpoint. */
-	phone = $state(this.#phone.matches)
+	phone = $state(this.#phone?.matches ?? false)
 	/** Narrower than the compact breakpoint (true on a phone too). */
-	compact = $state(this.#compact.matches)
+	compact = $state(this.#compact?.matches ?? false)
 
 	constructor() {
-		this.#phone.addEventListener('change', (e) => (this.phone = e.matches))
-		this.#compact.addEventListener('change', (e) => (this.compact = e.matches))
+		this.#phone?.addEventListener('change', (e) => (this.phone = e.matches))
+		this.#compact?.addEventListener('change', (e) => (this.compact = e.matches))
 	}
 
 	get size(): SizeClass {

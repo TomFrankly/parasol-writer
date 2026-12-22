@@ -66,7 +66,9 @@
 		cursor: pointer;
 		transition: background-color var(--parasol-duration-fast) var(--parasol-ease-standard);
 	}
-	.chat-starter:hover {
-		background-color: var(--parasol-tone-button);
+	@media (hover: hover) {
+		.chat-starter:hover {
+			background-color: var(--parasol-tone-button);
+		}
 	}
 </style>

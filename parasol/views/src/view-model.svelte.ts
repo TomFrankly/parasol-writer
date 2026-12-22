@@ -141,6 +141,23 @@ export type MenuAt = {
 	field?: string
 	keyboard?: boolean
 }
+/** ViewHost's `rowDrop`: rows dragged out of the view onto the app's own targets (a sidebar's folders). */
+export type RowDrop = {
+	/** Whether the target (a `data-row-drop` value) takes these rows; every target does when left out. */
+	accepts?: (rows: string[], target: string) => boolean
+	/** The rows were dropped on the target. */
+	drop: (rows: string[], target: string) => void
+}
+/**
+ * ViewHost's `deleteWords`: the app's own words for deleting rows, for a source whose deleted rows
+ * go somewhere they can be brought back from (a Trash), as macOS says Move to Trash.
+ */
+export type DeleteWords = {
+	/** The row menu's, the page menu's, the bulk bar's and the command palette's item, in place of "Delete" ("Move to Trash"). */
+	label: string
+	/** The toast's title once rows are deleted, from what went (a row's name, or "3 rows"), in place of "Deleted …" ("Moved … to the Trash"). */
+	done: (what: string) => string
+}
 /** What an app's row-menu items (ViewHost's `menu`) are for: the row asked about, the rows an item takes (the selected rows when it's one of them), and the value under the pointer in a table. */
 export type RowMenuFor = { row: string; rows: string[]; field?: string }
 /**
@@ -281,6 +298,10 @@ export class ViewModel {
 	scopeChip = $state.raw<ScopeChip | null>(null)
 	/** The app's own items for the row menu (ViewHost's `menu`), above Delete. */
 	rowMenu = $state.raw<Snippet<[RowMenuFor]> | null>(null)
+	/** Where rows dragged out of the view can land (ViewHost's `rowDrop`); nowhere when null. */
+	rowDrop = $state.raw<RowDrop | null>(null)
+	/** The app's own words for Delete and its toast (ViewHost's `deleteWords`); the kit's when null. */
+	deleteWords = $state.raw<DeleteWords | null>(null)
 	/** The app's own cover for cards (ViewHost's `cardCover`): drawn in a gallery's or board's cover box in place of the picture. */
 	cardCover = $state.raw<Snippet<[CardCover]> | null>(null)
 	/** Fade the clipped ends of the List, the Board's columns and the Gallery (ViewHost's `edgeFade`). Off: on a wide surface a fade distracts more than it helps. */
@@ -765,6 +786,18 @@ export class ViewModel {
 	 * and ↵; false, it doesn't open from the view at all.
 	 */
 	opens = $state<'button' | 'row' | false>('button')
+	/** A click on a value in a list row or on a card edits it there (ViewHost's `clickToEdit`). */
+	clickToEdit = $state(true)
+	/**
+	 * A row page's text (ViewHost's `pageText`): `edit`, the page editor; `read`, the row's text
+	 * shown but not changed, with no "Write, or type / for blocks" line and nothing at all when the
+	 * row has none. A read-only view's is always `read`.
+	 */
+	pageText = $state<'edit' | 'read'>('edit')
+	/** Whether a row's page text can't be changed here: the view is read-only, or its `pageText` is `read`. */
+	get textLocked(): boolean {
+		return this.readOnly || this.pageText === 'read'
+	}
 
 	constructor(
 		source: DataSource,
@@ -1295,15 +1328,6 @@ export class ViewModel {
 		this.refocus()
 	}
 
-	/**
-	 * Whether a property's value can be set from where it shows in a list row or on a card: a click
-	 * on the value opens its editor there (as Notion's cards and list rows do) in place of the row.
-	 * Not a formula's or a created/edited time's, nor anything in a view or source that's read-only.
-	 */
-	canSet(f: Field | undefined): boolean {
-		return !!f && !!this.source.can.edit && !f.readOnly && !f.computed && !f.primary && f.type !== 'image'
-	}
-
 	/** The fields a value can be set in from a menu or the bulk bar: the ones that show first, in the view's order, then the hidden ones. */
 	get settableFields(): Field[] {
 		if (!this.source.can.edit) return []
@@ -1311,6 +1335,23 @@ export class ViewModel {
 		const shown = this.fields.filter(ok)
 		const ids = new Set(shown.map((f) => f.id))
 		return [...shown, ...this.source.fields.filter((f) => ok(f) && !ids.has(f.id))]
+	}
+
+	/**
+	 * Whether a click on a property's value in a list row or on a card edits it there (canSet), in
+	 * place of opening the row: a value people type or pick, in a view and source that edit. Not the
+	 * title, a picture, a formula's result or a calculated value.
+	 */
+	canSet(f: Field | undefined): boolean {
+		return !!f && this.clickToEdit && !this.readOnly && !!this.source.can.edit && !f.readOnly && !f.computed && !f.formula && !f.primary && f.type !== 'image'
+	}
+
+	/** Row `row`'s value of `field` clicked in a list row or on a card: a checkbox ticks or clears itself (as in a table), anything else opens its editor at `at`. */
+	setFrom(field: string, row: string, at: DOMRect) {
+		const f = this.field(field)
+		if (!f) return
+		if (f.type === 'checkbox' && !this.kind(f)?.editor) return this.setAll([{ row, field }], this.cell(row, field).value === true ? 'no' : 'yes')
+		this.setProperty(field, [row], at, true)
 	}
 
 	/** Opens `field`'s editor for `rows`, hanging from `at`; what's picked goes into every one of them (one undo step). `quiet`: no note on which rows. */
@@ -1357,14 +1398,14 @@ export class ViewModel {
 		this.deletingField = field
 		return false
 	}
-	/** Opens the view's settings on a property's Edit property page (View settings › Properties › the property). */
+	/** Opens the view's settings on a property's Edit property page (Customize view › Properties › the property). */
 	editPropertyInSettings(field: string) {
 		this.settingsField = field
 		this.settings = 'property'
 	}
 	/**
 	 * Opens a choice field's options to edit, when the source lets fields change; stops any typing
-	 * first. From a view they're edited where every property is, View settings › Properties › the
+	 * first. From a view they're edited where every property is, Customize view › Properties › the
 	 * property; from an open page (`anchor`, the property's name there), in Edit property beside it.
 	 */
 	editOptions(field: string, anchor?: HTMLElement | null) {
@@ -1440,8 +1481,8 @@ export class ViewModel {
 		}
 	}
 
-	/** Adds a row after `after`, else at `place` in the source's order (0: first), else last; its title ready to type. */
-	addRow(after?: string, place?: number) {
+	/** Adds a row after `after`, else at `place` in the source's order (0: first), else last; its title ready to type, unless `rename` is false (then it's selected and brought into view). */
+	addRow(after?: string, place?: number, { rename = true }: { rename?: boolean } = {}) {
 		const s = this.source
 		if (!s.addRow) return
 		const at = after ? s.rows.indexOf(after) + 1 : place
@@ -1454,7 +1495,8 @@ export class ViewModel {
 		}
 		if (scoped && s.transact) s.transact(`New ${this.noun}`, run)
 		else run()
-		this.startNew(id)
+		if (rename) this.startNew(id)
+		else if (id) (this.sel.pickRow(id, 'only'), void this.reveal?.(id))
 		return id
 	}
 	/**
@@ -1504,9 +1546,11 @@ export class ViewModel {
 	 * that's already open, opened the same way (⌘↵ on the row the arrows took the peek to), is left
 	 * as it is: there's nothing to open, and the selected value stays where the keys are.
 	 */
+	/** Told when the row already open is opened again (a click on it): ViewHost passes it on to `onopen`. */
+	openedAgain: ((id: string, as: OpenAs) => void) | null = null
 	open(id: string, as?: OpenAs) {
 		if (!this.canOpen || this.isPending(id)) return
-		if (id === this.opened && (as ?? this.openAs) === this.openAs) return
+		if (id === this.opened && (as ?? this.openAs) === this.openAs) return this.openedAgain?.(id, this.openAs)
 		if (!this.opened) this.#openedFrom = this.sel.focus?.field
 		this.sel.clearRange()
 		this.#show(id, as)
@@ -1823,11 +1867,12 @@ export class ViewModel {
 		}
 		// Undoing this step selects the rows again (they come back where they were).
 		const removed = (this.#removed = { at: this.#srcSteps, ids })
-		const said = `Deleted ${this.said(ids.length)}`
+		const done = this.deleteWords?.done ?? ((what: string) => `Deleted ${what}`)
+		const said = done(this.said(ids.length))
 		// The delete toast says it and offers Undo; with no toaster, the status bar does.
 		if (this.toaster) this.#dropNoteToast()
 		else this.#say(said)
-		const title = name ? `Deleted ${name.length > 48 ? `${name.slice(0, 47).trimEnd()}…` : name}` : said
+		const title = name ? done(name.length > 48 ? `${name.slice(0, 47).trimEnd()}…` : name) : said
 		if (this.toaster) {
 			this.#deleteToast = this.toaster.show({
 				status: 'success',

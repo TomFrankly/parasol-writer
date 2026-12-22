@@ -155,7 +155,7 @@
 		anchor = tabOf(vm.view.id)
 		menu = true
 	}
-	/** What the menu closed to do in View settings: rename (focus and select the name) or edit (the panel open, focus on its name). */
+	/** What the menu closed to do in Customize view: rename (focus and select the name) or edit (the panel open, focus on its name). */
 	let renaming: false | 'rename' | 'edit' = false
 	/** Copy link to view: the app's own (`views.copyLink`), else the view's address with its sorts, group, filter and search. */
 	function copyLink() {

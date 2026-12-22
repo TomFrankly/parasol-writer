@@ -1,6 +1,6 @@
 <!--
   Edit property (Notion's): one property's settings, the same in a popover (PropertyPopover: a
-  column's header menu, a page's property name) and as a page of the view's settings (View settings
+  column's header menu, a page's property name) and as a page of the view's settings (Customize view
   › Properties › the property). Its name, type and description; what its type has of its own
   (a choice's Sort and options, ChoiceOptions, a number's format, decimal places and unit, a date's
   format and clock, a relation's database, Limit and "Show on <database>", a person's Limit, a
@@ -420,11 +420,15 @@
 		width: var(--parasol-menu-icon, var(--parasol-space-3-5));
 		height: var(--parasol-menu-icon, var(--parasol-space-3-5));
 	}
-	.dvpe-row:hover {
-		background: var(--parasol-tint-hover);
-		color: var(--foreground);
+	@media (hover: hover) {
+		.dvpe-row:hover {
+			background: var(--parasol-tint-hover);
+			color: var(--foreground);
+		}
 	}
-	.dvpe-row.dvpe-danger:hover {
-		color: var(--destructive-text);
+	@media (hover: hover) {
+		.dvpe-row.dvpe-danger:hover {
+			color: var(--destructive-text);
+		}
 	}
 </style>

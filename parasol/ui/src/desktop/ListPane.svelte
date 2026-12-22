@@ -315,43 +315,45 @@
 				{#each shown as item, j (keys[win.start + j])}
 					{@const i = win.start + j}
 					{@const k = keys[i]}
-					{#if heads && heads[i] !== null}
-						<!-- A section's heading: not an option, so the keys pass it; the rows under it name it (aria-describedby). -->
-						<div class="parasol-list-heading" style:height="{headProbe}px" aria-hidden="true" data-testid="list-heading"><span class="parasol-list-heading-text">{heads[i]}</span></div>
-					{:else}
-					{@const rowActions = actions?.(item) ?? []}
+					{@const head = heads ? heads[i] : null}
+					{@const rowActions = head === null ? (actions?.(item) ?? []) : []}
 					{@const keyed = rowActions.filter((a) => a.keys)}
+					<!-- One element per item, a heading or a row, so a window swapped in after a jump inserts one node an item. -->
+					<!-- A section's heading is not an option, so the keys pass it; the rows under it name it (aria-describedby). -->
 					<!-- The listbox takes the keys (keydown above); a click picks and opens the row. -->
 					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<div
-						class="parasol-list-row"
-						style:height="{probe}px"
-						{...optionProps(listId, i, { selected: k === selected, setsize: options.length, posinset: (place.get(i) ?? 0) + 1 })}
+						class={head === null ? 'parasol-list-row' : 'parasol-list-heading'}
+						style:height="{head === null ? probe : headProbe}px"
+						{...head === null ? optionProps(listId, i, { selected: k === selected, setsize: options.length, posinset: (place.get(i) ?? 0) + 1 }) : { 'aria-hidden': 'true', 'data-testid': 'list-heading' }}
 						data-highlight={undefined}
-						data-selected={k === selected || undefined}
+						data-selected={(head === null && k === selected) || undefined}
 						aria-keyshortcuts={keyed.length ? keyed.map((a) => a.keys).join(' ') : undefined}
-						aria-describedby={[under && under[i] >= 0 ? `${listId}-heading-${under[i]}` : '', keyed.length ? `${listId}-actions-${i}` : ''].filter(Boolean).join(' ') || undefined}
-						onclick={(e) => press(e, k, item, rowActions)}
+						aria-describedby={head === null ? [under && under[i] >= 0 ? `${listId}-heading-${under[i]}` : '', keyed.length ? `${listId}-actions-${i}` : ''].filter(Boolean).join(' ') || undefined : undefined}
+						onclick={head === null ? (e) => press(e, k, item, rowActions) : undefined}
 					>
-						{@render row(item, { selected: k === selected, index: i })}
-						{#if keyed.length}<span id="{listId}-actions-{i}" hidden>{rowActionsDescription(rowActions, keyText)}</span>{/if}
-						{#if rowActions.length}
-							<!-- For the pointer only: the keys run them, and the row describes them (row-actions.ts). A click on one is the row's (press). -->
-							<span class="parasol-list-row-actions" aria-hidden="true">
-								{#each rowActions as a (a.id)}
-									<span
-										class="parasol-list-row-action"
-										data-action={a.id}
-										data-active={a.pressed || undefined}
-										{@attach shellTooltip({ text: a.label, keys: a.keys ? keyText(a.keys) : undefined })}
-									>
-										<ParasolIcon name={a.icon} class="size-3.5" />
-									</span>
-								{/each}
-							</span>
+						{#if head !== null}
+							<span class="parasol-list-heading-text">{head}</span>
+						{:else}
+							{@render row(item, { selected: k === selected, index: i })}
+							{#if keyed.length}<span id="{listId}-actions-{i}" hidden>{rowActionsDescription(rowActions, keyText)}</span>{/if}
+							{#if rowActions.length}
+								<!-- For the pointer only: the keys run them, and the row describes them (row-actions.ts). A click on one is the row's (press). -->
+								<span class="parasol-list-row-actions" aria-hidden="true">
+									{#each rowActions as a (a.id)}
+										<span
+											class="parasol-list-row-action"
+											data-action={a.id}
+											data-active={a.pressed || undefined}
+											{@attach shellTooltip({ text: a.label, keys: a.keys ? keyText(a.keys) : undefined })}
+										>
+											<ParasolIcon name={a.icon} class="size-3.5" />
+										</span>
+									{/each}
+								</span>
+							{/if}
 						{/if}
 					</div>
-					{/if}
 				{/each}
 			</div>
 		</div>
@@ -405,8 +407,10 @@
 		padding: 0 0.5rem;
 		border-radius: var(--parasol-radius-6);
 		cursor: default;
-		&:hover:not([data-selected]):not(:global([data-pointer-idle]) *) {
-			background: var(--parasol-tint-hover);
+		@media (hover: hover) {
+			&:hover:not([data-selected]):not(:global([data-pointer-idle]) *) {
+				background: var(--parasol-tint-hover);
+			}
 		}
 		&[data-selected] {
 			background: var(--parasol-tint-active);
@@ -445,9 +449,11 @@
 		height: var(--parasol-control-h-xs);
 		border-radius: var(--parasol-radius-6);
 		color: var(--muted-foreground);
-		&:hover:not([data-active]) {
-			background: var(--parasol-tint-hover);
-			color: var(--foreground);
+		@media (hover: hover) {
+			&:hover:not([data-active]) {
+				background: var(--parasol-tint-hover);
+				color: var(--foreground);
+			}
 		}
 		&[data-active] {
 			color: var(--foreground-strong);

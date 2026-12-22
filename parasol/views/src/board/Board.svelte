@@ -292,9 +292,9 @@
 		height: 100%;
 		overflow: auto;
 		padding: var(--parasol-space-3) var(--parasol-space-4);
-		/* How far a column's cards sit in from its sides (Cards.svelte's padding, and its scrollbar
-		   gutter where the kit draws the scrollbar): a column's header keeps the same, so its name
-		   starts where the cards start and its buttons end where they end. */
+		/* How far a column's cards sit in from its sides (Cards.svelte's padding, with its scrollbar
+		   gutter where the kit draws the scrollbar). A column's head keeps the same inset, so its
+		   name starts where the cards start and its buttons end where they end. */
 		--dv-column-inset: var(--parasol-space-2);
 	}
 	@supports selector(::-webkit-scrollbar) {

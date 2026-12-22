@@ -47,7 +47,9 @@
   a SidebarItem pushes the main area over it, and the main area's header shows Back where a hidden
   sidebar's button goes (SidebarToggle: a PageHeader's or ListHeader's `sidebarToggle`, a view's
   toolbar). The page slides in from the end edge as home shifts 30% the other way, on the page clock
-  (--parasol-duration-page on --parasol-ease-sheet); with reduced motion the screens just swap.
+  (--parasol-duration-page on --parasol-ease-sheet), starting two frames after `pushed` changes so
+  the new screen is painted first (`data-stack` follows then; `inert` at once); with reduced motion
+  the screens just swap.
   `pushed` says, and sets, which screen is in front: an app's New sets it to show the new page.
   Parts inside read it with `shellStack()`. `tabBar` is a TabBar at the bottom of home (a pushed
   page covers it); `onsearch` puts a search field at the top of home that runs it (open the
@@ -58,7 +60,14 @@
   level goes back detail → list → home. A SidebarItem that opens a menu or a dialog rather than a
   page takes `push={false}`. The sidebar, main area and stack's screens pad for the safe areas
   (a notch, the home bar) when the app sets `viewport-fit=cover`.
+  A full-window shell ends `--parasol-shell-bottom` above the window's foot (0 by default): a
+  native shell that reports its keyboard (setKeyboardInset, @parasolui/ui/viewport) sets it to
+  `var(--parasol-keyboard-inset, 0px)` so the app ends where the keyboard starts.
   `narrow` is bindable, for an app that lays out its own parts by it. Wide, nothing changes.
+  `density="large"` puts the kit's Large density on the shell (bigger type, 36px rows); Large on
+  the page (`data-parasol-density="large"` on `<html>`) reaches inside it too. Stacked, at Large,
+  on a touch screen (`pointer: coarse`), what a finger presses is 44px tall: rows, icon buttons,
+  buttons and controls (Apple's 44pt).
 
     <DesktopShell stack bind:pushed embedded onsearch={() => (search = true)}>
       {#snippet sidebar()}<Sidebar title="Acme">…</Sidebar>{/snippet}
@@ -80,6 +89,7 @@
 	import { provideSidebarLink } from './sidebar-link.svelte'
 	import { provideShellEmbedded, provideShellRemember, shellEmbedded, shellRemembers } from './shell-remember'
 	import { tokenMs } from '../motion/flip'
+	import { framesLater } from '../motion/frames-later.svelte'
 	import ParasolIcon from '../icon.svelte'
 	import ShortcutKeys from '../ShortcutKeys.svelte'
 	import { bindingKeys } from '../actions'
@@ -104,6 +114,7 @@
 		searchLabel = 'Search',
 		searchKeys,
 		history,
+		density = 'desktop',
 		class: className = '',
 		...rest
 	}: HTMLAttributes<HTMLDivElement> & {
@@ -143,6 +154,8 @@
 		searchKeys?: string
 		/** Each push adds a history entry, so the browser's Back goes home: on by default for `fill="window"` when not `embedded`. */
 		history?: boolean
+		/** `large`: the kit's Large density inside the shell (bigger type and rows); stacked on a touch screen, 44px targets. */
+		density?: 'desktop' | 'large'
 	} = $props()
 	const uid = $props.id()
 	const mainId = `parasol-main-${uid}`
@@ -206,7 +219,7 @@
 		clearTimeout(moveTimer)
 		if (ms > 0) {
 			moving = true
-			// The two frames the slide waits to start (`front`) are in the 100.
+			// The slide starts two frames after `pushed` changes (`front`): those are in the 100.
 			moveTimer = setTimeout(() => (moving = false), ms + 100)
 		}
 		focusBefore = document.activeElement as HTMLElement | null
@@ -237,20 +250,9 @@
 		})
 	})
 	$effect(() => () => clearTimeout(moveTimer))
-	// The slide starts two frames after `pushed` changes, in a frame of its own: what the new screen
-	// had to draw (a note's page) is painted by then. A slide that starts in the same frame as heavy
-	// drawing is over before WebKit shows its first frame, and the screen just cuts.
-	let front = $state(untrack(() => pushed))
-	$effect(() => {
-		const now = pushed
-		if (now === untrack(() => front)) return
-		let second = 0
-		const first = requestAnimationFrame(() => (second = requestAnimationFrame(() => (front = now))))
-		return () => {
-			cancelAnimationFrame(first)
-			cancelAnimationFrame(second)
-		}
-	})
+	// The screens slide two frames after `pushed` changes, in a frame of their own, so what the new
+	// screen drew (a page of text) is painted and the slide shows whole; inert follows `pushed` at once.
+	const front = framesLater(() => pushed)
 
 	// History: a full-window app's push is an entry, so the browser's Back (and a phone's back
 	// gesture) goes home. An embedded one never touches the page's history.
@@ -390,8 +392,9 @@
 	data-fill={fill}
 	data-title-bar={titleBar && !stacking ? titleBarOver : undefined}
 	data-inactive={inactive || undefined}
-	data-stack={stacking ? (front ? 'page' : 'home') : undefined}
+	data-stack={stacking ? (front.current ? 'page' : 'home') : undefined}
 	data-moving={(stacking && moving) || undefined}
+	data-parasol-density={density === 'large' ? 'large' : undefined}
 	bind:this={shell}
 	{...rest}
 >
@@ -439,9 +442,24 @@
 	}
 	.parasol-desktop-shell[data-fill='window'] {
 		position: fixed;
-		inset: 0;
+		/* An app can end it above something at the window's foot: a native shell's keyboard
+		   (--parasol-shell-bottom: var(--parasol-keyboard-inset, 0px)). */
+		inset: 0 0 var(--parasol-shell-bottom, 0px);
 		width: auto;
 		height: auto;
+	}
+	/* A phone: stacked, at Large, under a finger. Whatever it presses is 44px tall (Apple's 44pt). */
+	@media (pointer: coarse) {
+		.parasol-desktop-shell[data-stack][data-parasol-density='large'],
+		:global([data-parasol-density='large']) .parasol-desktop-shell[data-stack] {
+			--parasol-row-h: var(--parasol-field-row-h);
+			--parasol-icon-button-md: var(--parasol-field-row-h);
+			--parasol-icon-button-sm: var(--parasol-space-10);
+			--parasol-control-h-sm: var(--parasol-space-10);
+			--parasol-control-h-md: var(--parasol-field-row-h);
+			--parasol-button-h-sm: var(--parasol-space-10);
+			--parasol-button-h-md: var(--parasol-field-row-h);
+		}
 	}
 	.parasol-desktop-main {
 		position: relative;
@@ -599,8 +617,10 @@
 		text-align: start;
 		--parasol-kbd-bg: var(--parasol-tint-active);
 		transition: box-shadow var(--parasol-duration-fast) var(--parasol-ease-standard);
-		&:hover {
-			box-shadow: inset 0 0 0 1px var(--input-hover);
+		@media (hover: hover) {
+			&:hover {
+				box-shadow: inset 0 0 0 1px var(--input-hover);
+			}
 		}
 		&:focus-visible {
 			outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

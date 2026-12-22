@@ -230,8 +230,10 @@
 		text-decoration-color: color-mix(in oklab, currentColor 30%, transparent);
 		text-underline-offset: 0.2em;
 	}
-	.parasol-db-block-source:hover .parasol-db-block-name {
-		text-decoration-color: currentColor;
+	@media (hover: hover) {
+		.parasol-db-block-source:hover .parasol-db-block-name {
+			text-decoration-color: currentColor;
+		}
 	}
 	.parasol-db-block-source:focus-visible {
 		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

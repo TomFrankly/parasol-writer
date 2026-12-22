@@ -179,8 +179,10 @@
 		color: var(--foreground);
 		text-align: start;
 	}
-	.parasol-theme-customize:hover {
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		.parasol-theme-customize:hover {
+			background: var(--parasol-tint-hover);
+		}
 	}
 	.parasol-theme-customize:focus-visible {
 		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

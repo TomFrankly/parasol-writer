@@ -385,8 +385,10 @@
 	}
 
 	/* Fill: the switchers' look (SegmentedControl): hover fill, the chosen one on tint-active. */
-	[data-look='fill'] .parasol-ptab:hover:not([data-state='on']) {
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		[data-look='fill'] .parasol-ptab:hover:not([data-state='on']) {
+			background: var(--parasol-tint-hover);
+		}
 	}
 	[data-look='fill'] .parasol-ptab[data-state='on'] {
 		background: var(--parasol-tint-active);
@@ -429,9 +431,11 @@
 	.parasol-ptab-close:focus-visible {
 		opacity: 1;
 	}
-	.parasol-ptab-close:hover:not(:active) {
-		background: var(--parasol-tint-hover);
-		color: var(--foreground);
+	@media (hover: hover) {
+		.parasol-ptab-close:hover:not(:active) {
+			background: var(--parasol-tint-hover);
+			color: var(--foreground);
+		}
 	}
 	.parasol-ptab-close:active {
 		background: var(--parasol-tint-active);
@@ -453,10 +457,15 @@
 		color: var(--muted-foreground);
 		cursor: pointer;
 	}
-	button.parasol-ptabs-more:hover,
 	button.parasol-ptabs-more[data-state='open'] {
 		color: var(--foreground);
 		background: var(--parasol-tint-hover);
+	}
+	@media (hover: hover) {
+		button.parasol-ptabs-more:hover {
+			color: var(--foreground);
+			background: var(--parasol-tint-hover);
+		}
 	}
 	/* focus-ok: the ring follows the keyboard (design rule 87): none while the pointer drives. */
 	:global(:root:not([data-focus-source='pointer'])) button.parasol-ptabs-more:focus-visible {

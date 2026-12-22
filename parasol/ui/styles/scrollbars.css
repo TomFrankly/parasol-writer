@@ -28,10 +28,15 @@
 	border: var(--parasol-scrollbar-inset) solid transparent;
 	border-radius: var(--parasol-radius-full);
 }
-*::-webkit-scrollbar-thumb:hover,
 *::-webkit-scrollbar-thumb:active {
 	background-color: var(--parasol-tone-scrollbar-thumb-hover);
 	border-width: calc(var(--parasol-scrollbar-inset) - 1px);
+}
+@media (hover: hover) {
+	*::-webkit-scrollbar-thumb:hover {
+		background-color: var(--parasol-tone-scrollbar-thumb-hover);
+		border-width: calc(var(--parasol-scrollbar-inset) - 1px);
+	}
 }
 *::-webkit-scrollbar-track-piece,
 *::-webkit-scrollbar-corner {

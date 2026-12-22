@@ -175,9 +175,13 @@
 	.chat-msg[data-padding='tight'] .chat-msg-row {
 		--chat-pad-x: var(--parasol-space-3);
 	}
-	.chat-msg:hover,
 	.chat-msg:focus-within {
 		background: var(--parasol-tint-hover);
+	}
+	@media (hover: hover) {
+		.chat-msg:hover {
+			background: var(--parasol-tint-hover);
+		}
 	}
 	.chat-msg-avatar {
 		display: block;

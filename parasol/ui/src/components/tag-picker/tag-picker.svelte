@@ -198,9 +198,11 @@
 		&.off {
 			visibility: hidden;
 		}
-		&:hover {
-			background: var(--parasol-tint-hover);
-			color: var(--foreground);
+		@media (hover: hover) {
+			&:hover {
+				background: var(--parasol-tint-hover);
+				color: var(--foreground);
+			}
 		}
 	}
 	.parasol-tag-picker-top {

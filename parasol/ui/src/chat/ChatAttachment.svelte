@@ -304,8 +304,10 @@
 		opacity: 0;
 		transition: opacity var(--parasol-duration-fast) var(--parasol-ease-standard);
 	}
-	.chat-tile-remove:hover {
-		background: var(--muted);
+	@media (hover: hover) {
+		.chat-tile-remove:hover {
+			background: var(--muted);
+		}
 	}
 	.chat-tile:hover .chat-tile-remove,
 	.chat-tile:focus-within .chat-tile-remove {

@@ -173,10 +173,15 @@ body.animations-disabled .media-lightbox-image.is-zoom-animating {
 	z-index: 2;
 }
 
-.media-lightbox-close-btn:hover,
 .media-lightbox-close-btn:focus-visible {
 	background: color-mix(in srgb, var(--media-lightbox-black) 88%, transparent);
 	color: var(--media-lightbox-white);
+}
+@media (hover: hover) {
+	.media-lightbox-close-btn:hover {
+		background: color-mix(in srgb, var(--media-lightbox-black) 88%, transparent);
+		color: var(--media-lightbox-white);
+	}
 }
 
 .media-lightbox-toolbar {
@@ -215,10 +220,15 @@ body.animations-disabled .media-lightbox-image.is-zoom-animating {
 		opacity var(--media-lightbox-fast) ease;
 }
 
-.media-lightbox-toolbar-btn:hover,
 .media-lightbox-toolbar-btn:focus-visible {
 	background: color-mix(in srgb, var(--media-lightbox-white) 16%, transparent);
 	color: var(--media-lightbox-white);
+}
+@media (hover: hover) {
+	.media-lightbox-toolbar-btn:hover:not(.is-active) {
+		background: color-mix(in srgb, var(--media-lightbox-white) 16%, transparent);
+		color: var(--media-lightbox-white);
+	}
 }
 
 .media-lightbox-toolbar-btn.is-active {

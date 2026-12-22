@@ -36,9 +36,13 @@ const main = () => document.querySelector<HTMLElement>('.parasol-desktop-main')!
 const nav = () => document.querySelector<HTMLElement>('nav.parasol-sidebar')!
 /** Inert, as an attribute or (Svelte sets it so, and jsdom has no such property) a property. */
 const inert = (el: Element) => el.hasAttribute('inert') || (el as { inert?: boolean }).inert === true
+const frame = () => new Promise((r) => requestAnimationFrame(r))
+/** Drawn, and two frames on: the screens slide in a frame of their own (`data-stack` follows then). */
 const settle = async () => {
 	await tick()
 	await tick()
+	await frame()
+	await frame()
 }
 
 describe('DesktopShell stack', () => {
@@ -116,6 +120,20 @@ describe('DesktopShell stack', () => {
 		expect(screen.getByTestId('probe').textContent).toBe('narrow home')
 	})
 
+	it('slides two frames after pushed changes, while inert follows at once', async () => {
+		shellWidth(390)
+		render(Fixture)
+		await settle()
+		await fireEvent.click(screen.getByRole('button', { name: 'New' }))
+		await tick()
+		// The page is in reach already; the slide waits for the frame after the page is drawn.
+		expect(inert(main())).toBe(false)
+		expect(shell().dataset.stack).toBe('home')
+		await frame()
+		await frame()
+		expect(shell().dataset.stack).toBe('page')
+	})
+
 	it('wide: no stack, no tab bar, no search field, no Back', async () => {
 		shellWidth(900)
 		render(Fixture)
@@ -154,5 +172,18 @@ describe('DesktopShell stack', () => {
 		window.dispatchEvent(new PopStateEvent('popstate', { state: {} }))
 		await settle()
 		expect(shell().dataset.stack).toBe('home')
+	})
+})
+
+describe('DesktopShell density', () => {
+	it('puts Large density on the shell with density="large", and none by default', async () => {
+		shellWidth(390)
+		const { unmount } = render(Fixture)
+		expect(shell().hasAttribute('data-parasol-density')).toBe(false)
+		unmount()
+		render(Fixture, { density: 'large' })
+		expect(shell().getAttribute('data-parasol-density')).toBe('large')
+		// The kit's parts read it from the nearest element that has it.
+		expect(main().closest("[data-parasol-density='large']")).toBe(shell())
 	})
 })

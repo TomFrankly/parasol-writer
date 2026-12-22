@@ -230,9 +230,8 @@ export type Field = {
 	/** A text field that holds plain text only (a phone number, a code): typed without marks. */
 	plain?: boolean
 	/**
-	 * The property's own icon (an icon name, `lucide:bookmark`). A ticked checkbox shows it in a card's
-	 * or list row's values, in place of its name (a bookmark for Bookmarked); left out, a tick. An empty
-	 * property's placeholder in a list row (ListRows.empty) shows it too; left out, its type's icon.
+	 * The property's own icon (an icon name, `lucide:bookmark`). An empty property's placeholder in a
+	 * list row (ListRows.empty) shows it; left out, its type's icon.
 	 */
 	icon?: string
 	/**

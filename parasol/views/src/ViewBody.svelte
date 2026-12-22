@@ -29,6 +29,7 @@
 		searchPlaceholder,
 		toolbar = 'full',
 		tabs,
+		sidebarToggle = true,
 		busy = false,
 		settingsDocked = true,
 		children,
@@ -51,6 +52,8 @@
 		toolbar?: 'full' | 'compact'
 		/** The views as the toolbar's tabs (on by default in the full toolbar, off in the compact one); false when the app's sidebar lists them; `'none'` when the app draws its own switcher. */
 		tabs?: boolean | 'none'
+		/** The toolbar's button that shows a hidden sidebar; false when the app has its own. */
+		sidebarToggle?: boolean
 		/** The rows are on their way (aria-busy on the layout). */
 		busy?: boolean
 		/** The settings panel docks beside the layout while it's open (`vm.settings`); false when the host shows it elsewhere (a page tab's popover). */
@@ -62,7 +65,7 @@
 	const Layout = $derived(layoutOf(vm.layout).component)
 </script>
 
-<Toolbar {vm} {views} {lead} {end} {onnew} {newLabel} {searchPlaceholder} {toolbar} {tabs} />
+<Toolbar {vm} {views} {lead} {end} {onnew} {newLabel} {searchPlaceholder} {toolbar} {tabs} {sidebarToggle} />
 <div class="dv-body">
 	<div class="dv-main">
 		<div class="dv-layout" aria-busy={busy || undefined}>
@@ -97,7 +100,6 @@
 		/* The list's edges (ListPane: a 16px gutter and 12px in each row), so the panel lines up with the rows it covers. */
 		--dv-settings-gutter: var(--parasol-space-4);
 		--dv-settings-pad: var(--parasol-space-3);
-		--dv-settings-field-inset: var(--parasol-space-4);
 	}
 	.dv-layout {
 		position: relative;

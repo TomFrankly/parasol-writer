@@ -37,7 +37,7 @@
 	<Popover.Root bind:open>
 		<Popover.Trigger>
 			{#snippet child({ props })}
-				<Button {...props} variant="ghost" size="xs" class={chip} data-testid="filter-chip" data-rule={rule.id}>
+				<Button {...props} variant="ghost" size="xs" class={chip} data-boxed data-testid="filter-chip" data-rule={rule.id}>
 					<ParasolIcon name={vm.icon(f)} class="size-3.5 opacity-85" /><span class="max-w-64 truncate">{ruleSummary(f, ops, op, rule.value ?? null, vm.kinds)}</span><ParasolIcon name="lucide:chevron-down" class="size-3 opacity-60" />
 				</Button>
 			{/snippet}

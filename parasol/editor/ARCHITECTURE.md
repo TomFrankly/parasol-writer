@@ -70,6 +70,7 @@ interface Extension {
   commands?(ctx): Record<string, CommandSpec>             // named, see Commands
   slashItems?(ctx): SlashItem[]                           // with group, icon and keys
   barItems?(ctx): BarItem[]                               // the selection (format) bar
+  keyboardItems?(ctx): KeyboardItem[]                     // the keyboard toolbar on a touch screen
   paste?(ctx): PasteHandler[]                             // each becomes a plugin at its priority
   ui?: UIComponent[]                                      // rendered beside the editor by PageEditor
   markdown?: MarkdownRules                                // read and written by markdown/, see Markdown
@@ -85,7 +86,7 @@ context, merges the keys and orders the plugins; `mountEditor` makes the view. T
 
 Per-editor state that isn't a plugin's (the context, the slash and bar items, the ui components)
 lives in a prop-less `editor-runtime` plugin, read with `servicesOf(state)`, `commandsOf(state)`,
-`slashItemsOf(state)`, `barItemsOf(state)` and `uiOf(state)`.
+`slashItemsOf(state)`, `barItemsOf(state)`, `keyboardItemsOf(state)` and `uiOf(state)`.
 
 ### Keys are merged, not stacked
 
@@ -215,10 +216,12 @@ What an app can add without forking:
   A block attribute (`blockAttrs`) stays through Turn into, the ⌘⌥ digit keys, the `/` menu's
   Text and headings and Backspace that makes a heading or code block text again
   (`keptBlockAttrs`, `setBlockKeeping` in model/blocks.ts), as a block's color and depth do.
-- **Slash and bar items without an extension**: `setHostSlashItems(items)` and
-  `setHostBarItems(items)` add rows after the extensions' own. A `SlashItem` has `group`
-  ("Basic", "Media"), `icon` (`lucide:heading-1`) and `keys`; a `BarItem` has `mark` or `run`,
-  `icon`, `keys` and `isActive`. The bar's tooltip shows the first key (`ui/keys.ts` turns
+- **Slash, bar and keyboard items without an extension**: `setHostSlashItems(items)`,
+  `setHostBarItems(items)` and `setHostKeyboardItems(items)` add rows after the extensions' own. A
+  `SlashItem` has `group` ("Basic", "Media"), `icon` (`lucide:heading-1`) and `keys`; a `BarItem`
+  has `mark` or `run`, `icon`, `keys` and `isActive`; a `KeyboardItem` has `run`, `icon`,
+  `isActive` and `fits`, and shows before Undo on the keyboard toolbar (or a native shell's, as
+  `item:<id>`). The bar's tooltip shows the first key (`ui/keys.ts` turns
   `Mod-Shift-s` into ⌘⇧S).
 - **Command keys**: a `CommandSpec`'s `keys` are data for menus and shortcut lists; `keys()` binds
   them, and a binding may name a command (`{ run: 'blocks.menu' }`).
@@ -783,6 +786,12 @@ What keeps a change's cost to the blocks it touched:
   the + line read a container's boxes from a cache (elements found in one walk, not `nodeDOM` per
   block), kept until the document changes or the editor changes size, moved by a scroll, and
   binary-searched. A block with no box (outside a shown section) is passed over.
+- **Selected and dragged blocks' boxes are a layer beside the editor** (`core/block-boxes.ts`), one
+  element for a block and the selected blocks nested under it, placed from the cached boxes after a
+  change to the selection, the document or the editor's size. A scroll moves the layer with the page.
+- **The room for a numbered row's number** comes from two hidden samples a page
+  (`extensions/list/number-width.ts`), reported by a ResizeObserver before the browser paints, so no
+  row is measured and no layout is forced.
 - NodeViews: every one (picture, media, mention, sub-page) is an atom with no content, so its
   `ignoreMutation: true` and `stopEvent` only ever cover its own UI; nothing to change.
 - `content-visibility: auto` for far-off blocks was measured (`?cv=1`, `EDITOR_BENCH_CV=1`) and
@@ -840,8 +849,9 @@ subpaths, and nothing else: `@parasolui/editor/page-editor`, `/page-preview`, `/
 `/schema`, `/markdown-paste`, `/markdown`, `/import` (Markdown, HTML and Word files read into a
 page), `/media`, `/mention-core`, `/preview`, `/preview-json` (a stored page's first picture and
 opening text, with no editor code), `/title-flow` (a page title's caret moves into and out
-of the editor), `/bench` (the long-page benchmark) and `/source` (a page's Markdown to edit as
-text).
+of the editor), `/bench` (the long-page benchmark), `/source` (a page's Markdown to edit as
+text) and `/keyboard` (for a native shell: the keyboard inset, and a host that draws the keyboard
+toolbar itself).
 
 ## Building on it
 

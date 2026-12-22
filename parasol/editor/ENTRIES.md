@@ -81,6 +81,7 @@ Anything else in the package is private and can move.
 - `type InsertLineOptions`
 - `JUMP_FOOTNOTE_KEY`
 - `type KeyBinding`
+- `type KeyboardItem`
 - `KeyboardToolbar`
 - `type LinkOpener`
 - `type LinkSearch`
@@ -289,6 +290,7 @@ Anything else in the package is private and can move.
 - `joinStep`
 - `jumpFootnote`
 - `keyChains`
+- `keyboardItemsOf`
 - `kitEmoji`
 - `knownEmbedUrl`
 - `link`
@@ -390,6 +392,7 @@ Anything else in the package is private and can move.
 - `setEmbeds`
 - `setHemingway`
 - `setHostBarItems`
+- `setHostKeyboardItems`
 - `setHostSlashItems`
 - `setMediaPaths`
 - `setMentionSource`
@@ -588,6 +591,23 @@ Anything else in the package is private and can move.
 - `redrawMentions`
 - `setMentionSource`
 - `typedDate`
+
+## `@parasolui/editor/keyboard`
+
+- `type KeyboardCardItem`
+- `type KeyboardGridItem`
+- `type KeyboardTool`
+- `type KeyboardToolbarHost`
+- `blockCard`
+- `blockItems`
+- `insertBlock`
+- `keyboardInset`
+- `keyboardToolbarHost`
+- `keyboardTools`
+- `runBlockCard`
+- `runKeyboardTool`
+- `setKeyboardInset`
+- `setKeyboardToolbarHost`
 
 ## `@parasolui/editor/preview`
 

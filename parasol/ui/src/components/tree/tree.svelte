@@ -634,8 +634,10 @@
 		min-width: 0;
 		border-radius: var(--parasol-radius-6);
 		background: var(--fill);
-		&:not(.section):hover {
-			--fill: var(--parasol-tint-hover);
+		@media (hover: hover) {
+			&:not(.section):hover {
+				--fill: var(--parasol-tint-hover);
+			}
 		}
 		/* Hover never overrides current (rule 6). */
 		&.current {
@@ -724,9 +726,11 @@
 		border-radius: var(--parasol-radius-4);
 		color: var(--muted-foreground);
 		line-height: 0;
-		&:hover {
-			color: var(--foreground);
-			background: var(--parasol-tint-hover);
+		@media (hover: hover) {
+			&:hover {
+				color: var(--foreground);
+				background: var(--parasol-tint-hover);
+			}
 		}
 	}
 	.parasol-tree-new-section {
@@ -739,9 +743,11 @@
 		border-radius: var(--parasol-radius-6);
 		color: var(--muted-foreground);
 		font-size: var(--parasol-type-label);
-		&:hover {
-			color: var(--foreground);
-			background: var(--parasol-tint-hover);
+		@media (hover: hover) {
+			&:hover {
+				color: var(--foreground);
+				background: var(--parasol-tint-hover);
+			}
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

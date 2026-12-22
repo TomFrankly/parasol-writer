@@ -72,7 +72,7 @@ describe('the grip in a quote or a callout', () => {
 			const second = gripAt(view, menus, 150, 42);
 			expect(second.pos).toBe(childPos(view.state.doc, 0, 1));
 			// The page's gutter, left of the container (at x 100), not of its blocks (at x 124).
-			expect(first.left).toBe('80px');
+			expect(first.left).toBe('78px');
 			expect(second.left).toBe(first.left);
 			// A block on the page lines up with them.
 			expect(gripAt(view, menus, 150, 72).left).toBe(first.left);

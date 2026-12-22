@@ -84,3 +84,23 @@ export function dockRow(el: HTMLElement): DockRow {
 	if (!row) rows.set(el, (row = new DockRow(el)))
 	return row
 }
+
+/** How many panes are docked in each row now (DockPane's `data-docked`). */
+const docked = new WeakMap<Element, number>()
+
+/**
+ * Marks `row` (a DockPane's parent) `data-parasol-dock-row` while a pane in it is docked: open,
+ * neither floating nor filling the row. look.css's Islands draws the row's children as cards from
+ * it. A `:has(> .parasol-dock…)` in the middle of a selector did that before, and Chromium then
+ * restyled everything under the shell each time any attribute in it changed (a list's arrow key).
+ * Returns the undo, for an effect's cleanup.
+ */
+export function markDockRow(row: Element): () => void {
+	docked.set(row, (docked.get(row) ?? 0) + 1)
+	row.setAttribute('data-parasol-dock-row', '')
+	return () => {
+		const left = (docked.get(row) ?? 1) - 1
+		docked.set(row, left)
+		if (!left) row.removeAttribute('data-parasol-dock-row')
+	}
+}

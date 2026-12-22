@@ -87,7 +87,7 @@ export type ViewConfig = {
 	icon?: string
 	/** Every field in the view's order, shown or not. */
 	fields: FieldPref[]
-	/** How many of the shown fields stay put when the table scrolls sideways. */
+	/** How many of the shown fields stay put when the table scrolls sideways; 0 (a new view's) freezes none. */
 	frozen: number
 	sorts: SortRule[]
 	/** Rules and groups of rules; rows match all or any of them (`match`). */
@@ -237,20 +237,33 @@ export function rememberLayout(view: ViewConfig, kind: ViewKind): boolean {
  * property when unset), an optional End date property they run to (a row spans its days), the span
  * (Month, Week, 3 days or Day; all but Month show the hours), whether weeks start on Monday (else
  * Sunday), Show weekends (on unless turned off), Color by (a choice property whose option colours
- * the rows; the theme's colour when unset), whether the sidebar listing the rows is open, and
- * Title lines: how many lines an event's title may take in the month and the All day strip (one
- * unless set; every event is then that tall, so they stay in rows).
+ * the rows; the theme's colour when unset) and whether the sidebar listing the rows is open.
  */
-export type CalendarPrefs = { field?: string | null; end?: string | null; span?: 'month' | 'week' | '3day' | 'day'; mondays?: boolean; weekends?: boolean; color?: string | null; sidebar?: boolean; titleLines?: 2 | 3 }
+export type CalendarPrefs = {
+	field?: string | null
+	end?: string | null
+	span?: 'month' | 'week' | '3day' | 'day'
+	mondays?: boolean
+	weekends?: boolean
+	color?: string | null
+	sidebar?: boolean
+	/**
+	 * The most lines an event's title takes before it ends in "…" (Title lines; one when unset).
+	 * With 2 or 3 every event in the month is as tall; `'auto'` lets each title wrap to the lines it
+	 * needs (up to MAX_TITLE_LINES), and a week's lanes are each as tall as their tallest event.
+	 */
+	titleLines?: 2 | 3 | 'auto'
+}
 
 /** A calendar view's settings, with what's unset or gone filled in: the date and end properties as fields. */
-export function calendarOf(view: ViewConfig, fields: Field[]): { field: Field | null; end: Field | null; span: 'month' | 'week' | '3day' | 'day'; weekStart: 0 | 1; weekends: boolean; color: Field | null; sidebar: boolean; titleLines: 1 | 2 | 3 } {
+export function calendarOf(view: ViewConfig, fields: Field[]): { field: Field | null; end: Field | null; span: 'month' | 'week' | '3day' | 'day'; weekStart: 0 | 1; weekends: boolean; color: Field | null; sidebar: boolean; titleLines: 1 | 2 | 3 | 'auto' } {
 	const c = view.calendar ?? {}
 	const dates = fields.filter((f) => f.type === 'date')
 	const field = dates.find((f) => f.id === c.field) ?? dates[0] ?? null
 	const end = c.end ? (dates.find((f) => f.id === c.end && f.id !== field?.id) ?? null) : null
 	const color = c.color ? (fields.find((f) => f.id === c.color && (f.type === 'choice' || f.type === 'multi')) ?? null) : null
-	return { field, end, span: c.span ?? 'month', weekStart: c.mondays ? 1 : 0, weekends: c.weekends !== false, color, sidebar: !!c.sidebar, titleLines: c.titleLines === 2 || c.titleLines === 3 ? c.titleLines : 1 }
+	const titleLines = c.titleLines === 2 || c.titleLines === 3 || c.titleLines === 'auto' ? c.titleLines : 1
+	return { field, end, span: c.span ?? 'month', weekStart: c.mondays ? 1 : 0, weekends: c.weekends !== false, color, sidebar: !!c.sidebar, titleLines }
 }
 
 /**
@@ -275,8 +288,9 @@ export function graphOf(view: ViewConfig, fields: Field[]): { field: Field | nul
  *   at its end (the default).
  * - `aside`: a property shown at the end of the title line, right-aligned (a date or time, as in Mail).
  *   `asidePlace: 'above'` puts it on a line of its own above the title, at the start (Evernote's date).
- * - `titleLines`: 2 lets a title wrap to a second line before it ends in "…" (Wrap titles). With
- *   `lines` unset (Auto) it is the most lines a title takes (1, 2 or 3; unset: as many as it needs).
+ * - `titleLines`: the most lines a title takes before it ends in "…". With `lines` unset (Auto) it's
+ *   Title lines: 1, 2 or 3, and unset lets a title wrap as far as it needs. With `lines` set, 2 or more
+ *   lets a title wrap to a second line (Wrap titles); a one-line row keeps it to one.
  * - `lines`: how many lines a row takes. 1: the title alone. 2: the properties under it, on one line
  *   cut to fit. 3: then a preview line, `preview`: the page's content (`'content'`) or a text
  *   property, cut to one line (a mail's opening words). Unset: the properties wrap as they need.
@@ -343,7 +357,8 @@ export const listRows = (view: ViewConfig) => ({
 	picture: view.list?.picture ?? 'end',
 	aside: view.list?.aside ?? null,
 	asidePlace: view.list?.asidePlace ?? 'end',
-	titleLines: view.list?.titleLines ?? 1,
+	// A row of set lines wraps a title to two at most (Wrap titles); on Auto it's the view's own (Title lines).
+	titleLines: view.list?.lines || view.list?.inline ? (Math.min(view.list.titleLines ?? 1, 2) as 1 | 2) : (view.list?.titleLines ?? 1),
 	lines: view.list?.lines ?? null,
 	previewLines: view.list?.previewLines ?? 1,
 	preview: view.list?.preview ?? null,
@@ -360,7 +375,7 @@ export const listRows = (view: ViewConfig) => ({
  */
 export const listCard = (view: ViewConfig): boolean => {
 	const r = view.list
-	return r?.lines === 3 && !!r.preview && ((r.previewLines ?? 1) > 1 || r.titleLines === 2)
+	return r?.lines === 3 && !!r.preview && ((r.previewLines ?? 1) > 1 || (r.titleLines ?? 1) > 1)
 }
 /** The properties a list row draws on its own (the title-line one, the preview, the unread mark, the checkbox), so its property line leaves them out. */
 export const listOwnFields = (view: ViewConfig): Set<string> => {
@@ -399,9 +414,9 @@ export const openIn = (view: ViewConfig): OpenIn => view.openIn ?? 'side'
 export const openTip = (view: ViewConfig) => ({ side: 'Open in side peek', center: 'Open in center peek', page: 'Open as full page' })[openIn(view)]
 
 /**
- * What a table shows while a row is open in the side peek: the table, or the view as a list beside
- * the page (`show: 'list'`, the "row to details" pattern), its rows in the same groups, sorts and
- * filters. The list has its own properties (`fields`: the Property visibility panel's List tab),
+ * What a table shows while a row is open in the side peek: the table (the default), or, once the
+ * view says `show: 'list'`, the view as a list beside the page (the "row to details" pattern), its
+ * rows in the same groups, sorts and filters. The list has its own properties (`fields`: the Property visibility panel's List tab),
  * shown, hidden and ordered apart from the table's; unset, `peekListFields` picks them.
  */
 export type SidePeek = { show?: PeekShows; fields?: FieldPref[] }
@@ -411,7 +426,7 @@ export const PEEK_SHOWS: { value: PeekShows; label: string }[] = [
 	{ value: 'list', label: 'Show as list' },
 ]
 /** What a table shows beside an open side peek when the view hasn't said. */
-export const PEEK_SHOWS_DEFAULT: PeekShows = 'list'
+export const PEEK_SHOWS_DEFAULT: PeekShows = 'table'
 /** What the view shows while a row is open in the side peek; only a table can show a list. */
 export const peekShows = (view: ViewConfig): PeekShows => (view.kind === 'table' ? (view.sidePeek?.show ?? PEEK_SHOWS_DEFAULT) : 'table')
 /** How many properties the side peek's list shows under the title until its own are set. */
@@ -495,7 +510,8 @@ export function makeView(fields: Field[], patch: Partial<ViewConfig> = {}): View
 		name: 'Table',
 		kind: 'table',
 		fields: fields.map((f) => ({ id: f.id, hidden: f.pageCover || f.pageIcon || isUnlisted(f) || undefined })),
-		frozen: 1,
+		// No column is frozen until the app or the person freezes one.
+		frozen: 0,
 		sorts: [],
 		filters: [],
 		match: 'all',

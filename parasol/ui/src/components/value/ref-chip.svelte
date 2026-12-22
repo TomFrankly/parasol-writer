@@ -61,8 +61,10 @@
 		margin-inline-end: var(--parasol-space-1);
 		vertical-align: -0.15em;
 	}
-	button.parasol-ref-chip:hover {
-		text-decoration: underline;
+	@media (hover: hover) {
+		button.parasol-ref-chip:hover {
+			text-decoration: underline;
+		}
 	}
 	.parasol-ref-chip.gone {
 		color: var(--muted-foreground);

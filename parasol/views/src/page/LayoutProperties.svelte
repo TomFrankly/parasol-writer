@@ -302,9 +302,13 @@
 		cursor: grab;
 		touch-action: none;
 	}
-	.dv-lprop:hover,
 	.dv-lprop[aria-expanded='true'] {
 		background: var(--parasol-tint-hover);
+	}
+	@media (hover: hover) {
+		.dv-lprop:hover {
+			background: var(--parasol-tint-hover);
+		}
 	}
 	.dv-lprop:focus-visible {
 		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);
@@ -396,8 +400,10 @@
 		cursor: grab;
 		touch-action: none;
 	}
-	.dv-lgrip:hover {
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		.dv-lgrip:hover {
+			background: var(--parasol-tint-hover);
+		}
 	}
 	.dv-lgrip:focus-visible {
 		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);
@@ -412,8 +418,10 @@
 		font-size: var(--parasol-type-label);
 		font-weight: 500;
 	}
-	.dv-lgroup-name:hover {
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		.dv-lgroup-name:hover {
+			background: var(--parasol-tint-hover);
+		}
 	}
 	.dv-lgroup-name:focus-visible {
 		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);
@@ -492,9 +500,11 @@
 	.dv-lhidden > .dv-lfold {
 		align-self: flex-start;
 	}
-	.dv-lfold:hover {
-		color: var(--foreground);
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		.dv-lfold:hover {
+			color: var(--foreground);
+			background: var(--parasol-tint-hover);
+		}
 	}
 	.dv-lfold:focus-visible {
 		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

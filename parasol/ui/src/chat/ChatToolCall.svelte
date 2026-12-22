@@ -123,9 +123,11 @@
 		cursor: pointer;
 		transition: background-color var(--parasol-duration-fast) var(--parasol-ease-standard);
 	}
-	button.chat-tool-line:hover {
-		background: var(--parasol-tint-hover);
-		color: var(--foreground);
+	@media (hover: hover) {
+		button.chat-tool-line:hover {
+			background: var(--parasol-tint-hover);
+			color: var(--foreground);
+		}
 	}
 	.chat-tool-name {
 		flex: none;

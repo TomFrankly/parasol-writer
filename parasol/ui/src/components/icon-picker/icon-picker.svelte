@@ -274,11 +274,17 @@
 		color: var(--muted-foreground);
 		font-size: var(--parasol-type-label);
 		cursor: pointer;
-		&:hover,
 		&[aria-expanded='true'] {
 			border-color: var(--input-hover);
 			background: var(--parasol-tint-hover);
 			color: var(--foreground);
+		}
+		@media (hover: hover) {
+			&:hover {
+				border-color: var(--input-hover);
+				background: var(--parasol-tint-hover);
+				color: var(--foreground);
+			}
 		}
 	}
 	/* Remove says its name where there's room; in a narrow picker, the icon and a tooltip. */

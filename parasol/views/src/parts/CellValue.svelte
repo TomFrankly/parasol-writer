@@ -10,9 +10,7 @@
   values with it instead, given the row's id and this drawing as a snippet to fall back on.
 -->
 <script lang="ts">
-	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Icon } from '@parasolui/ui/icon-picker'
-	import { checkedIcon } from './field-ui'
 	import { BreakText, CheckMark, HoverPeek, LinkValue, RefChip, RelativeTime, RichText, TagList } from '@parasolui/ui/value'
 	import RefPeekCard from './RefPeekCard.svelte'
 	import { lightbox as opensLarge } from '@parasolui/ui/lightbox'
@@ -132,11 +130,10 @@
 			<button type="button" class="dv-ref-more" data-testid="ref-more" tabindex={grid ? -1 : undefined} onclick={(e) => (e.stopPropagation(), (allFor = where))} onpointerdown={(e) => e.stopPropagation()}>Show {(ids.length - refIds.length).toLocaleString()} more</button>
 		{/if}
 	</span>
-{:else if field.type === 'checkbox' && !ontoggle && value === true}
-	<!-- Read-only: a value, not a control. Ticked shows the property's icon (as on cards); not ticked, nothing. -->
-	<ParasolIcon name={checkedIcon(field)} label={field.name} class="dv-check-value size-4" />
 {:else if field.type === 'checkbox' && !ontoggle}
-	<!-- Not ticked: nothing. -->
+	<!-- Read-only: still a tick box, ticked or empty, as the editable one draws it, but one that only
+	     shows (role checkbox, aria-checked, aria-disabled) and takes no focus. -->
+	<CheckMark class="dv-check" checked={value === true} label={field.name} />
 {:else if field.type === 'checkbox'}
 	<CheckMark class="dv-check" checked={value === true} label={field.name} tabindex={-1} {ontoggle} />
 {:else if field.type === 'image' && pic && isClip(pic)}
@@ -198,9 +195,11 @@
 		line-height: var(--parasol-leading-label);
 		white-space: nowrap;
 	}
-	.dv-ref-more:hover {
-		color: var(--foreground);
-		text-decoration: underline;
+	@media (hover: hover) {
+		.dv-ref-more:hover {
+			color: var(--foreground);
+			text-decoration: underline;
+		}
 	}
 	.dv-text {
 		display: block;

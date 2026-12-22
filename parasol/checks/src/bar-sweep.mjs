@@ -67,16 +67,19 @@ export async function sweepBar(page, { bar, host, from = 1220, to = 320, by = 20
  *   expect(bad, seen.join('\n')).toEqual([])
  *
  * `ends` says, per bar, whether its end counts (a bar of tabs with nothing at its end doesn't);
- * by default every bar's does. `within` is how far apart, in pixels, still counts as one edge.
+ * by default every bar's does; `starts` the same for their starts. `within` is how far apart, in
+ * pixels, still counts as one edge. `boxed` adds what else counts by its box (a bordered card a page
+ * of settings draws). `found` hands back each bar's edges, to compare one state with another (the
+ * pages of a panel, each shown in turn).
  *
  * @param {any} page Playwright Page
- * @param {{ bars: any, ends?: boolean[], within?: number }} opts
- * @returns {Promise<{ bad: string[], seen: string[] }>}
+ * @param {{ bars: any, ends?: boolean[], starts?: boolean[], within?: number, boxed?: string }} opts
+ * @returns {Promise<{ bad: string[], seen: string[], found: { name: string, left: number | null, right: number | null }[] }>}
  */
-export async function barEdges(page, { bars, ends, within = 1 }) {
-	const found = await bars.evaluateAll((els) => {
+export async function barEdges(page, { bars, ends, starts, within = 1, boxed }) {
+	const found = await bars.evaluateAll((els, extra) => {
 		// As the kit's barEdges reads them (packages/ui/src/bar-edges.ts): a Select's or Combobox's trigger and a number or time field count by their box too.
-		const BOXED = "[data-slot='button']:not([data-variant='ghost'], [data-variant='link']), input:not([type='checkbox'], [type='radio'], [type='hidden']), textarea, select, [data-slot='select-trigger'][data-size], [data-slot='combobox-trigger'], .parasol-number-field, .parasol-time-field:not([data-look='quiet'])"
+		const BOXED = "[data-slot='button']:not([data-variant='ghost'], [data-variant='link']), input:not([type='checkbox'], [type='radio'], [type='hidden']), textarea, select, [data-slot='select-trigger'][data-size], [data-slot='combobox-trigger'], .parasol-number-field, .parasol-time-field:not([data-look='quiet'])" + (extra ? `, ${extra}` : '')
 		return els.map((bar) => {
 			let left = Infinity
 			let right = -Infinity
@@ -116,15 +119,16 @@ export async function barEdges(page, { bars, ends, within = 1 }) {
 			const name = bar.getAttribute('data-testid') || bar.getAttribute('aria-label') || bar.className.split(' ')[0] || bar.tagName.toLowerCase()
 			return { name, left: left === Infinity ? null : left, right: right === -Infinity ? null : right }
 		})
-	})
+	}, boxed)
 	const seen = found.map((f) => `${f.name}: ${f.left === null ? 'nothing drawn' : `${Math.round(f.left * 10) / 10} … ${Math.round(f.right * 10) / 10}`}`)
 	const bad = []
 	const drawn = found.filter((f) => f.left !== null)
 	if (drawn.length < found.length) bad.push(`${found.length - drawn.length} bar(s) draw nothing`)
-	if (!drawn.length) return { bad, seen }
-	const first = drawn[0]
-	for (const f of drawn) if (Math.abs(f.left - first.left) > within) bad.push(`${f.name}'s first glyph is at ${Math.round(f.left * 10) / 10}, ${first.name}'s at ${Math.round(first.left * 10) / 10}`)
+	if (!drawn.length) return { bad, seen, found }
+	const starting = found.filter((f, i) => f.left !== null && (starts ? starts[i] : true))
+	const first = starting[0]
+	for (const f of starting) if (Math.abs(f.left - first.left) > within) bad.push(`${f.name}'s first glyph is at ${Math.round(f.left * 10) / 10}, ${first.name}'s at ${Math.round(first.left * 10) / 10}`)
 	const ending = found.filter((f, i) => f.left !== null && (ends ? ends[i] : true))
 	for (const f of ending) if (Math.abs(f.right - ending[0].right) > within) bad.push(`${f.name}'s last control ends at ${Math.round(f.right * 10) / 10}, ${ending[0].name}'s at ${Math.round(ending[0].right * 10) / 10}`)
-	return { bad, seen }
+	return { bad, seen, found }
 }

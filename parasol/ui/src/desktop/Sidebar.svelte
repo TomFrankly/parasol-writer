@@ -572,9 +572,11 @@
 		border-radius: var(--parasol-radius-6);
 		color: var(--muted-foreground);
 		background: transparent;
-		&:hover:not(:disabled) {
-			background: var(--parasol-icon-hover-bg);
-			color: var(--foreground);
+		@media (hover: hover) {
+			&:hover:not(:disabled) {
+				background: var(--parasol-icon-hover-bg);
+				color: var(--foreground);
+			}
 		}
 		&:disabled {
 			opacity: 0.5;

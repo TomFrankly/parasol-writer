@@ -785,8 +785,10 @@
 		tab-size: 2;
 	}
 
-	.formula-input:hover {
-		border-color: var(--input-hover);
+	@media (hover: hover) {
+		.formula-input:hover {
+			border-color: var(--input-hover);
+		}
 	}
 
 	/* The field look (design rule 8), as the kit's .parasol-field-focus draws it, on a click and a Tab

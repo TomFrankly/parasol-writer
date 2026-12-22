@@ -100,9 +100,13 @@
 	.drills .dv-outline-row :global(.dv-outline-go) {
 		padding-inline-end: var(--parasol-space-6);
 	}
-	.dv-outline-row :global(.dv-outline-go:hover),
 	.dv-outline-row.here :global(.dv-outline-go) {
 		color: var(--foreground);
+	}
+	@media (hover: hover) {
+		.dv-outline-row :global(.dv-outline-go:hover) {
+			color: var(--foreground);
+		}
 	}
 	.dv-outline-row.here :global(.dv-outline-go) {
 		font-weight: 500;

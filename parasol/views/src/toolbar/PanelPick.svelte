@@ -105,7 +105,7 @@
 		{#if button}
 			{@render button({ props })}
 		{:else}
-			<Button {...props} variant="outline" size="sm" class="rounded-lg {pick} {className}" aria-label={name ? `${name}: ${value}` : undefined} data-testid={testid}>
+			<Button {...props} variant="outline" class="rounded-lg {pick} {className}" aria-label={name ? `${name}: ${value}` : undefined} data-testid={testid}>
 				{#if content}{@render content()}{:else}
 					{#if valueIcon}<ParasolIcon name={valueIcon} class="size-3.5 shrink-0 opacity-60" />{/if}
 					<span>{value}</span>

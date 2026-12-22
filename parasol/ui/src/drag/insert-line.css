@@ -36,9 +36,11 @@
 	cursor: pointer;
 	pointer-events: auto;
 }
-.parasol-insert-button:hover {
-	background: var(--primary);
-	color: var(--primary-foreground);
+@media (hover: hover) {
+	.parasol-insert-button:hover {
+		background: var(--primary);
+		color: var(--primary-foreground);
+	}
 }
 .parasol-insert-button svg {
 	width: var(--parasol-space-3);

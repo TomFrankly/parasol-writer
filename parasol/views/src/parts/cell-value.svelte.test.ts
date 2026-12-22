@@ -67,9 +67,9 @@ describe('CellValue', () => {
 		expect(span.querySelector('.parasol-break-text')).toHaveTextContent('a/b/c')
 	})
 
-	it('draws nothing for an unticked read-only box or an image with no picture; a thumbnail for one with', () => {
+	it('draws an empty box for an unticked read-only box, nothing for an image with no picture, a thumbnail for one with', () => {
 		const box: Field = { id: 'b', name: 'Caught', type: 'checkbox' }
-		expect(render(CellValue, { field: box, value: false }).container.querySelectorAll('*')).toHaveLength(0)
+		expect(render(CellValue, { field: box, value: false }).container.querySelector('[role="checkbox"]')).toHaveAttribute('aria-checked', 'false')
 		cleanup()
 		const img: Field = { id: 'i', name: 'Art', type: 'image' }
 		expect(render(CellValue, { field: img, value: null }).container.querySelectorAll('*')).toHaveLength(0)

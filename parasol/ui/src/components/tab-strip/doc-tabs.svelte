@@ -629,9 +629,11 @@
 	.parasol-dtab[data-dirty] .parasol-dtab-close:hover .parasol-dtab-dot {
 		visibility: hidden;
 	}
-	.parasol-dtab-close:hover:not(:active) {
-		background: var(--parasol-tint-hover);
-		color: var(--foreground);
+	@media (hover: hover) {
+		.parasol-dtab-close:hover:not(:active) {
+			background: var(--parasol-tint-hover);
+			color: var(--foreground);
+		}
 	}
 	.parasol-dtab-close:active {
 		background: var(--parasol-tint-active);
@@ -656,8 +658,10 @@
 	}
 
 	/* Fill: the switchers' look. */
-	[data-variant='fill'] .parasol-dtab:hover:not([data-state='on']) {
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		[data-variant='fill'] .parasol-dtab:hover:not([data-state='on']) {
+			background: var(--parasol-tint-hover);
+		}
 	}
 	[data-variant='fill'] .parasol-dtab[data-state='on'] {
 		background: var(--parasol-tint-active);
@@ -684,8 +688,10 @@
 	[data-variant='joined'] .parasol-dtab[data-state='on'] {
 		background: var(--parasol-doc-tab-surface, var(--background));
 	}
-	[data-variant='joined'] .parasol-dtab:hover:not([data-state='on']) {
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		[data-variant='joined'] .parasol-dtab:hover:not([data-state='on']) {
+			background: var(--parasol-tint-hover);
+		}
 	}
 	/* A hairline between two tabs that are neither open nor pointed at. */
 	[data-variant='joined'] .parasol-dtab:not([data-state='on']):not(:hover) + .parasol-dtab:not([data-state='on']):not(:hover)::before {
@@ -717,9 +723,11 @@
 		width: var(--parasol-icon-sm);
 		height: var(--parasol-icon-sm);
 	}
-	.parasol-dtabs-add:hover:not(:active) {
-		background: var(--parasol-tint-hover);
-		color: var(--foreground);
+	@media (hover: hover) {
+		.parasol-dtabs-add:hover:not(:active) {
+			background: var(--parasol-tint-hover);
+			color: var(--foreground);
+		}
 	}
 	.parasol-dtabs-add:active {
 		background: var(--parasol-tint-active);

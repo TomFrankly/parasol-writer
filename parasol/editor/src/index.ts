@@ -44,7 +44,7 @@ export { docHeadings, sectionBlocks, showSection, shownSection, sectionPlugin, p
 export { editorIn } from './ui/editor-registry'
 
 // ── Building an editor from extensions ──────────────────────────────────────────────────────
-export type { Extension, EditorContext, KeyBinding, CommandSpec, PluginEntry, RuleEntry, PasteHandler, SlashItem, BarItem, UIComponent, MarkdownRules } from './core/extension'
+export type { Extension, EditorContext, KeyBinding, CommandSpec, PluginEntry, RuleEntry, PasteHandler, SlashItem, BarItem, KeyboardItem, UIComponent, MarkdownRules } from './core/extension'
 export type { MarkdownBlockRule, MarkdownInlineRule, MarkdownMarkWriter, MarkdownNodeWriter, MarkdownReader, MarkdownInlineReader, MarkdownWriter } from './core/markdown'
 export type { Services, Uploads, ChosenMedia, MediaKind, PageSource, PagesService, PageInfo, CommentStore } from './core/services'
 export { openRequestOf, type OpenRequest } from './core/open'
@@ -53,7 +53,7 @@ export { buildEditor, mountEditor } from './core/create'
 export { ruleRefused, wholeMatch } from './core/input-rules'
 export { keyChains } from './core/keys'
 export { orderPlugins } from './core/plugins'
-export { setHostSlashItems, setHostBarItems, servicesOf, commandsOf, slashItemsOf, barItemsOf } from './core/runtime'
+export { setHostSlashItems, setHostBarItems, setHostKeyboardItems, servicesOf, commandsOf, slashItemsOf, barItemsOf, keyboardItemsOf } from './core/runtime'
 export { pageViews } from './ui/views'
 export { announcePlugin, describeChange, pageAnnouncements } from './ui/announce'
 export { paragraph } from './extensions/paragraph'

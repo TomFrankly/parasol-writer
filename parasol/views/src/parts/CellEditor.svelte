@@ -2,9 +2,8 @@
   Typing into one value (or, with several selected, into all of them). Text, numbers and links
   get a field; dates the kit's date panel (a typed field over the month, Include time, Clear);
   choices get a list to pick from that a typed name filters, and a name that
-  isn't an option yet makes one. Enter keeps it and moves down, Tab moves across, Esc drops it. A press outside a typed
-  field (text, a number, a link) keeps it and still acts (it selects the cell, presses the button), as Google Sheets and
-  Notion have it; a press outside a picker (a date, a choice) keeps it and does nothing else (design rule 89). In a title (`title`), Shift+Enter keeps it and starts a new row below,
+  isn't an option yet makes one. Enter keeps it and moves down, Tab moves across, Esc drops it. A press outside keeps it; on
+  typed text it then goes on to what it landed on, on a list it does nothing else (design rule 89). In a title (`title`), Shift+Enter keeps it and starts a new row below,
   and ⌘Enter (Ctrl+Enter) keeps it and opens the row's page: a title is one line, so neither breaks it.
   It hands back text; the source reads it for the field's type.
 

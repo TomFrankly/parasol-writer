@@ -228,8 +228,10 @@
 		text-decoration-color: color-mix(in oklch, currentColor 40%, transparent);
 		text-underline-offset: 0.18em;
 	}
-	.chat-md :global(a:hover) {
-		text-decoration-color: currentColor;
+	@media (hover: hover) {
+		.chat-md :global(a:hover) {
+			text-decoration-color: currentColor;
+		}
 	}
 	.chat-md :global(hr) {
 		margin: 1.2em 0;

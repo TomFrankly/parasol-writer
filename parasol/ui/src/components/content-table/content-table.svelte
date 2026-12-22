@@ -145,8 +145,10 @@
 	.parasol-content-table :global(table[data-head-row] tbody tr:nth-child(even) > td) {
 		background: var(--background);
 	}
-	.parasol-content-table :global(tbody tr:hover > td) {
-		background: color-mix(in srgb, var(--foreground) 5%, var(--background));
+	@media (hover: hover) {
+		.parasol-content-table :global(tbody tr:hover > td) {
+			background: color-mix(in srgb, var(--foreground) 5%, var(--background));
+		}
 	}
 	.parasol-content-table :global(:is(th, td) > :last-child) {
 		margin-bottom: 0;
@@ -171,9 +173,11 @@
 		font-weight: 500;
 		line-height: 1;
 	}
-	.parasol-content-table-tools :global(.parasol-content-table-copy:hover) {
-		background: var(--color-parasol-bg-1);
-		color: var(--foreground);
+	@media (hover: hover) {
+		.parasol-content-table-tools :global(.parasol-content-table-copy:hover) {
+			background: var(--color-parasol-bg-1);
+			color: var(--foreground);
+		}
 	}
 	.parasol-content-table-tools :global(.parasol-content-table-copy[data-copied]) {
 		color: var(--primary-text, var(--foreground));

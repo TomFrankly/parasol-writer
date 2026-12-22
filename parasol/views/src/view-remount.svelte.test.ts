@@ -11,7 +11,7 @@ import { runInNewContext } from 'node:vm'
 import ViewHost from './ViewHost.svelte'
 import { ViewModel } from './view-model.svelte'
 import { MemorySource, type MemoryRow } from './sources/memory.svelte'
-import { groupBy, makeView, type Field, type SourceChange, type ViewKind } from './core'
+import { groupBy, makeView, type Field, type SourceChange, type ViewConfig, type ViewKind } from './core'
 import { FIELDS, sampleRows } from './sample/features'
 import { loadAll } from './load-all'
 
@@ -52,8 +52,8 @@ async function collect(done: () => boolean) {
 	}
 }
 
-const viewOf = (kind: ViewKind) => {
-	const v = $state(makeView(FIELDS, { kind }))
+const viewOf = (kind: ViewKind, patch: Partial<ViewConfig> = {}) => {
+	const v = $state(makeView(FIELDS, { kind, ...patch }))
 	if (kind === 'board') groupBy(v, FIELDS.find((f) => f.id === 'status') ?? null)
 	return v
 }
@@ -71,7 +71,7 @@ function remount(source: Counted, kind: ViewKind, props: { opened?: string } = {
 	const other = new Counted(FIELDS, sampleRows())
 	for (let i = 0; i <= REMOUNTS; i++) {
 		const over = i < REMOUNTS ? source : other
-		const { unmount, container } = render(ViewHost, { source: over, view: viewOf(kind), ...props })
+		const { unmount, container } = render(ViewHost, { source: over, view: viewOf(kind, kind === 'table' && drawn === 'list' ? { sidePeek: { show: 'list' } } : {}), ...props })
 		flushSync()
 		expect(container.innerHTML).toContain(`data-testid="${drawn}"`)
 		expect(over.listening).toBeGreaterThan(0)
@@ -91,7 +91,7 @@ describe('a view remounted over a long-lived source', { timeout: 30_000 }, () =>
 
 	it('leaves none behind with a row open in the pane', async () => {
 		const source = new Counted(FIELDS, sampleRows())
-		// A table shows as a list beside its side peek (ViewConfig.sidePeek).
+		// A table set to show as a list beside its side peek (ViewConfig.sidePeek).
 		remount(source, 'table', { opened: source.rows[0] }, 'list')
 		await collect(() => source.listening === 0)
 		expect(source.listening).toBe(0)

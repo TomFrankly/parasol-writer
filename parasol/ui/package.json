@@ -105,6 +105,7 @@
 		"./log": "./src/log.ts",
 		"./look": "./src/entries/look.ts",
 		"./motion": "./src/motion/index.ts",
+		"./offline": "./src/entries/offline.ts",
 		"./overlay": "./src/entries/overlay.ts",
 		"./persisted": "./src/persisted.svelte.ts",
 		"./pointer": "./src/entries/pointer.ts",

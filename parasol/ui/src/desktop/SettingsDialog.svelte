@@ -428,9 +428,11 @@
 		text-overflow: ellipsis;
 		cursor: pointer;
 	}
-	.parasol-settings-crumb:hover {
-		color: var(--foreground);
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		.parasol-settings-crumb:hover {
+			color: var(--foreground);
+			background: var(--parasol-tint-hover);
+		}
 	}
 	.parasol-settings-crumb:focus-visible {
 		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

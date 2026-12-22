@@ -78,8 +78,10 @@
 		font-weight: 500;
 		color: var(--muted-foreground);
 	}
-	.dv-heading-path :global(.dv-crumb:hover) {
-		color: var(--foreground);
+	@media (hover: hover) {
+		.dv-heading-path :global(.dv-crumb:hover) {
+			color: var(--foreground);
+		}
 	}
 	/* Where you are: not a link, in the text's colour. */
 	.dv-heading-path :global(.dv-crumb:disabled) {

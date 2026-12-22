@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/svelte'
-import { flushSync } from 'svelte'
+import { flushSync, tick } from 'svelte'
 import FieldsPanel from './FieldsPanel.svelte'
 import { MemorySource } from '../sources/memory.svelte'
 import { ViewModel } from '../view-model.svelte'
@@ -48,5 +48,44 @@ describe('Properties panel', () => {
 		press(grip, 'pointerup', 205)
 		expect(orderedFields(vm.view, source.fields).map((x) => x.field.id)).toEqual(['name', 'a', 'd', 'b', 'c'])
 		expect(vm.view.fields.find((p) => p.id === 'd')?.hidden).toBe(true)
+	})
+
+	it('drags a row from its name too, not only its grip', () => {
+		const source = new MemorySource(structuredClone(FIELDS), [])
+		const view = $state(makeView(source.fields))
+		const vm = new ViewModel(source, view)
+		render(FieldsPanel, { vm })
+		layOut('data-field-row', 0)
+		// c (the fourth shown row, at 96) by its name, dropped above a (the second, at 32).
+		const name = screen.getByText('C')
+		press(name, 'pointerdown', 100)
+		press(name, 'pointermove', 70)
+		press(name, 'pointermove', 36)
+		press(name, 'pointerup', 36)
+		expect(orderedFields(vm.view, source.fields).map((x) => x.field.id)).toEqual(['name', 'c', 'a', 'b', 'd'])
+	})
+
+	it('moves a row with ↑ ↓ on its grip, within its section, keeping focus on the grip', async () => {
+		const source = new MemorySource(structuredClone(FIELDS), [])
+		const view = $state(makeView(source.fields))
+		setHidden(view, 'd', true)
+		const vm = new ViewModel(source, view)
+		render(FieldsPanel, { vm })
+		const order = () => orderedFields(vm.view, source.fields).map((x) => x.field.id)
+		const key = async (id: string, k: string) => {
+			const grip = screen.getByTestId(`field-grip-${id}`)
+			grip.focus()
+			grip.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+			await tick()
+			await tick()
+		}
+		await key('a', 'ArrowDown')
+		expect(order()).toEqual(['name', 'b', 'a', 'c', 'd'])
+		expect(document.activeElement).toBe(screen.getByTestId('field-grip-a'))
+		await key('c', 'ArrowUp')
+		expect(order()).toEqual(['name', 'b', 'c', 'a', 'd'])
+		// The last shown row stays put: d below it is hidden, another section.
+		await key('a', 'ArrowDown')
+		expect(order()).toEqual(['name', 'b', 'c', 'a', 'd'])
 	})
 })

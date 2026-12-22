@@ -167,8 +167,10 @@
 		user-select: none;
 		cursor: default;
 	}
-	.parasol-record-card:hover {
-		border-color: color-mix(in oklab, var(--foreground) 22%, var(--border));
+	@media (hover: hover) {
+		.parasol-record-card:hover {
+			border-color: color-mix(in oklab, var(--foreground) 22%, var(--border));
+		}
 	}
 	/* Open: the primary border and the open row's calm tint (@parasolui/views' --parasol-opened-mix), so an open
 	   card reads like an open row in a list, however it was opened. */

@@ -151,8 +151,10 @@
 		color: inherit;
 		-webkit-tap-highlight-color: transparent;
 		touch-action: manipulation;
-		&:hover:not(:disabled) {
-			color: var(--foreground);
+		@media (hover: hover) {
+			&:hover:not(:disabled) {
+				color: var(--foreground);
+			}
 		}
 		&:focus-visible {
 			outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

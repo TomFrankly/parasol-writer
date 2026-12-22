@@ -84,7 +84,8 @@ describe('Large density', () => {
 
 	it('is its own context on an attribute, and the default is still compact', () => {
 		expect(scopes.density.default).toBe('compact')
-		expect(scopes.density.contexts.large.selectors).toEqual(["[data-parasol-density='large']"])
+		// The second reaches inside a DesktopShell, whose root sets the desktop density itself.
+		expect(scopes.density.contexts.large.selectors).toEqual(["[data-parasol-density='large']", "[data-parasol-density='large'] .parasol-desktop"])
 	})
 
 	it('is a step over the desktop: 24 / 32 / 36 / 40 controls, 36px rows, a 16px body', () => {

@@ -53,8 +53,10 @@
 		color: var(--foreground);
 		text-align: center;
 		cursor: pointer;
-		&:hover:not(:disabled):not([aria-current]) {
-			background: var(--parasol-tint-hover);
+		@media (hover: hover) {
+			&:hover:not(:disabled):not([aria-current]) {
+				background: var(--parasol-tint-hover);
+			}
 		}
 		&[aria-current] {
 			background: var(--parasol-tint-active);

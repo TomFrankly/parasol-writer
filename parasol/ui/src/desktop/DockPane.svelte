@@ -51,7 +51,7 @@
 	import { shellTooltip } from './shellTooltip.svelte'
 	import { clampSize, dragSize, keySize, maxSize, sizedKey } from './splitPane'
 	import { dragLimits, type DockWant } from './dockLayout'
-	import { dockKey, dockRow, dockStamp, type DockRow } from './dockRow.svelte'
+	import { dockKey, dockRow, dockStamp, markDockRow, type DockRow } from './dockRow.svelte'
 	import { announce } from '../announce'
 	import { readPersisted } from '../persisted.svelte'
 	import { shellRemembers } from './shell-remember'
@@ -317,6 +317,12 @@
 	/** The phase as drawn: `fill` is read at once, so the clip lies over the row in the same frame its width starts to ease. */
 	const drawn = $derived(fill ? (phase === 'full' ? 'full' : 'grow') : phase === 'off' ? 'off' : 'shrink')
 	const spread = $derived(drawn !== 'off')
+	/** Open in its row, neither floating nor filling it: Islands (look.css) splits the row into cards. */
+	const docked = $derived(!!open && !floating && !spread)
+	$effect(() => {
+		const parent = el?.parentElement
+		if (parent && docked) return markDockRow(parent)
+	})
 
 	// `collapse`: shut by the window, and back when there's room again.
 	let squeezed = $state(false)
@@ -397,7 +403,7 @@
 
 <!-- Escape closes a floating pane from anywhere inside it (its own controls handle theirs first). -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div bind:this={el} class="parasol-dock" data-parasol-dock data-parasol-pane={floating ? 'raised' : undefined} data-side={side} data-open={open || undefined} data-floating={floating || undefined} data-dragging={dragging || undefined} data-instant={!ease || !settled || undefined} data-fill={spread ? drawn : undefined} style:width={spread ? `${open ? shown : 0}px` : undefined} onkeydown={escape}>
+<div bind:this={el} class="parasol-dock" data-parasol-dock data-parasol-pane={floating ? 'raised' : undefined} data-side={side} data-open={open || undefined} data-floating={floating || undefined} data-dragging={dragging || undefined} data-instant={!ease || !settled || undefined} data-fill={spread ? drawn : undefined} data-docked={docked || undefined} style:width={spread ? `${open ? shown : 0}px` : undefined} onkeydown={escape}>
 	<div bind:this={clip} class="parasol-dock-clip" style:width={!open ? '0px' : fill ? '100%' : `${shown}px`} inert={!open} {@attach paneEasing.track}>
 		<div class="parasol-dock-body" style:width="100%" style:min-width={spread ? undefined : `${held}px`} data-dock-width={spread ? undefined : shown}>{@render children()}</div>
 	</div>

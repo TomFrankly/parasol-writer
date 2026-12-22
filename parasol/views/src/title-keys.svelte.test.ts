@@ -91,6 +91,21 @@ describe('a new row', () => {
 				else expect(vm.renaming).toBe(id)
 			})
 
+	for (const layout of LAYOUTS)
+		it(`addRow with rename off in a ${layout}: selected and brought into view, its title not opened`, async () => {
+			const { vm } = make()
+			vm.view.kind = layout
+			const reveal = vi.fn()
+			vm.reveal = reveal
+			const id = vm.addRow(undefined, undefined, { rename: false })!
+			expect(id).toBeTruthy()
+			expect(vm.sel.rows).toEqual([id])
+			await tick()
+			expect(reveal).toHaveBeenCalledWith(id)
+			expect(vm.sel.editing).toBeNull()
+			expect(vm.renaming).toBeNull()
+		})
+
 	it('waits for a layout that scrolls to draw the row before opening its title', async () => {
 		const { vm } = make()
 		vm.view.kind = 'board'

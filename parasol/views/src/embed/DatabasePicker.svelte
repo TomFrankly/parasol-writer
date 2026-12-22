@@ -169,9 +169,13 @@
 			min-height: var(--parasol-touch-target);
 		}
 	}
-	.parasol-db-picker-option:hover,
 	.parasol-db-picker-option:focus-visible {
 		background: var(--accent);
+	}
+	@media (hover: hover) {
+		.parasol-db-picker-option:hover {
+			background: var(--accent);
+		}
 	}
 	.parasol-db-picker-none,
 	.parasol-db-picker-error {

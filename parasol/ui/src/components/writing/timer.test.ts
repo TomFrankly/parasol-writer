@@ -24,6 +24,7 @@ beforeEach(() => {
 	vi.useFakeTimers()
 	vi.setSystemTime(T0)
 	localStorage.clear()
+	sessionStorage.clear()
 	played = []
 	stopped = []
 })
@@ -184,6 +185,32 @@ describe('reload and sleep', () => {
 		expect(b.duration).toBe(45 * 60)
 		expect(b.sound).toBe(true)
 		expect(b.state).toBe('idle')
+	})
+
+	it('perTab: another tab starts its own session with the shared length and sounds; a reload of the tab still asks', () => {
+		const a = make({ perTab: true })
+		a.setDuration(30 * 60)
+		a.setSound(true)
+		a.start()
+		sec(300)
+		window.dispatchEvent(new Event('pagehide'))
+		// Another tab: its own sessionStorage, the same localStorage.
+		const tab = sessionStorage.getItem(KEY)
+		sessionStorage.clear()
+		const other = make({ perTab: true })
+		expect(other.state).toBe('idle')
+		expect(other.interrupted).toBe(false)
+		expect(other.duration).toBe(30 * 60)
+		expect(other.sound).toBe(true)
+		expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ duration: 30 * 60, sound: true, state: 'idle' })
+		// Back in the first tab, a reload picks its own session up.
+		other.destroy()
+		a.destroy()
+		sessionStorage.setItem(KEY, tab!)
+		const b = make({ perTab: true })
+		expect(b.state).toBe('paused')
+		expect(b.interrupted).toBe(true)
+		expect(b.remaining).toBe(25 * 60)
 	})
 
 	it('keeps nothing without a storage key, and ignores a broken save', () => {

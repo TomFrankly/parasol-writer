@@ -184,7 +184,8 @@
 
   - The app's own row actions: `menu` adds items to the row menu (right-click, ⌘/, the table's
     grip, the bulk bar's …), above Delete, as DropdownMenu items for the rows it gets. `rename(id)`
-    starts the view's in-place rename from an app command, as F2 does.
+    starts the view's in-place rename from an app command, as F2 does. Import the menu whole, so
+    its parts are `DropdownMenu.Item` and the rest: `import * as DropdownMenu from '@parasolui/ui/dropdown-menu'`.
 
       <ViewHost {source} {view} bind:this={host}>
         {#snippet menu(m)}<DropdownMenu.Item onSelect={() => bookmark(m.rows)}>Bookmark</DropdownMenu.Item>{/snippet}
@@ -319,7 +320,7 @@
 	import type { DataSource, Field } from './core/model'
 	import { hasRow } from './core/model'
 	import { openIn, peekShows, previewLength, type ViewConfig } from './core/view'
-	import { ViewModel, type CardCover, type FieldMenuItem, type FormulaEditorFor, type OpenAs, type RowMenuFor, type ScopeChip, type ViewSelection } from './view-model.svelte'
+	import { ViewModel, type CardCover, type DeleteWords, type FieldMenuItem, type RowDrop, type FormulaEditorFor, type OpenAs, type RowMenuFor, type ScopeChip, type ViewSelection } from './view-model.svelte'
 	import type { ViewMenuItem } from './toolbar/more-items'
 	import { isPaged } from './sources/paged.svelte'
 	import { orderAt } from './core/model'
@@ -401,8 +402,11 @@
 		searchPlaceholder = 'Find rows',
 		toolbar = 'full',
 		tabs,
+		sidebarToggle = true,
 		onmenu,
 		menu,
+		deleteWords,
+		rowDrop,
 		fieldMenu,
 		exportCSV = false,
 		importCSV = false,
@@ -417,9 +421,11 @@
 		beside = false,
 		container = null,
 		readOnly = false,
+		pageText = 'edit',
 		rowNumbers,
 		checkboxes,
 		open = 'button',
+		clickToEdit = true,
 	}: {
 		/** The rows and properties the view shows. */
 		source: DataSource
@@ -429,6 +435,8 @@
 		views?: SavedViews
 		/** The views as the toolbar's tabs (on by default in the full toolbar). False for an app whose sidebar lists the views (rule 100): the toolbar names the view you're in, and its name opens the view's menu. True with `toolbar="compact"` puts the tabs in the compact bar too: they stay tabs while they fit, then fold into "N more" and last into one menu. `'none'` for an app that draws its own switcher for the views (a narrow pane): neither the tabs nor the view's name, in either bar. */
 		tabs?: boolean | 'none'
+		/** The toolbar's button that shows a hidden sidebar (in a DesktopShell), drawn while the sidebar is hidden. False for an app that has its own way back to the sidebar. */
+		sidebarToggle?: boolean
 		/** With `page` and `address`: a row the address names is drawn at once, before the source has it. */
 		openEarly?: boolean
 		/** Draws an opened row in place of the views' own row page. */
@@ -500,9 +508,9 @@
 		 * all of it; `'use'` none, each part loading only when first asked for (a placeholder shows
 		 * meanwhile); or a list of the parts to fetch: `'menus'` (right-click menu, field dialogs,
 		 * center peek, modal), `'panels'` (Filter, Sort, Settings), `'pages'` (a row's page, and the
-		 * list a table shows beside its side peek) and `'editor'` (the page's text; never idle on a phone,
+		 * list a table set to Show as list shows beside its side peek) and `'editor'` (the page's text; never idle on a phone,
 		 * where it loads as a page opens). They load once the rows have drawn and the browser is idle,
-		 * except the list beside the side peek, which starts with the view. Whatever the setting, the
+		 * except that list, which starts with the view. Whatever the setting, the
 		 * view's own layout loads at once: it draws the rows (with the page preview's code when its cards
 		 * show a page). To load everything up front instead, await `loadAll()` before drawing.
 		 */
@@ -539,6 +547,10 @@
 		onmenu?: () => void
 		/** The app's own items in the row menu (right-click, ⌘/, the table's grip, the bulk bar's …), above Delete: DropdownMenu items for `rows`. */
 		menu?: Snippet<[RowMenuFor]>
+		/** The app's words for Delete, for a source whose deleted rows go to a Trash: `label` names the row menu's, the page menu's, the bulk bar's and the command palette's item ("Move to Trash"), `done(what)` the toast's title ("Moved … to the Trash"). Left out, "Delete" and "Deleted …". */
+		deleteWords?: DeleteWords
+		/** Rows dragged out of the view (a list's rows, a gallery's or board's cards) onto the app's own targets: any part of the page outside the view marked `data-row-drop="<target>"` (a sidebar's folder) takes them where `accepts(rows, target)` says so, ringed while they're over it, and `drop(rows, target)` is told. With it, rows drag even in a view whose order is fixed. */
+		rowDrop?: RowDrop
 		/** The app's own cover for a gallery's and a board's cards (a player for a video, a tile for a PDF), drawn in the cover box in place of the picture while the view shows a picture preview. It gets the row and the card's own picture (`picture`) to draw for the rows it leaves alone. */
 		cardCover?: Snippet<[CardCover]>
 		/** Fade the clipped ends of the List, the Board's columns and the Gallery, as a narrow list's are (listFade). Off by default: on a wide surface the fade distracts, most of all in a light theme. `{ fade, gap }` also sets a gap between each scroller and its container's top and bottom (listFade). */
@@ -560,7 +572,7 @@
 		 * `formula`, even an empty one) offers "Edit formula…" too, or its kind's `formulaLabel`.
 		 */
 		formulaEditor?: Snippet<[FormulaEditorFor]>
-		/** A row was opened in the view (⌘↵, a double-click, the menu's Open, a step): which, and how it asked to be shown. Not called when the app set `opened` itself. */
+		/** A row was opened in the view (⌘↵, a double-click, the menu's Open, a step): which, and how it asked to be shown. Called again when the row already open is opened again (a click on it), so an app that put its page away can show it. Not called when the app set `opened` itself. */
 		onopen?: (id: string, as: OpenAs) => void
 		/**
 		 * How a row the app or the address opens is shown (`opened` set, a link, Back): the way the
@@ -590,6 +602,15 @@
 		 * the view is drawn: changing it draws the view again.
 		 */
 		readOnly?: boolean
+		/**
+		 * A row page's text. `edit` (the default): the page editor, saved with `source.setBody`.
+		 * `read`: the row's text (`source.body`) is shown, selectable and copyable but never changed,
+		 * with no "Write, or type / for blocks" line, and a row with no text shows nothing under its
+		 * properties. The properties stay editable: for rows from an API or a catalog whose
+		 * description is fixed but whose own properties (Seen, a rating) are the person's. `readOnly`
+		 * makes it `read` too.
+		 */
+		pageText?: 'edit' | 'read'
 		/** The table's row numbers in its gutter. On unless `readOnly`. */
 		rowNumbers?: boolean
 		/** The table's checkboxes to select rows, in its gutter: on unless `readOnly`. Turn them on in a read-only view whose row menu (`menu`) acts on all the selected rows. */
@@ -601,6 +622,12 @@
 		 * does ↵; the Open button goes. `false`: rows don't open from the view.
 		 */
 		open?: 'button' | 'row' | false
+		/**
+		 * A click on a property's value in a list row or on a board card edits it there (a checkbox
+		 * ticks or clears itself), as in a table; the title and the rest of the item still open it.
+		 * On by default; false makes the whole item open its row, values too.
+		 */
+		clickToEdit?: boolean
 	} = $props()
 	/** An Escape a row's page took (a picker, a property) doesn't also close the modal. */
 	const modalEsc = innerEscape()
@@ -635,6 +662,8 @@
 			next.rowNumbers = rowNumbers ?? !readOnly
 			next.checkboxes = checkboxes ?? !readOnly
 			next.opens = open
+			next.clickToEdit = clickToEdit
+			next.pageText = pageText
 			const was = shownVm?.source === source ? shownVm.vm : null
 			if (was?.opened && hasRow(source, was.opened)) {
 				next.opened = was.opened
@@ -678,6 +707,8 @@
 		vm.rowNumbers = rowNumbers ?? !readOnly
 		vm.checkboxes = checkboxes ?? !readOnly
 		vm.opens = open
+		vm.clickToEdit = clickToEdit
+		vm.pageText = pageText
 	})
 	$effect(() => {
 		vm.triage = triage
@@ -705,6 +736,12 @@
 	})
 	$effect(() => {
 		vm.rowMenu = menu ?? null
+	})
+	$effect(() => {
+		vm.deleteWords = deleteWords ?? null
+	})
+	$effect(() => {
+		vm.rowDrop = rowDrop ?? null
 	})
 	$effect(() => {
 		vm.cardCover = cardCover ?? null
@@ -877,6 +914,10 @@
 		if (v === last && !moved) return
 		opened = last = v
 		if (v && moved) untrack(() => onopen?.(v, as))
+	})
+	// A click on the row already open tells the app again, so it can show the row it may have put away.
+	$effect(() => {
+		vm.openedAgain = onopen ?? null
 	})
 	$effect(() => {
 		const o = opened ?? null
@@ -1212,9 +1253,9 @@
 	export function model(): ViewModel {
 		return vm
 	}
-	/** Adds a row as the view's New does (its scope's values in it, the caret in its title); its id. */
-	export function addRow(): string | undefined {
-		return vm.addRow()
+	/** Adds a row as the view's New does (its scope's values in it, the caret in its title); its id. `rename: false` selects it without starting a rename, for an app that names it itself. */
+	export function addRow({ rename = true }: { rename?: boolean } = {}): string | undefined {
+		return vm.addRow(undefined, undefined, { rename })
 	}
 	export function rename(id: string): boolean {
 		return vm.rename(id)
@@ -1258,9 +1299,9 @@
 			a('next', 'Select next row', ['ArrowDown'], press('ArrowDown'), { enabled: rows, icon: 'lucide:arrow-down' }),
 			a('previous', 'Select previous row', ['ArrowUp'], press('ArrowUp'), { enabled: rows, icon: 'lucide:arrow-up' }),
 			a('open', 'Open selected row', ['Mod+Enter'], () => vm.cursor && vm.open(vm.cursor), { enabled: () => !!vm.cursor, icon: 'lucide:panel-right-open' }),
-			a('delete', 'Delete selected rows', ['Delete', 'Backspace'], () => vm.removeRows(picked()), {
+			a('delete', vm.deleteWords?.label ?? 'Delete selected rows', ['Delete', 'Backspace'], () => vm.removeRows(picked()), {
 				enabled: () => !!vm.source.removeRows && picked().length > 0,
-				labelNow: () => (picked().length > 1 ? `Delete ${picked().length} rows` : 'Delete selected row'),
+				labelNow: () => vm.deleteWords?.label ?? (picked().length > 1 ? `Delete ${picked().length} rows` : 'Delete selected row'),
 				icon: 'lucide:trash-2',
 				noRecent: true,
 			}),
@@ -1311,7 +1352,7 @@
 		<!-- A page in place of the view hides the view rather than closing it, so it comes back as it was. -->
 		<div class="dv-view" class:away={covered} inert={covered} {@attach searchMarks(() => vm.view.search)}>
 			{#if header}<div class="dv-header" data-testid="view-header">{@render header()}</div>{/if}
-			<ViewBody {vm} {views} lead={(onmenu && viewport.phone) || lead ? start : undefined} {end} onnew={newHandler} {newLabel} {searchPlaceholder} {toolbar} {tabs} {busy} {settingsDocked}>
+			<ViewBody {vm} {views} lead={(onmenu && viewport.phone) || lead ? start : undefined} {end} onnew={newHandler} {newLabel} {searchPlaceholder} {toolbar} {tabs} {sidebarToggle} {busy} {settingsDocked}>
 				{#if failed && !vm.source.rows.length}<div class="dv-empty-state" data-testid="view-error" {@attach markScrolls()}>
 						<EmptyState icon="lucide:cloud-off" title="Couldn't load these rows" description={failed}>
 							{#snippet actions()}{#if retry}<Button variant="outline" size="sm" onclick={retry} data-testid="view-retry">Retry</Button>{/if}{/snippet}
@@ -1431,8 +1472,10 @@
 		background: var(--background);
 	}
 	/* The dialog's parts lay themselves out (ItemDialog's columns), edge to edge. */
-	/* The view's search, marked where its items show it (parts/search-marks): tinted as the editor's Find and a browser's find tint a match. */
-	:global(::highlight(parasol-search-match)) {
+	/* The view's search, marked where its items show it (parts/search-marks): tinted as the editor's Find and a browser's find tint a match.
+	   On the items only, whose text inherits it: on every element (`::highlight()` alone), Chromium
+	   restyles an element's whole subtree whenever the element is restyled. */
+	.dv-view :global([data-row-id]::highlight(parasol-search-match)) {
 		background-color: color-mix(in oklab, var(--parasol-hue-yellow) 30%, transparent);
 		color: inherit;
 	}

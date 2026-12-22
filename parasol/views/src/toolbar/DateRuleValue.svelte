@@ -143,7 +143,7 @@
 		class="min-w-64"
 	>
 		{#snippet trigger({ props })}
-			<Button {...props} variant="outline" size="sm" class="rounded-lg {pick} w-full" aria-label="Value: {valueText || 'Select or type a date…'}" data-testid="filter-value-choice">
+			<Button {...props} variant="outline" class="rounded-lg {pick} w-full" aria-label="Value: {valueText || 'Select or type a date…'}" data-testid="filter-value-choice">
 				{#if valueText}<span>{valueText}</span>{:else}<span class="text-muted-foreground">Select or type a date…</span>{/if}
 				<ParasolIcon name="lucide:chevron-down" class="ms-auto size-3.5 shrink-0 text-muted-foreground" />
 			</Button>

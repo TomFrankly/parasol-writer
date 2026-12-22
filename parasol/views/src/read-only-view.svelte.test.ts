@@ -197,3 +197,54 @@ describe('Field options for how a value reads', () => {
 		expect(c.container.textContent?.trim()).toBe('')
 	})
 })
+
+describe('a read-only checkbox', () => {
+	const DONE: Field = { id: 'done', name: 'Done', type: 'checkbox' }
+	const withDone = () =>
+		new MemorySource(
+			[...structuredClone(FIELDS), DONE],
+			[
+				{ id: 'r1', values: { name: 'One', n: 1, done: true } },
+				{ id: 'r2', values: { name: 'Two', n: 2, done: false } },
+				{ id: 'r3', values: { name: 'Three', n: 3 } },
+			],
+		)
+	/** A box that shows its value to a screen reader and can't be changed or focused. */
+	const shows = (box: Element | null | undefined, checked: boolean) => {
+		expect(box).toBeTruthy()
+		expect(box!.tagName).not.toBe('BUTTON')
+		expect(box!.getAttribute('role')).toBe('checkbox')
+		expect(box!.getAttribute('aria-checked')).toBe(String(checked))
+		expect(box!.getAttribute('aria-disabled')).toBe('true')
+		expect(box!.getAttribute('aria-label')).toBe('Done')
+		expect(box!.hasAttribute('tabindex')).toBe(false)
+	}
+	it('draws as a tick box that only shows, ticked or empty, never as nothing', () => {
+		for (const [value, checked] of [[true, true], [false, false], [null, false]] as const) {
+			const r = render(CellValue, { field: DONE, value })
+			shows(r.container.querySelector('.parasol-check-mark'), checked)
+			r.unmount()
+		}
+	})
+	it('in a read-only table, each row’s value is a box, ticked or empty', async () => {
+		const s = withDone()
+		render(ViewHost, { source: s, view: makeView(s.fields), readOnly: true })
+		await tick()
+		await tick()
+		const box = (row: string) => document.querySelector(`[data-row-id="${row}"] [data-field="done"] .parasol-check-mark`)
+		shows(box('r1'), true)
+		shows(box('r2'), false)
+		shows(box('r3'), false)
+	})
+	it('on a read-only row’s page, an unticked box shows as an empty box', async () => {
+		for (const row of ['r2', 'r3']) {
+			const s = withDone()
+			render(ViewHost, { source: s, view: makeView(s.fields), readOnly: true, opened: row })
+			await tick()
+			const box = () => document.querySelector('[data-testid="item-page"] dd[data-field="done"] .parasol-check-mark')
+			await vi.waitFor(() => expect(box()).toBeTruthy())
+			shows(box(), false)
+			cleanup()
+		}
+	})
+})

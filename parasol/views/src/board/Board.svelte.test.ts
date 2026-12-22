@@ -61,6 +61,17 @@ describe('words', () => {
 		expect(table.vm.note).toBe('Hid a row')
 	})
 
+	it("an app's deleteWords reword the delete's note and its toast", () => {
+		const { vm } = model('table')
+		vm.deleteWords = { label: 'Move to Trash', done: (what) => `Moved ${what} to the Trash` }
+		vm.removeRows(['a', 'b'])
+		expect(vm.note).toBe('Moved 2 rows to the Trash')
+		const shown: string[] = []
+		vm.toaster = { show: (t: { title: string }) => (shown.push(t.title), 't1'), dismiss: () => {} } as unknown as typeof vm.toaster
+		vm.removeRows(['c'])
+		expect(shown).toEqual(['Moved Gamma to the Trash'])
+	})
+
 	it('a move says "Moved a card" with Undo, and Undo puts it back', () => {
 		const { s, vm } = model()
 		vm.moveRowsBefore(['a'], null, { from: 'todo', to: 'done' })

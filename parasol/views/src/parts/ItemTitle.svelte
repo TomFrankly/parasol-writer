@@ -43,7 +43,6 @@
 	}}
 	oncancel={(typed) => vm.escapeTitle(id, typeof typed === 'string' ? typed : '')}
 	label="Title"
-	clickThrough
 	{look}
 	class="font-medium {cls}"
 	textProps={{ 'data-title': '' }}

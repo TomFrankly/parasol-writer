@@ -239,9 +239,11 @@
 		border-radius: var(--parasol-radius-6);
 		color: var(--muted-foreground);
 		cursor: pointer;
-		&:hover:not(:disabled) {
-			color: var(--foreground);
-			background: var(--parasol-tint-hover);
+		@media (hover: hover) {
+			&:hover:not(:disabled) {
+				color: var(--foreground);
+				background: var(--parasol-tint-hover);
+			}
 		}
 		&:disabled {
 			cursor: default;

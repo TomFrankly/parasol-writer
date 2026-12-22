@@ -311,7 +311,7 @@
 		<ViewSettings {vm} embedded {name} extra={rows} />
 	{:else}
 		<div class="dv-ltab-plain">
-			<h2 class="dv-ltab-title">{t.kind === 'relation' ? 'View settings' : 'Tab settings'}</h2>
+			<h2 class="dv-ltab-title">{t.kind === 'relation' ? 'Customize view' : 'Tab settings'}</h2>
 			{@render name()}
 			{#if t.kind === 'relation'}<p class="dv-ltabs-note">The view’s settings show once its rows are in.</p>{/if}
 			{@render rows()}
@@ -364,9 +364,11 @@
 		cursor: grab;
 		touch-action: none;
 	}
-	.dv-ltab:hover:not(.on) {
-		color: var(--foreground);
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		.dv-ltab:hover:not(.on) {
+			color: var(--foreground);
+			background: var(--parasol-tint-hover);
+		}
 	}
 	.dv-ltab.on {
 		background: var(--parasol-tint-active);
@@ -417,7 +419,8 @@
 	.dv-ltab-title {
 		margin: var(--parasol-space-1) 0 0;
 		font-size: var(--parasol-type-body);
-		font-weight: 500;
+		/* ViewSettings' title's, which takes its place once the view's rows are in. */
+		font-weight: var(--parasol-font-weight-semibold);
 	}
 	.dv-ltab-plain .dv-ltab-rows {
 		padding: 0;
@@ -443,8 +446,10 @@
 		font-size: var(--parasol-type-body);
 		text-align: start;
 	}
-	.dv-ltab-row:hover:not(:disabled) {
-		background: var(--accent);
+	@media (hover: hover) {
+		.dv-ltab-row:hover:not(:disabled) {
+			background: var(--accent);
+		}
 	}
 	.dv-ltab-row:disabled {
 		color: var(--muted-foreground);

@@ -796,8 +796,10 @@
 		outline: none;
 		transition: border-color 120ms;
 	}
-	.parasol-date-input:hover {
-		border-color: var(--input-hover);
+	@media (hover: hover) {
+		.parasol-date-input:hover {
+			border-color: var(--input-hover);
+		}
 	}
 	:global(:root[data-focus-source='keyboard']) .parasol-date-input:focus-visible {
 		border-color: var(--input-focus);
@@ -858,8 +860,10 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.parasol-date-month:hover:not(:disabled) {
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		.parasol-date-month:hover:not(:disabled) {
+			background: var(--parasol-tint-hover);
+		}
 	}
 	.parasol-date-month:disabled {
 		cursor: default;
@@ -969,8 +973,10 @@
 		cursor: pointer;
 		user-select: none;
 	}
-	.parasol-date-panel :global(.parasol-date-day:hover) {
-		background: var(--parasol-date-hover-bg);
+	@media (hover: hover) {
+		.parasol-date-panel :global(.parasol-date-day:hover) {
+			background: var(--parasol-date-hover-bg);
+		}
 	}
 	.parasol-date-panel :global(.parasol-date-day[data-outside-month]) {
 		color: var(--parasol-date-outside-fg);
@@ -1012,8 +1018,10 @@
 		cursor: pointer;
 	}
 	/* Each option is a row the same height, lit on hover like a menu item. */
-	.parasol-date-option:hover {
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		.parasol-date-option:hover {
+			background: var(--parasol-tint-hover);
+		}
 	}
 	/* The Date format row: the menu's trigger, drawn like the option rows. */
 	.parasol-date-options :global(.parasol-date-format) {
@@ -1031,12 +1039,18 @@
 		white-space: nowrap;
 		cursor: pointer;
 	}
-	.parasol-date-options :global(.parasol-date-format:hover),
 	.parasol-date-options :global(.parasol-date-format[data-state='open']) {
 		background: var(--parasol-tint-hover);
 	}
-	.parasol-date-preset:hover:not(.on):not(:disabled) {
-		background: var(--parasol-tint-hover);
+	@media (hover: hover) {
+		.parasol-date-options :global(.parasol-date-format:hover) {
+			background: var(--parasol-tint-hover);
+		}
+	}
+	@media (hover: hover) {
+		.parasol-date-preset:hover:not(.on):not(:disabled) {
+			background: var(--parasol-tint-hover);
+		}
 	}
 	.parasol-date-option-value {
 		display: flex;
@@ -1056,11 +1070,15 @@
 		color: var(--muted-foreground);
 		cursor: default;
 	}
-	.parasol-date-button:disabled:hover {
-		background: none;
+	@media (hover: hover) {
+		.parasol-date-button:disabled:hover {
+			background: none;
+		}
 	}
-	.parasol-date-panel :global(.parasol-date-zoom-cell:hover:not(:disabled):not([data-on])) {
-		background: var(--parasol-date-hover-bg);
+	@media (hover: hover) {
+		.parasol-date-panel :global(.parasol-date-zoom-cell:hover:not(:disabled):not([data-on])) {
+			background: var(--parasol-date-hover-bg);
+		}
 	}
 
 	/* The wide panel: presets on the left, two months, the options in one row under them. */

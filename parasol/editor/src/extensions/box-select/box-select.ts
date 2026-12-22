@@ -23,6 +23,7 @@ import type { Node as PMNode } from 'prosemirror-model'
 import { Plugin, TextSelection, type EditorState, type Transaction } from 'prosemirror-state'
 import { isHistoryTransaction } from 'prosemirror-history'
 import { DecorationSet, type EditorView } from 'prosemirror-view'
+import { showBoxes } from '../../core/block-boxes'
 import { blockOf, blockStarts, deleteBlockRanges } from '../../model/blocks'
 import { fillClipboard } from '../clipboard'
 import { outdentSurvivingListChildren, toggleTodosAt } from '../list'
@@ -152,9 +153,18 @@ export function boxSelectPlugin(): Plugin<BoxState> {
 			},
 		},
 		view(editor) {
-			const sync = (state: EditorState) => editor.dom.classList.toggle('is-block-selected', hasBlockSelection(state))
+			const sync = (state: EditorState) => {
+				editor.dom.classList.toggle('is-block-selected', hasBlockSelection(state))
+				showBoxes(editor, 'selected', selectedBlocks(state))
+			}
 			sync(editor.state)
-			return { update: (v) => sync(v.state), destroy: () => editor.dom.classList.remove('is-block-selected') }
+			return {
+				update: (v, prev) => (v.state.doc !== prev.doc || decosOf(v.state) !== decosOf(prev)) && sync(v.state),
+				destroy() {
+					editor.dom.classList.remove('is-block-selected')
+					showBoxes(editor, 'selected', [])
+				},
+			}
 		},
 	})
 }

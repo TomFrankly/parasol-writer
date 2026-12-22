@@ -1,5 +1,5 @@
 // A choice property's options in Edit property (ChoiceOptions, PropertyEditor): pills in groups,
-// each option's ⋯ menu, Sort, and editing options from a view opening View settings on the property.
+// each option's ⋯ menu, Sort, and editing options from a view opening Customize view on the property.
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte'
@@ -124,7 +124,7 @@ describe('sortOptions', () => {
 })
 
 describe('Edit options', () => {
-	it('opens View settings on the property from a view, and Edit property beside it from a page', () => {
+	it('opens Customize view on the property from a view, and Edit property beside it from a page', () => {
 		const s = new MemorySource(structuredClone(FIELDS), [])
 		const vm = new ViewModel(s, makeView(s.fields))
 		vm.editOptions('tags')

@@ -394,9 +394,13 @@
 		border-radius: var(--parasol-radius-2);
 		transition: text-decoration-color var(--parasol-duration-fast) var(--parasol-ease-standard);
 	}
-	.parasol-toast-link:hover,
 	.parasol-toast-link:focus-visible {
 		text-decoration-color: currentColor;
+	}
+	@media (hover: hover) {
+		.parasol-toast-link:hover {
+			text-decoration-color: currentColor;
+		}
 	}
 	.parasol-toast-link:focus-visible {
 		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);

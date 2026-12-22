@@ -310,24 +310,26 @@
 		   the gaps between them are holes onto the window, its fill, backdrop and pattern as round the
 		   cards, so they float on one surface. A pane docked in a docked pane (a details pane beside a
 		   conversation) splits that card the same way. A pane over the main area (floating) or
-		   filling its row (full page) splits nothing. */
-		:scope[data-parasol-layout='islands'] .parasol-desktop-main:has(.parasol-dock[data-open]:not([data-floating], [data-fill])),
-		:scope[data-parasol-layout='islands'] .parasol-desktop-main :is(:has(> .parasol-dock[data-open]:not([data-floating], [data-fill])) > :not(.parasol-dock), :has(> .parasol-dock[data-open]:not([data-floating], [data-fill])) > .parasol-dock[data-open]:not([data-floating], [data-fill]) > .parasol-dock-clip > .parasol-dock-body):has(.parasol-dock[data-open]:not([data-floating], [data-fill])) {
+		   filling its row (full page) splits nothing. A docked pane is `data-docked` and its row
+		   `data-parasol-dock-row` (DockPane): a `:has(> …)` here, mid-selector, made Chromium restyle
+		   the whole shell on any attribute change inside it. */
+		:scope[data-parasol-layout='islands'] .parasol-desktop-main:has(.parasol-dock[data-docked]),
+		:scope[data-parasol-layout='islands'] .parasol-desktop-main :is([data-parasol-dock-row] > :not(.parasol-dock), [data-parasol-dock-row] > .parasol-dock[data-docked] > .parasol-dock-clip > .parasol-dock-body):has(.parasol-dock[data-docked]) {
 			background-color: transparent;
 			box-shadow: none;
 		}
-		:scope[data-parasol-layout='islands'] .parasol-desktop-main:has(.parasol-dock[data-open]:not([data-floating], [data-fill]))::after,
-		:scope[data-parasol-layout='islands'] .parasol-desktop-main :is(:has(> .parasol-dock[data-open]:not([data-floating], [data-fill])) > :not(.parasol-dock), :has(> .parasol-dock[data-open]:not([data-floating], [data-fill])) > .parasol-dock[data-open]:not([data-floating], [data-fill]) > .parasol-dock-clip > .parasol-dock-body):has(.parasol-dock[data-open]:not([data-floating], [data-fill]))::after {
+		:scope[data-parasol-layout='islands'] .parasol-desktop-main:has(.parasol-dock[data-docked])::after,
+		:scope[data-parasol-layout='islands'] .parasol-desktop-main :is([data-parasol-dock-row] > :not(.parasol-dock), [data-parasol-dock-row] > .parasol-dock[data-docked] > .parasol-dock-clip > .parasol-dock-body):has(.parasol-dock[data-docked])::after {
 			content: none;
 		}
 		/* The cards: the main area's fill and corners, and its edge on a layer above the content. */
-		:scope[data-parasol-layout='islands'] .parasol-desktop-main :is(:has(> .parasol-dock[data-open]:not([data-floating], [data-fill])) > :not(.parasol-dock), :has(> .parasol-dock[data-open]:not([data-floating], [data-fill])) > .parasol-dock[data-open]:not([data-floating], [data-fill]) > .parasol-dock-clip > .parasol-dock-body) {
+		:scope[data-parasol-layout='islands'] .parasol-desktop-main :is([data-parasol-dock-row] > :not(.parasol-dock), [data-parasol-dock-row] > .parasol-dock[data-docked] > .parasol-dock-clip > .parasol-dock-body) {
 			position: relative;
 			background-color: var(--background);
 			border-radius: var(--parasol-pane-radius);
 			overflow: clip;
 		}
-		:scope[data-parasol-layout='islands'] .parasol-desktop-main :is(:has(> .parasol-dock[data-open]:not([data-floating], [data-fill])) > :not(.parasol-dock), :has(> .parasol-dock[data-open]:not([data-floating], [data-fill])) > .parasol-dock[data-open]:not([data-floating], [data-fill]) > .parasol-dock-clip > .parasol-dock-body)::after {
+		:scope[data-parasol-layout='islands'] .parasol-desktop-main :is([data-parasol-dock-row] > :not(.parasol-dock), [data-parasol-dock-row] > .parasol-dock[data-docked] > .parasol-dock-clip > .parasol-dock-body)::after {
 			content: '';
 			position: absolute;
 			inset: 0;
@@ -336,7 +338,7 @@
 			box-shadow: var(--parasol-look-edge);
 			pointer-events: none;
 		}
-		:scope[data-parasol-layout='islands'][data-parasol-edges='rim'] .parasol-desktop-main :is(:has(> .parasol-dock[data-open]:not([data-floating], [data-fill])) > :not(.parasol-dock), :has(> .parasol-dock[data-open]:not([data-floating], [data-fill])) > .parasol-dock[data-open]:not([data-floating], [data-fill]) > .parasol-dock-clip > .parasol-dock-body)::after {
+		:scope[data-parasol-layout='islands'][data-parasol-edges='rim'] .parasol-desktop-main :is([data-parasol-dock-row] > :not(.parasol-dock), [data-parasol-dock-row] > .parasol-dock[data-docked] > .parasol-dock-clip > .parasol-dock-body)::after {
 			padding: 1px;
 			background: linear-gradient(135deg, var(--primary), var(--parasol-hue-pink) 50%, var(--parasol-hue-sky));
 			mask:
@@ -347,17 +349,17 @@
 		/* The docked pane's line becomes the gap: a clear border as wide as the gap, its fill inside it.
 		   On the gap's side the corner's horizontal radius takes the border's width, so the fill's
 		   corner (the padding edge's) is round. */
-		:scope[data-parasol-layout='islands'] .parasol-desktop-main .parasol-dock[data-open]:not([data-floating], [data-fill]) > .parasol-dock-clip > .parasol-dock-body {
+		:scope[data-parasol-layout='islands'] .parasol-desktop-main .parasol-dock[data-docked] > .parasol-dock-clip > .parasol-dock-body {
 			--s: var(--parasol-pane-gap);
 			--r: var(--parasol-pane-radius);
 			background-clip: padding-box;
 		}
-		:scope[data-parasol-layout='islands'] .parasol-desktop-main .parasol-dock[data-side='end'][data-open]:not([data-floating], [data-fill]) > .parasol-dock-clip > .parasol-dock-body {
+		:scope[data-parasol-layout='islands'] .parasol-desktop-main .parasol-dock[data-side='end'][data-docked] > .parasol-dock-clip > .parasol-dock-body {
 			border-inline-start: var(--s) solid transparent;
 			border-start-start-radius: calc(var(--r) + var(--s)) var(--r);
 			border-end-start-radius: calc(var(--r) + var(--s)) var(--r);
 		}
-		:scope[data-parasol-layout='islands'] .parasol-desktop-main .parasol-dock[data-side='start'][data-open]:not([data-floating], [data-fill]) > .parasol-dock-clip > .parasol-dock-body {
+		:scope[data-parasol-layout='islands'] .parasol-desktop-main .parasol-dock[data-side='start'][data-docked] > .parasol-dock-clip > .parasol-dock-body {
 			border-inline-end: var(--s) solid transparent;
 			border-start-end-radius: calc(var(--r) + var(--s)) var(--r);
 			border-end-end-radius: calc(var(--r) + var(--s)) var(--r);

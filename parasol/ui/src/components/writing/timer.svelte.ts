@@ -70,17 +70,17 @@ export type TimerPlayer = (url: string) => { play(at: number): void; stop(): voi
 export type TimerOptions = {
 	/** localStorage key for the length, Play sounds and a session in progress. Without it nothing is kept. */
 	storageKey?: string
+	/** The length, in minutes, before one is saved. 25 by default. */
+	minutes?: number
+	sounds?: TimerSounds
+	/** What a reload in the middle of a session does: pause and ask (default), carry on, or stop. */
+	onReload?: 'pause' | 'continue' | 'stop'
 	/**
 	 * A session in progress belongs to the browser tab it started in (kept in sessionStorage): another
 	 * tab of the app has its own timer, and isn't asked to pick this one up. The length and Play
 	 * sounds are still shared (localStorage). A reload of the tab keeps its session.
 	 */
 	perTab?: boolean
-	/** The length, in minutes, before one is saved. 25 by default. */
-	minutes?: number
-	sounds?: TimerSounds
-	/** What a reload in the middle of a session does: pause and ask (default), carry on, or stop. */
-	onReload?: 'pause' | 'continue' | 'stop'
 	/** Every session that ends, completed or stopped. */
 	onfinish?: (session: TimerSession) => void
 	/** The clock, for tests. Date.now by default. */

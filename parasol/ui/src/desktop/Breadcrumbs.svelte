@@ -183,8 +183,10 @@
 		font-weight: 500;
 		color: var(--muted-foreground);
 	}
-	.parasol-crumbs :global(.parasol-crumb:hover) {
-		color: var(--foreground);
+	@media (hover: hover) {
+		.parasol-crumbs :global(.parasol-crumb:hover) {
+			color: var(--foreground);
+		}
 	}
 	/* Where you are: not a link, in the text's color. */
 	.parasol-crumbs :global(.parasol-crumb[aria-current]) {
