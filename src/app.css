@@ -163,11 +163,10 @@ html[data-pw-covers='inset'] .dv-page:not(.paper) .dv-scroll > .dv-hero {
 	border-radius: var(--parasol-radius-12);
 	overflow: hidden;
 }
-/* The cover is the sheet's sibling, above it: the sheet grows a strip of its own paper up round the
-   cover (anchored to the cover's top), and the cover sits on that, a margin in from the sheet's edges. */
+/* The cover is the sheet's sibling, above it: one piece of paper lies behind both, from a margin over
+   the cover to the sheet's end, and carries their shadow. It belongs to the scroll, not the sheet, so it
+   stays put while the sheet slides under a cover that is collapsed or expanded. */
 html[data-pw-covers='inset'] .dv-page.paper .dv-scroll > .dv-hero {
-	position: relative;
-	z-index: 1;
 	width: calc(min(var(--parasol-paper-width, 850px), 100% - 2 * var(--dv-desk-gap)) - 2 * var(--parasol-space-4));
 	margin-block-start: calc(var(--dv-desk-top) + var(--parasol-space-4));
 	border-radius: var(--parasol-radius-12);
@@ -176,16 +175,24 @@ html[data-pw-covers='inset'] .dv-page.paper .dv-scroll > .dv-hero {
 }
 html[data-pw-covers='inset'] .dv-page.paper .dv-scroll > .dv-hero + .dv-inner {
 	anchor-name: --pw-sheet;
+	box-shadow: none;
 }
-html[data-pw-covers='inset'] .dv-page.paper .dv-scroll > .dv-hero + .dv-inner::before {
-	content: '';
-	position: absolute;
-	/* Placed by the two anchors (the sheet isn't its containing block: an anchor has to be inside that). */
-	left: anchor(--pw-sheet left);
-	right: anchor(--pw-sheet right);
-	bottom: anchor(--pw-sheet top);
-	top: calc(anchor(--pw-cover top) - var(--parasol-space-4));
-	background: inherit;
-	box-shadow: inherit;
-	clip-path: inset(-2rem -2rem 0 -2rem);
+html[data-pw-covers='inset'] .dv-page.paper .dv-scroll:has(> .dv-hero) {
+	isolation: isolate;
+}
+@media screen {
+	html[data-pw-covers='inset'] .dv-page.paper .dv-scroll:has(> .dv-hero)::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		left: anchor(--pw-sheet left);
+		right: anchor(--pw-sheet right);
+		bottom: anchor(--pw-sheet bottom);
+		top: calc(anchor(--pw-cover top) - var(--parasol-space-4));
+		background: var(--parasol-paper-white);
+		box-shadow: var(--parasol-paper-shadow);
+	}
+	html[data-pw-covers='inset'] .dv-page.paper .dv-scroll:has(> .dv-hero + [data-parasol-paper-tone='sepia'])::before {
+		background: var(--parasol-paper-sepia);
+	}
 }

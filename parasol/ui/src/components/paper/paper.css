@@ -50,9 +50,16 @@
 	backdrop-filter: none;
 }
 
+/* The two papers' colors and their shadow, by name: for an app that draws more paper outside the sheet (behind a cover). */
+:root {
+	--parasol-paper-white: #ffffff;
+	--parasol-paper-sepia: #f5f0e8;
+	--parasol-paper-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.24);
+}
+
 /* The paper's tokens: on the sheet, and on a menu opened from it (paper menus). */
 :is([data-parasol-paper-sheet], [data-parasol-paper-menu]) {
-	--parasol-paper-bg: #ffffff;
+	--parasol-paper-bg: var(--parasol-paper-white);
 	--parasol-paper-ink: #37352f;
 	--parasol-paper-ink-strong: color-mix(in srgb, var(--parasol-paper-ink) 85%, #000000);
 	--parasol-paper-ink-muted: color-mix(in srgb, var(--parasol-paper-ink) 80%, var(--parasol-paper-bg));
@@ -141,9 +148,7 @@
 	padding: var(--parasol-space-12) calc(var(--parasol-space-12) + var(--parasol-space-3));
 	background: var(--parasol-paper-bg);
 	color: var(--parasol-paper-ink);
-	box-shadow:
-		0 1px 3px rgb(0 0 0 / 0.12),
-		0 1px 2px rgb(0 0 0 / 0.24);
+	box-shadow: var(--parasol-paper-shadow);
 }
 
 /* Paper menus: the menu tokens too, for the paper toolbar and / menu (the paper for the
@@ -176,7 +181,7 @@
 }
 
 :is([data-parasol-paper-sheet], [data-parasol-paper-menu])[data-parasol-paper-tone='sepia'] {
-	--parasol-paper-bg: #f5f0e8;
+	--parasol-paper-bg: var(--parasol-paper-sepia);
 	--parasol-paper-ink: #5b4636;
 	--parasol-paper-wash: color-mix(in srgb, var(--parasol-paper-ink) 9%, var(--parasol-paper-bg));
 	--parasol-paper-link: #8a4b1f;

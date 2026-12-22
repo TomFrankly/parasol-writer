@@ -420,3 +420,70 @@ test('a Block Tree opens database rows in tabs, links databases with relations, 
 
 	expect(errors).toEqual([])
 })
+
+test('an inset cover keeps its paper all round while it collapses and expands', async ({ page }) => {
+	const errors: string[] = []
+	page.on('pageerror', (e) => errors.push(e.message))
+	await page.setViewportSize({ width: 1440, height: 900 })
+	await page.goto('/')
+	await page.getByTestId('welcome-private').click()
+	await page.getByTestId('workspace-switcher').click()
+	await page.getByTestId('workspace-new').click()
+	const dialog = page.getByTestId('workspace-dialog')
+	await dialog.getByTestId('workspace-name').fill('Wiki')
+	await dialog.getByTestId('workspace-kind-blocks').click()
+	await dialog.getByTestId('workspace-done').click()
+	await expect(body(page)).toContainText('block tree')
+	await page.evaluate(() => (document.documentElement.dataset.pwCovers = 'inset'))
+	await page.getByTestId('block-page-menu').click()
+	await page.getByTestId('writing-paper').click()
+	await page.keyboard.press('Escape')
+	await page.getByTestId('block-page').locator('.dv-inner').hover()
+	await page.getByTestId('page-add-cover').click()
+	const picker = page.getByTestId('page-hero-picker')
+	await picker.getByRole('option').first().click()
+	const cover = page.getByTestId('page-hero')
+	await expect(cover).toBeVisible()
+	/** Whether the paper shows over the cover, beside it and under it (null: that point isn't the paper's color). */
+	const paperRound = async () => {
+		const box = (await cover.boundingBox())!
+		const shot = (await page.screenshot()).toString('base64')
+		return page.evaluate(
+			async ([shot, box]) => {
+				const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob())
+				const canvas = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height })
+				const context = canvas.getContext('2d')!
+				context.drawImage(bitmap, 0, 0)
+				const k = bitmap.width / innerWidth
+				const at = (x: number, y: number) => [...context.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data.slice(0, 3)].join()
+				const { x, y, width, height } = box
+				return { over: at(x + width / 2, y - 8), start: at(x - 8, y + height / 2), end: at(x + width + 8, y + height / 2), startLow: at(x - 8, y + height), corner: at(x - 8, y - 8) }
+			},
+			[shot, box] as const,
+		)
+	}
+	const white = '255,255,255'
+	const all = { over: white, start: white, end: white, startLow: white, corner: white }
+	await expect.poll(paperRound).toEqual(all)
+	for (const step of ['collapse', 'expand']) {
+		await cover.hover()
+		// Stopped halfway, as soon as it starts.
+		const moving = await page.getByTestId('page-hero-bar-collapse').evaluate(async (button: HTMLElement) => {
+			button.click()
+			await new Promise((done) => requestAnimationFrame(done))
+			const slides = document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target === document.querySelector('[data-testid="block-page"] .dv-inner'))
+			for (const a of document.getAnimations()) {
+				const { duration } = a.effect!.getTiming()
+				if (typeof duration !== 'number' || !slides.length) continue
+				a.pause()
+				a.currentTime = duration / 2
+			}
+			return slides.length
+		})
+		expect(moving, step).toBe(1)
+		expect(await paperRound(), step).toEqual(all)
+		await page.evaluate(() => document.getAnimations().forEach((a) => a.effect!.getTiming().iterations !== Infinity && a.finish()))
+		await expect.poll(paperRound).toEqual(all)
+	}
+	expect(errors).toEqual([])
+})
