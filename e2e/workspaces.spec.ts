@@ -231,6 +231,15 @@ test('a Notes workspace keeps notes as records in folders: a notes list pane bes
 	const note = page.getByTestId('row-page')
 	await expect(note.getByTestId('page-title')).toHaveValue('Welcome')
 	await expect(note.getByText(/\d+ words/)).toBeVisible()
+	// By its text too, with the line it's in beside the list.
+	await page.keyboard.press('ControlOrMeta+p')
+	await page.keyboard.type('dear di')
+	await expect(page.getByRole('option')).toHaveCount(1)
+	await expect(page.getByRole('option')).toContainText('Welcome')
+	await expect(page.locator('.parasol-palette')).toContainText('Dear diary.')
+	await page.keyboard.press('Enter')
+	await expect(page.getByRole('option')).toHaveCount(0)
+	await expect(note.getByTestId('page-title')).toHaveValue('Welcome')
 	// Paper Mode's desk, right-clicked beside the sheet, has the desk's menu, as a Markdown note's.
 	await page.keyboard.press('ControlOrMeta+Alt+p')
 	await expect(note.locator('.dv-desk')).toHaveCount(1)

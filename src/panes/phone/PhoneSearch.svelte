@@ -12,7 +12,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { TAG, blockTree } from '../../lib/blocks/block-tree.svelte'
 	import { phoneHome } from '../../lib/phone/capture.svelte'
-	import { ago } from '../../lib/phone/home'
+	import { ago, type Found } from '../../lib/phone/home'
 	import { searchBar } from '../../lib/phone/native-cards'
 	import { isNativeApp } from '../../lib/native'
 
@@ -35,7 +35,24 @@
 	let field = $state<HTMLInputElement | null>(null)
 	const scope = $derived(within && (within.startsWith(TAG) || blockTree.get(within)?.folder) ? within : null)
 	const scopeName = $derived(!scope ? 'All Notes' : scope.startsWith(TAG) ? (blockTree.tags().find((t) => t.id === scope.slice(TAG.length))?.label ?? scope.slice(TAG.length)) : blockTree.get(scope)?.title || 'Untitled')
-	const found = $derived(open && query.trim() ? phoneHome.search(query, everywhere ? null : scope) : [])
+	/** What the last finished search found; it stays up while the next one runs. */
+	let found = $state.raw<{ notes: Found[]; total: number } | null>(null)
+	let asked = 0
+	$effect(() => {
+		const words = query.trim()
+		const where = everywhere ? null : scope
+		// Out of sight it waits, and looks again when it's back: the note open over it may have changed.
+		if (!open || hidden) return
+		const mine = ++asked
+		if (!words) return void (found = null)
+		phoneHome.search(words, where).then(
+			(got) => mine === asked && (found = got),
+			(e) => {
+				console.error('Search: a search failed', e)
+				if (mine === asked) found = { notes: [] as Found[], total: 0 }
+			},
+		)
+	})
 	const now = new Date()
 
 	let was = false
@@ -103,12 +120,14 @@
 		<h1 class="pw-search-title">Search</h1>
 		<!-- Scrolling the notes found puts the keyboard away, as iOS's own search does; the bar stays. -->
 		<div class="pw-search-found" data-native={native || undefined} {@attach dropsKeyboard} {@attach listFade()}>
-			{#if query.trim()}
+			{#if query.trim() && !found}
+				<p class="pw-search-count" aria-busy="true"></p>
+			{:else if query.trim() && found}
 				<p class="pw-search-count" data-testid="search-count">
-					{found.length === 1 ? '1 note' : `${found.length} notes`} in {everywhere ? 'All Notes' : scopeName}
+					{found.total === 1 ? '1 note' : `${found.total.toLocaleString('en-US')} notes`} in {everywhere ? 'All Notes' : scopeName}
 					{#if scope && !everywhere}<Button variant="link" size="sm" onclick={() => (everywhere = true)} data-testid="search-everywhere">Search All Notes</Button>{/if}
 				</p>
-				{#each found as hit (hit.key)}
+				{#each found.notes as hit (hit.key)}
 					<!-- button-ok: a result is the whole tap target, two lines of its own -->
 					<button type="button" class="pw-search-row parasol-focus-inset" onclick={() => onopen(hit.key)} data-testid="search-hit">
 						<span class="pw-search-name">{#each marked(hit.title) as part, i (i)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>

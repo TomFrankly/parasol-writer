@@ -61,9 +61,9 @@ describe('a database’s records', () => {
 		const s = new PageStore(new sqlite3.oo1.DB(':memory:', 'c'))
 		s.put([{ id: DB, parent: null, order: 'a0', kind: 'database', title: 'Notes' }])
 		s.keep(`db:${DB}`, { v: 1, fields, rows: [{ id: 'a', values: { name: 'One' } }], bodies: { a: doc('b1', 'the quick brown fox') } })
-		expect(s.search('brown').map((h) => h.id)).toEqual([`${DB}/a`])
+		expect(s.search('brown').hits.map((h) => h.id)).toEqual([`${DB}/a`])
 		s.put([{ id: DB, parent: null, order: 'a0', kind: 'database', title: 'Notes', trashed: 1 }])
-		expect(s.search('brown')).toEqual([])
+		expect(s.search('brown').hits).toEqual([])
 	})
 
 	it('turns a database saved whole into records the first time it’s read', () => {
@@ -85,7 +85,7 @@ describe('a database’s records', () => {
 		s.trashRecords(DB, [{ id: 'a', values: { name: 'One more' }, body: doc('b1', 'the quick brown fox') }, { id: 'c', values: { name: 'New' } }], 2000)
 		const rows = () => (s.kept(`db:${DB}`) as { rows: { id: string }[] }).rows.map((r) => r.id)
 		expect(rows()).toEqual(['b'])
-		expect(s.search('brown')).toEqual([])
+		expect(s.search('brown').hits).toEqual([])
 		expect(s.recordCounts()).toEqual({ [DB]: 1 })
 		expect(s.trashedRecords()).toEqual([{ db: DB, id: 'a', title: 'One more', trashed: 2000 }, { db: DB, id: 'c', title: 'New', trashed: 2000 }])
 		// A save that still lists the row (sent a moment before) leaves it in the Trash; one without it doesn't delete it.
@@ -98,7 +98,7 @@ describe('a database’s records', () => {
 		expect(back).toEqual({ id: 'a', values: { name: 'One more', edited: new Date(1000).toISOString() }, body: doc('b1', 'the quick brown fox') })
 		s.keep(`db:${DB}`, { ...saved, rows: [saved.rows[1], { id: 'a', values: back.values }], bodies: { a: back.body } })
 		expect(rows()).toEqual(['b', 'a'])
-		expect(s.search('brown').map((h) => h.id)).toEqual([`${DB}/a`])
+		expect(s.search('brown').hits.map((h) => h.id)).toEqual([`${DB}/a`])
 		// Delete Forever.
 		s.purgeRecords(DB, ['c'])
 		expect(s.trashedRecords()).toEqual([])

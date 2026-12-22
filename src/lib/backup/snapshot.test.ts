@@ -145,6 +145,22 @@ describe('a backup snapshot', () => {
 		expect(copy.selectValues("SELECT name FROM sqlite_master WHERE name LIKE 'backup_%'")).toEqual([])
 	})
 
+	it('leaves the search index out, and a restored vault makes its own', async () => {
+		const db = open()
+		const s = new PageStore(db)
+		const picture = dataUrl(bytesOf(30_000, 6))
+		s.put([{ id: 'p1', parent: null, order: 'a0', kind: 'page', title: 'Trip' }])
+		s.setDoc('p1', { type: 'doc', content: [{ type: 'image', attrs: { src: picture } }] }, [{ id: 'b1', type: 'paragraph', text: 'The ferry leaves at nine' }])
+		expect(s.search('ferry').hits.map((h) => h.id)).toEqual(['p1'])
+		const copy = load((await snapshot(db)).bytes)
+		expect(copy.selectValues("SELECT name FROM sqlite_master WHERE name LIKE 'search_%'")).toEqual([])
+		expect(copy.selectValue('PRAGMA integrity_check')).toBe('ok')
+		mediaDone(copy)
+		expect(new PageStore(copy).search('ferry').hits.map((h) => h.id)).toEqual(['p1'])
+		// The vault it was taken from still has its own.
+		expect(s.search('ferry').total).toBe(1)
+	})
+
 	it('says how many pictures the folder no longer had, and leaves their places marked', async () => {
 		const db = open()
 		new PageStore(db)

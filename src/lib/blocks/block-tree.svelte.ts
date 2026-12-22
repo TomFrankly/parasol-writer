@@ -18,7 +18,8 @@ import { ReactiveTree } from '@parasolui/tree/svelte'
 import { ContentTabs, keepTabs, keptTabs } from '@parasolui/ui/tab-strip'
 import { workspaceKey, workspaces } from '../workspace/workspaces.svelte'
 import { isNotes, setBlockVault, vaultFile } from '../workspace/roots'
-import { blocksOf, type PageHit, type PageVersion, type StoredFile, type StoredPage } from './page-store'
+import type { SearchOptions, SearchResult } from './search-index'
+import { blocksOf, type PageVersion, type StoredFile, type StoredPage } from './page-store'
 import { firstPages } from './first-pages'
 import { firstFolder, folderSeed } from './notes'
 import { Databases, type DbSeed } from './databases.svelte'
@@ -602,8 +603,12 @@ class BlockTree {
 		if (doc) this.setDoc(to, doc)
 	}
 
-	/** Pages whose text has the words in it (titles are searched by the tree). */
-	search = async (query: string): Promise<PageHit[]> => (this.vault ? this.vault.call<PageHit[]>('search', query) : [])
+	/** The notes and pages with the words in their title, tags or text, best first (search-index.ts). What was just typed is saved first, so it's found. */
+	search = async (query: string, options: SearchOptions = {}): Promise<SearchResult> => {
+		if (!this.vault || !query.trim()) return { hits: [], total: 0 }
+		await this.flush().catch(() => {})
+		return this.vault.call<SearchResult>('search', query, options)
+	}
 
 	rename(id: string, title: string) {
 		this.tree.rename(id, title)

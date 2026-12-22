@@ -499,6 +499,12 @@ test.describe('a Notes workspace', () => {
 		await shown(page, 'note-back').click()
 		await expect(field).toHaveValue('ferry')
 		await expect(search.getByTestId('search-hit')).toHaveCount(1)
+		// Words from the name and the text together, each from its start; one that isn't there finds nothing.
+		await field.fill('trip ferr')
+		await expect(search.getByTestId('search-hit')).toHaveCount(1)
+		await expect(search.getByTestId('search-hit').locator('mark')).toHaveText(['Trip', 'ferr'])
+		await field.fill('trip zebra')
+		await expect(search.getByTestId('search-count')).toContainText('0 notes in All Notes')
 		// Cancel is back on the list it was opened from.
 		await search.getByTestId('search-cancel').click()
 		await expect(shown(page, 'list-title')).toContainText('Work')

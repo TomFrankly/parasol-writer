@@ -6,9 +6,9 @@
 import { persisted } from '@parasolui/ui/persisted'
 import { hasRow } from '@parasolui/views/core'
 import { workspaceKey } from '../workspace/workspaces.svelte'
-import { blockTree, rowKey, rowOf } from '../blocks/block-tree.svelte'
+import { TAG, blockTree, rowKey, rowOf } from '../blocks/block-tree.svelte'
 import type { RecordingTarget } from '../recorder/recorder.svelte'
-import { blockTexts, captureFolder, captureTitle, firstLine, searchNotes, type Found } from './home'
+import { blockTexts, captureFolder, captureTitle, firstLine, type Found } from './home'
 
 /** The folder picked for captures, kept on this device for this workspace. */
 const picked = persisted<string>(workspaceKey('parasol-writer:capture-folder'), '')
@@ -79,11 +79,11 @@ export const phoneHome = {
 		const db = blockTree.dbs.get(id)
 		return db.loaded ? db.source.rows.length : undefined
 	},
-	/** The notes that have `query`, in one folder or tag (`within`: a folder's id, or `tag:<name>`), or everywhere. */
-	search(query: string, within: string | null = null): Found[] {
-		const tag = within?.startsWith('tag:') ? within.slice(4) : null
-		const from = rows().filter((r) => !within || (tag !== null ? r.tags.includes(tag) : r.folder === within))
-		return searchNotes(from.map((r) => ({ key: r.key, title: r.title, text: blockTexts(r.body()), when: r.when })), query)
+	/** The notes that have `query`, in one folder or tag (`within`: a folder's id, or `tag:<name>`), or everywhere: the best 100, and how many there are. */
+	async search(query: string, within: string | null = null): Promise<{ notes: Found[]; total: number }> {
+		const scope = within?.startsWith(TAG) ? { tag: within.slice(TAG.length) } : within ? { db: within } : {}
+		const { hits, total } = await blockTree.search(query, { notes: true, limit: 100, ...scope })
+		return { notes: hits.map((h) => ({ key: h.id, title: h.title || 'Untitled', line: h.snippet, when: new Date(h.modified).toISOString() })), total }
 	},
 }
 

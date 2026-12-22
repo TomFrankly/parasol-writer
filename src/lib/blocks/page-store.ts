@@ -7,8 +7,8 @@
  *   title, whether it's in the trash, and the rest of its tree node (icon, cover) as JSON.
  * - A page's text is the editor's document, as JSON (`doc`), with an id on every block
  *   (the kit's block-ids). Sub-pages are page blocks in it that name another page.
- * - `blocks`: every block of every page, by its id, with its plain text: for search now, and for
- *   links to a block and backlinks later. A page's rows are rewritten each time it's saved.
+ * - `blocks`: every block of every page, by its id, with its plain text: what search indexes
+ *   (search-index.ts) and shows, and for links to a block and backlinks later. A page's rows are rewritten each time it's saved.
  *
  * - `versions`: earlier copies of a page's text (Page History), each with when it was taken. One
  *   taken on purpose (a snapshot) has a name ("" for none) and is kept until deleted; the rest are
@@ -26,6 +26,7 @@
  * holds (`shape`: a tree of pages, or notes in folders).
  */
 import type { Database } from '@sqlite.org/sqlite-wasm'
+import { SearchIndex, type SearchOptions, type SearchResult } from './search-index'
 
 /** The schema's version, kept in `meta`. */
 export const PAGES_SCHEMA = 3
@@ -62,12 +63,12 @@ export type PageVersion = { at: number; title: string; label?: string }
 export const VERSION_LIMIT = 100
 export const VERSION_DAYS = 60
 
-/** A search match: the page, and the text around what matched. */
-export type PageHit = { id: string; snippet: string }
-
 const COLUMNS = new Set(['id', 'parent', 'order', 'kind', 'title', 'trashed', 'created', 'modified'])
 
 export class PageStore {
+	/** Full-text search, over everything below. */
+	private index: SearchIndex
+
 	constructor(
 		private db: Database,
 		private now: () => number = Date.now,
@@ -132,6 +133,7 @@ export class PageStore {
 		}
 		this.setMeta('kind', 'blocks')
 		this.setMeta('schema', String(PAGES_SCHEMA))
+		this.index = new SearchIndex(this.db)
 	}
 
 	meta(key: string): string | undefined {
@@ -196,6 +198,7 @@ export class PageStore {
 						ON CONFLICT (id) DO UPDATE SET parent = ?2, ord = ?3, kind = ?4, title = ?5, trashed = ?6, extra = ?7, modified = ?8`,
 					bind: [p.id, p.parent, p.order, p.kind, p.title ?? '', p.trashed ?? null, JSON.stringify(extra), now],
 				})
+				this.index.index('', p.id)
 			}
 		})
 	}
@@ -207,6 +210,7 @@ export class PageStore {
 				this.db.exec({ sql: 'DELETE FROM pages WHERE id = ?', bind: [id] })
 				this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [id] })
 				this.db.exec({ sql: 'DELETE FROM versions WHERE page = ?', bind: [id] })
+				this.index.index('', id)
 			}
 		})
 	}
@@ -307,10 +311,14 @@ export class PageStore {
 				this.db.exec({ sql: 'DELETE FROM records WHERE db = ?', bind: [db] })
 				this.db.exec({ sql: "DELETE FROM blocks WHERE page LIKE ? || '/%'", bind: [db] })
 				this.db.exec({ sql: "DELETE FROM versions WHERE page LIKE ? || '/%'", bind: [db] })
+				this.index.dropDatabase(db)
 				return
 			}
+			const fields = this.fieldsOf(db)
 			const head = JSON.stringify({ v: saved.v, fields: saved.fields })
 			this.db.exec({ sql: 'INSERT INTO kept (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', bind: [`db:${db}`, head] })
+			this.index.relabel(db, fields, (saved.fields ?? []) as FieldLike[])
+			const readers = new Map()
 			const edited = new Set(((saved.fields ?? []) as FieldLike[]).filter((f) => f.auto === 'edited').map((f) => f.id))
 			const made = ((saved.fields ?? []) as FieldLike[]).filter((f) => f.auto === 'created').map((f) => f.id)
 			const all = this.db.selectObjects('SELECT id, pos, vals, doc, trashed FROM records WHERE db = ?', [db]) as { id: string; pos: number; vals: string; doc: string | null; trashed: number | null }[]
@@ -338,16 +346,20 @@ export class PageStore {
 						ON CONFLICT (db, id) DO UPDATE SET pos = ?3, vals = ?4, doc = ?5, modified = ?6`,
 					bind: [db, row.id, pos, vals, doc, said([...edited]), said(made)],
 				})
-				if (was?.doc === doc) return
-				const key = `${db}/${row.id}`
-				this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [key] })
-				blocksOf(body).forEach((b, at) => this.db.exec({ sql: 'INSERT INTO blocks (id, page, pos, type, text) VALUES (?, ?, ?, ?, ?)', bind: [b.id, key, at, b.type, b.text] }))
+				if (was?.doc !== doc) this.setBlocks(`${db}/${row.id}`, blocksOf(body))
+				this.index.index(db, row.id, readers)
 			})
 			for (const id of had.keys()) {
 				this.db.exec({ sql: 'DELETE FROM records WHERE db = ? AND id = ?', bind: [db, id] })
 				this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [`${db}/${id}`] })
+				this.index.index(db, id)
 			}
 		})
+	}
+	/** A page's or row's blocks, as its text now has them. */
+	private setBlocks(page: string, blocks: BlockRow[]) {
+		this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [page] })
+		blocks.forEach((b, pos) => this.db.exec({ sql: 'INSERT INTO blocks (id, page, pos, type, text) VALUES (?, ?, ?, ?, ?)', bind: [b.id, page, pos, b.type, b.text] }))
 	}
 	/**
 	 * The notes of a vault that kept Markdown files (a Notes workspace before it kept records): each
@@ -375,6 +387,9 @@ export class PageStore {
 						ON CONFLICT (db, id) DO UPDATE SET vals = ?3, doc = ?4, trashed = ?5`,
 					bind: [db, row.id, vals, doc, at],
 				})
+				// What it holds now may not have been saved before: Restore finds it by this.
+				this.setBlocks(`${db}/${row.id}`, blocksOf(row.body))
+				this.index.index(db, row.id)
 			}
 		})
 	}
@@ -401,6 +416,7 @@ export class PageStore {
 				this.db.exec({ sql: 'DELETE FROM records WHERE db = ? AND id = ? AND trashed IS NOT NULL', bind: [db, id] })
 				this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [`${db}/${id}`] })
 				this.db.exec({ sql: 'DELETE FROM versions WHERE page = ?', bind: [`${db}/${id}`] })
+				this.index.index(db, id)
 			}
 		})
 	}
@@ -440,41 +456,18 @@ export class PageStore {
 				sql: 'UPDATE pages SET doc = ?, modified = ? WHERE id = ?',
 				bind: [doc === null ? null : JSON.stringify(doc), this.now(), id],
 			})
-			this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [id] })
-			blocks.forEach((b, pos) =>
-				this.db.exec({
-					sql: 'INSERT INTO blocks (id, page, pos, type, text) VALUES (?, ?, ?, ?, ?)',
-					bind: [b.id, id, pos, b.type, b.text],
-				}),
-			)
+			this.setBlocks(id, blocks)
+			this.index.index('', id)
 		})
 	}
 
-	/** Pages whose text has `query` in it (not in the trash), with the text around it. */
-	search(query: string, limit = 20): PageHit[] {
-		const q = query.trim().toLowerCase()
-		if (!q) return []
-		const rows = this.db.selectObjects(
-			`SELECT b.page AS id, b.text AS text FROM blocks b
-			 LEFT JOIN pages p ON p.id = b.page
-			 LEFT JOIN records r ON r.db || '/' || r.id = b.page
-			 LEFT JOIN pages d ON d.id = r.db
-			 WHERE ((p.id IS NOT NULL AND p.trashed IS NULL) OR (r.id IS NOT NULL AND r.trashed IS NULL AND d.id IS NOT NULL AND d.trashed IS NULL))
-			 AND instr(lower(b.text), ?) > 0 ORDER BY coalesce(p.modified, r.modified) DESC LIMIT ?`,
-			[q, limit * 4],
-		) as { id: string; text: string }[]
-		const hits = new Map<string, PageHit>()
-		for (const r of rows) {
-			if (hits.has(r.id)) continue
-			const at = r.text.toLowerCase().indexOf(q)
-			const from = Math.max(0, at - 40)
-			hits.set(r.id, {
-				id: r.id,
-				snippet: (from > 0 ? '…' : '') + r.text.slice(from, at + q.length + 60).trim(),
-			})
-			if (hits.size >= limit) break
-		}
-		return [...hits.values()]
+	/** The notes and pages (not in the Trash) that have the words of `query`, best first, and how many there are. */
+	search(query: string, options: SearchOptions = {}): SearchResult {
+		return this.index.search(query, options)
+	}
+	/** Brings the search index up to date, `most` notes at a time. True while there's more to do. */
+	catchUp(most?: number): boolean {
+		return this.index.catchUp(most)
 	}
 }
 

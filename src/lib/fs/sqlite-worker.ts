@@ -170,6 +170,18 @@ async function restore(file: string, bytes: Uint8Array): Promise<{ kind: VaultKi
 	}
 }
 
+/** Brings the search index up to date a little at a time, so the vault's other calls get in between. */
+function indexRest(pages: PageStore) {
+	const step = () => {
+		try {
+			if (pages.catchUp(50)) setTimeout(step)
+		} catch (e) {
+			console.error('Search: the index couldn’t be brought up to date', e)
+		}
+	}
+	setTimeout(step)
+}
+
 self.onmessage = async (e: MessageEvent<ToWorker>) => {
 	const m = e.data
 	if (m.type === 'media') {
@@ -191,6 +203,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
 			exportFile = (name) => pool.exportFile(name)
 			fileName = `/${m.file}`
 			post({ type: 'opened', vault: store.meta('vault') ?? '' })
+			if (store instanceof PageStore) indexRest(store)
 		} catch (err) {
 			const message = err instanceof Error ? err.message : String(err)
 			// Another tab holds the pool's files (NoModificationAllowedError, or "access handle" in the message).

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { BACK_TO_NOTE_MS, ago, blockTexts, captureFolder, captureTitle, dayLine, firstLine, greeting, searchNotes, startsOn } from './home'
+import { BACK_TO_NOTE_MS, ago, blockTexts, captureFolder, captureTitle, dayLine, firstLine, greeting, startsOn } from './home'
 
 const at = (h: number, m = 0) => new Date(2026, 11, 21, h, m)
 const p = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
@@ -54,23 +54,5 @@ describe('where a visit starts', () => {
 		expect(startsOn(now - 1000, false, now)).toBe('home')
 		expect(startsOn(null, true, now)).toBe('home')
 		expect(startsOn(now + 5000, true, now)).toBe('home')
-	})
-})
-
-describe('search', () => {
-	const notes = [
-		{ key: 'a', title: 'Capacitor for the Mobile App', text: ['Wrap today’s build in a shell'], when: '2026-12-20' },
-		{ key: 'b', title: 'Sync and Mobile Readiness', text: ['My goals', 'the Capacitor shell and the recorder'], when: '2026-12-21' },
-		{ key: 'c', title: 'Backups', text: ['Snapshots thinned over time'], when: '2026-12-19' },
-	]
-	test('a name’s match first, then the text’s, with the line it was found in', () => {
-		const found = searchNotes(notes, 'capacitor')
-		expect(found.map((f) => f.key)).toEqual(['a', 'b'])
-		expect(found[1]!.line).toBe('the Capacitor shell and the recorder')
-	})
-	test('every word must be there, in the name or the text', () => {
-		expect(searchNotes(notes, 'mobile shell').map((f) => f.key)).toEqual(['b', 'a'])
-		expect(searchNotes(notes, 'mobile zebra')).toEqual([])
-		expect(searchNotes(notes, '  ')).toEqual([])
 	})
 })

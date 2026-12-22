@@ -9,9 +9,12 @@
  * - Pictures kept in a page's text as `data:` addresses, as the editor keeps them: each address
  *   keeps its start and has its bytes replaced by `parasol-media:<hash>`; `backup_inline` lists the hashes.
  *
+ * The search index stays out (blocks/search-index.ts): it is made again when the backup is opened.
+ *
  * Runs on the vault's open database, in its worker (sqlite-worker.ts); the tests run it in Node.
  */
 import type { Database } from '@sqlite.org/sqlite-wasm'
+import { isSearchTable } from '../blocks/search-index'
 
 /** The tables that hold file bytes: the column that changes when a row's bytes do, and the row's file name. */
 const BLOB_TABLES = [
@@ -80,7 +83,7 @@ const OURS = new Set(['backup_media', 'backup_inline'])
 export function textRows(db: Database, run: string, mark = ';base64,'): TextRow[] {
 	const rows: TextRow[] = []
 	for (const table of tablesOf(db)) {
-		if (OURS.has(table)) continue
+		if (OURS.has(table) || isSearchTable(table)) continue
 		const cols = columnsOf(db, table)
 		const stamp = cols.some((c) => c.name === 'modified') ? '"modified"' : table === 'versions' ? `"page" || '@' || "at"` : `'${run}'`
 		for (const c of cols) {
@@ -151,7 +154,7 @@ export function strippedCopy(
 	try {
 		db.exec('CREATE TABLE snap.backup_rows (t TEXT NOT NULL, c TEXT NOT NULL, r INTEGER NOT NULL, PRIMARY KEY (t, c, r))')
 		for (const s of stripped) db.exec({ sql: 'INSERT INTO snap.backup_rows (t, c, r) VALUES (?, ?, ?)', bind: [s.table, s.column, s.rowid] })
-		const objects = db.selectObjects("SELECT type, name, sql FROM main.sqlite_master WHERE name NOT LIKE 'sqlite_%' AND sql IS NOT NULL") as { type: string; name: string; sql: string }[]
+		const objects = (db.selectObjects("SELECT type, name, sql FROM main.sqlite_master WHERE name NOT LIKE 'sqlite_%' AND sql IS NOT NULL") as { type: string; name: string; sql: string }[]).filter((o) => !isSearchTable(o.name))
 		const odd = objects.find((o) => (o.type !== 'table' && o.type !== 'index') || /^CREATE VIRTUAL/i.test(o.sql))
 		if (odd) throw new Error(`The backup can’t copy ${odd.name}`)
 		for (const o of objects.filter((x) => x.type === 'table')) {

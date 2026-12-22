@@ -1337,3 +1337,13 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - Paper Mode has no fade at the bottom of a phone's screen, and its desk runs under the strips beside the camera.
 - **The bar under the lists (Home, Search, New) is iOS's own glass** (`PhoneListBarView` in `ios/App/App/PhoneCards.swift`), as the search field is. It is over the whole page, so `PhoneBar.svelte` takes it down when a note, Search, a sheet or a dialog is in front. A browser keeps the page's own.
 - Home in landscape: the capture dock is one row, and the four tiles are too.
+
+### Search with SQLite's FTS5 (Dec 22)
+
+- **Search in a workspace kept in SQLite is an index now** (`src/lib/blocks/search-index.ts`): one FTS5 entry per note or page, with its title, tags and text. ⌘P and the phone's Search both ask it. Before, ⌘P checked every block for the exact phrase, and the phone scanned every note in memory on each key.
+- Every word typed has to be there, in the name, the tags or the text, each from its start. "Quotes" keep words together. A note named exactly so is first, then a name that starts so, then the words in the name, then SQLite's own ranking. When nothing starts with a word, words that have it inside are tried, which also covers Japanese and Chinese.
+- The index keeps no copy of the text (`content=''`), so the line under a result is read from `blocks`. Each save writes its own note's entry in the same transaction. A save never fails because the index did: the index is marked and made again.
+- On opening, whatever the index doesn't have as the vault does is indexed, 50 notes at a time. That covers a vault from before the index, a restored backup, and changes made by an older version.
+- **Backups leave the index out** (`isSearchTable` in `snapshot.ts`). They refused a database with a virtual table in it, and everything in the index comes from the notes.
+- 150 whole books (85 MB of text) in Node on a Mac: 5 to 178 ms a search, a 69 MB index in a 311 MB database, 2.8 s to make it from nothing.
+- Known: a folder still loads all its notes' text when it opens and is saved whole, which thousands of long notes would strain.

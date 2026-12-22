@@ -1649,13 +1649,17 @@
 			enabled: () => blocks && blockTree.status === 'ready',
 			// A Notes workspace lists its notes and rows (what opens), then its folders and databases.
 			page: (): Item[] => [...(notesShape ? blockTree.rowKeys() : []), ...blockTree.tree.all().filter((n) => !blockTree.tree.isTrashed(n.id)).map((n) => n.id)].map((id) => pageItem(id)),
-			// Titles first (the tree), then pages whose text has it (the vault's blocks table), each once.
+			// A Notes workspace's notes come best match first (the vault's index), then anything else named so; a Block Tree's pages by title first, then by text. Each once.
 			search: async (q: string): Promise<Item[]> => {
 				const has = q.trim().toLowerCase()
 				const rows = notesShape ? blockTree.rowKeys().filter((k) => blockTree.title(k).toLowerCase().includes(has)).slice(0, 30) : []
 				const titled = [...rows, ...blockTree.service.search(q, 30).map((p) => p.id)]
-				const inText = (await blockTree.search(q)).filter((h) => !titled.includes(h.id) && (rowOf(h.id) ? notesShape : blockTree.tree.has(h.id) && !blockTree.tree.isTrashed(h.id)))
-				return [...titled.map((id) => pageItem(id)), ...inText.map((h) => pageItem(h.id, h.snippet))]
+				const hits = (await blockTree.search(q, { pages: !notesShape })).hits.filter((h) => rowOf(h.id) || (blockTree.tree.has(h.id) && !blockTree.tree.isTrashed(h.id)))
+				const inTitle = new Set(titled)
+				const found = hits.map((h) => ({ id: h.id, item: pageItem(h.id, inTitle.has(h.id) ? undefined : h.snippet) }))
+				if (!notesShape) return [...titled.map((id) => pageItem(id)), ...found.filter((h) => !inTitle.has(h.id)).map((h) => h.item)]
+				const had = new Set(hits.map((h) => h.id))
+				return [...found.map((h) => h.item), ...titled.filter((id) => !had.has(id)).map((id) => pageItem(id))]
 			},
 			run: () => ((paletteAt = 'page.open'), (paletteOpen = true)),
 		},

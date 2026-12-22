@@ -63,28 +63,3 @@ export const BACK_TO_NOTE_MS = 5 * 60 * 1000
 export const startsOn = (leftAt: number | null | undefined, hasNote: boolean, now: number): 'note' | 'home' => (hasNote && typeof leftAt === 'number' && now >= leftAt && now - leftAt < BACK_TO_NOTE_MS ? 'note' : 'home')
 
 export type Found = { key: string; title: string; line: string; when: string | null }
-
-/**
- * The notes that have every word of `query` in their name or text, a name's match first, then the
- * newest. `line` is the stretch of text around the first word found.
- */
-export function searchNotes(notes: { key: string; title: string; text: string[]; when: string | null }[], query: string): Found[] {
-	const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-	if (!words.length) return []
-	const hits: (Found & { named: boolean })[] = []
-	for (const n of notes) {
-		const title = n.title.toLowerCase()
-		const body = n.text.join('\n')
-		const low = body.toLowerCase()
-		if (!words.every((w) => title.includes(w) || low.includes(w))) continue
-		const at = Math.min(...words.map((w) => low.indexOf(w)).filter((i) => i >= 0), Infinity)
-		let line = n.text[0] ?? ''
-		if (Number.isFinite(at)) {
-			const from = Math.max(0, low.lastIndexOf('\n', at) + 1, at - 40)
-			const to = low.indexOf('\n', at)
-			line = `${from > 0 && low[from - 1] !== '\n' ? '…' : ''}${body.slice(from, to < 0 ? undefined : to).slice(0, 140)}`
-		}
-		hits.push({ key: n.key, title: n.title, line, when: n.when, named: words.every((w) => title.includes(w)) })
-	}
-	return hits.sort((a, b) => Number(b.named) - Number(a.named) || (b.when ?? '').localeCompare(a.when ?? '')).map(({ named: _, ...hit }) => hit)
-}
