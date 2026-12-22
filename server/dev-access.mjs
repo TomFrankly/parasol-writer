@@ -2,6 +2,7 @@
  * A stand-in for Cloudflare Access, to try the private copy and the phone's sign-in on this Mac:
  * the same questions and answers as Managed OAuth, with a page that has one button. It passes each
  * request on to `wrangler dev` with a token signed as Access signs its own. Never for a real address.
+ * A browser is signed in by opening http://localhost:5495/cdn-cgi/access/sign-in.
  *
  *   node server/dev-access.mjs            listens on 5495, passes on to 5496, access tokens last 20 s
  *   wrangler dev -c wrangler.private.example.jsonc --port 5496 --var ACCESS_TEAM:http://localhost:5495 --var ACCESS_AUD:dev
@@ -32,7 +33,9 @@ const read = async (req) => {
 	for await (const some of req) body += some
 	return body
 }
-const signedIn = (req) => (access.get(req.headers.authorization?.replace(/^Bearer /, '')) ?? 0) > Date.now()
+/** A browser's sign-in: opening this address signs it in, as Access's own page does with a cookie. */
+const BROWSER = '/cdn-cgi/access/sign-in'
+const signedIn = (req) => /(^|; )CF_Authorization=dev(;|$)/.test(req.headers.cookie ?? '') || (access.get(req.headers.authorization?.replace(/^Bearer /, '')) ?? 0) > Date.now()
 function tokens(client) {
 	const pair = { access_token: `oauth:${randomUUID()}`, refresh_token: `oauth:${randomUUID()}` }
 	access.set(pair.access_token, Date.now() + LASTS * 1000)
@@ -78,6 +81,7 @@ const server = createServer(async (req, res) => {
 		refresh.delete(new URLSearchParams(await read(req)).get('token'))
 		return json(res, 200, {})
 	}
+	if (url.pathname === BROWSER) return res.writeHead(302, { Location: '/', 'Set-Cookie': 'CF_Authorization=dev; Path=/; HttpOnly' }).end()
 	if (!signedIn(req)) return json(res, 401, { error: 'invalid_token' }, refuse(url))
 	req.pipe(
 		ask({ port: BEHIND, path: req.url, method: req.method, headers: { ...req.headers, 'cf-access-jwt-assertion': assertion() } }, (from) => {

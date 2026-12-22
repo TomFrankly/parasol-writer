@@ -236,6 +236,105 @@ describe('saving a folder', () => {
 	})
 })
 
+/** Two blocks, so an edit to each can be told apart. */
+const two = (a: string, b: string) => ({ type: 'doc', content: [['a', a], ['b', b]].map(([id, text]) => ({ type: 'paragraph', attrs: { id }, content: [{ type: 'text', text }] })) })
+describe('what another device changed', () => {
+	/** The other device's changes land in the vault, then this window hears which rows. */
+	async function pair() {
+		const f = await filled()
+		const there = f.v.window().get(DB)
+		await there.ready
+		return { ...f, there: there.source, came: async (...rows: string[]) => (await there.save(), f.v.calls.splice(0), f.dbs.take(DB, rows)) }
+	}
+	it('shows: a name, a text, a new note and the order, and nothing is saved for it', async () => {
+		const { v, db, s, there, came } = await pair()
+		await s.loadBody('n0')
+		await there.loadBody('n0')
+		there.write([{ row: 'n1', field: 'name', value: 'Renamed' }], 'Edit')
+		there.setBody('n0', doc('changed there'))
+		there.setBody('n2', doc('not read here'))
+		there.put([{ id: 'n9', values: { name: 'new' } }], { at: 0 })
+		there.setBody('n9', doc('its text'))
+		await came('n0', 'n1', 'n2', 'n9')
+		expect(s.rows).toEqual(['n9', 'n0', 'n1', 'n2'])
+		expect(s.cell('n1', 'name').value).toBe('Renamed')
+		expect(s.body('n0')).toEqual(doc('changed there'))
+		expect(s.opening('n2')).toEqual(doc('not read here'))
+		expect(s.textIsHere('n2')).toBe(false)
+		await s.loadBody('n9')
+		expect(s.body('n9')).toEqual(doc('its text'))
+		await db.save()
+		expect(v.calls.filter((c) => c.op === 'change')).toEqual([])
+	})
+	it('and what was typed here since the last save are both kept', async () => {
+		const { v, db, s, there, came } = await pair()
+		await s.loadBody('n0')
+		s.setBody('n0', two('one', 'two'))
+		await db.save()
+		await came('n0')
+		const again = v.window().get(DB)
+		await again.ready
+		await again.source.loadBody('n0')
+		again.source.setBody('n0', two('one, there', 'two'))
+		again.source.write([{ row: 'n1', field: 'name', value: 'Renamed' }], 'Edit')
+		await again.save()
+		s.setBody('n0', two('one', 'two, here'))
+		s.write([{ row: 'n2', field: 'name', value: 'Mine' }], 'Edit')
+		await came('n0', 'n1')
+		expect(s.body('n0')).toEqual(two('one, there', 'two, here'))
+		await db.save()
+		expect(names(v)).toEqual(['n0', 'Renamed', 'Mine'])
+		expect(v.store.texts(DB, ['n0']).n0!.doc).toEqual(two('one, there', 'two, here'))
+		// Made from what the vault had, so it isn't a clash.
+		expect(v.store.versions(`${DB}/n0`)).toEqual([])
+		expect(there.rows).toHaveLength(3)
+	})
+	it('to the Trash leaves the list, and comes back when it’s restored there', async () => {
+		const { v, dbs, db, s } = await pair()
+		await s.loadBody('n1')
+		v.store.trashRecords(DB, [{ id: 'n1', values: { name: 'n1' } }])
+		await dbs.take(DB, ['n1'])
+		expect(s.rows).toEqual(['n0', 'n2'])
+		s.write([{ row: 'n0', field: 'name', value: 'still saves' }], 'Edit')
+		await db.save()
+		expect((await dbs.trashed()).map((r) => r.id)).toEqual(['n1'])
+		v.store.restoreRecords(DB, ['n1'])
+		await dbs.take(DB, ['n1'])
+		expect([...s.rows].sort()).toEqual(['n0', 'n1', 'n2'])
+		await s.loadBody('n1')
+		expect(s.body('n1')).toEqual(doc('text of n1'))
+	})
+	it('for good is gone here too, and isn’t brought back by a save', async () => {
+		const { v, dbs, db, s } = await pair()
+		v.store.change(DB, { removed: ['n1'] })
+		await dbs.take(DB, ['n1'])
+		s.setBody('n0', doc('typed'))
+		await db.save()
+		expect(names(v)).toEqual(['n0', 'n2'])
+		expect(s.rows).toEqual(['n0', 'n2'])
+	})
+	it('in the properties joins what was added here', async () => {
+		const { v, db, s, there, came } = await pair()
+		there.addField('text', 'Theirs')
+		s.addField('text', 'Mine')
+		await came()
+		expect(s.fields.map((f) => f.name)).toEqual(expect.arrayContaining(['Name', 'Theirs', 'Mine']))
+		await db.save()
+		expect((v.store.openDb(DB)!.fields as { name: string }[]).map((f) => f.name)).toEqual(expect.arrayContaining(['Name', 'Theirs', 'Mine']))
+	})
+	it('in its views shows, though the vault said the same once before', async () => {
+		const { v, dbs, db } = await pair()
+		await vi.waitFor(() => expect(db.views.ready).toBe(true))
+		const id = db.views.all[0]!.id
+		const as = (name: string) => [{ ...JSON.parse(JSON.stringify(db.views.saved[0])), id, name }]
+		for (const name of ['First', 'Second', 'First']) {
+			v.store.keep(`views:${DB}`, as(name))
+			await dbs.takeViews(DB)
+			expect(db.views.all.map((x) => x.name)).toContain(name)
+		}
+	})
+})
+
 describe('an opening', () => {
 	it('is short, and has the first picture without its bytes', () => {
 		const picture = { type: 'image', attrs: { src: `data:image/png;base64,${'A'.repeat(9000)}` } }

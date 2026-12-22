@@ -34,6 +34,8 @@ import { toaster } from '../../toaster'
 import { deliver } from '../export/export'
 import { sent } from '../export/transfer'
 import { linkPages, redrawLinks } from './page-links'
+import { rowEditors } from './page-editing'
+import { sync } from '../sync/sync.svelte'
 
 export type PageNode = TreeNode & {
 	icon?: NodeIcon
@@ -193,7 +195,7 @@ class BlockTree {
 		pageEditor.preload()
 		try {
 			const { openVault } = await import('../fs/sqlite-vault')
-			this.vault = await openVault(vaultFile(workspaces.current), () => void this.reload(), 'blocks')
+			this.vault = await openVault(vaultFile(workspaces.current), () => void this.reload(), 'blocks', (keys) => void this.take(keys))
 			setBlockVault(this.vault)
 			void navigator.storage?.persist?.().catch(() => {})
 			this.notes = (await this.vault.call<string>('shape', isNotes() ? 'notes' : 'tree')) === 'notes'
@@ -205,6 +207,7 @@ class BlockTree {
 			this.tree.subscribe((e) => {
 				if (e.type === 'load') return
 				redrawLinks()
+				if (e.type === 'remove' && this.#taking) return void e.ids.forEach((id) => this.dbs.forget(id))
 				if (e.type === 'purge' || e.type === 'remove') {
 					for (const id of e.ids) this.dbs.drop(id)
 					return void this.write('drop', e.ids)
@@ -226,6 +229,7 @@ class BlockTree {
 			this.status = 'ready'
 			linkPages(this, altClick)
 			this.readAll()
+			if (this.notes) void sync.start({ vault: this.vault, file: vaultFile(workspaces.current), flush: () => this.saveTyped(), took: (keys) => this.take(keys) }).catch((e) => console.error('Sync couldn’t start', e))
 			if (this.notes && isNativeApp()) void this.bringPack().catch((e) => console.error('The notes this build came with couldn’t be added', e))
 		} catch (e) {
 			this.error = e instanceof Error ? e.message : String(e)
@@ -475,6 +479,46 @@ class BlockTree {
 		}
 	}
 
+	/** Pages gone on another device are being taken out: the vault has let go of them already. */
+	#taking = false
+	/** Another device's changes are in the vault (sync/): what's open shows them. `keys` are sync's items (sync/vault-sync.ts). */
+	async take(keys: string[]) {
+		if (!this.vault || this.status !== 'ready') return
+		const pages = new Set<string>()
+		const rows = new Map<string, Set<string>>()
+		const of = (db: string) => rows.get(db) ?? (rows.set(db, new Set()), rows.get(db)!)
+		const views: string[] = []
+		for (const key of keys) {
+			const [kind, rest] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)]
+			const row = rest.indexOf('/')
+			if (kind === 'page') pages.add(rest)
+			else if (kind === 'rec' || kind === 'text') of(rest.slice(0, row)).add(rest.slice(row + 1))
+			else if (kind === 'db' || kind === 'order') of(rest)
+			else if (kind === 'kept' && rest.startsWith('views:')) views.push(rest.slice(6))
+			else if (kind === 'doc') {
+				this.docs.delete(rest)
+				this.edits[rest] = { n: (this.edits[rest]?.n ?? 0) + 1, by: 'sync' }
+			}
+		}
+		if (pages.size) {
+			const all = (await this.vault.call<StoredPage[]>('pages')).filter((p) => pages.has(p.id))
+			this.tree.insert(all as PageNode[])
+			const gone = [...pages].filter((id) => this.tree.has(id) && !all.some((p) => p.id === id))
+			this.#taking = true
+			try {
+				if (gone.length) this.tree.remove(gone)
+			} finally {
+				this.#taking = false
+			}
+		}
+		await Promise.all([...rows].map(([db, ids]) => this.dbs.take(db, [...ids])))
+		await Promise.all(views.map((db) => this.dbs.takeViews(db)))
+		if (keys.some((k) => k.startsWith('rec:'))) this.dbs.trashRev++
+		if (keys.some((k) => k.startsWith('ver:'))) this.versionsRev++
+		redrawLinks()
+		this.prune()
+	}
+
 	/** Keeps a file in the workspace (a recording): what a page's block stores to name it. */
 	async saveFile(file: File): Promise<string> {
 		if (!this.vault) throw new Error('Open a workspace to add a file')
@@ -486,7 +530,8 @@ class BlockTree {
 	file(src: string): Promise<Blob> | null {
 		const vault = this.vault
 		if (!vault || !src.startsWith(ATTACHMENT)) return null
-		return vault.call<StoredFile | null>('file', src.slice(ATTACHMENT.length)).then((f) => {
+		const id = src.slice(ATTACHMENT.length)
+		return sync.file(id).then(() => vault.call<StoredFile | null>('file', id)).then((f) => {
 			if (!f) throw new Error('This file is no longer in the workspace')
 			return new File([f.data as BlobPart], f.name, { type: f.type })
 		})
@@ -517,6 +562,12 @@ class BlockTree {
 	flush = async () => {
 		await this.dbs.saveNow()
 		await this.writing
+	}
+
+	/** As `flush`, with what's typed in the open notes and not handed over yet. */
+	saveTyped = async () => {
+		for (const editor of rowEditors.values()) editor.flush()
+		await this.flush()
 	}
 
 	children = (id: string | null) => this.tree.children(id)

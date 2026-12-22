@@ -15,7 +15,8 @@ import { keptHere, onDevice, thisPlace } from '../place'
 /** Markdown Files, Notes (Markdown in a database here; `database` from before the name) or Block Tree. */
 export type WorkspaceKind = 'markdown' | 'database' | 'blocks'
 /** `icon`: the workspace's own icon in the switcher (an emoji, an icon, or a small picture kept as a data: address). */
-export type WorkspaceInfo = { id: string; name: string; kind: WorkspaceKind; icon?: IconValue | null }
+/** `sync`: it's on an account (sync/sync.svelte.ts): its id there, and its name as the account last had it. */
+export type WorkspaceInfo = { id: string; name: string; kind: WorkspaceKind; icon?: IconValue | null; sync?: { id: string; name?: string } }
 
 /** The workspace everything opened before workspaces belongs to: its keys are the ones used then. */
 export const FIRST = 'default'
@@ -89,6 +90,21 @@ export class Workspaces {
 			const { icon: _was, ...rest } = w
 			return icon ? { ...rest, icon } : rest
 		})
+		this.save()
+	}
+
+	/** Notes which of an account's workspaces this one is; null when it no longer syncs. */
+	setSync(id: string, sync: { id: string; name?: string } | null) {
+		this.list = this.list.map((w) => {
+			if (w.id !== id) return w
+			const { sync: _was, ...rest } = w
+			return sync ? { ...rest, sync } : rest
+		})
+		this.save()
+	}
+	/** Adds a workspace that came from an account, its notes already here. */
+	bring(w: WorkspaceInfo) {
+		this.list = [...this.list.filter((x) => x.id !== w.id), w]
 		this.save()
 	}
 

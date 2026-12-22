@@ -103,6 +103,8 @@ export type PersistedViews = SavedViews & {
 	readonly error?: string | null
 	/** Back to the starters. */
 	reset(): void
+	/** The store's views changed (another device's): asks it for them now, and joins them with changes made here. */
+	refresh(): Promise<void>
 }
 
 /** `unsent`: the views here have changes the store hasn't had yet. */
@@ -239,6 +241,7 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 	const opened = sameText(toStore())
 
 	let line: SaveLine | undefined
+	let refresh = async (): Promise<void> => {}
 	if (store) {
 		/** The store's views that the ones here were made from. */
 		let had: ViewConfig[] = state.unsent ? ($state.snapshot(state.had) as ViewConfig[] | undefined) ?? [] : savedAll()
@@ -310,6 +313,13 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 				settle()
 			},
 		})
+		refresh = async () => {
+			// What it says now is news even if it said the same before.
+			seen.clear()
+			await load()
+			settle()
+			if (dirty) line!.changed()
+		}
 		void Promise.resolve()
 			.then(load)
 			.then(
@@ -403,6 +413,7 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 			if (state.saved) delete state.saved[v.id]
 			if (state.current === v.id) state.current = state.all[Math.max(0, at - 1)].id
 		},
+		refresh: () => refresh(),
 		reset() {
 			const fresh = first()
 			state.all = fresh.all

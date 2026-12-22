@@ -232,6 +232,7 @@ export class DbSource extends MemorySource {
 	/** A row's page changed: its Last edited follows at once, as it does for a value (the kit stamps values only). */
 	override setBody(row: string, doc: unknown) {
 		const before = this.quiet ? null : this.bodies[row]
+		if (!this.#from.has(row)) this.#from.set(row, this.#waiting.has(row) ? null : (this.bodies[row] ?? null))
 		this.unsavedTexts.add(row)
 		this.#pictured.delete(row)
 		this.#use(row, this.#used.get(row)?.size ?? 0, true)
@@ -358,11 +359,52 @@ export class DbSource extends MemorySource {
 	pin(rows: string[]) {
 		for (const r of rows) this.#pinned.add(r)
 	}
+	/** What each text changed here was, as the vault has it: what it and another device's are put together from. */
+	#from = new Map<string, unknown>()
+	/** The text a change here, not in the vault yet, was made to. */
+	textBefore = (row: string): unknown => $state.snapshot(this.#from.get(row)) ?? null
 	/** The vault has a row's text as it was sent. */
-	saved(row: string, at: { rev: number; size: number }) {
+	saved(row: string, at: { rev: number; size: number }, sent: unknown) {
+		if (this.unsavedTexts.has(row)) this.#from.set(row, sent)
+		else this.#from.delete(row)
 		this.revs.set(row, at.rev)
 		const was = this.#used.get(row)
 		if (was) was.size = at.size
+	}
+	/** A row's text as another device left it: an open page takes it in around what's being typed. `rev`: which of the vault's it is, or was made from. */
+	arrived(row: string, text: { doc: unknown; opening: unknown; rev: number; size: number }) {
+		this.#pictured.delete(row)
+		if (this.#waiting.has(row)) {
+			// Not read here: only how it starts.
+			if (text.opening) this.#openings.set(row, text.opening)
+			else this.#waiting.delete(row)
+			return
+		}
+		if (text.doc === undefined) {
+			if (this.bodies[row] === undefined && text.opening) {
+				// It had no text here, and has one now: read when it's asked for.
+				this.#openings.set(row, text.opening)
+				this.#waiting.add(row)
+				return
+			}
+			if (text.opening) return
+		}
+		super.setBody(row, text.doc ?? null, { outside: true })
+		this.revs.set(row, text.rev)
+		this.#use(row, text.size, false)
+	}
+	/** Rows gone from the vault, or to its Trash, on another device. */
+	departed(rows: string[]) {
+		super.drop(rows)
+		for (const row of rows) {
+			this.#waiting.delete(row)
+			this.#openings.delete(row)
+			this.#pictured.delete(row)
+			this.#used.delete(row)
+			this.#from.delete(row)
+			this.unsavedTexts.delete(row)
+			this.revs.delete(row)
+		}
 	}
 	/** Lets go of the texts not looked at for longest, past what's kept. Never one that is open or not saved. */
 	trim() {

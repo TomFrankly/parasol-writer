@@ -32,6 +32,12 @@ export type Vault = {
 	readonly main: boolean
 	/** How many changes this tab has made to the vault as its main tab, its own and the other tabs': a backup is due when it has moved. */
 	readonly writes: number
+	/** The main tab's sync (sync/engine.svelte.ts): `onwrite` runs in it after any tab changes the vault. */
+	onwrite: (() => void) | null
+	/** Runs when this tab becomes the main one, after another closed. */
+	onmain: (() => void) | null
+	/** Tells the other tabs which items another device changed. */
+	tell: (keys: string[]) => void
 }
 
 /** A call to the database: one of the store's, a copy of the whole file, or a backup snapshot. */
@@ -44,6 +50,7 @@ type Message =
 	| { t: 'done'; to: string; id: number; ok: true; value: unknown }
 	| { t: 'done'; to: string; id: number; ok: false; message: string }
 	| { t: 'changed'; by: string }
+	| { t: 'synced'; by: string; keys: string[] }
 
 /** The store's calls that change the vault: after one, the other tabs read it again. */
 const CHANGES = new Set<string>(['write', 'writeBytes', 'mkdir', 'rename', 'remove', 'put', 'drop', 'setDoc', 'keep', 'change', 'copyDb', 'shape', 'saveVersion', 'nameVersion', 'dropVersion', 'moveVersions', 'trashRecords', 'restoreRecords', 'purgeRecords', 'setSetting', 'putFile', 'dropFile'])
@@ -91,9 +98,9 @@ async function startDatabase(file: string, kind: VaultKind): Promise<{ vault: st
 
 /**
  * Opens the vault in `file` from this tab, as its main tab or through the one that is.
- * `onchange` runs when another tab has changed the vault.
+ * `onchange` runs when another tab has changed the vault, `onsync` when another device has (the main tab put it in).
  */
-export async function openVault(file: string, onchange: () => void, kind: VaultKind = 'notes'): Promise<Vault> {
+export async function openVault(file: string, onchange: () => void, kind: VaultKind = 'notes', onsync: (keys: string[]) => void = onchange): Promise<Vault> {
 	const me = crypto.randomUUID()
 	const channel = new BroadcastChannel(`parasol-vault:${file}`)
 	const post = (m: Message) => channel.postMessage(m)
@@ -116,6 +123,8 @@ export async function openVault(file: string, onchange: () => void, kind: VaultK
 
 	const changed = (job: Job) => job.kind === 'call' && CHANGES.has(job.call.op)
 	let writes = 0
+	let onwrite: (() => void) | null = null
+	let onmain: (() => void) | null = null
 
 	/** The main tab runs a job, answers whoever asked, and tells the others if the vault changed. */
 	async function serve(tab: string, job: Job): Promise<{ ok: true; value: unknown } | { ok: false; message: string }> {
@@ -124,6 +133,7 @@ export async function openVault(file: string, onchange: () => void, kind: VaultK
 			if (changed(job)) {
 				writes++
 				post({ t: 'changed', by: tab })
+				onwrite?.()
 			}
 			return { ok: true, value }
 		} catch (e) {
@@ -169,6 +179,9 @@ export async function openVault(file: string, onchange: () => void, kind: VaultK
 			case 'changed':
 				if (m.by !== me) onchange()
 				break
+			case 'synced':
+				if (m.by !== me) onsync(m.keys)
+				break
 		}
 	}
 
@@ -191,6 +204,7 @@ export async function openVault(file: string, onchange: () => void, kind: VaultK
 			// message above, send theirs. What the vault looked like may have changed meanwhile.
 			for (const id of [...pending.keys()].sort((a, b) => a - b)) send(id)
 			if (wasMain) onchange()
+			onmain?.()
 			await new Promise(() => {})
 		})
 		.catch((e: unknown) => failed(e instanceof Error ? e : new Error(String(e))))
@@ -225,6 +239,19 @@ export async function openVault(file: string, onchange: () => void, kind: VaultK
 		get writes() {
 			return writes
 		},
+		get onwrite() {
+			return onwrite
+		},
+		set onwrite(fn) {
+			onwrite = fn
+		},
+		get onmain() {
+			return onmain
+		},
+		set onmain(fn) {
+			onmain = fn
+		},
+		tell: (keys) => post({ t: 'synced', by: me, keys }),
 	}
 }
 

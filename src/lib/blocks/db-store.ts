@@ -12,7 +12,8 @@ import { askBeforeLeaving, SaveLine } from '@parasolui/ui/unsaved'
 import type { Field, SourceChange } from '@parasolui/views/core'
 import type { MemoryRow } from '@parasolui/views'
 import type { DbSource } from './db-source.svelte'
-import type { DbChange, OpenedDb, RowText } from './page-store'
+import { merge3 } from '../sync/merge'
+import type { DbChange, OpenedDb, PeekedDb, RowText } from './page-store'
 
 /** One call to the vault. A change is followed until it's answered (Databases' `saveNow` waits for it). */
 type Call = <T = unknown>(op: string, ...args: unknown[]) => Promise<T>
@@ -30,6 +31,12 @@ export type DbStore = {
 	flush(): Promise<void>
 	/** Saves everything here, changed or not (a new database's first rows). */
 	saveAll(): Promise<void>
+	/**
+	 * These rows (and the properties and the order) changed in the vault on another device: they show
+	 * here. What was changed here and isn't saved yet is put together with it, and saved after. False
+	 * when what's here was never read from the vault, so it has to be opened again.
+	 */
+	take(rows: string[], trash: (row: string, on: boolean) => void): Promise<boolean>
 	/** Stops saving, once what's waiting is sent; `drop` leaves that out (the database is deleted). */
 	stop(drop?: boolean): void
 }
@@ -132,7 +139,8 @@ export function dbStore(id: string, source: DbSource, call: Call, trashed: (row:
 		if (Object.keys(change).length) {
 			try {
 				const revs = await call<Record<string, { rev: number; size: number }>>('change', id, change)
-				for (const [row, r] of Object.entries(revs)) source.saved(row, r)
+				const sent = new Map(rows.map((r) => [r.id, r.body]))
+				for (const [row, r] of Object.entries(revs)) source.saved(row, r, sent.get(row))
 			} catch (e) {
 				// Still to be saved, with what changed since.
 				for (const r of before.touched) touched.add(r)
@@ -168,9 +176,78 @@ export function dbStore(id: string, source: DbSource, call: Call, trashed: (row:
 		}
 		await line.flush()
 	}
+	async function take(ids: string[], trash: (row: string, on: boolean) => void): Promise<boolean> {
+		await ready
+		if (unread) return true
+		if (!known || !got) return false
+		const had = known
+		const now = await call<PeekedDb | null>('peek', id, ids, ids.filter((r) => source.textIsHere(r)))
+		// Its page goes too, and takes this with it.
+		if (!now) return true
+		// Changed here since the last save, and elsewhere: joined as sync joins two devices' (it's loaded only then).
+		const both = ids.filter((r) => source.unsavedTexts.has(r))
+		const join = both.length ? (await import('../sync/merge-text')).mergeText : null
+		// From here nothing waits, so what's here stays as it is until it's done.
+		const plain = new Map((source.plain(source.data) as MemoryRow[]).map((r) => [r.id, r]))
+		const nowFields = JSON.stringify(now.fields)
+		const here = JSON.stringify(source.plain(source.fields))
+		const next = here === fields ? now.fields : (merge3(JSON.parse(fields), JSON.parse(here), now.fields) as unknown[])
+		const orderHere = source.rows.join('\n')
+		const gone: string[] = []
+		const put: MemoryRow[] = []
+		const [wasQuiet, wasMirroring] = [source.quiet, source.mirroring]
+		// Not an edit: nothing is stamped, saved or copied to the other side of a relation (that comes too).
+		filling = source.quiet = source.mirroring = true
+		try {
+			for (const row of ids) {
+				const r = now.rows[row]
+				if (!r || r.trashed) {
+					if (plain.has(row)) gone.push(row)
+					if (r) trash(row, true)
+					had.delete(row)
+					continue
+				}
+				trash(row, false)
+				const [mine, before] = [plain.get(row)?.values as Values | undefined, had.get(row)]
+				const values = mine && before && !same(before, mine) ? (merge3(before, mine, r.values) as Values) : r.values
+				// Taken away here a moment ago, and not saved yet.
+				if (!mine && before) continue
+				put.push({ id: row, values: values as MemoryRow['values'] })
+				had.set(row, { ...r.values })
+			}
+			if (gone.length) source.departed(gone)
+			if (put.length) source.put(put)
+			for (const row of ids) {
+				const r = now.rows[row]
+				if (!r || r.trashed || source.revs.get(row) === r.rev) continue
+				if (!source.unsavedTexts.has(row)) source.arrived(row, { doc: r.doc, opening: r.opening, rev: r.rev, size: r.size })
+				else if (join && r.doc) {
+					const m = join({ key: row, seq: 0, base: source.textBefore(row), mine: source.plainText(row), theirs: r.doc, mineAt: Date.now(), theirsAt: 0 })
+					source.arrived(row, { doc: m.doc, opening: r.opening, rev: r.rev, size: r.size })
+					if (m.lost) void call('saveVersion', `${id}/${row}`, Date.now(), m.lost.doc, 'Untitled', m.lost.label)
+				}
+			}
+			// A new order, unless it was changed here too: rows only here come after.
+			const moved = orderHere === order && now.order.join('\n') !== source.rows.join('\n')
+			if (moved || nowFields !== fields) {
+				const all = new Map((source.plain(source.data) as MemoryRow[]).map((r) => [r.id, r]))
+				const list = moved ? [...now.order.flatMap((r): MemoryRow[] => (all.has(r) ? [all.get(r)!] : [])), ...[...all.values()].filter((r) => !now.order.includes(r.id))] : [...all.values()]
+				source.load(list, nowFields !== fields ? (next as Field[]) : undefined)
+			}
+			fields = nowFields
+			order = now.order.join('\n')
+		} finally {
+			filling = false
+			source.quiet = wasQuiet
+			source.mirroring = wasMirroring
+		}
+		if (waiting) line.changed()
+		return true
+	}
 	return {
 		ready,
 		flush,
+		take,
 		async saveAll() {
 			await ready
 			all = waiting = true

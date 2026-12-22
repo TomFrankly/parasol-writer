@@ -37,7 +37,12 @@ export default {
 		const url = new URL(request.url)
 		if (url.pathname === '/api/socket') return socket(request, url)
 		if (url.pathname.startsWith('/api/')) return api(request, env, email)
-		return env.ASSETS.fetch(request)
+		const file = await env.ASSETS.fetch(request)
+		if (!file.headers.get('Content-Type')?.includes('text/html')) return file
+		// Tells the app it's a private copy, so it offers to sync (sync/sync.svelte.ts). Nothing secret: it only shows a page in Settings.
+		const page = new Response(file.body, file)
+		page.headers.append('Set-Cookie', 'private-copy=1; Path=/; Max-Age=31536000; Secure; SameSite=Strict')
+		return page
 	},
 }
 

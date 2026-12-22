@@ -6,5 +6,5 @@ export const isSyncTable = (name: string) => name.startsWith('sync_')
 /** Takes sync out of a database. */
 export function forgetSync(db: Database) {
 	for (const name of (db.selectValues("SELECT name FROM main.sqlite_master WHERE type = 'table'") as string[]).filter(isSyncTable)) db.exec(`DROP TABLE main."${name}"`)
-	db.exec("DELETE FROM meta WHERE key IN ('sync-id', 'sync-device', 'sync-seq')")
+	db.exec("DELETE FROM meta WHERE key IN ('sync-id', 'sync-device', 'sync-seq', 'sync-was')")
 }

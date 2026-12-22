@@ -192,7 +192,7 @@
 		{:else if p.id === 'backups'}
 			<BackupSettings ondownload={onbackup} {onrestored} />
 		{:else if p.id === 'account'}
-			<AccountSettings />
+			<AccountSettings onopen={onrestored} />
 		{:else if p.id === 'sources'}
 			<SourcesSettings />
 		{:else if p.id === 'appearance'}

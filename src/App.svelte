@@ -85,6 +85,8 @@
 	import CloseTemporary, { type CloseAsk } from './panes/CloseTemporary.svelte'
 	import WorkspaceSwitcher from './panes/WorkspaceSwitcher.svelte'
 	import WorkspaceDialog, { type WorkspaceAsk } from './panes/WorkspaceDialog.svelte'
+	import { sync } from './lib/sync/sync.svelte'
+	import { needsYou, syncText } from './lib/sync/words'
 	import { FIRST, workspaceKey, workspaces, type WorkspaceKind } from './lib/workspace/workspaces.svelte'
 	import { forgetRoot, savedRoots, type SavedRoot } from './lib/fs/handles-db'
 	import PageTree from './panes/blocks/PageTree.svelte'
@@ -1811,6 +1813,7 @@
 		{ id: 'workspace.new', label: 'New Workspace…', group: 'Workspaces', icon: 'lucide:plus', aliases: ['vault', 'space'], run: () => (workspaceAsk = { mode: 'new' }) },
 		{ id: 'workspace.backup', label: 'Download Backup', group: 'Workspaces', icon: 'lucide:download', enabled: () => inVault(), run: () => void downloadBackup() },
 		{ id: 'workspace.restore', label: 'Restore from Backup…', group: 'Workspaces', icon: 'lucide:upload', aliases: ['import', 'parasol'], run: () => restorePick?.click() },
+		{ id: 'workspace.sync', label: 'Sync Now', group: 'Workspaces', icon: 'lucide:refresh-cw', aliases: ['cloud', 'upload'], enabled: () => sync.on, run: () => void sync.now() },
 		{ id: 'workspace.rename', label: 'Rename Workspace…', group: 'Workspaces', icon: 'lucide:pencil', run: () => (workspaceAsk = { mode: 'rename', id: workspaces.current, name: workspaces.info.name }) },
 		...workspaces.list.filter((w) => w.id !== workspaces.current).map((w) => ({ id: `workspace.go.${w.id}`, label: `Switch to ${w.name}`, group: 'Workspaces', icon: 'lucide:arrow-left-right', run: (): void => void switchWorkspace(w.id) })),
 		{ id: 'folder.rename', label: 'Rename Folder', group: 'Folders', icon: 'lucide:pencil', enabled: () => !!folder && folder.parent !== null && writable(folder.id), run: () => folder && ((sidebarMode = 'open'), (renaming = folder.id)) },
@@ -2058,7 +2061,7 @@
 				<Dialog.Content placement="card" variant="confirm" showCloseButton={false} growCard={false} data-testid="workspace-remove-ask">
 					<Dialog.Title>Remove “{workspaces.info.name}”?</Dialog.Title>
 					{#if inVault()}
-						<Dialog.Description>Its {blocks ? 'pages are' : 'notes are'} deleted from {workspaces.place()}. Download a backup first to keep them.</Dialog.Description>
+						<Dialog.Description>Its {blocks ? 'pages are' : 'notes are'} deleted from {workspaces.place()}. {sync.on ? (sync.status.waiting ? 'Some changes haven’t been uploaded to your account yet, and would be lost.' : 'They stay on your account.') : 'Download a backup first to keep them.'}</Dialog.Description>
 					{:else}
 						<Dialog.Description>It’s taken off the list of workspaces. Its notes stay where they are: folders on this device aren’t touched, and notes kept {workspaces.kept()} stay in its storage.</Dialog.Description>
 					{/if}
@@ -2547,6 +2550,10 @@
 {#snippet switcher()}
 	<WorkspaceSwitcher spaces={workspaces} onswitch={(id) => void switchWorkspace(id)} onnew={() => (workspaceAsk = { mode: 'new' })} onrename={() => commands.run('workspace.rename')} onremove={() => (removeAsk = true)} onbackup={inVault() ? () => void downloadBackup() : undefined} onrestore={() => restorePick?.click()}>
 		{#snippet end()}
+			{#if sync.on}
+				{@const now = syncText(sync.status)}
+				<Button variant="ghost" size="icon-sm" class={needsYou(sync.status) ? 'text-destructive' : 'text-muted-foreground'} aria-label="Sync: {now.title}" onclick={() => openSettings('account')} data-testid="sync-icon" {@attach shellTooltip({ text: now.title })}><ParasolIcon name={now.icon} /></Button>
+			{/if}
 			<Button variant="ghost" size="icon-sm" aria-label="Settings" onclick={() => openSettings()} data-testid="settings" {@attach shellTooltip(settingsTip)}><ParasolIcon name="lucide:settings" /></Button>
 		{/snippet}
 	</WorkspaceSwitcher>

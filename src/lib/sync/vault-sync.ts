@@ -105,12 +105,18 @@ export class VaultSync {
 			})
 		return this.state()!
 	}
+	/** What this workspace is called on the server, or will be when sync is turned on: after turning it off, the same as before. */
+	name(): string {
+		return this.id ?? this.store.meta('sync-was') ?? this.store.meta('vault')!
+	}
 	/** Turns sync off: the workspace stays as it is on this device. */
 	turnOff() {
 		this.db.transaction(() => {
+			const was = this.name()
 			this.dropTriggers()
 			this.db.exec('DROP TABLE IF EXISTS temp.sync_off')
 			forgetSync(this.db)
+			this.store.setMeta('sync-was', was)
 		})
 	}
 
@@ -175,7 +181,7 @@ export class VaultSync {
 	/** An item as this device has it, as JSON (null: it isn't here), and what `was` would keep of it. A file's hash is filled in by `collect`. */
 	private read(key: string): { value: string | null; was: string | null } {
 		const [kind, rest] = split(key)
-		const none = { value: null, was: null }
+		const none: { value: string | null; was: string | null } = { value: null, was: null }
 		if (kind === 'page') {
 			const r = this.row<{ was: string; m: number }>(`SELECT ${PAGE('')} AS was, modified AS m FROM pages WHERE id = ?`, [rest])
 			return r ? { value: JSON.stringify({ ...JSON.parse(r.was), m: r.m }), was: r.was } : none
@@ -440,7 +446,7 @@ export class VaultSync {
 	/** A text put together from this device's and another's. `lost` is the version that isn't whole in it, kept in Page History. */
 	settle(c: TextConflict, doc: unknown, lost?: { doc: unknown; at: number; label: string }): Taken {
 		const out: Taken = { changed: [], conflicts: [], again: false }
-		this.db.transaction(() => {
+		this.db.transaction((): void => {
 			const [kind, rest] = split(c.key)
 			const here = this.read(c.key).value
 			if (here === null) return

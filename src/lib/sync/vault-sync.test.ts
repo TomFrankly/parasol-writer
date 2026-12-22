@@ -66,7 +66,7 @@ class Device {
 		}
 		this.sync.repair()
 	}
-	async push() {
+	async push(): Promise<void> {
 		for (let round = 0; round < 20; round++) {
 			const { changes } = await this.sync.collect()
 			if (!changes.length) return

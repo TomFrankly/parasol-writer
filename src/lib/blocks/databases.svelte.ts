@@ -219,6 +219,27 @@ export class Databases {
 		this.#open.set(id, db)
 		return db
 	}
+	/** Another device changed these rows of a database (its properties and order may have changed too): an open one shows them. */
+	async take(id: string, rows: string[]) {
+		const store = this.#stores.get(id)
+		if (!store) return
+		const gone = this.#goneOf(id)
+		const read = await store.take(rows, (row, on) => void (on ? gone.add(row) : gone.delete(row)))
+		if (!read) this.#forget(id)
+		else this.changed()
+	}
+	/** Another device changed a database's views. */
+	async takeViews(id: string) {
+		await this.#open.get(id)?.views.refresh()
+	}
+	/** Lets go of a database without touching the vault: it's opened again when it's next shown, or it was deleted on another device. */
+	#forget(id: string) {
+		this.#open.delete(id)
+		this.#stores.get(id)?.stop(true)
+		this.#stores.delete(id)
+		this.#rev++
+	}
+	forget = (id: string): void => this.#forget(id)
 	/** Sends `value` to the vault under `key`, and remembers it until the vault answers. */
 	#keep = (call: Call, key: string, value: unknown) => this.#send<void>(call, 'keep', key, value)
 	#send<T>(call: Call, op: string, ...args: unknown[]): Promise<T> {

@@ -1398,3 +1398,15 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - The manifest is asked for with the sign-in cookie (`crossorigin="use-credentials"`): without it, Access would turn the browser away and the private copy couldn't be installed.
 - **setup problem** `wrangler dev` stops when its runtime is older than the config's `compatibility_date`, and when a build replaces `dist/` under it.
 - Settings on a phone no longer has a Focus Mode page.
+
+### Sync for Notes workspaces (Dec 22)
+
+- **Turned on per workspace** in Settings › Account, which a private copy now has in a browser too. Until then nothing is sent, and the public site has no such page. The same page lists the workspaces on the account, to download or delete. A cloud beside the workspace's name shows the state, and there is a Sync Now command.
+- **How it works** is in [sync-plan.md](sync-plan.md): items instead of an outbox of changes, SQLite triggers that note what changed and what it was, and a Durable Object that numbers changes and refuses one made to an old version. No D1.
+- **Two versions of a note** are merged block by block with the kit's own merge. A real clash keeps the later one and puts the other in Page History.
+- **Open notes and folders take changes in** while you work (`take` in `db-store.ts`, `databases.svelte.ts` and `block-tree.svelte.ts`), in every tab.
+- **The phone** makes its requests and its live connection in Swift (`Account.swift`), so the page never has the token.
+- **Tests:** `server/test-cloud.ts` runs the server's own code in Node, for the unit tests and for two browsers in `e2e/sync.spec.ts`. With `SYNC_URL` the same browser tests run against `wrangler dev`.
+- **kit gap** `mergeDocs` isn't exported from the editor (item 226), and `persistedViews` can't be told that its store changed (item 227). Both added in Writer's copy.
+- **kit bug** A click in the gap between two blocks does nothing: the caret and the focus stay where they were (item 228). Not patched.
+- A service worker blocked by Playwright makes the kit's offline check throw (`reading 'waiting'`); only the tests do that.

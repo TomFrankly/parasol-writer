@@ -39,6 +39,7 @@ export type VaultShape = 'tree' | 'notes'
 type SavedDb = { v?: number; fields?: unknown[]; rows: { id: string; values: Record<string, unknown> }[]; bodies?: Record<string, unknown> }
 type FieldLike = { id: string; auto?: string; primary?: boolean }
 /** A database as it's opened: its properties, its rows, and the opening of each row's text (a row with none has no text). The texts themselves are read one at a time (`texts`). */
+export type PeekedDb = { fields: unknown[]; order: string[]; rows: Record<string, { values: Record<string, unknown>; trashed: boolean; opening: unknown; rev: number; size: number; doc?: unknown }> }
 export type OpenedDb = { v?: number; fields?: unknown[]; rows: { id: string; values: Record<string, unknown> }[]; openings: Record<string, unknown> }
 /** A row's text as it's read: `rev` goes up each time it's saved. */
 export type RowText = { doc: unknown; rev: number; size: number }
@@ -363,6 +364,23 @@ export class PageStore {
 			}),
 			openings: Object.fromEntries(openings.map((o) => [o.id, JSON.parse(o.doc)])),
 		}
+	}
+	/** What a database and some of its rows are now, for a window that has it open: another device changed them (sync/). `texts`: the rows whose text it wants, not only how it starts. Null when it's gone. */
+	peek(db: string, ids: string[], texts: string[]): PeekedDb | null {
+		const fields = this.fieldsOf(db)
+		if (!this.db.selectValue('SELECT 1 FROM kept WHERE key = ?', [`db:${db}`])) return null
+		const edited = fields.filter((f) => f.auto === 'edited')
+		const whole = new Set(texts)
+		const rows: PeekedDb['rows'] = {}
+		for (const id of ids) {
+			const r = this.db.selectObject('SELECT r.vals, r.modified, r.trashed, o.doc, o.rev, o.size FROM records r LEFT JOIN openings o ON o.db = r.db AND o.id = r.id WHERE r.db = ? AND r.id = ?', [db, id]) as { vals: string; modified: number; trashed: number | null; doc: string | null; rev: number | null; size: number | null } | undefined
+			if (!r) continue
+			const values = JSON.parse(r.vals) as Record<string, unknown>
+			for (const f of edited) values[f.id] = new Date(r.modified).toISOString()
+			const text = whole.has(id) ? (this.db.selectValue('SELECT doc FROM records WHERE db = ? AND id = ?', [db, id]) as string | null) : null
+			rows[id] = { values, trashed: r.trashed !== null, opening: r.doc ? JSON.parse(r.doc) : null, rev: r.rev ?? 0, size: r.size ?? 0, ...(text && { doc: JSON.parse(text) }) }
+		}
+		return { fields: fields as unknown[], order: this.db.selectValues('SELECT id FROM records WHERE db = ? AND trashed IS NULL ORDER BY pos', [db]) as string[], rows }
 	}
 	/** Rows' texts, by row. One that has none, or is longer than `most` characters, is left out. */
 	texts(db: string, ids: string[], most = Infinity): Record<string, RowText> {

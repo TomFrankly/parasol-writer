@@ -152,7 +152,7 @@ private actor AccountTokens {
         var ask = URLRequest(url: doors.register)
         ask.httpMethod = "POST"
         ask.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        ask.httpBody = try JSONSerialization.data(withJSONObject: ["client_name": "Parasol Writer", "redirect_uris": [callback], "token_endpoint_auth_method": "none", "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"], "resource": doors.resource] as [String: Any])
+        ask.httpBody = try JSONSerialization.data(withJSONObject: ["client_name": "Parasol Writer", "client_uri": "https://github.com/TomFrankly/parasol-writer", "redirect_uris": [callback], "token_endpoint_auth_method": "none", "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"], "resource": doors.resource] as [String: Any])
         let (data, answer) = try await send(ask)
         guard (200..<300).contains(answer.statusCode), let said = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let id = said["client_id"] as? String else {
             throw AccountProblem("Cloudflare Access didn’t accept the app. In the application’s Managed OAuth settings, allow this redirect URI: \(callback)")
@@ -231,6 +231,35 @@ private actor AccountTokens {
         _ = try? await send(ask)
     }
 
+    /// A request to the private copy's `/api/<path>`, with the token. The address is always the signed-in one: the page can't send the token anywhere else.
+    func request(_ path: String, method: String = "GET", body: Data? = nil, type: String? = nil) async throws -> (Data, HTTPURLResponse) {
+        var ask = URLRequest(url: try door(path))
+        ask.httpMethod = method
+        ask.httpBody = body
+        if let type { ask.setValue(type, forHTTPHeaderField: "Content-Type") }
+        // A recording can take a while on a slow connection.
+        if method == "PUT" || path.contains("/media/") { ask.timeoutInterval = 300 }
+        ask.setValue("Bearer \(try await bearer())", forHTTPHeaderField: "Authorization")
+        return try await send(ask)
+    }
+
+    /// A live connection to `/api/<path>`, not started yet.
+    func socket(_ path: String) async throws -> URLSessionWebSocketTask {
+        var parts = URLComponents(url: try door(path), resolvingAgainstBaseURL: false)!
+        parts.scheme = parts.scheme == "http" ? "ws" : "wss"
+        var open = URLRequest(url: parts.url!)
+        open.setValue("Bearer \(try await bearer())", forHTTPHeaderField: "Authorization")
+        // Quiet between the page's pings (engine.ts) isn't a dead line.
+        open.timeoutInterval = 300
+        return web.webSocketTask(with: open)
+    }
+
+    private func door(_ path: String) throws -> URL {
+        guard let account = Keychain.load() else { throw AccountProblem("You’re not signed in.", over: true) }
+        guard !path.contains(".."), let address = URL(string: account.address), let url = URL(string: "/api/\(path)", relativeTo: address)?.absoluteURL, url.host == address.host, url.port == address.port else { throw AccountProblem("The address can’t be read.") }
+        return url
+    }
+
     /// Whether requests and a WebSocket both get through with the token.
     func check() async throws -> String {
         guard let account = Keychain.load(), let address = URL(string: account.address) else { throw AccountProblem("You’re not signed in.", over: true) }
@@ -273,7 +302,13 @@ final class AccountPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPrese
         CAPPluginMethod(name: "signIn", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "signOut", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "check", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openLive", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "sendLive", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "closeLive", returnType: CAPPluginReturnPromise),
     ]
+    /// Sync's live connection (lib/sync/engine.ts), and the number the page knows it by. Only one is ever open.
+    @MainActor private var live: (id: Int, socket: URLSessionWebSocketTask)?
     private var page: ASWebAuthenticationSession?
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
@@ -336,6 +371,79 @@ final class AccountPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPrese
     @objc func check(_ call: CAPPluginCall) {
         Task {
             do { call.resolve(["email": try await AccountTokens.shared.check()]) } catch { self.reject(call, error) }
+        }
+    }
+
+    /// `{ method, path, body | data, file }`: a request to the private copy, for sync. Answers `{ status, text | data }`; `data` is base64.
+    @objc func request(_ call: CAPPluginCall) {
+        let path = call.getString("path") ?? ""
+        let method = call.getString("method") ?? "GET"
+        let file = call.getBool("file") ?? false
+        let data = call.getString("data").flatMap { Data(base64Encoded: $0) }
+        let body = data ?? call.getString("body").map { Data($0.utf8) }
+        let type = body == nil ? nil : data == nil ? "application/json" : "application/octet-stream"
+        Task {
+            // Leaving the app right after typing: what's on its way still gets there.
+            let grace = await UIApplication.shared.beginBackgroundTask(withName: "Sync")
+            defer { Task { @MainActor in UIApplication.shared.endBackgroundTask(grace) } }
+            do {
+                let (got, answer) = try await AccountTokens.shared.request(path, method: method, body: body, type: type)
+                let whole = file && answer.statusCode == 200
+                call.resolve(["status": answer.statusCode, whole ? "data" : "text": whole ? got.base64EncodedString() : String(decoding: got, as: UTF8.self)])
+            } catch {
+                self.reject(call, error)
+            }
+        }
+    }
+
+    /// `{ path, id }`: opens the live connection in place of the last. What it says comes as `live` events: `{ id, text }`, and `{ id, closed }` once.
+    @objc func openLive(_ call: CAPPluginCall) {
+        let path = call.getString("path") ?? ""
+        let id = call.getInt("id") ?? 0
+        Task { @MainActor in
+            do {
+                let socket = try await AccountTokens.shared.socket(path)
+                live?.socket.cancel(with: .normalClosure, reason: nil)
+                live = (id, socket)
+                socket.resume()
+                call.resolve()
+                listen(to: socket, as: id)
+            } catch {
+                self.reject(call, error)
+            }
+        }
+    }
+
+    @MainActor private func listen(to socket: URLSessionWebSocketTask, as id: Int) {
+        Task { @MainActor [weak self] in
+            do {
+                while true {
+                    if case .string(let text) = try await socket.receive() { self?.notifyListeners("live", data: ["id": id, "text": text]) }
+                }
+            } catch {
+                self?.notifyListeners("live", data: ["id": id, "closed": socket.closeCode == .invalid ? 1006 : socket.closeCode.rawValue])
+                if self?.live?.id == id { self?.live = nil }
+            }
+        }
+    }
+
+    @objc func sendLive(_ call: CAPPluginCall) {
+        let text = call.getString("text") ?? ""
+        let id = call.getInt("id") ?? 0
+        Task { @MainActor in
+            if let live, live.id == id { try? await live.socket.send(.string(text)) }
+            call.resolve()
+        }
+    }
+
+    @objc func closeLive(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0
+        Task { @MainActor in
+            if let live, live.id == id {
+                live.socket.cancel(with: .normalClosure, reason: nil)
+                self.live = nil
+            }
+            call.resolve()
         }
     }
 

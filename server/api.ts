@@ -28,6 +28,17 @@ export type ApiEnv = { WORKSPACES?: ObjectNamespace; ACCOUNTS?: ObjectNamespace;
 const MOST_PUSH = 60_000_000
 
 export async function api(request: Request, env: ApiEnv, email: string): Promise<Response> {
+	try {
+		return await answer(request, env, email)
+	} catch (e) {
+		// Cloudflare's free plan: a day's rows or requests are used up, until midnight UTC.
+		if (/exceeded allowed|free tier|daily limit/i.test(String((e as Error)?.message))) return say(429, { error: 'Cloudflare’s daily limit is reached.' })
+		console.error('A request failed', e)
+		return say(500, { error: 'Something went wrong here.' })
+	}
+}
+
+async function answer(request: Request, env: ApiEnv, email: string): Promise<Response> {
 	const url = new URL(request.url)
 	// A browser sends its sign-in cookie from any page: only this app's own may change anything or open a connection. The phone app sends no Origin.
 	const from = request.headers.get('Origin')
