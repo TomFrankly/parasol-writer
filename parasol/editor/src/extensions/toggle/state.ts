@@ -1,7 +1,8 @@
 /**
  * Which toggles are open: the editor's to remember, not the page's. A plugin keeps a set of node
  * decorations, mapped through every change, so opening or closing one is no edit, no undo step and
- * no save. A page opens with its toggles closed (as a docs site shows them); a toggle made here
+ * no save. A page opens with its toggles closed (as a docs site shows them), and one that comes in
+ * from outside (another window's edit) is closed too; a toggle made here
  * opens (Turn into, the `/` menu, a paste, an undo that brings one back), a moved one keeps its
  * state, and one opens by itself whenever the caret goes into its blocks (an undo, a find match, a
  * join), so the caret is never hidden.
@@ -12,6 +13,7 @@ import type { Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { forView } from '../../core/decorations';
+import { RELOAD } from '../../core/runtime';
 import { changedRange } from '../../model/changes';
 import { TOGGLE } from './schema';
 
@@ -79,7 +81,8 @@ export function revealAt(state: EditorState, tr: Transaction, pos: number): bool
 type Was = { at: number | null; id: unknown; node: Node; open: boolean; used?: boolean };
 
 /**
- * After a change: each toggle in the changed part is open if it was, and open if it is new. The
+ * After a change: each toggle in the changed part is open if it was, and open if it is new (closed if it came
+ * in from outside). The
  * same toggle is the one with its block id; else the one still in its place (block-ids giving a
  * copy its own id); else, for one that was taken out, the same node put back (a move before
  * block-ids has given it an id).
@@ -105,7 +108,7 @@ function keepState(tr: Transaction, before: DecorationSet, after: DecorationSet)
 		const free = was.filter((w) => !w.used);
 		const same = (id ? free.find((w) => w.id === id) : undefined) ?? free.find((w) => w.at === pos) ?? free.find((w) => w.at === null && w.node.eq(node));
 		if (same) same.used = true;
-		const want = same ? same.open : true;
+		const want = same ? same.open : !tr.getMeta(RELOAD);
 		const have = marksAt(out, pos);
 		if (want && !have.length) out = out.add(tr.doc, [openMark(pos, node)]);
 		else if (!want && have.length) out = out.remove(have);

@@ -14,7 +14,7 @@
  * usually in before they ask for it.
  */
 import { untrack } from 'svelte'
-import { holdFirstContent } from '@parasolui/ui/host'
+import { holdFirstContent } from './first-content'
 
 export type Lazy<T> = {
 	/** What it is, for a message ("The row's page"). */
@@ -32,7 +32,7 @@ export type Lazy<T> = {
 	preload: () => void
 }
 
-/** What a failure with `reload` says after "… didn't load.": why, and what a reload costs. */
+/** What a failure with `reload` says after "… didn't load." where nothing saves first. `reloadSays()` (reload.ts) knows whether something does. */
 export const RELOAD_SAYS = "The app was updated. Reload the page to get it; changes that aren't saved yet will be lost."
 
 export type LazyOptions<M, T> = {

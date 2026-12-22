@@ -40,8 +40,8 @@
 	import { loadThemeSheet } from '../../theme-sheets'
 	import { themeInfo, themes } from '@parasolui/tokens/themes'
 	import { viewport } from '../../viewport.svelte'
-	import { focusSettingRow, settingRowToFocus } from '../../desktop/setting-keys'
 	import { onPhoneSheet } from '../../phone-sheet'
+	import { focusSettingRow, settingRowToFocus } from '../../desktop/setting-keys'
 
 	let {
 		theme,

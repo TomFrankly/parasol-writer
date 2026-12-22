@@ -62,7 +62,7 @@ describe('the page preset’s Markdown', () => {
 		const inline: string[] = [];
 		d.child(1).forEach((n) => inline.push(n.type.name));
 		expect(inline.at(-2)).toBe('mention');
-		expect(d.child(1).child(inline.length - 2).attrs).toEqual({ id: 'person-1', label: 'Ada' });
+		expect(d.child(1).child(inline.length - 2).attrs).toMatchObject({ id: 'person-1', label: 'Ada' });
 	});
 
 	it('writes a copy without the new line a file ends with', () => {

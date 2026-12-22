@@ -12,6 +12,7 @@ import { isContainer } from '../../model/blocks';
 import { insertBlocks } from '../../model/insert';
 import { depthOf, nests, withDepth } from '../../model/depth';
 import { isFlatListItem } from '../list';
+import { removeSelection } from '../selection-delete';
 import { pasteFitted } from './fit';
 
 /**
@@ -57,7 +58,7 @@ function replaceEmptyLine(view: EditorView, nodes: PMNode[]): boolean {
 export function placeBlocks(view: EditorView, nodes: PMNode[]): void {
 	if (!nodes.length) return;
 	const { selection } = view.state;
-	if (!selection.empty) view.dispatch(view.state.tr.deleteSelection());
+	if (!selection.empty) view.dispatch(removeSelection(view.state));
 	if (replaceEmptyLine(view, nodes)) return;
 	if (isFlatListItem(view.state.selection.$from.parent) && pasteFitted(view, rowsFrom(nodes, 0))) return;
 	insertBlocks(view, nodes);

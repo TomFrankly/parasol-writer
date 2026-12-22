@@ -8,7 +8,7 @@ import type { Choice, ChoiceGroup, Field, FieldType, Value } from './model'
 import type { KindDefs } from './kinds'
 import { iconCellText, isIconCell } from './model'
 import { parseRef, refInfo, refResolver } from './refs'
-import { fromEditorText, isRich, plainText } from './rich'
+import { fromEditorText, isRich, plainText, richText } from './rich'
 import { isPicture } from './picture'
 import { dateGroup } from './date-groups'
 import { dateRange, RELATIVE_DAYS, RELATIVE_SPANS, relativeDay, relativeSpan, relativeSpanLabel } from './relative-dates'
@@ -208,17 +208,54 @@ const optionIndex = (f: Field, id: string) => {
 	return i < 0 ? Infinity : i
 }
 
-/** Finds options by label (any case); labels that match none are listed in `create`. */
+/** What starts the text a choice's editor hands back: no typed or pasted text starts with it (as rich text's, ./rich). */
+const PICKED = '\u0001options:'
+/**
+ * Picked options as text for a source to parse, by id, so names never come into it: two options may
+ * have one name, a name may hold a comma, and a value may hold an option that has since been
+ * deleted. `add` is the name of a new option picked with them. Nothing picked is ''.
+ */
+export const pickedText = (ids: string[], add?: string): string => (ids.length || add ? PICKED + JSON.stringify({ ids, add }) : '')
+function pickedFrom(t: string): { ids: string[]; add?: string } | null {
+	if (!t.startsWith(PICKED)) return null
+	try {
+		const p = JSON.parse(t.slice(PICKED.length)) as { ids: string[]; add?: string }
+		return { ids: p.ids.filter((id) => typeof id === 'string'), ...(typeof p.add === 'string' ? { add: p.add } : {}) }
+	} catch {
+		return { ids: [] }
+	}
+}
+/** The option a name means: the one written just so, else in any case. */
+export const optionNamed = (f: Field, name: string): Choice | undefined => f.options?.find((o) => o.label === name) ?? f.options?.find((o) => o.label.toLowerCase() === name.toLowerCase())
+
+/** Names of options as one line, each that a comma would split (or that starts with a quote) in quotes: `Red, "Red, dark"`. */
+export const namesText = (names: string[]) => names.map((n) => (/^"|,/.test(n) ? `"${n.replace(/"/g, '""')}"` : n)).join(', ')
+/** Names out of a line of them, with quotes around any that hold a comma (namesText). */
+export function namesFrom(t: string): string[] {
+	const out: string[] = []
+	const re = /\s*(?:"((?:[^"]|"")*)"\s*(?=,|$)|([^,]*))(?:,|$)/y
+	while (re.lastIndex < t.length) {
+		const m = re.exec(t)!
+		out.push((m[1] !== undefined ? m[1].replace(/""/g, '"') : m[2]).trim())
+	}
+	return out.filter(Boolean)
+}
+
+/** Finds options by label (written just so, else in any case); labels that match none are listed in `create`. */
 function parseChoices(t: string, f: Field, many: boolean): { value: Value | undefined; create?: string[] } {
-	const labels = (many ? t.split(',') : [t]).map((s) => s.trim()).filter(Boolean)
-	if (!labels.length) return { value: many ? [] : null }
-	const found: string[] = []
+	const picked = pickedFrom(t)
+	// One choice's whole text may be a name with a comma, or that name in quotes (a CSV made here).
+	const labels = picked ? (picked.add ? [picked.add] : []) : many ? namesFrom(t) : optionNamed(f, t.trim()) ? [t.trim()] : t.trim() && /^"(?:[^"]|"")*"$/.test(t.trim()) ? namesFrom(t) : [t.trim()].filter(Boolean)
+	const found: string[] = picked ? [...picked.ids] : []
+	if (!labels.length && !found.length) return { value: many ? [] : null }
 	const create: string[] = []
 	for (const l of labels) {
-		const o = f.options?.find((x) => x.label.toLowerCase() === l.toLowerCase())
+		const o = optionNamed(f, l)
 		if (o) found.push(o.id)
 		else create.push(l)
 	}
+	// One option: a new name takes the place of the one there.
+	if (!many && !create.length) return { value: found.at(-1)! }
 	if (create.length) return { value: undefined, create }
 	return { value: many ? [...new Set(found)] : found[0] }
 }
@@ -231,6 +268,28 @@ const DAY_TIME_SHORT = new Intl.DateTimeFormat(undefined, { month: 'short', day:
 // Made once: `toLocaleString` with options builds a formatter on every call, and a table formats
 // every number it draws (same output: the default locale, up to six decimals).
 const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 })
+/** What groups a number's thousands where this runs: "," (1,234.5), "." (1.234,5), a space or an apostrophe. */
+const GROUP = NUMBER.formatToParts(1234567).find((p) => p.type === 'group')?.value ?? ','
+/**
+ * Text as a number, written as people here or elsewhere write one: "1,234.5", "1.234,5", "1 234,5",
+ * "12,34". With both marks the last is the decimal one. One mark alone is a thousands mark only where
+ * this place groups with it and three digits follow ("1,234" in the US); else it's the decimal mark,
+ * so "1,5" is never 15. NaN when it isn't a number.
+ */
+export function readNumber(text: string, group = GROUP): number {
+	const s = text.replace(/[\s'’\u200e\u200f\u061c]/g, '').replace(/\u2212/g, '-')
+	const marks: string[] = s.match(/[.,]/g) ?? []
+	const last = marks.at(-1)
+	if (!last || (marks.length === 1 && last === '.' && group !== '.')) return s ? Number(s) : NaN
+	const groups = (mark: string) => new RegExp(`^[+-]?[1-9]\\d{0,2}(\\${mark}\\d{3})+$`).test(s)
+	const other = last === '.' ? ',' : '.'
+	if (marks.includes(other)) return marks.indexOf(last) === marks.length - 1 ? Number(s.replaceAll(other, '').replace(last, '.')) : NaN
+	if (marks.length === 1) return Number(groups(last) && group === last ? s.replace(last, '') : s.replace(last, '.'))
+	// Several: thousands ("1.234.567"), or the Indian "12,34,567".
+	return groups(last) || last === ',' ? Number(s.replaceAll(last, '')) : NaN
+}
+/** A number's digits, all of them, that readNumber reads back the same in every place ("1.2340": where a point groups, "1.234" is a thousand). */
+const wholeNumber = (n: number) => String(n).replace(/^(-?[1-9]\d{0,2}\.\d{3})$/, GROUP === '.' ? '$10' : '$1')
 const pad = (n: number) => String(n).padStart(2, '0')
 /** A number field's own formatter (Field.numberFormat, Field.decimals), made once per setting. */
 const NUMBERS = new Map<string, Intl.NumberFormat>()
@@ -297,20 +356,65 @@ function timeOf(v: Value): number {
 	return isDateTime(v) ? Date.parse(v) : NaN
 }
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+/** The day a date starts with, in the forms people write one: `[pattern, year, month, day]`, each a group of it (0: left out). */
+const MONTH = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?'
+const MONTH_DAY = '(\\d{1,2})(?:st|nd|rd|th)?'
+const DAYS: [RegExp, number, number, number][] = (
+	[
+		// 2026-1-5, 2026/11/12
+		['(\\d{4})([-/.])(\\d{1,2})\\2(\\d{1,2})', 1, 3, 4],
+		// 11/12/2026, 11-12-2026, 11/12/26: month first
+		['(\\d{1,2})([-/.])(\\d{1,2})\\2(\\d{4}|\\d{2})', 4, 1, 3],
+		['(\\d{1,2})/(\\d{1,2})', 0, 1, 2],
+		// Nov 12, 2026; November 12
+		[`${MONTH}[ -]?${MONTH_DAY}(?:,? ?-?(\\d{4}))?`, 3, 1, 2],
+		// 12 Nov 2026, 12-Nov-26
+		[`${MONTH_DAY}[ -]?(?:of )?${MONTH}(?:,?[ -]?(\\d{4}|\\d{2}(?! ?[ap:])))?`, 3, 2, 1],
+		// Nov 2026: its first day
+		[`${MONTH} (\\d{4})`, 2, 1, 0],
+	] as const
+).map(([p, y, m, d]) => [new RegExp(`^${p}(?![\\d/.-])`), y, m, d])
+const TIME = /^(?:t|,? ?(?:at )?)(\d{1,2})(?::(\d{2})(?::(\d{2})(?:\.\d+)?)?)? ?([ap])?\.?(?:m\.?)? ?(z|(?:gmt|utc)?(?:[+-]\d{2}:?\d{2})?)(?: ?\([^)]*\))?$/
+
 /**
- * Text as a date: `YYYY-MM-DD`, an ISO timestamp (kept as it is), or anything Date can read ("Nov 12
- * 2026", "Nov 12 2026 3:45 pm"). Text with a time of day becomes a local `YYYY-MM-DDTHH:mm`; without
- * one, a day.
+ * Text as a date: `YYYY-MM-DD`, an ISO timestamp (kept as it is), or a date as people write one
+ * ("Nov 12 2026", "12 November", "11/12/2026", "Thu, Nov 12 2026 3:45 pm"). Text with a time of day
+ * becomes a local `YYYY-MM-DDTHH:mm`; without one, a day. No year is this year, no day the month's
+ * first. Anything else isn't a date, however many numbers are in it ("Item 5"), and nor is a day that
+ * isn't on the calendar (Feb 30).
  */
-export function parseDate(t: string): string | undefined {
-	const s = t.trim()
-	if (isDate(s) || isDateTime(s)) return s
-	const ms = Date.parse(s)
-	if (Number.isNaN(ms)) return undefined
-	const d = new Date(ms)
-	const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-	if (!/\d:\d{2}/.test(s)) return day
-	return `${day}T${pad(d.getHours())}:${pad(d.getMinutes())}${d.getSeconds() ? `:${pad(d.getSeconds())}` : ''}`
+export function parseDate(t: string, now = new Date()): string | undefined {
+	const typed = t.trim()
+	const real = (y: number, m: number, d: number) => m >= 1 && m <= 12 && d >= 1 && d <= new Date(y, m, 0).getDate()
+	if (isDate(typed) || isDateTime(typed)) return real(...(typed.slice(0, 10).split('-').map(Number) as [number, number, number])) ? typed : undefined
+	const s = typed.toLowerCase().replace(/\s+/g, ' ').replace(/^(?:mon|tue(?:s)?|wed(?:nes)?|thu(?:rs|r)?|fri|sat(?:ur)?|sun)(?:day)?\.?,? /, '')
+	for (const [form, y, m, d] of DAYS) {
+		const at = form.exec(s)
+		if (!at) continue
+		const n = y && at[y] ? Number(at[y]) : now.getFullYear()
+		const year = at[y]?.length === 2 && y ? n + (n < 50 ? 2000 : 1900) : n
+		const month = MONTHS.indexOf(at[m].slice(0, 3)) + 1 || Number(at[m])
+		const day = d ? Number(at[d]) : 1
+		if (!real(year, month, day)) return undefined
+		const key = `${String(year).padStart(4, '0')}-${pad(month)}-${pad(day)}`
+		const rest = s.slice(at[0].length)
+		if (!rest) return key
+		const c = TIME.exec(rest)
+		if (!c || !(c[2] || c[4])) return undefined
+		const h = Number(c[1])
+		const hour = c[4] ? (h % 12) + (c[4] === 'p' ? 12 : 0) : h
+		if (h > 23 || (c[4] && (h < 1 || h > 12)) || Number(c[2] ?? 0) > 59 || Number(c[3] ?? 0) > 59) return undefined
+		const local = `${key}T${pad(hour)}:${c[2] ?? '00'}${Number(c[3] ?? 0) ? `:${c[3]}` : ''}`
+		if (!c[5]) return local
+		// A zone: the same moment, on this computer's clock.
+		const zone = c[5].replace(/^(?:gmt|utc)/, '') || 'z'
+		const moment = new Date(local + zone)
+		if (Number.isNaN(moment.getTime())) return undefined
+		const sec = moment.getSeconds()
+		return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}T${pad(moment.getHours())}:${pad(moment.getMinutes())}${sec ? `:${pad(sec)}` : ''}`
+	}
+	return undefined
 }
 
 // A date filter compares days: a timestamp is on the day it falls on (locally), a day is its own.
@@ -355,6 +459,8 @@ const dateOps: FilterOp[] = [
 ]
 
 const refName = (id: string) => refInfo(id).name
+/** The names of the things a ref value points at. */
+export const refNames = (v: Value) => ids(v).map(refName)
 const refText = (v: Value) => ids(v).map(refName).join(', ')
 /** Whether a ref value holds any of the things a rule picked: by id, or by name (a rule typed before refs were picked from a list). */
 const refAny = (v: Value, a: Value) => {
@@ -421,13 +527,13 @@ export const TYPES: Record<FieldType, TypeDef> = {
 		format: (v, f) => (typeof v === 'number' ? numberText(v, f) : ''),
 		// The field's own unit may come with it ("1 h", "$12": a pasted or copied value) and is left off.
 		parse: (t, f) => {
-			let s = t.replace(/[,\s]/g, '')
+			let s = t.replace(/\s/g, '')
 			if (f.auto === 'id' && f.idPrefix && s.toLowerCase().startsWith(`${f.idPrefix.toLowerCase()}-`)) s = s.slice(f.idPrefix.length + 1)
 			const unit = f.unit?.replace(/\s/g, '')
 			if (unit && s.startsWith(unit)) s = s.slice(unit.length)
 			else if (unit && s.endsWith(unit)) s = s.slice(0, -unit.length)
 			if (!s) return { value: null }
-			const n = Number(s)
+			const n = readNumber(s)
 			return { value: Number.isFinite(n) ? n : undefined }
 		},
 		compare: (a, b) => byEmptyLast(a, b, () => numbersFirst(num(a), num(b), a, b)),
@@ -497,9 +603,11 @@ export const TYPES: Record<FieldType, TypeDef> = {
 	ref: {
 		label: 'Reference',
 		format: refText,
-		// Ids (or names the resolver finds), comma-separated when the field holds several.
+		// Ids, or whole names (parseRef), comma-separated when the field holds several.
 		parse: (t, f) => {
-			const parts = (f.many ? t.split(',') : [t]).map((s) => s.trim()).filter(Boolean)
+			const picked = pickedFrom(t)
+			if (picked) return { value: f.many ? picked.ids : (picked.ids[0] ?? null) }
+			const parts = (f.many ? namesFrom(t) : [t.trim()]).filter(Boolean)
 			if (!parts.length) return { value: f.many ? [] : null }
 			const found = parts.map((p) => parseRef(p, f.refKinds))
 			if (found.some((id) => id === undefined)) return { value: undefined }
@@ -529,8 +637,48 @@ export const TYPES: Record<FieldType, TypeDef> = {
  * definition with the kind's parts over it. Without one, or for a field with no kind, the stored type's.
  */
 export const typeOf = (f: Field, kinds?: KindDefs): TypeDef => (f.kind !== undefined && kinds?.def(f)) || TYPES[f.type]
+/** Whether a field's options are picked by id (pickedText): its kind doesn't read text its own way. */
+export const picksById = (f: Field, kinds?: KindDefs) => (f.type === 'choice' || f.type === 'multi') && typeOf(f, kinds).parse === TYPES[f.type].parse
+/**
+ * Text typed or pasted over the value `v`, with the names of the links it has already standing for
+ * those same links: adding one to a list never swaps or refuses another whose name two things share.
+ */
+export function keepLinks(text: string, v: Value, f: Field, kinds?: KindDefs): string {
+	if (f.type !== 'ref' || typeOf(f, kinds).parse !== TYPES.ref.parse) return text
+	const held = [...ids(v)]
+	const found = (f.many ? namesFrom(text) : [text.trim()]).map((name) => {
+		const at = held.findIndex((id) => refName(id) === name)
+		return at < 0 ? parseRef(name, f.refKinds) : held.splice(at, 1)[0]
+	})
+	return found.every((id) => id !== undefined) ? pickedText([...new Set(found)]) : text
+}
+/**
+ * The text a value's editor opens with, and hands back when it's closed with nothing typed. Compare
+ * with it to tell whether anything was: a value is not always what its text says (a number shown
+ * rounded, two options with one name).
+ */
+export function editText(v: Value, f: Field, kinds?: KindDefs): string {
+	if (picksById(f, kinds)) return pickedText(ids(v))
+	if (f.type === 'date') return typeof v === 'string' ? v : ''
+	if (f.type === 'ref') return exactText(v, f, kinds)
+	return isRich(v) && f.type === 'text' && !f.plain && !f.primary ? richText(v.rich) : formatValue(v, f, kinds)
+}
 /** A value as one line of text, as its field's kind (or stored type) writes it. */
 export const formatValue = (v: Value, f: Field, kinds?: KindDefs) => (givesNumber(v, f) ? TYPES.number.format(v, f) : typeOf(f, kinds).format(v, f))
+/**
+ * A value as text that reads back as the same value, for a file (Export as CSV): a number with all
+ * its digits and no commas, a date as `YYYY-MM-DD` or its ISO timestamp, a name with a comma in it in
+ * quotes. A kind that writes values its own way, and an ID, are as they show.
+ */
+export function exactText(v: Value, f: Field, kinds?: KindDefs): string {
+	const t = typeOf(f, kinds)
+	if (t.format !== TYPES[f.type].format || f.auto === 'id') return formatValue(v, f, kinds)
+	if (typeof v === 'number') return wholeNumber(v)
+	if (f.type === 'date') return typeof v === 'string' && (isDate(v) || isDateTime(v)) ? v : ''
+	if (f.type === 'multi') return namesText(ids(v).map((id) => labelOf(f, id)))
+	if (f.type === 'ref' && f.many) return namesText(ids(v).map(refName))
+	return t.format(v, f)
+}
 /**
  * A formula's number in a property that isn't a Number (its runner gives a number to a text
  * property): it reads, aligns and lines up its digits as a Number's value does.

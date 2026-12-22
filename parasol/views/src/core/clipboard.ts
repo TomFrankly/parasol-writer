@@ -4,6 +4,15 @@
  * break or a quote inside goes in double quotes.
  */
 
+/** Whether the quote at `i` opens a quoted value: one that ends right where a value does. Text that only starts with a quote ("hi" he said) is itself. */
+function quotes(text: string, i: number, sep: string): boolean {
+	for (let j = text.indexOf('"', i + 1); j >= 0; j = text.indexOf('"', j + 2)) {
+		const next = text[j + 1]
+		if (next !== '"') return next === undefined || next === sep || next === '\n' || next === '\r'
+	}
+	return false
+}
+
 export function parseDelimited(s: string, sep: string): string[][] {
 	const text = s.replace(/\r?\n$/, '')
 	const out: string[][] = [[]]
@@ -17,7 +26,7 @@ export function parseDelimited(s: string, sep: string): string[][] {
 				i++
 			} else if (ch === '"') quoted = false
 			else cur += ch
-		} else if (ch === '"' && !cur) quoted = true
+		} else if (ch === '"' && !cur && quotes(text, i, sep)) quoted = true
 		else if (ch === sep) {
 			out[out.length - 1].push(cur)
 			cur = ''

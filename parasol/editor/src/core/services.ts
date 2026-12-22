@@ -32,6 +32,12 @@ export interface Uploads {
 	 */
 	fileNode?: (file: File, src: string, schema: Schema) => Node | null;
 	/**
+	 * A file was kept, but the page it was for is closed or another page is open, so nothing points at
+	 * it: `src` is what `upload` answered. For an app to put it on that page itself, or say so; the
+	 * editor's `onerror` hears about it either way.
+	 */
+	unplaced?: (file: File, src: string) => void;
+	/**
 	 * The app's own media chooser (a media library): asked for a picture or a clip by the `/` menu and
 	 * PageEditor's `pick()` before the file picker. Resolves to what the document stores (a path or
 	 * URL, already kept), or null when the person cancels. Without it, the file picker opens.

@@ -856,7 +856,8 @@ test.describe('a Notes workspace', () => {
 		const red = text.locator('img').first()
 		const box = (await red.boundingBox())!
 		const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
-		await expect(page.locator('.pm-doc .parasol-action-bar:visible')).toHaveCount(0)
+		// The bars are there for a screen reader, and nothing of them shows.
+		for (const bar of await page.locator('.pm-doc .parasol-action-bar').all()) await expect(bar).toHaveCSS('opacity', '0')
 
 		await page.touchscreen.tap(x, y)
 		const viewer = page.locator('.media-lightbox')

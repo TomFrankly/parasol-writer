@@ -130,6 +130,21 @@ test('Enter, Backspace, bold, deleting a block and ticking a box change only the
 	// Deleting a code block and joining across blank lines lose those lines, as they should.
 	// A numbered list that gains or loses a row is numbered again from there (the kit's writer, as
 	// Obsidian does it), and a deleted callout takes the blank line before it along.
+	// An underlined heading takes two lines, so one split or joined is written the kit's way (`#`); bold in
+	// lines kept as their source (HTML, `$$`) can't be written there, so those lines become text.
 	const names = log.map((l) => l.split(' lost')[0])
-	expect(names.filter((n) => !/^(Code delete|Spaces (join|delete)|Foot join #1)/.test(n))).toEqual(['Callouts delete top #1 (callout)', 'Numbers split #0', 'Numbers split #1', 'Numbers join #1', 'Numbers delete top #0 (flat_list_item)'])
+	expect(names.filter((n) => !/^(Code delete|Spaces (join|delete)|Foot join #1)/.test(n))).toEqual(['Callouts delete top #1 (callout)', 'Inline bold #4', 'Setext split #0', 'Setext split #1', 'Setext join #1', 'Setext join #2', 'Html bold #0', 'Numbers split #0', 'Numbers split #1', 'Numbers join #1', 'Numbers delete top #0 (flat_list_item)'])
+})
+
+test('each line of an Obsidian note is a part of its own, whatever blank lines are above it', () => {
+	expect(readNote('One\nTwo\n\n\nThree\n# Four\n', noteSchema, 'paragraph').units.map((u) => u.text)).toEqual(['One', 'Two', 'Three', '# Four'])
+})
+
+test('math and HTML edited where they stand are written as the page shows them', () => {
+	for (const mode of ['paragraph', 'space'] as const) {
+		const file = readNote('Before\n\n$$\nE=mc^2\n$$\n\n<div>\nhi\n</div>\n\nAfter  \nit\n', noteSchema, mode)
+		let state = EditorState.create({ doc: noteSchema.nodeFromJSON(file.doc.toJSON()) })
+		for (const end of textEnds(state.doc).slice(1, 3).reverse()) state = state.apply(state.tr.insertText('Q', end))
+		expect(writeNote(file, state.doc)).toBe('Before\n\n$$\nE=mc^2\n$$Q\n\n<div>\nhi\n</div>Q\n\nAfter  \nit\n')
+	}
 })

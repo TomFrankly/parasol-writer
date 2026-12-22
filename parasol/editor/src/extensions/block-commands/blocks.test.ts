@@ -10,7 +10,7 @@ import { blockPos } from '../../model/blocks'
 import { selectBlocks, selectedBlocks } from '../box-select'
 import { createEditor, pageEditorExtensions } from '../../presets/page-editor'
 import type { Extension } from '../../core/extension'
-import { turnKinds } from '../../ui/keyboard-toolbar'
+import { turnKinds } from '../../ui/turn-kinds'
 import { docFrom } from '../../presets/page'
 import { schema } from '../../presets/page'
 

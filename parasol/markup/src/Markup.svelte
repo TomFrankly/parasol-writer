@@ -151,7 +151,7 @@
 	}
 
 	// Note tool: the note being written, new or one already pinned.
-	let noting = $state<{ el: Element | null; id: string | null; text: string; box: Box; tip?: string; pick?: Pick; shot?: Promise<Blob | null>; shotUrl?: string; inner?: Element[] } | null>(null);
+	let noting = $state<{ el: Element | null; id: string | null; text: string; box: Box; tip?: string; pick?: Pick; shot?: Promise<Blob | null>; shotUrl?: string; inner?: Element[]; was?: Mark } | null>(null);
 	/** The Note and Inspect panels' drawn heights, so they're placed by their real size as their fields grow. */
 	let notePanelH = $state(0);
 	let inspectPanelH = $state(0);
@@ -184,6 +184,13 @@
 		JSON.stringify(markup.marks);
 		saveMarkup();
 		live.refresh();
+	});
+
+	/** Shown by the toolbar for as long as it's true, not for a moment. */
+	const NOT_SAVED = 'This browser couldn’t save your marks. Copy them before you close the page.';
+	const notSaved = $derived(markup.unsaved && markup.marks.length > 0);
+	$effect(() => {
+		if (notSaved) announce(NOT_SAVED, { assertive: true });
 	});
 
 	const boxOf = (r: DOMRect): Box => ({ left: r.left, top: r.top, width: r.width, height: r.height });
@@ -572,7 +579,8 @@
 	async function startNote(el: Element | null, id: string | null, text = '', tip?: string, inner: Element[] = []) {
 		const box = el ? boxOf(el.getBoundingClientRect()) : { left: vw / 2, top: vh / 2, width: 0, height: 0 };
 		if (noting?.shotUrl) URL.revokeObjectURL(noting.shotUrl);
-		noting = { el, id, text, box, tip: tip ?? markup.marks.find((m) => m.id === id)?.tip, inner };
+		const was = id ? ($state.snapshot(markup.marks.find((m) => m.id === id)) as Mark | undefined) : undefined;
+		noting = { el, id, text, box, tip: tip ?? was?.tip, inner, was };
 		hover = null;
 		// A new note on a part records where it is and takes a picture around it.
 		if (el && !id) {
@@ -613,6 +621,13 @@
 		endOnce();
 	}
 
+	/** Esc: a note with something typed in it is kept, as when a click elsewhere puts it away. Cancel is what drops it. */
+	function leaveNote() {
+		if (!noting?.text.trim() || noting.text === noting.was?.note) return cancelNote();
+		saveNote();
+		say('Note saved');
+	}
+
 	function saveNote() {
 		if (!noting) return;
 		const text = noting.text.trim();
@@ -620,6 +635,8 @@
 			const m = markup.marks.find((x) => x.id === noting!.id);
 			if (m && text) m.note = text;
 			else if (m) removeMark(m.id);
+			// Sent, or removed in another window, while it was being changed: what's typed is a note of its own.
+			else if (text && noting.was && text !== noting.was.note) markup.marks.push({ ...noting.was, id: newId(), note: text, shot: undefined, created: new Date().toISOString() });
 		} else if (text && noting.el) {
 			const s = sourceOf(noting.el);
 			const mark: Mark = {
@@ -640,7 +657,10 @@
 				if (!b) return;
 				await putShot(mark.id, b);
 				const m = markup.marks.find((x) => x.id === mark.id);
-				if (m) m.shot = true;
+				if (!m) return;
+				m.shot = true;
+				// Markup may have been turned off meanwhile.
+				saveMarkup();
 			});
 		}
 		if (noting.shotUrl) URL.revokeObjectURL(noting.shotUrl);
@@ -1069,7 +1089,7 @@
 			if (e.key === 'Escape') {
 				if (editing) endEdit(false);
 				else if (tipEdit) endTip(false);
-				else if (noting) cancelNote();
+				else if (noting) leaveNote();
 				else if (inspecting) inspecting = null;
 				else if (styling) styling = null;
 				else if (markup.listOpen || markup.settingsOpen) markup.listOpen = markup.settingsOpen = false;
@@ -1137,7 +1157,15 @@
 		const timer = setInterval(bump, 400);
 		const unfollow = followMarkup();
 		if (waiting().length) followAgent();
+		// The page is going (a reload, the tab closed): what's open is kept, as when it's turned off.
+		const leave = () => {
+			closeAll();
+			saveMarkup();
+		};
+		addEventListener('pagehide', leave);
 		return () => {
+			leave();
+			removeEventListener('pagehide', leave);
 			unfollow();
 			removeEventListener('pointerdown', down, opts);
 			for (const t of ['mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'contextmenu'] as const) removeEventListener(t, swallow, opts);
@@ -1588,9 +1616,9 @@
 	{/if}
 	<Button variant="ghost" size="icon-sm" class="size-8" {@attach shellTooltip({ text: 'Turn Off Markup (your marks stay)', keys: ['⌥', '⇧', 'M'] })} aria-label="Turn off markup" onclick={() => setMarkup(false)} data-testid="markup-off"><ParasolIcon name="lucide:x" /></Button>
 </div>
-{#if (passing && markup.tool) || flash}
-	<div class="bg-foreground text-background text-label pointer-events-none fixed z-[2147483005] rounded px-2 py-0.5" style="left: {tbPos.x + 8}px; top: {tbPos.y - 26}px" role="status" data-testid="markup-flash">
-		{flash ?? 'Using the app'}
+{#if (passing && markup.tool) || flash || notSaved}
+	<div class="bg-foreground text-background text-label pointer-events-none fixed z-[2147483005] rounded px-2 py-0.5" style="left: {tbPos.x + 8}px; bottom: {vh - tbPos.y + 6}px; max-width: {vw - tbPos.x - 16}px" role="status" data-testid="markup-flash">
+		{flash ?? (notSaved ? NOT_SAVED : 'Using the app')}
 	</div>
 {/if}
 

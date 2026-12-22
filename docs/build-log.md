@@ -1371,3 +1371,11 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
   - `text-wrap: pretty` on every paragraph: 155 ms to lay out 2,100 blocks, 14 without. Off on phones, where the lines are short.
   - **kit bug** `@scope` around the look and flourish rules: the engine looks for the scope again for each rule and element. Styling the page took 220 ms, 82 without, and a turn does it several times. Writer has one look, on `<html>`, so its copy uses `:root` and `:where()` rules. Every computed style of the first 600 elements is the same.
 - **Search** on the phone ran one search per letter typed, in order, so the one you wanted waited for "ro" and "roo". Now it runs one at a time and skips to the latest. A single letter is no longer marked inside other words.
+
+### Kit update to PR 451 and 452 (Dec 22)
+
+- **Saving a folder** now runs on the kit's `SaveLine` and `askBeforeLeaving` (`@parasolui/ui/unsaved`): a failed save tries again by itself, and closing the window asks while something isn't kept. `dbStore` does the whole job. **kit gap** `persistSource` can't sit over a source that reads its texts on demand: it takes a text that was let go of as deleted. Item 224.
+- **kit bug** `set data` on `MemorySource` clears the undo steps now, and it was the only way to have values worked out again. Writer's copy has `recalculate()`. Item 223.
+- **Markdown:** the kit keeps raw HTML and `$$` math as they were written, and reads underlined headings as headings. **kit gap** Such a paragraph is escaped line by line once it is edited; Writer writes its own lines (`sourceOf` in `note-file.ts`). Item 225.
+- `can.editFields: false` now also stops new options being typed in a picker, which stopped new tags. `NoteTags` takes the field commands away instead.
+- An export no longer comes out empty when a page has a block from a newer version.

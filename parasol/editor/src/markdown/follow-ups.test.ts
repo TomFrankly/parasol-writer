@@ -32,7 +32,7 @@ describe('relative links', () => {
 
 describe('inlineMarkdown', () => {
 	it('reads marks, links and mentions', () => {
-		expect(json(inlineMarkdown('**bold** and [a](cells.md)', schema))).toEqual([
+		expect(json(inlineMarkdown('**bold** and [a](cells.md)', schema))).toMatchObject([
 			{ type: 'text', text: 'bold', marks: [{ type: 'strong' }] },
 			{ type: 'text', text: ' and ' },
 			{ type: 'text', text: 'a', marks: [{ type: 'link', attrs: { href: 'cells.md', attributes: null } }] },

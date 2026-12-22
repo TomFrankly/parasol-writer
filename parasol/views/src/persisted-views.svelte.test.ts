@@ -173,21 +173,31 @@ describe('persistedViews with a store', () => {
 		localStorage.clear()
 		const server = [makeView(fields, { name: 'Mine' })]
 		const save = vi.fn()
-		const load = vi.fn().mockRejectedValueOnce(new Error('locked')).mockImplementation(async () => server)
+		const load = vi.fn().mockRejectedValue(new Error('locked'))
 		const open = () => persistedViews('t:unread', () => fields, starters, { saveAfter: 0, store: { load, save } })
 		const a = open()
 		await wait(5)
 		expect(a.ready).toBe(true)
-		a.view.name = 'Renamed'
+		a.view.density = 'roomy'
 		flushSync()
 		await wait(5)
 		expect(save).not.toHaveBeenCalled()
-		// The next visit reads it, and has the store's views.
+		// The next visit reads it, and has the store's views, with the one changed here among them.
+		load.mockImplementation(async () => server)
 		const b = open()
 		await wait(5)
-		expect(b.all.map((v) => v.name)).toEqual(['Mine'])
-		expect(save).not.toHaveBeenCalled()
-		// Views that came from the store: a visit that can't read it sends a change made here, and nothing without one.
+		expect(b.all.map((v) => v.name)).toEqual(['Mine', 'All'])
+		expect(save.mock.calls.at(-1)![0].map((v: ViewConfig) => v.name)).toEqual(['Mine', 'All'])
+	})
+
+	it('a visit that can’t read the store sends a change made here once it can, and nothing without one', async () => {
+		localStorage.clear()
+		const server = [makeView(fields, { name: 'Mine' })]
+		const save = vi.fn()
+		const load = vi.fn(async () => server)
+		const open = () => persistedViews('t:offline', () => fields, starters, { saveAfter: 0, store: { load, save } })
+		open()
+		await wait(5)
 		flushSync()
 		await wait()
 		load.mockRejectedValueOnce(new Error('offline'))

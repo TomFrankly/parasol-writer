@@ -14,6 +14,7 @@
 	import type { ComponentProps } from "svelte";
 	import { keepScrollGutter } from "../../scroll-gutter";
 	import { sideFit } from "../../side-fit.svelte";
+	import { onlyOwnClicks } from "../../openMenu.js";
 	import { phoneSheet } from "../../phone-sheet";
 
 	let {
@@ -84,6 +85,7 @@
 		{@attach restoreFocusOnClose({ fallback: () => focusFallback?.() })}
 		{@attach nameDialog()}
 		{@attach clickAway(close ? () => close() : false)}
+		{@attach onlyOwnClicks}
 		{@attach phoneSheet(sheet && { close: () => close?.() })}
 		{...restProps}
 		onOpenAutoFocus={(event: Event) => {

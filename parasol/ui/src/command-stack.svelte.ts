@@ -10,6 +10,9 @@
  * - `run` does it and puts it on the stack; `push` records something already done. Either clears
  *   what could be redone.
  * - `undo` / `redo` step one, `jumpTo(n)` undoes everything after entry n (or redoes up to it).
+ * - A step that fails (it throws, or the promise it returns rejects) stays where it was, so it can be
+ *   tried again, and the toast says so: "Couldn’t undo: Archived 3 links · Retry". Return the promise
+ *   of an undo that asks a server, or a failure can't be known.
  * - With a `toaster`, each step shows one toast, updated in place: "Archived 3 links · Undo", then
  *   "Undid: Archived 3 links · Redo". Its buttons carry `undo` / `redo`, so a `<Toaster undoKey>`
  *   shows their keys.
@@ -28,10 +31,11 @@ export type Command = {
 	/** What was done, in the past tense: "Archived 3 links". */
 	label: string
 	/** Does it (`run` calls it; `redo` calls it again unless there's a `redo`). */
-	do?: () => void
-	undo: () => void
+	do?: () => unknown
+	/** Puts it back. Return its promise when it takes time: until then it isn't said to be undone. */
+	undo: () => unknown
 	/** Redoes it, when that isn't simply `do` again. */
-	redo?: () => void
+	redo?: () => unknown
 }
 
 export type Done = Command & {
@@ -59,6 +63,11 @@ export function stepText(step: 'did' | 'undid' | 'redid', label: string): string
 	return step === 'did' ? label : `${step === 'undid' ? 'Undid' : 'Redid'}: ${label}`
 }
 
+/** What it says when a step didn't work: "Couldn’t undo: Archived 3 links". */
+export function failText(step: 'undid' | 'redid', label: string): string {
+	return `Couldn’t ${step === 'undid' ? 'undo' : 'redo'}: ${label}`
+}
+
 export class CommandStack {
 	/** Done, oldest first; the last is the one ⌘Z undoes. */
 	past = $state.raw<Done[]>([])
@@ -67,6 +76,8 @@ export class CommandStack {
 	readonly canUndo = $derived(this.past.length > 0)
 	readonly canRedo = $derived(this.future.length > 0)
 	private nextId = 1
+	/** Bumped by `clear`, so a step still on its way doesn't put its entry back after it. */
+	private cleared = 0
 	private readonly limit: number
 	private readonly toaster?: CommandStackOptions['toaster']
 	private readonly now: () => number
@@ -112,10 +123,10 @@ export class CommandStack {
 	undo(): Done | null {
 		const done = this.past.at(-1)
 		if (!done) return null
-		done.undo()
-		this.past = this.past.slice(0, -1)
-		this.future = [...this.future, done]
-		this.tell('undid', done)
+		this.step('undid', done, done.undo, () => {
+			this.past = this.past.slice(0, -1)
+			this.future = [...this.future, done]
+		})
 		return done
 	}
 
@@ -123,11 +134,54 @@ export class CommandStack {
 	redo(): Done | null {
 		const done = this.future.at(-1)
 		if (!done) return null
-		;(done.redo ?? done.do)?.()
-		this.future = this.future.slice(0, -1)
-		this.past = [...this.past, done]
-		this.tell('redid', done)
+		this.step('redid', done, done.redo ?? done.do, () => {
+			this.future = this.future.slice(0, -1)
+			this.past = [...this.past, done]
+		})
 		return done
+	}
+
+	/**
+	 * Runs a step and moves its entry. One that takes time moves at once, so another ⌘Z goes on to the
+	 * entry before it, but is only said to be done when it is; if it fails, the entry goes back.
+	 */
+	private step(step: 'undid' | 'redid', done: Done, run: (() => unknown) | undefined, move: () => void) {
+		let result: unknown
+		try {
+			result = run?.call(done)
+		} catch (error) {
+			this.failed(step, done)
+			throw error
+		}
+		move()
+		if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') return this.tell(step, done)
+		const { cleared } = this
+		void (result as PromiseLike<unknown>).then(
+			() => this.tell(step, done),
+			(error: unknown) => {
+				console.error(failText(step, done.label), error)
+				if (this.cleared !== cleared) return
+				const without = (list: Done[]) => list.filter((d) => d.id !== done.id)
+				// Among what was done since, in the order it happened.
+				if (step === 'undid') {
+					this.future = without(this.future)
+					this.past = [...without(this.past), done].sort((a, b) => a.id - b.id)
+				} else {
+					this.past = without(this.past)
+					this.future = [...without(this.future), done].sort((a, b) => b.id - a.id)
+				}
+				this.failed(step, done)
+			},
+		)
+	}
+
+	private failed(step: 'undid' | 'redid', done: Done) {
+		// Retry is for this one: something else may have been done, or undone, since.
+		const again = () => {
+			if (step === 'undid' && this.past.at(-1)?.id === done.id) this.undo()
+			else if (step === 'redid' && this.future.at(-1)?.id === done.id) this.redo()
+		}
+		this.toaster?.show({ id: TOAST, status: 'error', title: failText(step, done.label), action: { label: 'Retry', onClick: again, undo: step === 'undid', redo: step === 'redid' } })
 	}
 
 	/**
@@ -154,6 +208,7 @@ export class CommandStack {
 	clear() {
 		this.past = []
 		this.future = []
+		this.cleared++
 	}
 
 	/** Undo and Redo as registry actions, each named for what it will do now ("Undo Archived 3 links"). */

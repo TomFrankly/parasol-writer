@@ -26,7 +26,7 @@ export class CalculatedSource extends MemorySource {
 		super(readOnly(fields), rows, options)
 		this.can = { edit: false, moveRows: false, editFields: false, undo: false, open: false }
 		// What only a typed table has: new rows and fields, moves, deletes, pages, formulas.
-		for (const k of ['addRow', 'removeRows', 'moveRows', 'reorder', 'addField', 'updateField', 'removeField', 'moveField', 'duplicateField', 'setFormula', 'body', 'previewBody', 'setBody', 'transact', 'undo', 'redo', 'stamps'] as const) {
+		for (const k of ['addRow', 'removeRows', 'moveRows', 'reorder', 'addField', 'updateField', 'removeField', 'moveField', 'duplicateField', 'setFormula', 'body', 'previewBody', 'setBody', 'transact', 'followUp', 'undo', 'redo', 'stamps', 'trashed', 'restoreRows', 'purgeRows', 'putImage'] as const) {
 			Object.defineProperty(this, k, { value: undefined, configurable: true, writable: true })
 		}
 	}

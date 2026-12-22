@@ -7,7 +7,7 @@
  * cover go in its front matter, and its pictures, clips and cover are saved as files beside it.
  * Trashed pages are left out.
  */
-import { pageSchemaWith, writeMarkdown } from '@parasolui/editor'
+import { pageSchemaWith, readDoc, writeMarkdown } from '@parasolui/editor'
 import { zip, type ZipFile } from '../export/zip'
 
 /** What the exporter reads of the tree (block-tree.svelte.ts's). */
@@ -96,7 +96,7 @@ export function pageMarkdown(doc: unknown, path: string, paths: Map<string, stri
 	let text = ''
 	if (doc && typeof doc === 'object') {
 		try {
-			text = writeMarkdown(pageSchema().nodeFromJSON(namedAudio(doc)))
+			text = writeMarkdown(readDoc(pageSchema(), namedAudio(doc)).doc)
 		} catch {
 			text = ''
 		}

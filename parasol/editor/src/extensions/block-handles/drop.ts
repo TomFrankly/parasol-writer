@@ -16,7 +16,7 @@ import { keepSelectionIn, settleDroppedListDepths, settleFrom, withGroups } from
 import { withBlockSelection } from '../box-select';
 import { atomic } from '../history';
 import { depthOf, isChildless, nests, withDepth } from '../../model/depth';
-import { dropBeside, type BesideTarget } from './beside';
+import { dropBeside, emptying, takeEmptied, type BesideTarget } from './beside';
 
 /**
  * Where dragged blocks land: `at`, a position between two blocks of a container (that
@@ -115,8 +115,8 @@ export function dropBlocks(state: EditorState, positions: Iterable<number>, targ
 	if (starts.some((s, k) => target.at > s && target.at < s + nodes[k].nodeSize)) return null;
 	const tr = state.tr;
 	// A quote whose every line is dragged out goes with them (normalize.ts removes an empty container too).
-	const emptied = !options.copy && from.c.depth > 0 && from.set.length === from.c.node.childCount;
-	if (emptied) tr.delete(from.c.start - 1, from.c.start - 1 + from.c.node.nodeSize);
+	const emptied = !options.copy && emptying(from);
+	if (emptied) takeEmptied(tr, from.c);
 	else if (!options.copy) for (let k = starts.length - 1; k >= 0; k--) tr.delete(starts[k], starts[k] + nodes[k].nodeSize);
 	const at = tr.mapping.map(target.at);
 	const c = containerAt(tr.doc.resolve(at));

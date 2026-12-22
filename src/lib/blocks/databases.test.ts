@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import { Databases } from './databases.svelte'
 import { openingOf } from './opening'
@@ -50,7 +50,7 @@ describe('a folder’s texts', () => {
 	it('are read one at a time, when asked for, and a list shows how each starts without them', async () => {
 		const { v, s } = await filled()
 		expect(s.opening('n1')).toEqual(doc('text of n1'))
-		expect(v.calls).toEqual([])
+		expect(v.calls.filter((c) => c.op === 'texts')).toEqual([])
 		expect(s.bodyLoaded('n1')).toBe(false)
 		expect(s.body('n1')).toBeNull()
 		await s.loadBody('n1')
@@ -153,6 +153,59 @@ describe('saving a folder', () => {
 		await db.save()
 		expect(textIn(v, 'n0')).toContain('first try')
 		expect(names(v)).toContain('Other')
+	})
+	it('happens by itself a moment after a change, and again when it failed', async () => {
+		const { v, s } = await filled()
+		await s.loadBody('n0')
+		v.fail('change')
+		const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+		s.setBody('n0', doc('left alone'))
+		await vi.waitFor(() => expect(v.calls.some((c) => c.op === 'change')).toBe(true), 2000)
+		expect(textIn(v, 'n0')).toContain('text of n0')
+		v.fail('')
+		await vi.waitFor(() => expect(textIn(v, 'n0')).toContain('left alone'), 3000)
+		said.mockRestore()
+		// Nothing was read again to save it, and the texts here stay.
+		expect(v.calls.filter((c) => c.op === 'openDb')).toEqual([])
+		expect(s.textIsHere('n0')).toBe(true)
+	})
+	it('of a note made while the folder was still being read keeps it, beside what was there', async () => {
+		const { v } = await filled()
+		const db = v.window().get(DB)
+		db.source.put([{ id: 'early', values: { name: 'Early' } }])
+		db.source.setBody('early', doc('typed early'))
+		await db.ready
+		await db.save()
+		expect(names(v).sort()).toEqual(['Early', 'n0', 'n1', 'n2'])
+		expect(textIn(v, 'early')).toContain('typed early')
+		expect(textIn(v, 'n1')).toContain('text of n1')
+	})
+	it('never happens to a folder that couldn’t be read', async () => {
+		const { v } = await filled()
+		v.fail('openDb')
+		const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+		const db = v.window().get(DB)
+		await db.ready
+		db.source.addRow()
+		await expect(db.save()).rejects.toThrow()
+		said.mockRestore()
+		expect(v.calls.filter((c) => c.op === 'change')).toEqual([])
+		v.fail('')
+		expect(names(v)).toEqual(['n0', 'n1', 'n2'])
+	})
+	it('stops with a folder deleted for good', async () => {
+		const { v, dbs, s } = await filled()
+		s.write([{ row: 'n0', field: 'name', value: 'Late' }])
+		dbs.drop(DB)
+		await new Promise((r) => setTimeout(r, 500))
+		expect(v.calls.filter((c) => c.op === 'change')).toEqual([])
+	})
+	it('and working out rollups again leave Undo as it was', async () => {
+		const { s } = await filled()
+		s.write([{ row: 'n0', field: 'name', value: 'Renamed' }])
+		s.recalculate()
+		s.undo()
+		expect(s.cell('n0', 'name').value).toBe('n0')
 	})
 	it('of a note trashed before its text was read keeps the text, for Restore', async () => {
 		const { v, dbs, db, s } = await filled()

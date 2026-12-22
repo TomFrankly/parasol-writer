@@ -9,6 +9,7 @@
  *
  * In ui/ because it speaks through the UI kit.
  */
+import { RELOAD } from '../core/runtime';
 import type { Node as PMNode } from 'prosemirror-model';
 import { isHistoryTransaction } from 'prosemirror-history';
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
@@ -131,10 +132,10 @@ function selection(before: EditorState, after: EditorState): string | null {
 
 /**
  * What to say about a change, or null. Undo and redo say nothing here (PageEditor says them with
- * their step), nor does typing: the caret already reads what was typed.
+ * their step), nor does a page that came in (`reloadDoc`), nor typing: the caret already reads what was typed.
  */
 export function describeChange(tr: Transaction, before: EditorState, after: EditorState): string | null {
-	if (isHistoryTransaction(tr)) return null;
+	if (isHistoryTransaction(tr) || tr.getMeta(RELOAD)) return null;
 	if (tr.docChanged) return moved(tr, before.doc) ?? turned(tr, before.doc) ?? checked(tr, before.doc);
 	return selection(before, after);
 }

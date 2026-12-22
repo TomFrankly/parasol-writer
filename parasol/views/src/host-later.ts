@@ -3,7 +3,7 @@
  * once the view has drawn (`whenIdle`), or at once when one is wanted first, so the view's first
  * load carries only what draws its rows.
  */
-import { lazy } from './parts/lazy.svelte'
+import { lazy } from '@parasolui/ui/lazy'
 
 export const hostDialogs = lazy(() => import('./host-dialogs'), "The view's menus and dialogs", { mark: 'menus' })
 export const rowPages = lazy(() => import('./row-pages'), "The row's page", { mark: 'pages' })

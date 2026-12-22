@@ -4,6 +4,7 @@
   pages in groups, with a search over their names and the settings on them, and the open page.
   From SPLIT_AT (600px of dialog) the list sits beside the page, 240px wide, the open page lit;
   narrower, the list fills the dialog and a page replaces it, with Back (and Esc) to return.
+  On a phone (a window below 720px, however wide the dialog) it is a screen of its own: the list, then a page that slides in over it, each with Back.
   The dialog keeps one height, so opening a page never moves its bottom edge. Each page is a
   column of SettingRows (a Select or a Switch on each, a description under it).
 
@@ -24,7 +25,7 @@
 		keywords?: string[]
 	}
 
-	/** The dialog's width from which the list sits beside the page; it stays split down to SPLIT_AT − SPLIT_HYSTERESIS. */
+	/** Off a phone, the dialog's width from which the list sits beside the page; it stays split down to SPLIT_AT − SPLIT_HYSTERESIS. */
 	export const SPLIT_AT = 600
 	export const SPLIT_HYSTERESIS = 24
 	export const splitFor = (width: number, was: boolean) => width >= SPLIT_AT - (was ? SPLIT_HYSTERESIS : 0)
@@ -70,7 +71,7 @@
 
 	let width = $state(0)
 	let wasSplit = false
-	const split = $derived.by(() => (wasSplit = width > 0 && !viewport.handheld && splitFor(width, wasSplit)))
+	const split = $derived.by(() => (wasSplit = !viewport.phone && width > 0 && splitFor(width, wasSplit)))
 
 	let query = $state('')
 	const q = $derived(query.trim().toLowerCase())
@@ -94,7 +95,7 @@
 	})
 	const onList = $derived(!split && !current)
 	/** A phone: the list stays under the page, which slides over it and away again. */
-	const stacked = $derived(viewport.phone && !split)
+	const stacked = $derived(viewport.phone)
 	/** The page's slide, by transform alone, so it runs apart from what the page is doing. No time at all with reduced motion, as the token has it. */
 	function over(node: HTMLElement) {
 		return { duration: stacked ? tokenMs(node, '--parasol-duration-page') : 0, easing: quartOut, css: (_t: number, u: number) => `transform: translateX(${u * 100}%)` }
@@ -112,10 +113,14 @@
 	function go(p: SettingsPage) {
 		page = p.id
 		fromList = !split
+		// The row pressed is out of reach under the page (inert): the keyboard and a screen reader go on from its Back.
+		if (stacked) void tick().then(() => focusOnEntry(rootEl?.querySelector<HTMLElement>('.parasol-settings-page:not([inert]) [data-phone-back]')))
 	}
 	function back() {
+		const id = current?.id
 		page = null
 		fromList = false
+		if (stacked) void tick().then(() => focusOnEntry(pageRow(id)))
 	}
 	function close() {
 		open = false
@@ -308,24 +313,26 @@
 			{/if}
 			{#if current}
 				<div class="parasol-settings-page" data-settings-page={current.id} transition:over>
-					{#if viewport.phone}{@render phoneHead(current.label, `Back to ${title}`, back)}{:else}
-					<div class="parasol-settings-bar">
-						<div class="parasol-settings-title">
-							{#if !split}
-								<Button variant="ghost" size="icon-sm" aria-label="Back to {title}" aria-keyshortcuts={escBacks ? 'Escape' : undefined} onclick={back} {@attach shellTooltip({ text: `Back to ${title}`, keys: escBacks ? 'esc' : undefined })}>
-									<ParasolIcon name="lucide:chevron-left" />
-								</Button>
-								<nav class="parasol-settings-crumbs" aria-label="{title} path">
-									<button type="button" class="parasol-settings-crumb" onclick={back}>{title}</button>
-									<span class="parasol-settings-sep" aria-hidden="true">›</span>
-									<span class="parasol-settings-here" role="heading" aria-level="1" aria-current="page">{current.label}</span>
-								</nav>
-							{:else}
-								<span class="parasol-settings-here" role="heading" aria-level="1">{current.label}</span>
-							{/if}
+					{#if viewport.phone}
+						{@render phoneHead(current.label, `Back to ${title}`, back)}
+					{:else}
+						<div class="parasol-settings-bar">
+							<div class="parasol-settings-title">
+								{#if !split}
+									<Button variant="ghost" size="icon-sm" aria-label="Back to {title}" aria-keyshortcuts={escBacks ? 'Escape' : undefined} onclick={back} {@attach shellTooltip({ text: `Back to ${title}`, keys: escBacks ? 'esc' : undefined })}>
+										<ParasolIcon name="lucide:chevron-left" />
+									</Button>
+									<nav class="parasol-settings-crumbs" aria-label="{title} path">
+										<button type="button" class="parasol-settings-crumb" onclick={back}>{title}</button>
+										<span class="parasol-settings-sep" aria-hidden="true">›</span>
+										<span class="parasol-settings-here" role="heading" aria-level="1" aria-current="page">{current.label}</span>
+									</nav>
+								{:else}
+									<span class="parasol-settings-here" role="heading" aria-level="1">{current.label}</span>
+								{/if}
+							</div>
+							{@render closeButton()}
 						</div>
-						{@render closeButton()}
-					</div>
 					{/if}
 					<div class="parasol-settings-body" bind:this={bodyEl} {@attach listFade()}>
 						<div class="parasol-settings-column" {@attach settingRows(() => ({ onleave: leave }))}>{@render content(current)}</div>
@@ -406,7 +413,7 @@
 	}
 	/* A phone: the page is a screen over the list's, which gives way a little as it comes, as the
 	   app's own screens do. */
-	@media (max-width: 559.98px), (max-height: 499.98px) and (pointer: coarse) {
+	@media (max-width: 719.98px), (max-height: 499.98px) and (pointer: coarse) {
 		.parasol-settings:not(.split) {
 			position: relative;
 		}
@@ -525,7 +532,7 @@
 		}
 	}
 	/* A phone's scrollbar takes no room, so there is none to give back: the same margin on both sides. */
-	@media (max-width: 559.98px), (max-height: 499.98px) and (pointer: coarse) {
+	@media (max-width: 719.98px), (max-height: 499.98px) and (pointer: coarse) {
 		.parasol-settings-body {
 			scrollbar-gutter: auto;
 			padding-inline: var(--parasol-space-3);

@@ -54,13 +54,60 @@ describe('syncWrites', () => {
 		sync.destroy()
 	})
 
-	it('sends an undo too', () => {
+	it('sends an undo too, after the change it undoes', async () => {
 		const sync = new SyncTracker({ online: () => true })
 		const save = vi.fn(async (_: Edit[]) => {})
 		const { source } = syncWrites(make(), { sync, save })
 		source.write([{ row: 'a', field: 'effort', value: 5 }])
 		source.undo()
-		expect(save).toHaveBeenLastCalledWith([{ row: 'a', field: 'effort', value: 1 }])
+		await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith([{ row: 'a', field: 'effort', value: 1 }]))
+		sync.destroy()
+	})
+
+	it('keeps an edit that failed on screen when the rows load again, and Revert takes what loaded', async () => {
+		const sync = new SyncTracker({ online: () => true })
+		const save = vi.fn(async (_: Edit[]) => {
+			throw new Error('nope')
+		})
+		const { source } = syncWrites(make(), { sync, save })
+		source.write([{ row: 'a', field: 'effort', value: 5 }])
+		await vi.waitFor(() => expect(sync.failed).toBe(1))
+		source.load([{ id: 'a', values: { name: 'A', effort: 9 } }])
+		expect(source.data[0].values.effort).toBe(5)
+		expect(save).toHaveBeenCalledTimes(1)
+		sync.revert()
+		expect(source.data[0].values.effort).toBe(9)
+		sync.destroy()
+	})
+
+	it('Revert leaves alone a cell typed over since, and Retry ends on the newest values', async () => {
+		const sync = new SyncTracker({ online: () => true })
+		let down = true
+		const server: Record<string, unknown> = {}
+		const { source } = syncWrites(make(), {
+			sync,
+			save: async (edits) => {
+				if (down) throw new Error('nope')
+				for (const e of edits) server[`${e.row}.${e.field}`] = e.value
+			},
+		})
+		source.write([
+			{ row: 'a', field: 'effort', value: 5 },
+			{ row: 'b', field: 'effort', value: 6 },
+		])
+		await vi.waitFor(() => expect(sync.failed).toBe(1))
+		down = false
+		source.write([{ row: 'a', field: 'effort', value: 7 }])
+		await vi.waitFor(() => expect(server['a.effort']).toBe(7))
+		expect(sync.failed).toBe(1)
+		sync.retry()
+		await vi.waitFor(() => expect(server).toEqual({ 'a.effort': 7, 'b.effort': 6 }))
+		await vi.waitFor(() => expect(sync.failed).toBe(0))
+		down = true
+		source.write([{ row: 'a', field: 'effort', value: 8 }])
+		await vi.waitFor(() => expect(sync.failed).toBe(1))
+		sync.revert()
+		expect(source.data[0].values.effort).toBe(7)
 		sync.destroy()
 	})
 

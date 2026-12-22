@@ -1,10 +1,21 @@
 /** reloadDoc: an edit made elsewhere comes in around the caret (core/reload.ts). */
 import { TextSelection } from 'prosemirror-state';
-import { describe, expect, it } from 'vitest';
+import { Fragment } from 'prosemirror-model';
+import { describe, expect, it, vi } from 'vitest';
 import { doc, editorWith, p, type as typeText } from '../testing';
-import { mergeDocs, reloadDoc, sameBlock } from './reload';
+import { undo } from '../extensions/history';
+import { normalizeDoc } from '../model/normalize';
+import { readPage } from '../presets/page';
+import { randomPage, Rng } from '../testing/arbitrary';
+import { cleanup } from '../testing/editor';
+import { reloadDoc, sameBlock } from './reload';
 
 const blocks = (...texts: string[]) => doc(...texts.map((t) => p(t))).node;
+// jsdom plays nothing.
+HTMLMediaElement.prototype.pause = () => {};
+HTMLMediaElement.prototype.load = () => {};
+
+const shown = (view: ReturnType<typeof editorWith>) => view.state.doc.textBetween(0, view.state.doc.content.size, '|');
 /** The document with every block's id set, as the editor has it after a change. */
 const withIds = (view: ReturnType<typeof editorWith>) => {
 	typeText(view, '!');
@@ -50,11 +61,44 @@ describe('reloadDoc', () => {
 		expect(view.state.selection.$head.parent.textContent).toBe('two and a half');
 	});
 
-	it('maps positions past a change that makes the page shorter', () => {
-		const merged = mergeDocs(blocks('one', 'two', 'three'), blocks('one', 'three'))!;
-		expect(merged.doc.textBetween(0, merged.doc.content.size, '|')).toBe('one|three');
-		// "three" started at 11, now at 6.
-		expect(merged.map(11)).toBe(6);
-		expect(merged.map(3)).toBe(3);
+	it('keeps undo for what was typed here, and only for that', () => {
+		const view = editorWith(doc(p('one<>'), p('two')));
+		typeText(view, '!');
+		reloadDoc(view, blocks('one!', 'two, from elsewhere', 'three'));
+		undo(view.state, view.dispatch);
+		expect(shown(view)).toBe('one|two, from elsewhere|three');
+		undo(view.state, view.dispatch);
+		expect(shown(view)).toBe('one|two, from elsewhere|three');
 	});
+
+	it('changes only the words that differ in a block, so a selection beside them stays', () => {
+		const view = editorWith(doc(p('one two <a>three<b>')));
+		reloadDoc(view, blocks('one and a half two three'));
+		const { from, to } = view.state.selection;
+		expect(view.state.doc.textBetween(from, to)).toBe('three');
+	});
+
+	it('says nothing to onchange', () => {
+		const onchange = vi.fn();
+		const view = editorWith(doc(p('one')), { editor: { onchange } });
+		expect(reloadDoc(view, blocks('two'))).toBe(true);
+		expect(onchange).not.toHaveBeenCalled();
+	});
+
+	it('makes any page out of any other', () => {
+		for (let seed = 0; seed < 300; seed++) {
+			const was = readPage(randomPage(new Rng(seed))).doc;
+			const now = readPage(randomPage(new Rng(seed + 5000))).doc;
+			// Two unlike pages, then a page and the same one with blocks of the other between.
+			const mixed = was.copy(Fragment.from([...was.children.slice(1), ...now.children.slice(0, 2), ...was.children.slice(0, 1)]));
+			for (const next of [now, mixed]) {
+				const view = editorWith({ node: was, tags: {} } as never);
+				const target = normalizeDoc(next);
+				reloadDoc(view, target);
+				view.state.doc.check();
+				if (!sameBlock(view.state.doc, target)) throw new Error(`seed ${seed}\n${view.state.doc}\n${target}`);
+				cleanup();
+			}
+		}
+	}, 60_000);
 });

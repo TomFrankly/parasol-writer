@@ -1,6 +1,6 @@
 /**
  * The lightbox: an image over the whole window, zoomed from where it sat on the page. Wheel or
- * pinch zooms at the pointer, drag pans, the bar at the bottom zooms, fits, copies, downloads
+ * pinch zooms at the pointer (two fingers, where they are), drag pans, a swipe down closes it on touch, the bar at the bottom zooms, fits, copies, downloads
  * and copies the link; Esc or a click outside closes it. Plain DOM (no Svelte), so an editor's
  * node view or any click handler can open it:
  *
@@ -83,6 +83,36 @@ interface PanState {
 	startOffsetX: number;
 	startOffsetY: number;
 }
+
+/** Two fingers on the picture: the point of it under their middle stays there. */
+interface PinchState {
+	startGap: number;
+	startScale: number;
+	imageX: number;
+	imageY: number;
+}
+
+/** One finger on a picture that fits: dragged down, it takes the picture with it. */
+interface SwipeState {
+	pointerId: number;
+	startClientX: number;
+	startClientY: number;
+	startOffsetX: number;
+	startOffsetY: number;
+	/** How far down it has gone, once it is a swipe and not a tap or a stroke sideways. */
+	by: number;
+	/** px per ms, as it last moved. */
+	speed: number;
+	movedAt: number;
+}
+
+/** How far a finger moves before it is a swipe. */
+const SWIPE_SLOP_PX = 8;
+/** Let go this far down, or this fast, the picture closes; else it goes back. */
+const SWIPE_CLOSE_PX = 110;
+const SWIPE_CLOSE_SPEED = 0.5;
+/** A flick shorter than this is a slip. */
+const SWIPE_FLICK_PX = 24;
 
 interface FitBounds {
 	left: number;
@@ -331,6 +361,10 @@ class DomMediaLightbox implements MediaLightbox {
 	private scrollUnlock: (() => void) | null = null;
 	private restoreFocusedEl: HTMLElement | null = null;
 	private panState: PanState | null = null;
+	/** The fingers on the picture, by pointer. */
+	private readonly fingers = new Map<number, { x: number; y: number }>();
+	private pinchState: PinchState | null = null;
+	private swipeState: SwipeState | null = null;
 	private naturalWidth = 0;
 	private naturalHeight = 0;
 	private fitScale = 1;
@@ -486,21 +520,120 @@ class DomMediaLightbox implements MediaLightbox {
 		this.setScaleAndCenter(this.fitScale, true);
 	};
 	private readonly onViewportPointerDown = (event: PointerEvent): void => {
-		if (this.videoEl || !this.canPan() || event.button !== 0) return;
+		if (this.videoEl || this.isClosing || event.button !== 0) return;
+		if (event.pointerType === 'touch') {
+			this.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+			if (this.fingers.size === 1) this.suppressBackdropClick = false;
+			else this.startPinch();
+			if (this.fingers.size > 1) return;
+			if (!this.canPan()) {
+				this.startSwipe(event);
+				return;
+			}
+		}
+		if (!this.canPan()) return;
 		event.preventDefault();
-		this.setZoomAnimating(false);
 		this.suppressBackdropClick = false;
+		this.startPan(event.pointerId, event.clientX, event.clientY);
+	};
+	private startPan(pointerId: number, clientX: number, clientY: number): void {
+		this.setZoomAnimating(false);
 		this.panState = {
+			pointerId,
+			startClientX: clientX,
+			startClientY: clientY,
+			startOffsetX: this.offsetX,
+			startOffsetY: this.offsetY,
+		};
+		this.viewportEl.classList.add('is-panning');
+		this.viewportEl.setPointerCapture(pointerId);
+	}
+	/** The first two fingers: how far apart they are, and their middle in the viewport. */
+	private pinchNow(): { gap: number; x: number; y: number } | null {
+		const [a, b] = [...this.fingers.values()];
+		if (!a || !b) return null;
+		const rect = this.viewportEl.getBoundingClientRect();
+		return { gap: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2 - rect.left, y: (a.y + b.y) / 2 - rect.top };
+	}
+	private startPinch(): void {
+		if (this.naturalWidth <= 0 || this.naturalHeight <= 0) return;
+		const now = this.pinchNow();
+		if (!now) return;
+		this.panState = null;
+		this.viewportEl.classList.remove('is-panning');
+		this.endSwipe();
+		this.setZoomAnimating(false);
+		// Letting go of a pinch is no click beside the picture.
+		this.suppressBackdropClick = true;
+		for (const id of this.fingers.keys()) this.viewportEl.setPointerCapture(id);
+		this.pinchState = { startGap: now.gap, startScale: this.scale, imageX: (now.x - this.offsetX) / this.scale, imageY: (now.y - this.offsetY) / this.scale };
+	}
+	private movePinch(pinch: PinchState): void {
+		const now = this.pinchNow();
+		if (!now) return;
+		this.scale = clamp((pinch.startScale * now.gap) / pinch.startGap, this.minZoomScale(), this.maxZoomScale());
+		this.offsetX = now.x - pinch.imageX * this.scale;
+		this.offsetY = now.y - pinch.imageY * this.scale;
+		this.clampOffsets();
+		this.scheduleRender();
+	}
+	private startSwipe(event: PointerEvent): void {
+		// In a page's box there is nothing to close.
+		if (this.inline) return;
+		this.swipeState = {
 			pointerId: event.pointerId,
 			startClientX: event.clientX,
 			startClientY: event.clientY,
 			startOffsetX: this.offsetX,
 			startOffsetY: this.offsetY,
+			by: 0,
+			speed: 0,
+			movedAt: event.timeStamp,
 		};
-		this.viewportEl.classList.add('is-panning');
 		this.viewportEl.setPointerCapture(event.pointerId);
-	};
+	}
+	private moveSwipe(swipe: SwipeState, event: PointerEvent): void {
+		const deltaX = event.clientX - swipe.startClientX;
+		const deltaY = event.clientY - swipe.startClientY;
+		if (swipe.by === 0) {
+			if (Math.hypot(deltaX, deltaY) < SWIPE_SLOP_PX) return;
+			this.suppressBackdropClick = true;
+			if (deltaY <= Math.abs(deltaX)) {
+				this.swipeState = null;
+				return;
+			}
+			this.setZoomAnimating(false);
+		}
+		const by = Math.max(1, deltaY);
+		const time = event.timeStamp - swipe.movedAt;
+		if (time > 0) swipe.speed = (by - swipe.by) / time;
+		swipe.movedAt = event.timeStamp;
+		swipe.by = by;
+		this.offsetX = swipe.startOffsetX + deltaX;
+		this.offsetY = swipe.startOffsetY + by;
+		// The page shows through more the further it goes.
+		this.root.style.setProperty('--media-lightbox-away', `${Math.min(60, Math.round((by / this.getViewportSize().height) * 120))}%`);
+		this.scheduleRender();
+	}
+	/** The finger is up: closes the picture (`true`), or puts it back where it was. */
+	private endSwipe(event?: PointerEvent): void {
+		const swipe = this.swipeState;
+		this.swipeState = null;
+		if (!swipe || swipe.by === 0) return;
+		// A finger that stopped before it let go isn't flicking.
+		const speed = event && event.timeStamp - swipe.movedAt < 100 ? swipe.speed : 0;
+		if (event?.type === 'pointerup' && (swipe.by > SWIPE_CLOSE_PX || (swipe.by > SWIPE_FLICK_PX && speed > SWIPE_CLOSE_SPEED))) {
+			if (this.shouldAnimateClose()) this.close();
+			else this.runCloseFade();
+			return;
+		}
+		this.root.style.removeProperty('--media-lightbox-away');
+		this.setScaleAndCenter(this.scale, true);
+	}
 	private readonly onViewportPointerMove = (event: PointerEvent): void => {
+		if (this.fingers.has(event.pointerId)) this.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+		if (this.pinchState) return this.movePinch(this.pinchState);
+		if (this.swipeState?.pointerId === event.pointerId) return this.moveSwipe(this.swipeState, event);
 		if (!this.panState || this.panState.pointerId !== event.pointerId) return;
 		const deltaX = event.clientX - this.panState.startClientX;
 		const deltaY = event.clientY - this.panState.startClientY;
@@ -518,6 +651,17 @@ class DomMediaLightbox implements MediaLightbox {
 		this.close(false);
 	};
 	private readonly onViewportPointerUp = (event: PointerEvent): void => {
+		this.fingers.delete(event.pointerId);
+		if (this.pinchState) {
+			// One finger left goes on as a drag; two still down (a third lifted) go on pinching.
+			this.pinchState = null;
+			if (this.isClosing) return;
+			if (this.fingers.size > 1) return this.startPinch();
+			const [left] = this.fingers;
+			if (left && this.canPan()) this.startPan(left[0], left[1].x, left[1].y);
+			return;
+		}
+		if (this.swipeState?.pointerId === event.pointerId) return this.endSwipe(event);
 		if (!this.panState || this.panState.pointerId !== event.pointerId) return;
 		this.panState = null;
 		this.viewportEl.classList.remove('is-panning');
@@ -1079,6 +1223,10 @@ class DomMediaLightbox implements MediaLightbox {
 			this.closeTimerId = null;
 		}
 		this.panState = null;
+		this.pinchState = null;
+		this.swipeState = null;
+		this.fingers.clear();
+		this.root.style.removeProperty('--media-lightbox-away');
 		this.suppressBackdropClick = false;
 		this.viewportEl.classList.remove('is-panning');
 		this.viewportEl.classList.remove('is-pannable');
@@ -1153,6 +1301,11 @@ class DomMediaLightbox implements MediaLightbox {
 		return Number.isFinite(parsed) ? Math.max(0, parsed) : 34;
 	}
 
+	private readPx(name: string): number {
+		const px = Number.parseFloat(window.getComputedStyle(this.root).getPropertyValue(name));
+		return Number.isFinite(px) ? Math.max(0, px) : 0;
+	}
+
 	private getToolbarReservedHeight(): number {
 		const styles = window.getComputedStyle(this.toolbarEl);
 		const rawBottom = styles.getPropertyValue('bottom').trim();
@@ -1165,9 +1318,10 @@ class DomMediaLightbox implements MediaLightbox {
 		const { width, height } = this.getViewportSize();
 		const padding = this.readFitPaddingPx();
 		const toolbarReserved = this.getToolbarReservedHeight();
-		const left = padding;
-		const top = padding;
-		const right = Math.max(left + 1, width - padding);
+		// Clear of a phone's status bar and rounded corners (the bar at the bottom has its own room).
+		const left = padding + this.readPx('--media-lightbox-safe-left');
+		const top = padding + this.readPx('--media-lightbox-safe-top');
+		const right = Math.max(left + 1, width - padding - this.readPx('--media-lightbox-safe-right'));
 		const preferredBottom = height - padding - toolbarReserved;
 		const bottom = Math.max(top + 1, preferredBottom);
 		return {

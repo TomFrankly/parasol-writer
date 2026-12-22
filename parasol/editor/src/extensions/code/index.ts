@@ -36,9 +36,11 @@ export const code: Extension = {
 			placeholder: 'Code',
 			/**
 			 * `language`: the fence's (```ts), as written, kept for Markdown; '' is plain text.
+			 * `info`: the rest of the fence's line (```ts title="app.ts" {1,3}), kept and written back, or null.
 			 * `wrap`, `lineNumbers`: this block's own, or null to follow the app's defaults (defaults.ts).
 			 */
-			attrs: { language: { default: '' }, wrap: { default: null }, lineNumbers: { default: null } },
+			attrs: { language: { default: '' }, wrap: { default: null }, lineNumbers: { default: null }, info: { default: null } },
+			unsetAttrs: { info: null },
 			parseDOM: [
 				{
 					tag: 'pre',
@@ -47,7 +49,7 @@ export const code: Extension = {
 						const el = dom as HTMLElement;
 						// A <pre><code class="language-ts"> from another page keeps its language too.
 						const fromClass = /(?:^|\s)(?:language|lang)-(\S+)/.exec(el.querySelector('code')?.className ?? '')?.[1];
-						return { language: el.getAttribute('data-language') ?? fromClass ?? '', wrap: flag(el.getAttribute('data-wrap')), lineNumbers: flag(el.getAttribute('data-line-numbers')) };
+						return { language: el.getAttribute('data-language') ?? fromClass ?? '', wrap: flag(el.getAttribute('data-wrap')), lineNumbers: flag(el.getAttribute('data-line-numbers')), info: el.getAttribute('data-info') || null };
 					},
 				},
 			],
@@ -58,6 +60,7 @@ export const code: Extension = {
 					...(node.attrs.language && { 'data-language': node.attrs.language }),
 					...(typeof node.attrs.wrap === 'boolean' && { 'data-wrap': String(node.attrs.wrap) }),
 					...(typeof node.attrs.lineNumbers === 'boolean' && { 'data-line-numbers': String(node.attrs.lineNumbers) }),
+					...(node.attrs.info && { 'data-info': String(node.attrs.info) }),
 				},
 				['code', 0],
 			],

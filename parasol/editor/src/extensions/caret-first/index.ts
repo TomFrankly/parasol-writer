@@ -5,7 +5,8 @@
  * task of its own, and input tasks go first: a key pressed right after a click (End, Enter) can
  * reach the keymaps while the state still holds the caret from before the click. ProseMirror's own
  * keydown only flushes changes it already knows are pending, so this reads the DOM selection
- * first. Same for copy, cut and paste, which read the selection without flushing at all. It must
+ * first. Same for copy, cut and paste, which read the selection without flushing at all, and for a word
+ * composed or text put in with no key before it (dictation, an on-screen keyboard). It must
  * come before every other plugin with these events.
  *
  * Except when the browser has thrown the selection away. A selected picture, divider or
@@ -67,7 +68,7 @@ export function caretFirstPlugin(): Plugin {
 	};
 	// Chrome resets the range again as the key comes up; put it back before `selectionchange` reads it.
 	const keyup = (view: EditorView) => (resetByBrowser(view, atPress.get(view)) && restore(view), false);
-	return new Plugin({ props: { handleDOMEvents: { keydown: read, keyup, copy: read, cut: read, paste: read, mousedown: pressed, touchstart: pressed } } });
+	return new Plugin({ props: { handleDOMEvents: { keydown: read, keyup, compositionstart: read, beforeinput: read, copy: read, cut: read, paste: read, mousedown: pressed, touchstart: pressed } } });
 }
 
 export const caretFirst: Extension = {

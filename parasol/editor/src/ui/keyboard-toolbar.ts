@@ -12,11 +12,12 @@ import { TextSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { SlashItem } from '../core/extension';
 import { commandsOf, keyboardItemsOf, slashItemsOf } from '../core/runtime';
-import { blockKind, blockPosAt, deleteBlocks, duplicateBlocks, insertParagraph, turnBlocksInto, turnIntoFor, withGroupsAt, type BlockKind } from '../extensions/block-commands';
+import { blockKind, blockPosAt, deleteBlocks, duplicateBlocks, insertParagraph, turnBlocksInto, withGroupsAt, type BlockKind } from '../extensions/block-commands';
 import { COLORS, blockColorOf, colorLabel, isBlockColor, setBlockColor, textColorVar, tintVar, type BlockColor, type ColorName } from '../extensions/color';
 import { gripBlock } from '../extensions/block-handles';
 import type { KeyboardCardItem, KeyboardTool } from './keyboard-host.svelte';
 import { toggle, type MarkName } from '../extensions/marks';
+import { turnKinds } from './turn-kinds';
 
 /** The marks the toolbar sets, in the format bar's order. */
 export const TOOLBAR_MARKS: { name: MarkName; label: string; icon: string }[] = [
@@ -38,9 +39,6 @@ export function markActive(state: EditorState, name: MarkName): boolean {
 
 /** Toggles a mark on the selection, or on what's typed next. */
 export const toggleMark = (view: EditorView, name: MarkName) => toggle(name)(view.state, view.dispatch, view);
-
-/** The block kinds Turn into offers on this page. */
-export const turnKinds = (state: EditorState) => turnIntoFor(state.schema, slashItemsOf(state).map((item) => item.id));
 
 /** What the caret's block is now, in Turn into's ids (null for a picture or a divider). */
 export function caretKind(state: EditorState): BlockKind | null {

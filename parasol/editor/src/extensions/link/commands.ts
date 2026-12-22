@@ -5,12 +5,13 @@
 import { InputRule } from 'prosemirror-inputrules';
 import { ruleRefused } from '../../core/input-rules';
 import { keydownHandler } from 'prosemirror-keymap';
+import type { Mark } from 'prosemirror-model';
 import { Plugin, TextSelection, type Command, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { attributeOf, attributeWords, withAttribute, withAttributeWord } from '../../markdown/attributes';
-import { keptHref, safeHref } from './href';
+import { keptHref, safeHref, writtenHref } from './href';
 
-type LinkRun = { from: number; to: number; href: string; attributes: string | null };
+type LinkRun = { from: number; to: number; href: string; attributes: string | null; mark: Mark };
 
 /** The whole link around a position: its range, its address and its attribute block (`{rel="nofollow"}`, or null). */
 export function linkAround(state: EditorState, pos: number): LinkRun | null {
@@ -27,24 +28,29 @@ export function linkAround(state: EditorState, pos: number): LinkRun | null {
 		const end = at + child.nodeSize;
 		const attributes = (mark?.attrs.attributes as string | null | undefined) ?? null;
 		if (mark && run && run.href === mark.attrs.href && run.attributes === attributes && run.to === at) run.to = end;
-		else run = mark ? { from: at, to: end, href: mark.attrs.href as string, attributes } : null;
+		else run = mark ? { from: at, to: end, href: mark.attrs.href as string, attributes, mark } : null;
 		if (run && pos >= run.from && pos <= run.to) found = run;
 		at = end;
 	});
 	return found;
 }
 
-/** The attribute block of the first link in a range, so a changed address keeps its rel. */
-function attributesIn(state: EditorState, from: number, to: number): string | null {
-	let found: string | null = null;
+/** What the first link in a range says beside its address (its attribute block, its title), so a changed address keeps its rel. */
+function besideHref(state: EditorState, from: number, to: number): Record<string, unknown> {
+	let found: Record<string, unknown> | null = null;
 	state.doc.nodesBetween(from, to, (node) => {
-		const mark = found === null ? state.schema.marks.link.isInSet(node.marks) : null;
-		if (mark && typeof mark.attrs.attributes === 'string') found = mark.attrs.attributes;
+		const mark = found ? null : state.schema.marks.link.isInSet(node.marks);
+		if (mark && (mark.attrs.attributes || mark.attrs.title)) found = mark.attrs;
 	});
-	return found;
+	return found ?? {};
 }
 
-/** Sets, changes or (with an empty address) removes the link on the selection, or on the link the caret is in. A changed link keeps its attribute block. */
+/**
+ * Sets, changes or (with an empty address) removes the link on the selection, or on the link the
+ * caret is in. A changed link keeps its attribute block and title. An address that is the link's
+ * own already (`cells.md`, `obsidian://…`) leaves the page as it is, and so does one a link can't
+ * have (`javascript:…`).
+ */
 export function setLink(view: EditorView, raw: string) {
 	const { state } = view;
 	const link = state.schema.marks.link;
@@ -54,9 +60,9 @@ export function setLink(view: EditorView, raw: string) {
 		to = around?.to ?? sel.to;
 	if (from === to) return;
 	const href = safeHref(raw);
-	const attributes = around ? around.attributes : attributesIn(state, from, to);
+	if (raw.trim() && (!href || raw.trim() === around?.href)) return view.focus();
 	let tr = state.tr.removeMark(from, to, link);
-	if (href) tr = tr.addMark(from, to, link.create(attributes ? { href, attributes } : { href }));
+	if (href) tr = tr.addMark(from, to, link.create({ ...(around?.mark.attrs ?? besideHref(state, from, to)), href }));
 	view.dispatch(tr);
 	view.focus();
 }
@@ -89,7 +95,7 @@ export function setLinkOption(view: EditorView, option: LinkOption, on: boolean)
 	if (!around || !('attributes' in (link.spec.attrs ?? {}))) return false;
 	const attributes = withLinkOption(around.attributes, option, on);
 	if (attributes === around.attributes) return false;
-	view.dispatch(state.tr.removeMark(around.from, around.to, link).addMark(around.from, around.to, link.create({ href: around.href, attributes })));
+	view.dispatch(state.tr.removeMark(around.from, around.to, link).addMark(around.from, around.to, link.create({ ...around.mark.attrs, attributes })));
 	return true;
 }
 
@@ -148,10 +154,12 @@ export const linkClickPlugin = (opener: () => LinkOpener | undefined = () => und
 	// ⌘/Ctrl-press on a link: the browser would put the caret there on mousedown, before ProseMirror
 	// sees a click, so the press is taken here (no caret, no focus) and the link opens on its click.
 	let pressed: Element | null = null;
-	const linkAt = (event: Event) => (event.target as Element | null)?.closest?.('a[href]') ?? null;
+	const linkAt = (event: Event) => (event.target as Element | null)?.closest?.('a[href], a[data-href]') ?? null;
+	/** The app gets any address it takes (`note://…`); a browser tab only one a page can follow. */
 	const openFrom = (a: Element) => {
-		const href = keptHref(a.getAttribute('href'));
-		if (href) openInNewTab(href, opener(), () => window.open(href, '_blank', 'noopener'));
+		const written = writtenHref(a.getAttribute('data-href') ?? a.getAttribute('href'));
+		const href = keptHref(written);
+		if (written) openInNewTab(written, opener(), () => href && window.open(href, '_blank', 'noopener'));
 	};
 	return new Plugin({
 		props: {
@@ -234,9 +242,10 @@ export const openLinkWith =
 			state.doc.nodesBetween(from, to, (node) => {
 				href ??= link.isInSet(node.marks)?.attrs.href as string | undefined;
 			});
+		const written = writtenHref(href);
 		const safe = safeHref(href);
-		if (!safe) return false;
-		if (dispatch) openInNewTab(keptHref(href) ?? safe, opener(), () => window.open(safe, '_blank', 'noopener,noreferrer'));
+		if (!written || (!safe && !opener())) return false;
+		if (dispatch) openInNewTab(written, opener(), () => safe && window.open(safe, '_blank', 'noopener,noreferrer'));
 		return true;
 	};
 /** Alt+Enter without an app opener: always a browser tab. */

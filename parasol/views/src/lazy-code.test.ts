@@ -118,6 +118,18 @@ describe('@parasolui/views loads its heavy parts on first use', () => {
 	})
 })
 
+describe('an app that copied the starter draws its first screen without Settings and the command palette', () => {
+	const { files } = reach(resolve(packages, '../apps/starter/src/App.svelte'))
+
+	it('follows the app into the shell (the check itself works)', () => {
+		expect(files).toContain('ui/src/desktop/Sidebar.svelte')
+	})
+
+	it('leaves out the Settings dialog and the palette', () => {
+		expect(files.filter((f) => /(^|\/)(Settings|SettingsDialog|CommandPalette)\.svelte$/.test(f))).toEqual([])
+	})
+})
+
 describe('a layout draws its rows without the page editor', () => {
 	// A layout's code comes before the view's first rows; a card's page preview (the page schema,
 	// ProseMirror) loads apart from it (gallery/page-preview.ts), only when a card shows page content.

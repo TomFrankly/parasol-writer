@@ -58,6 +58,8 @@ describe('the page preset', () => {
 			// Mod+Shift+V marked, then the paste pipeline's start: the trace and the undo step.
 			'1000 paste',
 			'1000 paste:start',
+			// Takes out what's selected ahead of an edit, where ProseMirror's own delete would take more.
+			'999 selection-delete',
 			// The clicks, once the view's own props, which ran before any plugin's.
 			'990 media',
 			'990 page',

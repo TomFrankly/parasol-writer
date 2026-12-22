@@ -291,7 +291,8 @@ export function blockKind(node: PMNode): BlockKind | null {
 function turned(node: PMNode, kind: Exclude<BlockKind, 'quote'>): PMNode {
 	const schema = node.type.schema;
 	const { nodes } = schema;
-	const plain = () => (node.textContent ? schema.text(node.textContent) : null);
+	const text = node.textBetween(0, node.content.size, '', (leaf) => (leaf.type.name === 'hard_break' ? '\n' : (leaf.type.spec.leafText?.(leaf) ?? '')));
+	const plain = () => (text ? schema.text(text) : null);
 	// What every block carries (its colour; block-ids gives the id back) stays through the turn.
 	const kept = keptBlockAttrs(node);
 	if (kind === 'code') return nodes.code_block.create(kept, plain());

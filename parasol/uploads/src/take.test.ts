@@ -185,3 +185,13 @@ describe('formatBytes', () => {
 		expect(formatBytes(OTHERS_MAX_BYTES)).toBe('2 GB');
 	});
 });
+
+it('a file that stops being readable partway is named, and the others still come in', async () => {
+	const good = new File(['{"a":1}'], 'good.json');
+	const gone = new File(['{"b":2}'], 'gone.json');
+	// The first bytes come, then the disk or the network drive goes.
+	Object.defineProperty(gone, 'arrayBuffer', { value: () => Promise.reject(new DOMException('Gone', 'NotReadableError')) });
+	const out = await takeFiles([gone, good], { kinds: ['json'] });
+	expect(out.files.map((f) => f.name)).toEqual(['good.json']);
+	expect(out.rejected).toEqual([{ name: 'gone.json', reason: 'unreadable', message: '“gone.json” couldn’t be read' }]);
+});

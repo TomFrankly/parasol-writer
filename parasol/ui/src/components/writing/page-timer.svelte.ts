@@ -70,6 +70,8 @@ const isSession = (s: unknown): s is TimerSession => {
 	return !!v && typeof v === 'object' && typeof v.startedAt === 'string' && typeof v.endedAt === 'string' && typeof v.minutes === 'number' && typeof v.seconds === 'number' && typeof v.completed === 'boolean'
 }
 
+const holds = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
 /** A session log kept in this browser: every page's finished sessions under `key`. */
 export type LocalSessionLog = SessionLog & {
 	/** A page's finished sessions, oldest first. */
@@ -79,7 +81,7 @@ export type LocalSessionLog = SessionLog & {
 }
 
 export function localSessionLog(key: string): LocalSessionLog {
-	const saved = persisted<{ on: string | null; pages: Record<string, TimerSession[]> }>(key, { on: null, pages: {} }, (v) => !!v && typeof v === 'object' && !Array.isArray(v) && 'pages' in v)
+	const saved = persisted<{ on: string | null; pages: Record<string, TimerSession[]> }>(key, { on: null, pages: {} }, { valid: (v) => holds(v) && (v.pages === undefined || v.pages === null || holds(v.pages)), sync: true })
 	return {
 		startOn(id) {
 			saved.current.on = id

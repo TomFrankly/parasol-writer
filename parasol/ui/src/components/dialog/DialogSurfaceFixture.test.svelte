@@ -9,6 +9,7 @@
 		size = 'md',
 		withMenu = false,
 		solid = false,
+		unsaved,
 		onOpenChange,
 		onInteractOutside,
 	}: {
@@ -17,6 +18,7 @@
 		size?: 'sm' | 'md' | 'lg'
 		withMenu?: boolean
 		solid?: boolean
+		unsaved?: boolean | (() => boolean)
 		onOpenChange?: (open: boolean) => void
 		onInteractOutside?: (e: PointerEvent) => void
 	} = $props()
@@ -52,7 +54,7 @@
 	</Dialog.Footer>
 {/snippet}
 
-<Dialog.Root bind:open {onOpenChange}>
+<Dialog.Root bind:open {onOpenChange} {unsaved}>
 	<Dialog.Trigger data-testid="trigger">Rename</Dialog.Trigger>
 	{#if sheet}
 		<Sheet.Content growCard={false} data-testid="content">{@render parts()}</Sheet.Content>

@@ -86,6 +86,9 @@ export const blockIdsPlugin = (makeId: () => string = newBlockId) => {
 				fixIds(tr, makeId, change);
 				known = { doc: tr.doc, ids: new Set(idsIn(idBlocks(tr.doc))) };
 			}
+			// Not in the middle of a word an input method is composing: the block would be drawn again
+			// under it. The next change gives the ids.
+			if (tr.docChanged && trs.some((t) => t.getMeta('composition') !== undefined)) return (known = null);
 			known.doc = tr.doc;
 			return tr.docChanged ? keepRuleState(trs, tr, state) : null;
 		},

@@ -13,7 +13,7 @@
   The kit's date panel and reader load the first time a date rule is edited (lazy, like a date cell's).
 -->
 <script lang="ts" module>
-	import { lazy } from '../parts/lazy.svelte'
+	import { lazy } from '@parasolui/ui/lazy'
 
 	/** The kit's reader of typed dates and its day format, with chrono-node in (a date typed in words reads only once it has loaded). */
 	const dateTools = lazy(() => import('@parasolui/ui/date-picker'), 'The date reader', {
@@ -43,7 +43,7 @@
 
 	let { rule, f, op, kinds, onclose }: { rule: FilterRule; f: Field; op: FilterOp; kinds?: KindDefs; onclose?: () => void } = $props()
 
-	const DatePanel = $derived(datePanel.current)
+	const DatePanel = $derived(datePanel.current?.Panel)
 	$effect.pre(() => {
 		datePanel.preload()
 		dateTools.preload()

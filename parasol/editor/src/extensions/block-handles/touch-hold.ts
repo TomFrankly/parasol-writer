@@ -3,10 +3,13 @@
  *
  *   - moving then drags it, as the grip does (drag.ts);
  *   - holding on, or letting go, opens the block's menu (`onhold`), for a block with no text of its
- *     own (a picture, a video, a divider). A text block's actions are the keyboard toolbar's.
+ *     own (a picture, a video, a divider). A text block's actions are the keyboard toolbar's, whose
+ *     Block options opens the same menu.
  *
  * While the text is being written, a hold on it is the system's, to select a word. A finger that
  * moves before the lift is scrolling. A tap is the block's own.
+ *
+ * Its touches come from touch-hold-later.ts, which loads this apart from the page.
  */
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
@@ -15,9 +18,8 @@ import { withGroupsAt } from '../block-commands';
 import { BlockDrag } from './drag';
 import { blockAtPoint } from './geometry';
 import { showSources } from './sources';
+import { LIFT_MS, type BlockHoldOptions } from './touch-hold-later';
 
-/** How long a finger rests before the block lifts: shorter than the system's own hold (500ms), which would select a word. */
-const LIFT_MS = 300;
 /** How much longer it rests before the menu opens by itself. */
 const MENU_MS = 350;
 /** How long after its menu opened a finger that never said it left counts as gone. */
@@ -26,13 +28,6 @@ const SPENT_MS = 1000;
 const SLOP = 10;
 /** Where a hold is something else's: a field being typed in, a slider being moved. */
 const OWN = 'input, textarea, select, [role="slider"], [contenteditable="true"]:not(.ProseMirror), .ref-resize';
-
-export type BlockHoldOptions = {
-	/** The menu is wanted for the block at `pos`, held at `x`, `y` (client pixels). */
-	onhold?: (held: { pos: number; x: number; y: number }) => void;
-	/** The block lifted: the moment for a tap of the phone's motor. */
-	onlift?: () => void;
-};
 
 /** Whether a block holds text to write in. */
 export function hasText(node: PMNode): boolean {
@@ -45,7 +40,7 @@ export function hasText(node: PMNode): boolean {
 	return found;
 }
 
-type Press = { x: number; y: number; pos: number; text: boolean };
+type Press = { x: number; y: number; at: number; pos: number; text: boolean };
 
 export class TouchHold {
 	private press: Press | null = null;
@@ -63,11 +58,6 @@ export class TouchHold {
 		private line: HTMLElement,
 		private options: BlockHoldOptions,
 	) {
-		host.addEventListener('touchstart', this.down, { passive: true });
-		// Not passive: once the block has lifted, the finger moves it and not the page.
-		host.addEventListener('touchmove', this.move, { passive: false });
-		host.addEventListener('touchend', this.up, { passive: false });
-		host.addEventListener('touchcancel', this.cancel);
 		host.addEventListener('contextmenu', this.quiet, true);
 		host.addEventListener('dragstart', this.quiet, true);
 	}
@@ -75,13 +65,23 @@ export class TouchHold {
 	destroy() {
 		this.cancel();
 		clearTimeout(this.unlock);
-		this.host.removeEventListener('touchstart', this.down);
-		this.host.removeEventListener('touchmove', this.move);
-		this.host.removeEventListener('touchend', this.up);
-		this.host.removeEventListener('touchcancel', this.cancel);
 		this.host.removeEventListener('contextmenu', this.quiet, true);
 		this.host.removeEventListener('dragstart', this.quiet, true);
 	}
+
+	/** A touch on the page, in order. It may come late, so a hold is timed by the events' own times. */
+	hear = (event: Event) => {
+		if (event.type === 'contextmenu') return this.quiet(event);
+		const e = event as TouchEvent;
+		if (e.type === 'touchstart') return this.down(e);
+		if (e.type === 'touchcancel') return this.cancel();
+		if (this.press && !this.lifted && e.timeStamp - this.press.at >= LIFT_MS) {
+			clearTimeout(this.timer);
+			this.lift();
+		}
+		if (e.type === 'touchmove') this.move(e);
+		else this.up(e);
+	};
 
 	private down = (e: TouchEvent) => {
 		this.spent = false;
@@ -92,8 +92,8 @@ export class TouchHold {
 		const own = target.closest(OWN);
 		if (own && this.view.dom.contains(own)) return;
 		const { clientX: x, clientY: y } = e.touches[0];
-		this.press = { x, y, pos: -1, text: true };
-		this.timer = setTimeout(this.lift, LIFT_MS);
+		this.press = { x, y, at: e.timeStamp, pos: -1, text: true };
+		this.timer = setTimeout(this.lift, LIFT_MS - (performance.now() - e.timeStamp));
 	};
 
 	private lift = () => {
@@ -114,6 +114,7 @@ export class TouchHold {
 			clearTimeout(this.unlock);
 			this.locked = true;
 			view.dom.contentEditable = 'false';
+			this.host.classList.add('pm-locked');
 		}
 		this.host.classList.add('pm-held');
 		showSources(view, [pos]);
@@ -195,6 +196,7 @@ export class TouchHold {
 		clearTimeout(this.unlock);
 		if (!this.locked) return;
 		this.locked = false;
+		this.host.classList.remove('pm-locked');
 		if (!this.view.isDestroyed) this.view.dom.contentEditable = String(this.view.editable);
 	};
 }

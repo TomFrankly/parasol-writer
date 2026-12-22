@@ -86,6 +86,16 @@ describe('modalRoom', () => {
 		expect(inert('app')).toBe(false)
 	})
 
+	it('a dialog that was closed when this one opened can open over it', async () => {
+		const layer = popup()
+		const waiting = openDialog(layer, 'inner', 'closed')
+		await attach(openDialog(layer, 'outer'))
+		expect(inert('inner-box')).toBe(false)
+		waiting.setAttribute('data-state', 'open')
+		await attach(waiting)
+		expect([inert('inner-box'), inert('outer-box')]).toEqual([false, true])
+	})
+
 	it('lets go as soon as the content turns closed, before it unmounts', async () => {
 		const layer = popup()
 		const content = openDialog(layer, 'd1')

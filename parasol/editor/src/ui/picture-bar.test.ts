@@ -1,6 +1,6 @@
 // A picture's bar in the page editor: Caption, Expand, Add link, Copy image and Download, and a
 // ⋯ menu listing them with Alt text, Open link, Duplicate and Delete; off by default.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen } from '@testing-library/svelte'
 import { flushSync, tick } from 'svelte'
 import PageEditor from './PageEditor.svelte'
@@ -8,6 +8,7 @@ import type { PageEditorHandle } from './history.svelte'
 import { fromMarkdown, toMarkdown } from '../markdown'
 import { schema } from '../presets/page'
 import { undo } from '../extensions/history'
+import { pictureBarCode } from './picture-bar.svelte'
 
 const PAGE = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }, { type: 'image', attrs: { src: 'https://pictures.test/a.png', alt: '' } }] }
 
@@ -15,6 +16,10 @@ const PAGE = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'te
 Range.prototype.getClientRects ??= (): DOMRectList => Object.assign([], { item: (): DOMRect | null => null }) as unknown as DOMRectList
 Range.prototype.getBoundingClientRect ??= () => new DOMRect()
 // Bits UI (through tabbable) takes a box-less trigger for hidden. A box for each, as a browser gives a shown one.
+// The bar loads with the first picture; here it's in before any.
+beforeAll(async () => {
+	await pictureBarCode.load()
+})
 beforeEach(() => {
 	vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList)
 })

@@ -11,8 +11,9 @@
  * - A dropped Markdown or text file comes in as blocks.
  *
  * Files go to media.ts (`insertFiles`, through the app's uploader, setUploader), which already
- * takes pasted and dropped pictures and clips, so this plugin only does what media.ts doesn't. Left out: mixed HTML whose pictures are data addresses (those pictures are
- * still dropped, as the schema's rule does).
+ * takes pasted and dropped pictures and clips, so this plugin only does what media.ts doesn't.
+ * Mixed HTML whose pictures only their own app can read (a `file:` or data address) comes in without
+ * them, and the editor says so.
  *
  * Moved here from imagePaste.ts in the restructure. A picture copied from the editor
  * pastes back as the path it stored (`data-src`), not its data or its PNG.
@@ -24,7 +25,7 @@ import type { PasteHandler } from '../../core/extension';
 import { servicesOf } from '../../core/runtime';
 import { markdownToNodes } from '../../markdown/parse';
 import { afterBlock } from '../../model/blocks';
-import { insertFiles, mediaPath } from '../media';
+import { holdPlace, insertFiles, mediaPath } from '../media';
 import { fittedPasteTransaction, pasteFitted } from './fit';
 
 /** Emoji and icons are drawn at text size. Larger pictures are content. */
@@ -98,6 +99,12 @@ export const htmlIsOwnPictures = (html: string): boolean => {
 /** The web or data addresses of the pictures in HTML that is only pictures; a picture of our own, its stored path. */
 export const htmlImageSources = (html: string): string[] => pictureSources(html).map((p) => p.src);
 
+/** How many pictures beside text have an address only their own app can read (Word's `file:`, data in a page): the schema leaves them out. */
+export function unreadablePictures(html: string): number {
+	if (!/<img\b/i.test(html) || htmlIsOnlyImages(html)) return 0;
+	return [...parseHtml(html).querySelectorAll('img')].filter((img) => !isInlinePicture(img) && !storedPath(img) && /^(?!https?:)[a-z][a-z0-9+.-]*:/i.test(img.getAttribute('src')?.trim() ?? '')).length;
+}
+
 /** Each picture's address (as above) and alt text. */
 function pictureSources(html: string): { src: string; alt: string }[] {
 	return pictureImgs(html)
@@ -155,15 +162,20 @@ export function pastePictures(view: EditorView, nodes: PMNode[]): boolean {
 	return true;
 }
 
-async function dropTextFiles(view: EditorView, files: File[], at: number | null) {
+async function dropTextFiles(view: EditorView, files: File[], pos: number | null, onerror: (message: string) => void) {
+	// Dropped here, it lands here, whatever is typed while the files are read.
+	const place = pos === null ? null : holdPlace(view, pos);
 	const nodes: PMNode[] = [];
-	for (const file of files) {
-		const text = await file.text();
-		nodes.push(...(markdownToNodes(text, view.state.schema) ?? []));
+	let at: number | null;
+	try {
+		for (const file of files) nodes.push(...(markdownToNodes(await file.text(), view.state.schema) ?? []));
+	} finally {
+		at = place?.() ?? null;
 	}
 	if (!nodes.length || view.isDestroyed) return;
+	if (place && at === null) return onerror('The page it was dropped on was closed, so the file isn’t on the page.');
 	if (at !== null) {
-		const $at = view.state.doc.resolve(Math.min(at, view.state.doc.content.size));
+		const $at = view.state.doc.resolve(at);
 		const pos = afterBlock($at);
 		view.dispatch(view.state.tr.insert(pos, nodes).scrollIntoView());
 	} else pasteFitted(view, nodes);
@@ -175,6 +187,8 @@ const pasteImages = (onerror: (message: string) => void): Pick<PasteHandler, 'tr
 		const data = event.clipboardData;
 		if (!data || view.state.selection.$from.parent.type.spec.code) return false;
 		const html = data.getData('text/html');
+		const left = unreadablePictures(html);
+		if (left) onerror(left === 1 ? 'An image couldn’t be pasted. Copy it on its own to add it.' : `${left} images couldn’t be pasted. Copy each on its own to add it.`);
 		// Files are the media extension's, except the PNG beside a picture copied from the editor.
 		if (data.files.length && !htmlIsOwnPictures(html)) return false;
 		const sources = pictureSources(html);
@@ -189,7 +203,7 @@ const pasteImages = (onerror: (message: string) => void): Pick<PasteHandler, 'tr
 		if (!files.length || !files.every((f) => TEXT_FILE.test(f.name) || f.type === 'text/markdown' || f.type === 'text/plain')) return false;
 		event.preventDefault();
 		const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
-		dropTextFiles(view, files, hit?.pos ?? null).catch(() => onerror('Couldn’t read the dropped file'));
+		dropTextFiles(view, files, hit?.pos ?? null, onerror).catch(() => onerror('Couldn’t read the dropped file'));
 		return true;
 	},
 });

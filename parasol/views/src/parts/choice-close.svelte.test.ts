@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import Fixture from './CellEditorClosesFixture.test.svelte'
 import type { Field } from '../core/model'
+import { pickedText } from '../core/types'
 
 /** As a browser does, and jsdom doesn't: a focused element taken out of the page blurs first, while it is still in it. */
 function blurOnRemove() {
@@ -42,7 +43,7 @@ describe('a choice picked in an editor that closes on the pick', () => {
 		await fireEvent.input(field, { target: { value: 'Done' } })
 		await fireEvent.keyDown(field, { key: 'Enter' })
 		await tick()
-		expect(screen.getByTestId('kept').textContent).toBe('Done')
+		expect(screen.getByTestId('kept').textContent).toBe(pickedText(['done']))
 		expect(screen.queryByTestId('choice-editor')).toBeNull()
 		expect(picker.isConnected).toBe(false)
 		expect(warn.mock.calls.flat().join(' ')).not.toMatch(/derived_inert/)

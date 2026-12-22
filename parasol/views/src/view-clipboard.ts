@@ -18,6 +18,7 @@
  * paste is the link.
  */
 import { newId, type ViewConfig } from './core/view'
+import { copyParts } from './put-on-clipboard'
 
 export const VIEW_TYPE = 'application/x-parasol-view+json'
 const ATTR = 'data-parasol-view'
@@ -108,33 +109,9 @@ export function pastedView(clip: ViewClip): ViewConfig {
 	return copy
 }
 
-/** A copy command whose event we fill: the only way a paste event sees our own type. */
-function execCopy(clip: ViewClip): boolean {
-	if (typeof document === 'undefined' || typeof document.execCommand !== 'function') return false
-	let filled = false
-	const fill = (e: ClipboardEvent) => {
-		if (!e.clipboardData) return
-		// Ours alone: an editor's own copy handling would write its selection over it.
-		e.stopImmediatePropagation()
-		e.preventDefault()
-		e.clipboardData.setData('text/plain', clip.link)
-		e.clipboardData.setData('text/html', viewClipHtml(clip))
-		e.clipboardData.setData(VIEW_TYPE, encodeViewClip(clip))
-		filled = true
-	}
-	document.addEventListener('copy', fill, true)
-	try {
-		return document.execCommand('copy') && filled
-	} catch {
-		return false
-	} finally {
-		document.removeEventListener('copy', fill, true)
-	}
-}
-
 /** Puts the clip on the system clipboard (a copy event, else the async clipboard: HTML and the link, else the link). False when nothing worked. */
 export async function copyViewClip(clip: ViewClip): Promise<boolean> {
-	if (execCopy(clip)) return true
+	if (copyParts({ 'text/plain': clip.link, 'text/html': viewClipHtml(clip), [VIEW_TYPE]: encodeViewClip(clip) })) return true
 	const nav = typeof navigator !== 'undefined' ? navigator.clipboard : undefined
 	if (nav?.write && typeof ClipboardItem !== 'undefined') {
 		try {

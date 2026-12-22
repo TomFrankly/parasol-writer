@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import Fixture from './ReleaseFixture.test.svelte'
-import { onlyOwnPresses } from '../../openMenu'
+import { onlyOwnClicks, onlyOwnPresses } from '../../openMenu'
 
 afterEach(cleanup)
 
@@ -87,5 +87,29 @@ describe('onlyOwnPresses', () => {
 		expect(up()).toBe(false)
 		stop()
 		list.remove()
+	})
+})
+
+describe('onlyOwnClicks', () => {
+	it('stops the opening tap’s click, and lets through its own, a key’s and a later one', () => {
+		const sheet = document.createElement('div')
+		const row = sheet.appendChild(document.createElement('button'))
+		document.body.append(sheet)
+		const stop = onlyOwnClicks(sheet)
+		const ran = vi.fn()
+		row.addEventListener('click', ran)
+		const click = (detail: number, after = 0) => {
+			const e = new MouseEvent('click', { bubbles: true, cancelable: true, detail })
+			if (after) Object.defineProperty(e, 'timeStamp', { value: e.timeStamp + after })
+			row.dispatchEvent(e)
+			return ran.mock.calls.length
+		}
+		expect(click(1), 'the opening tap’s').toBe(0)
+		expect(click(0), 'a key’s').toBe(1)
+		expect(click(1, 1000), 'one with no press, later').toBe(2)
+		row.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+		expect(click(1), 'one pressed here').toBe(3)
+		stop()
+		sheet.remove()
 	})
 })

@@ -11,12 +11,13 @@ import { keymap } from 'prosemirror-keymap';
 import type { Node, Schema } from 'prosemirror-model';
 import { EditorState, type Plugin } from 'prosemirror-state';
 import { EditorView, type NodeViewConstructor } from 'prosemirror-view';
+import { readyDoc } from '../model/ids';
 import type { CommandSpec, EditorContext, Extension, RuleEntry } from './extension';
 import { blockGapsPlugin } from './gaps';
 import { mergeKeys } from './keys';
 import type { EditorOptions } from './options';
 import { orderPlugins, type PlacedPlugin } from './plugins';
-import { runtimePlugin } from './runtime';
+import { RELOAD, runtimePlugin } from './runtime';
 import { buildSchema } from './schema';
 import { withoutReplaced } from './replaces';
 import { resolveServices } from './services';
@@ -73,7 +74,7 @@ export function mountEditor(mount: HTMLElement, extensions: readonly Extension[]
 	const built = buildEditor(extensions, o, o.doc.type.schema);
 	const { plugins, nodeViews } = built;
 	// An extension that owns the document (a collaborative one) gives the one to open with.
-	const doc = openingDoc(built) ?? o.doc;
+	const doc = openingDoc(built) ?? readyDoc(o.doc);
 	const view: EditorView = new EditorView(mount, {
 		state: EditorState.create({ doc, plugins: plugins.map((p) => p.plugin) }),
 		// data-focus-park: a text editor shows focus with its caret and selection, as text fields' insides do.
@@ -84,7 +85,7 @@ export function mountEditor(mount: HTMLElement, extensions: readonly Extension[]
 			const next = before.apply(tr);
 			view.updateState(next);
 			o.ontransaction?.(tr, before, next);
-			if (tr.docChanged) o.onchange(next.doc);
+			if (tr.docChanged && !tr.getMeta(RELOAD)) o.onchange(next.doc);
 		},
 	});
 	return view;
@@ -101,7 +102,7 @@ function openingDoc(built: BuiltEditor): Node | null {
 
 /** Shows another document (another piece, or an edit made elsewhere) without calling `onchange`, with a fresh undo history. */
 export function loadDoc(view: EditorView, doc: Node): void {
-	view.updateState(EditorState.create({ doc, plugins: view.state.plugins }));
+	view.updateState(EditorState.create({ doc: readyDoc(doc), plugins: view.state.plugins }));
 }
 
 /** The plugins alone, in order. */

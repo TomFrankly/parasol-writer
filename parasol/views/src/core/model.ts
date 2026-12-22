@@ -346,6 +346,7 @@ export type TrashedRow = { id: string; deleted: number; values: Record<string, V
 export type Abilities = {
 	edit?: boolean
 	moveRows?: boolean
+	/** Whether people can change the properties: add, rename, retype and delete them, and add options to a choice (typed, pasted or imported names that aren't options yet are left out without it). */
 	editFields?: boolean
 	undo?: boolean
 	/**
@@ -361,6 +362,13 @@ export type Abilities = {
 	 * way to add one; the source's own `addRow` still works for the app.
 	 */
 	addRow?: boolean
+	/**
+	 * Whether views offer to delete rows (Delete, the row menu, the bulk bar, a page's menu), for a
+	 * source that has `removeRows`. Left out, it follows `edit`: rows whose values can't be changed
+	 * can't be deleted either. `true` with no `edit` lets people delete whole rows only (a log, a list
+	 * of files); `false` keeps rows from being deleted while their values change.
+	 */
+	removeRows?: boolean
 	/**
 	 * Whether a property's changes (deleting one) are undo steps, when the source has `undo`. On when
 	 * missing; `false` makes Delete property ask first (Dialog.Danger) instead of offering Undo, for a
@@ -386,13 +394,14 @@ export type Abilities = {
  * empty when nothing did): added, removed, or updated with the keys of the fields whose stored
  * values changed. A value a formula works out isn't listed when only its inputs changed: read it
  * again. `order`: rows moved (beyond the adds and removes). `step`: the change is an undo or a
- * redo of an earlier step, not a new one.
+ * redo of an earlier step, not a new one, or `none`: not an undo step at all (a page's text, whose
+ * editor has its own undo; a row deleted from the trash for good).
  *
  *   source.subscribe(({ changes = [] }) => {
  *     for (const c of changes) if (c.kind === 'update' && c.fields.includes('caught')) …
  *   })
  */
-export type SourceChange = { outside?: boolean; rows?: string[]; fields?: boolean; changes?: RowChange[]; order?: boolean; step?: 'undo' | 'redo' }
+export type SourceChange = { outside?: boolean; rows?: string[]; fields?: boolean; changes?: RowChange[]; order?: boolean; step?: 'undo' | 'redo' | 'none' }
 
 /**
  * One row's change in a SourceChange. `fields`: the keys of the fields whose values changed (for
@@ -432,8 +441,12 @@ export interface DataSource {
 	/** Applies edits as one step (one undo). */
 	/** `merge`: a key; a write with the same key as the last one joins its undo step (typing, written as it's typed). */
 	write(edits: Edit[], label?: string, merge?: string): void
-	/** Parses text for each field's type and writes it; text that isn't a value of the type is skipped. Empty text reverts. */
-	writeText(edits: TextEdit[], label?: string, merge?: string): void
+	/**
+	 * Parses text for each field's type and writes it. Empty text reverts. Text that isn't a value of
+	 * the type is left out, its value staying as it was, and those edits are the answer, for the
+	 * views to say so. A source that answers nothing is taken to have written them all.
+	 */
+	writeText(edits: TextEdit[], label?: string, merge?: string): TextEdit[] | void
 	/** Moves rows (keeping their order among themselves) to spot `to`, counted in the order with them taken out. */
 	moveRows?(ids: string[], to: number): void
 	/**
@@ -453,7 +466,7 @@ export interface DataSource {
 	trashed?(): TrashedRow[]
 	/** Brings rows back from the trash, where they were, as one undo step. */
 	restoreRows?(ids: string[]): void
-	/** Deletes rows in the trash for good. Not an undo step: the views ask first. */
+	/** Deletes rows in the trash for good. Not an undo step: the views ask first. Its change event has them as removed (`step: 'none'`), for what the app saves. */
 	purgeRows?(ids: string[]): void
 	/** Puts every row in this order, as one step. */
 	reorder?(order: string[]): void
@@ -503,6 +516,12 @@ export interface DataSource {
 	 */
 	body?(row: string): unknown
 	/**
+	 * Why a row's page couldn't be read, in a sentence, or null. The open page shows it with Try again
+	 * (`loadBody`) in place of an editor, so nothing is typed over text that's there but wasn't read;
+	 * `bodyLoaded` is false meanwhile.
+	 */
+	bodyError?(row: string): string | null
+	/**
 	 * Fetches a row's page, for a source that otherwise reads it only when the row opens: resolves
 	 * once `body` answers with it (at once when it's here), rejects when it couldn't be read. Duplicate
 	 * waits for it before it makes a copy. Left out, `body` always has the page, and a copy takes what it says.
@@ -516,7 +535,8 @@ export interface DataSource {
 	 */
 	previewBody?(row: string): unknown
 	/** Keeps a row's page. Not an undo step: the editor keeps its own history while it's open. */
-	setBody?(row: string, doc: unknown): void
+	/** `outside`: the page is only being loaded (read from a file or a server), so the row wasn't edited: its Last edited time stays. */
+	setBody?(row: string, doc: unknown, options?: { outside?: boolean }): void
 	/**
 	 * A row's page's editor's services over the global ones (`@parasolui/editor`'s `Services`: `pages`,
 	 * the app's page tree, so a row's page can hold pages; `mentions`, so `@` finds the app's things).
@@ -618,6 +638,17 @@ export interface DataSource {
 	rowAt?(i: number): string | undefined
 	/** Where a held row sits in the query, or -1 when it isn't held. */
 	positionOf?(id: string): number
+	/**
+	 * Fetches the rows from position `from` to before `to` and answers their ids in order, for a paste,
+	 * a fill or a clear over rows that aren't held yet: once it answers, `cell` and `write` know them.
+	 */
+	loadRows?(from: number, to: number): Promise<string[]>
+	/**
+	 * For a source that may hold only part of a value (a long list, cut to what a cell draws):
+	 * undefined when all of every value in `cells` is here, else a promise for once it is. The views
+	 * wait for it before a value is edited, copied or filled from, so the rest isn't written away.
+	 */
+	loadValues?(cells: CellRef[]): Promise<void> | undefined
 }
 
 /** Whether a source is positional: it gives its rows by position (`total`, `rowAt`, `positionOf`) rather than all in `rows`. */

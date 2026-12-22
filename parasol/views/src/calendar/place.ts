@@ -322,28 +322,45 @@ export function atMinutes(day: string, minutes: number): string {
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /**
- * A date value `minutes` on: a moment moves by them (written as local `YYYY-MM-DDTHH:mm`), a day by
- * the whole days in them.
+ * A moment written as `v` was: with seconds (and what's under one) when it had them, and in its time
+ * zone when it had one (`Z`, `+02:00`), else as local `YYYY-MM-DDTHH:mm`.
+ */
+function writtenAs(v: string, d: Date): string {
+	const [, sec = '', part = '', zone = ''] = /(:\d{2}(\.\d+)?)?(z|[+-]\d{2}:?\d{2})?$/i.exec(v.slice(16)) ?? []
+	const [, sign, h, m] = /([+-])(\d{2}):?(\d{2})/.exec(zone) ?? []
+	const off = zone ? (sign ? (sign === '-' ? -1 : 1) * (Number(h) * 60 + Number(m)) : 0) : -d.getTimezoneOffset()
+	const iso = new Date(d.getTime() + off * 60_000).toISOString()
+	return `${iso.slice(0, 16)}${sec ? `${iso.slice(16, 19)}${part}` : ''}${zone}`
+}
+
+/**
+ * A date value `minutes` on, as it was written: a moment moves by them (keeping its seconds and time
+ * zone), a day by the whole days in them.
  */
 export function shiftMinutes(v: string, minutes: number): string {
 	if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return addDays(v, Math.round(minutes / 1440))
 	const d = new Date(v)
 	if (Number.isNaN(d.getTime())) return v
 	d.setMinutes(d.getMinutes() + minutes)
-	return `${dayKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+	return writtenAs(v, d)
 }
 
 /**
  * A date value `n` days on, as it was written: a day stays a day; a moment keeps its time of day
- * (local) and is written as local `YYYY-MM-DDTHH:mm`, with seconds when it had them.
+ * (local), its seconds and its time zone.
  */
 export function shiftDate(v: string, n: number): string {
 	if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return addDays(v, n)
 	const d = new Date(v)
 	if (Number.isNaN(d.getTime())) return v
 	d.setDate(d.getDate() + n)
-	const s = d.getSeconds()
-	return `${dayKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}${s ? `:${pad(s)}` : ''}`
+	return writtenAs(v, d)
+}
+
+/** A new moment (a day and minutes from midnight) for a value that holds `v`: in the time zone `v` was written in, if it had one. */
+export function momentLike(v: unknown, day: string, minutes: number): string {
+	const at = atMinutes(day, minutes)
+	return typeof v === 'string' && /T.*(z|[+-]\d{2}:?\d{2})$/i.test(v) ? writtenAs(v, new Date(at)) : at
 }
 
 /**

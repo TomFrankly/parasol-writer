@@ -119,6 +119,8 @@
 			{ id: 'caption', label: now.caption ? 'Edit caption' : 'Add caption', icon: 'lucide:captions', group: 'picture', disabled: off },
 			{ id: 'alt', label: now.alt ? 'Edit alt text' : 'Add alt text', icon: 'lucide:text-quote', group: 'picture', disabled: off },
 			{ id: 'link', label: now.link ? 'Edit link' : 'Add link', icon: 'lucide:link', group: 'picture', disabled: off },
+			// A tap views the picture, so its side handles, which show while it is selected, are asked for.
+			{ id: 'resize', label: 'Resize', icon: 'lucide:move-horizontal', group: 'picture', disabled: off },
 			...(now.link ? [{ id: 'open-link', label: 'Open link', icon: 'lucide:external-link', group: 'picture' }] : []),
 			{ id: 'copy', label: 'Copy image', icon: 'lucide:copy', group: 'file', disabled: !now.file },
 			{ id: 'download', label: pictureHost() ? 'Share…' : 'Download', icon: pictureHost() ? 'lucide:share' : 'lucide:download', group: 'file', disabled: !now.file },
@@ -129,6 +131,7 @@
 		if (id === 'alt' || id === 'link') return openFlyout(id)
 		if (id === 'caption') return control.caption()
 		if (id === 'open-link') return openLink()
+		if (id === 'resize') return control.select()
 		;[...actions, ...more].find((a) => a.id === id)?.run()
 	}
 </script>

@@ -34,7 +34,7 @@ export const rowOf = (node: PMNode): FlatRow =>
 	!isBlockNode(node)
 		? { list: false, depth: -1, fixed: true }
 		: isFlatListItem(node)
-			? { list: true, depth: flatDepth(node), kind: flatKind(node) }
+			? { list: true, depth: flatDepth(node), kind: flatKind(node), ...(typeof node.attrs.start === 'number' && { start: node.attrs.start }) }
 			: nests(node)
 				? { list: false, depth: depthOf(node), ...(isChildless(node) && { childless: true }) }
 				: { list: false, depth: 0, fixed: true };

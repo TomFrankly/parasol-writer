@@ -13,6 +13,10 @@
 	--media-lightbox-radius-12: var(--parasol-radius-12, 0.75rem);
 	--media-lightbox-type-label: var(--parasol-type-label, 0.75rem);
 	--media-lightbox-fit-padding: 34px;
+	/* Where a phone's status bar and rounded corners are, for the fit (lightbox.ts). */
+	--media-lightbox-safe-top: env(safe-area-inset-top, 0px);
+	--media-lightbox-safe-left: env(safe-area-inset-left, 0px);
+	--media-lightbox-safe-right: env(safe-area-inset-right, 0px);
 	position: fixed;
 	inset: 0;
 	z-index: 12000;
@@ -21,7 +25,7 @@
 	justify-content: center;
 	padding: 0;
 	pointer-events: auto;
-	background: color-mix(in srgb, var(--media-lightbox-black) 72%, transparent);
+	background: color-mix(in srgb, var(--media-lightbox-black) calc(72% - var(--media-lightbox-away, 0%)), transparent);
 	opacity: 1;
 	transition: opacity 220ms ease;
 }
@@ -154,8 +158,8 @@ body.animations-disabled .media-lightbox-image.is-zoom-animating {
 .media-lightbox-close-btn {
 	position: absolute;
 	/* Clear of a phone's status bar and its rounded corners, where the page runs under them. */
-	top: calc(12px + env(safe-area-inset-top, 0px));
-	right: calc(12px + env(safe-area-inset-right, 0px));
+	top: calc(12px + var(--media-lightbox-safe-top));
+	right: calc(12px + var(--media-lightbox-safe-right));
 	border: none;
 	border-radius: var(--media-lightbox-radius-8);
 	width: 36px;

@@ -20,6 +20,7 @@
 	import SyncMark from '../parts/SyncMark.svelte'
 	import { isOverride, type Field } from '../core/model'
 	import { copyValueText, writable } from '../core/commands'
+	import { CELLS_TYPE } from '../core/cells'
 	import { CopyButton } from '@parasolui/ui/copy-button'
 	import { kitHost } from '@parasolui/ui/host'
 	import { moveFieldBefore, openTip, setWidth, rowHeightOf, rowStyleOf, showsLines, wraps } from '../core/view'
@@ -718,20 +719,22 @@
 		}
 		if (tableKey(e, vm)) e.preventDefault()
 	}
+	// A row that moves (a change from outside, a sort) takes its open editor along, and the browser drops
+	// the focus, some without a word (onLeave hears the others): it goes back, and the typing goes on.
+	$effect(() => {
+		void vm.rows
+		if (untrack(() => vm.sel.editing) && document.activeElement === document.body) root?.querySelector<HTMLElement>('.dv-edit:is(input, textarea), .dv-edit-unit input, .dv-rich-doc')?.focus()
+	})
+
 	function oncopy(e: ClipboardEvent) {
 		if (vm.sel.editing || (!vm.sel.size && !vm.sel.rows.length)) return
 		e.preventDefault()
-		e.clipboardData?.setData('text/plain', vm.copy())
-	}
-	function oncut(e: ClipboardEvent) {
-		if (vm.sel.editing || (!vm.sel.size && !vm.sel.rows.length)) return
-		oncopy(e)
-		vm.clear()
+		vm.copyTo(e.clipboardData, e.type === 'cut')
 	}
 	function onpaste(e: ClipboardEvent) {
 		if (vm.sel.editing) return
 		e.preventDefault()
-		vm.paste(e.clipboardData?.getData('text/plain') ?? '')
+		vm.paste(e.clipboardData?.getData('text/plain') ?? '', e.clipboardData?.getData(CELLS_TYPE))
 	}
 
 	// The focused value scrolls into view (clear of the frozen columns and the header), drawn first
@@ -866,7 +869,7 @@
 				data-field={c.field.id}
 				data-origin={d.origin}
 				data-testid="cell"
-				>{#if editing}<CellEditor field={c.field} value={d.value} seed={vm.sel.seed} wrap={c.wrap} title={c.field.id === vm.primary?.id} count={vm.editTargets?.length ?? 1} kinds={vm.kinds} rows={vm.editTargets ? [...new Set(vm.editTargets.map((t) => t.row))] : [id]} align={c.end ? 'end' : 'start'} onoptions={vm.canEditOptions(c.field) ? () => vm.editOptions(c.field.id) : undefined} oncommit={(t, m) => vm.commitEdit(t, m)} oncancel={(typed) => vm.cancelEdit(typed)} />{/if}<div class="dv-val"
+				>{#if editing}<CellEditor field={c.field} value={d.value} seed={vm.sel.seed} wrap={c.wrap} title={c.field.id === vm.primary?.id} count={vm.editTargets?.length ?? 1} kinds={vm.kinds} rows={vm.editTargets ? [...new Set(vm.editTargets.map((t) => t.row))] : [id]} align={c.end ? 'end' : 'start'} onoptions={vm.canEditOptions(c.field) ? () => vm.editOptions(c.field.id) : undefined} create={vm.canAddOption(c.field)} oncommit={(t, m) => vm.commitEdit(t, m, { row: id, field: c.field.id })} oncancel={(typed) => vm.cancelEdit(typed)} />{/if}<div class="dv-val"
 					>{#if c.field.primary}<RowIcon {vm} {id} place="table" />{/if}<CellValue field={c.field} value={d.value} error={d.error} kinds={vm.kinds} row={id} grid wrap={c.wrap} muted={d.origin === 'formula' && c.field.type === 'text' && !c.field.primary} ontoggle={!writable(vm.source, c.field.id) ? undefined : () => vm.setAll([{ row: id, field: c.field.id }], d.value === true ? 'no' : 'yes')} /></div
 				>{#if (c.field.primary && vm.canOpen) || (copyOn && !editing && (focus || slot(id).field === c.field.id)) || isOverride(d) || vm.source.sync?.cellState(id, c.field.id) || (canFill && rect && i === rect.r1 && j === rect.c1 && !vm.sel.editing)}
 					{#if c.field.primary && !editing && vm.canOpen && vm.opens !== 'row'}
@@ -913,7 +916,7 @@
 	aria-activedescendant={vm.sel.focus ? `dv-${vm.sel.focus.row}-${vm.sel.focus.field}` : undefined}
 	{onkeydown}
 	{oncopy}
-	{oncut}
+	oncut={oncopy}
 	{onpaste}
 	data-testid="table"
 	{@attach marquee(vm)}

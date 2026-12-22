@@ -103,7 +103,7 @@
 }
 /* A sheet on a phone, as iOS 26 draws its own: the same small gap at the sides and under it, and
    corners that follow the screen's. What is in it keeps clear of the Home indicator. */
-@media (max-width: 559.98px), (max-height: 499.98px) and (pointer: coarse) {
+@media (max-width: 719.98px), (max-height: 499.98px) and (pointer: coarse) {
 	:root [data-slot='dialog-content'][data-parasol-surface][data-drawer] {
 		--parasol-drawer-bottom: var(--parasol-drawer-inset);
 		--parasol-modal-radius: calc(var(--parasol-radius-12) * 3);

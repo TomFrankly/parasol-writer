@@ -336,7 +336,7 @@
 	import { pageEditor } from './page/page-editor'
 	import { drawsPagePreview, pagePreview } from './gallery/page-preview'
 	import { hostDialogs, rowPages, toolbarPanels, trashDialog, PRELOAD_PARTS, type Preload, type PreloadPart } from './host-later'
-	import { RELOAD_SAYS, whenIdle, type Lazy } from './parts/lazy.svelte'
+	import { reloadPage, reloadSays, whenIdle, type Lazy } from '@parasolui/ui/lazy'
 	import PageWait from './page/PageWait.svelte'
 	import { watchPageEdits } from './parts/hold-rows'
 	import LayoutSkeleton from './parts/LayoutSkeleton.svelte'
@@ -971,8 +971,9 @@
 			),
 		)
 	})
+	// A row the app opens itself (rowIn 'app') draws none of it.
 	$effect(() => {
-		if (!page && (vm.opened || early)) rowPages.preload()
+		if (!page && rowIn !== 'app' && (vm.opened || early)) rowPages.preload()
 	})
 	// Trash loads on its own, only for a view that offers it: while idle once the rows are in, or at once when opened first.
 	$effect(() => {
@@ -992,8 +993,8 @@
 		failing.add(code)
 		const again = () => (failing.delete(code), code.load().then(redo, () => didntLoad(code, redo, drop)))
 		vm.toaster?.error(`${code.name} didn't load`, {
-			description: code.reload ? RELOAD_SAYS : undefined,
-			action: code.reload ? { label: 'Reload', onClick: () => location.reload() } : { label: 'Try again', onClick: () => void again() },
+			description: code.reload ? reloadSays() : undefined,
+			action: code.reload ? { label: 'Reload', onClick: () => void reloadPage({ toaster: vm.toaster }) } : { label: 'Try again', onClick: () => void again() },
 			onDismiss: () => failing.delete(code),
 		})
 	}
@@ -1300,7 +1301,7 @@
 			a('previous', 'Select previous row', ['ArrowUp'], press('ArrowUp'), { enabled: rows, icon: 'lucide:arrow-up' }),
 			a('open', 'Open selected row', ['Mod+Enter'], () => vm.cursor && vm.open(vm.cursor), { enabled: () => !!vm.cursor, icon: 'lucide:panel-right-open' }),
 			a('delete', vm.deleteWords?.label ?? 'Delete selected rows', ['Delete', 'Backspace'], () => vm.removeRows(picked()), {
-				enabled: () => !!vm.source.removeRows && picked().length > 0,
+				enabled: () => vm.canRemove && picked().length > 0,
 				labelNow: () => vm.deleteWords?.label ?? (picked().length > 1 ? `Delete ${picked().length} rows` : 'Delete selected row'),
 				icon: 'lucide:trash-2',
 				noRecent: true,

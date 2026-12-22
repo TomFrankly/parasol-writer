@@ -21,6 +21,9 @@ export type Json = { type?: string; attrs?: Record<string, unknown>; content?: J
 export const UNSUPPORTED_BLOCK = 'unsupported_block';
 export const UNSUPPORTED_INLINE = 'unsupported_inline';
 
+/** The attribute that holds the saved attributes this schema doesn't have, by name (core/schema.ts puts it on every node and mark). */
+export const UNREAD = 'unread';
+
 const LIST_KIND: Record<string, 'bullet' | 'ordered' | 'todo'> = { bullet_list: 'bullet', bulletList: 'bullet', ordered_list: 'ordered', orderedList: 'ordered', task_list: 'todo', taskList: 'todo' };
 const ITEMS = new Set(['list_item', 'listItem', 'task_item', 'taskItem']);
 
@@ -70,6 +73,9 @@ function flattenList(list: Json, depth: number, kind: 'bullet' | 'ordered' | 'to
 	if (ITEMS.has(list.type ?? '')) return flattenItem(list, depth, kind);
 	const out: Json[] = [];
 	for (const item of list.content ?? []) if (isJson(item)) out.push(...(ITEMS.has(item.type ?? '') ? flattenItem(item, depth, kind) : [item]));
+	// The number the list starts from goes on its first row.
+	const start = list.attrs?.start ?? list.attrs?.order;
+	if (kind === 'ordered' && typeof start === 'number' && start !== 1 && out[0]?.type === 'flat_list_item') out[0] = { ...out[0], attrs: { ...out[0].attrs, start } };
 	return out;
 }
 

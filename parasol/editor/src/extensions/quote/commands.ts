@@ -24,7 +24,8 @@ export const exitEmptyBlockquote: Command = (state, dispatch) => {
 			break;
 		}
 	}
-	if (quoteDepth === -1) return false;
+	// A line of a quote's own: in columns or a toggle inside the quote, Enter is theirs.
+	if (quoteDepth === -1 || $from.depth !== quoteDepth + 1) return false;
 	if (!dispatch) return true;
 
 	const quote = $from.node(quoteDepth);

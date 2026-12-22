@@ -231,6 +231,7 @@ describe('createLook store and sync', () => {
 	it('sync: a look changed in another tab shows here', () => {
 		const look = createLook({ key: KEY, sync: true })
 		flushSync()
+		localStorage.setItem(KEY, JSON.stringify({ grain: true }))
 		window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: JSON.stringify({ grain: true }) }))
 		flushSync()
 		expect(look.current.grain).toBe(true)

@@ -11,11 +11,11 @@ import { linkMarkdown } from './markdown';
 import { editLink, linkClickPlugin, linkKeyPlugin, linkRule, openLinkWith, type LinkOpener } from './commands';
 import { autolinkRule } from './autolink';
 import { linkHoldPlugin } from './hold';
-import { keptHref } from './href';
+import { keptHref, writtenHref } from './href';
 import { brokenLinksPlugin, type LinkTip } from './broken';
 import { attributeOf, attributeWords, keptAttributes } from '../../markdown/attributes';
 
-export { keptHref, safeHref } from './href';
+export { keptHref, safeHref, writtenHref } from './href';
 export { holdSelection } from './hold';
 export { setBrokenLinks, brokenReason, brokenLinksKey, brokenLinksPlugin, BROKEN_LINK, type BrokenLinks, type LinkTip } from './broken';
 export { addressIcon, groupSuggestions, looksLikeAddress, matchFor, type LinkSearch, type LinkSuggestion } from './search';
@@ -39,17 +39,24 @@ export const link: Extension = {
 	markdown: linkMarkdown,
 	marks: {
 		link: {
-			/** `attributes`: the link's Markdown attribute block as written, `{rel="nofollow"}` (markdown/attributes.ts), or null. */
-			attrs: { href: {}, attributes: { default: null } },
+			/**
+			 * `attributes`: the link's Markdown attribute block as written, `{rel="nofollow"}`
+			 * (markdown/attributes.ts), or null. `title`: Markdown's title after the address,
+			 * `[a](b "The title")`, kept and written back, or null. `ref`: the label of a link
+			 * written by reference (`[text][label]`), or null.
+			 */
+			attrs: { href: {}, attributes: { default: null }, title: { default: null }, ref: { default: null } },
+			unsetAttrs: { title: null, ref: null },
 			inclusive: false,
 			parseDOM: [
 				{
-					tag: 'a[href]',
+					tag: 'a[href], a[data-href]',
 					getAttrs(dom) {
-						// javascript:, data: and other schemes stay text.
-						const href = keptHref((dom as HTMLElement).getAttribute('href'));
+						const el = dom as HTMLElement;
+						// javascript: and data: stay text. The editor's own copy says an address a page can't follow in `data-href`.
+						const href = writtenHref(el.getAttribute('data-href') ?? el.getAttribute('href'));
 						// The editor's own copy carries the block, so a link cut and pasted keeps its rel.
-						return href ? { href, attributes: keptAttributes((dom as HTMLElement).getAttribute('data-attributes')) } : false;
+						return href ? { href, attributes: keptAttributes(el.getAttribute('data-attributes')), title: el.getAttribute('data-title') || null, ref: el.getAttribute('data-ref') || null } : false;
 					},
 				},
 			],
@@ -59,7 +66,13 @@ export const link: Extension = {
 				// Its own rel words go after the editor's (a copy keeps nofollow); `data-rel` is for a host's styles.
 				const rel = attributeWords(block, 'rel').filter((w) => /^[a-z-]+$/i.test(w) && w !== 'noopener' && w !== 'noreferrer');
 				const more = block ? { 'data-attributes': block.trim(), ...(rel.length && { 'data-rel': rel.join(' ') }), ...(attributeOf(block, 'target') === '_blank' && { 'data-target': '_blank' }) } : {};
-				return ['a', { href: keptHref(mark.attrs.href) ?? undefined, target: '_blank', rel: ['noopener', 'noreferrer', ...rel].join(' '), ...more }, 0];
+				const href = keptHref(mark.attrs.href);
+				// One a page can't follow (`obsidian://…`) isn't a link to click, but its address goes with a copy.
+				const own = href ? null : writtenHref(mark.attrs.href);
+				if (own) Object.assign(more, { 'data-href': own });
+				if (mark.attrs.title) Object.assign(more, { 'data-title': String(mark.attrs.title) });
+				if (mark.attrs.ref) Object.assign(more, { 'data-ref': String(mark.attrs.ref) });
+				return ['a', { href: href ?? undefined, target: '_blank', rel: ['noopener', 'noreferrer', ...rel].join(' '), ...more }, 0];
 			},
 		},
 	},

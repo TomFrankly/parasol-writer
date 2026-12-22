@@ -76,3 +76,23 @@ describe('stripMetadata: PNG and WebP', () => {
 		expect(out[4] | (out[5] << 8)).toBe(out.length - 8);
 	});
 });
+
+// A photo whose copy or download stopped partway: what's there is all the person has, so taking the metadata out
+// never takes any of the picture with it.
+describe('stripMetadata: a file cut off partway', () => {
+	const chunk = (type: string, data: number[]) => [...be32(data.length), ...str(type), ...data, 0, 0, 0, 0];
+	const png = new Uint8Array([0x89, ...str('PNG\r\n\x1a\n'), ...chunk('IHDR', new Array(13).fill(1)), ...chunk('tEXt', str('Author\0me')), ...chunk('IDAT', new Array(20).fill(0xab)), ...chunk('IEND', [])]);
+	const body = [...str('WEBP'), ...str('VP8X'), ...le32(10), 0x0c, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...str('EXIF'), ...le32(3), 1, 2, 3, 0, ...str('VP8 '), ...le32(20), ...new Array(20).fill(0xab)];
+	const webp = new Uint8Array([...str('RIFF'), ...le32(body.length), ...body]);
+	const jpg = new Uint8Array([...jpeg().slice(0, -2), ...new Array(20).fill(0xab), 0xff, 0xd9]);
+	const picture = (b: Uint8Array) => b.filter((v) => v === 0xab).length;
+	for (const [type, file] of [['image/jpeg', jpg], ['image/png', png], ['image/webp', webp]] as const)
+		for (const level of ['location', 'all'] as const)
+			it(`${type}, ${level}: every byte of the picture that arrived is kept, wherever it stopped`, () => {
+				expect(picture(file)).toBe(20);
+				for (let n = 0; n <= file.length; n++) {
+					const got = file.slice(0, n);
+					expect(picture(stripMetadata(got, type, level)), `${n} of ${file.length} bytes`).toBe(picture(got));
+				}
+			});
+});

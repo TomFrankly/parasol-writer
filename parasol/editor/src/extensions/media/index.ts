@@ -23,7 +23,7 @@ export { deletePicture, duplicateBlock, removeBlock, setEmbedCaption, setPicture
 export { pictureSize, withPixelWidth, type PictureSize } from './align';
 export { centerResize, readWidth } from './width';
 export { holdObjectUrl, releaseObjectUrl } from './object-urls';
-export { ACCEPT, buildMediaPlugins, insertFiles, mediaType, setUploader, upload, type Uploader } from './upload';
+export { ACCEPT, buildMediaPlugins, holdPlace, insertFiles, mediaType, setUploader, upload, type Uploader } from './upload';
 export { chooseMedia, hasChooser } from './choose';
 export { EmbedView, providerOf, type EmbedBar, type EmbedControl, type EmbedDress, type EmbedLook } from './embed-view';
 export { VideoView } from './view';

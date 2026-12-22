@@ -22,6 +22,7 @@ import { toMarkdown } from '../../markdown/write';
 import { blocksOf, containerAt, holds, outerContainer, type Block, type Container } from '../../model/blocks';
 import { depthOf } from '../../model/depth';
 import { rebaseFlatListDepths } from '../list';
+import { removeSelection } from '../selection-delete';
 import { BLOCKS_TYPE, encodeBlocks } from './blocks-type';
 import { blocksHtml } from './html';
 import { copyPictures, hasPictures } from './pictures';
@@ -115,7 +116,7 @@ function copyBlocks(view: EditorView, event: ClipboardEvent, cut: boolean): bool
 	if (!event.clipboardData || !selectionCopiesBlocks(state.doc, from, to)) return false;
 	event.preventDefault();
 	fillClipboard(event.clipboardData, selectedTopLevelNodes(state.doc, from, to), view);
-	if (cut && view.editable) view.dispatch(state.tr.deleteSelection().scrollIntoView().setMeta('uiEvent', 'cut'));
+	if (cut && view.editable) view.dispatch(removeSelection(state).scrollIntoView().setMeta('uiEvent', 'cut'));
 	return true;
 }
 

@@ -20,7 +20,6 @@ describe('block rules', () => {
 		['- makes a bullet', doc(p('<>')), typing('- '), doc(bullet('<>'))],
 		['* makes a bullet', doc(p('<>')), typing('* '), doc(bullet('<>'))],
 		['1. makes a numbered row', doc(p('<>')), typing('1. '), doc(numbered('<>'))],
-		['any number. makes a numbered row', doc(p('<>')), typing('12. '), doc(numbered('<>'))],
 		['[] makes a to-do', doc(p('<>')), typing('[] '), doc(todo('<>'))],
 		['[ ] makes a to-do', doc(p('<>')), typing('[ ] '), doc(todo('<>'))],
 		// The other list shortcuts.

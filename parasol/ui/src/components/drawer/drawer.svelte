@@ -1,19 +1,16 @@
 <!--
-  Parasol UI: Drawer.Root. The kit Dialog's root (Bits UI), with the close its Content calls when
-  the card is dragged past the close point. `bind:open` as on a Dialog.
+  Parasol UI: Drawer.Root. The kit Dialog's root, with the close its Content calls when the card is
+  dragged past the close point. `bind:open` and `unsaved` as on a Dialog.
 -->
 <script lang="ts">
-	import { Dialog as DialogPrimitive } from 'bits-ui'
+	import type { ComponentProps } from 'svelte'
+	import DialogRoot from '../dialog/dialog.svelte'
 	import { setDrawerRoot } from './drawer-context'
 
-	let { open = $bindable(false), ...restProps }: DialogPrimitive.RootProps = $props()
+	let { open = $bindable(false), ...restProps }: ComponentProps<typeof DialogRoot> = $props()
 
-	setDrawerRoot({
-		close: () => {
-			open = false
-			restProps.onOpenChange?.(false)
-		},
-	})
+	let root: DialogRoot
+	setDrawerRoot({ close: () => root.close() })
 </script>
 
-<DialogPrimitive.Root bind:open {...restProps} />
+<DialogRoot bind:this={root} bind:open {...restProps} />

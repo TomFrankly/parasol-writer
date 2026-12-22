@@ -8,7 +8,7 @@
  * says so with Try again.
  */
 import type PagePreview from '@parasolui/editor/page-preview'
-import { lazy } from '../parts/lazy.svelte'
+import { lazy } from '@parasolui/ui/lazy'
 import { cardPreview, type ViewConfig, type ViewKind } from '../core/view'
 
 export const pagePreview = lazy(() => import('@parasolui/editor/page-preview'), "The page's preview", { pick: (m): typeof PagePreview => m.default })

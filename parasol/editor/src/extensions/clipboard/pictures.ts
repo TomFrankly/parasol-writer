@@ -5,12 +5,12 @@
  * gets it), and a lone picture also as a PNG, which image apps and chat boxes paste.
  * `data-src` keeps the stored path, so a paste back into the editor stores the same picture.
  *
- * A later copy wins: the second write is skipped if another copy came first.
+ * A later copy wins: the second write is skipped if anything else was copied meanwhile.
  */
 import type { Node as PMNode } from 'prosemirror-model';
 import type { ClipboardPayload } from './clipboard';
 import { absolute, escapeAttr } from './html';
-import { writeClipboard } from './write';
+import { watchCopies, writeClipboard } from './write';
 
 const isPicture = (node: PMNode) => node.type.name === 'image';
 
@@ -48,12 +48,10 @@ async function png(blob: Blob): Promise<Blob | null> {
 	}
 }
 
-let copies = 0;
-
 /** Writes the copy again with its pictures as data (and a lone picture as a PNG). False when it couldn't. */
 export async function copyPictures(nodes: readonly PMNode[], payload: ClipboardPayload): Promise<boolean> {
-	const mine = ++copies;
 	if (typeof fetch !== 'function' || typeof ClipboardItem === 'undefined') return false;
+	const later = watchCopies();
 	let html = payload.html;
 	let image: Blob | undefined;
 	const lone = nodes.length === 1 && isPicture(nodes[0]);
@@ -70,6 +68,7 @@ export async function copyPictures(nodes: readonly PMNode[], payload: ClipboardP
 			/* that picture keeps its address */
 		}
 	}
-	if (mine !== copies || (html === payload.html && !image)) return false;
-	return writeClipboard({ html, text: payload.text, image });
+	later.done();
+	if (later.copied() || (html === payload.html && !image)) return false;
+	return writeClipboard({ html, text: payload.text, blocks: payload.blocks, image });
 }

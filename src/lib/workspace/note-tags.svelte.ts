@@ -33,8 +33,8 @@ export class NoteTags {
 
 	constructor(private host: NoteTagsHost) {
 		this.source = new MemorySource([this.#field()], this.#rows())
-		// Options are added by typing a name in the picker; their list isn't edited here.
-		this.source.can = { ...this.source.can, editFields: false }
+		// Options are added by typing a name in the picker (`editFields`); their list isn't edited here, and Tags is the only property.
+		Object.assign(this.source, { updateField: undefined, addField: undefined, duplicateField: undefined, removeField: undefined })
 		this.vm = new ViewModel(this.source, makeView(this.source.fields))
 		this.#key = this.#keyOf()
 		this.source.subscribe((c) => {

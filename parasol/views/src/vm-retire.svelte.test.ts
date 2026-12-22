@@ -53,6 +53,8 @@ describe('ViewHost retires the models it is done with', () => {
 describe('ViewModel.retire', () => {
 	it('with its delete toast up, it waits for the next change to let go', () => {
 		const { source, live } = counted()
+		// A source with no trash: the toast can only undo the last change, so it listens for a newer one.
+		Object.defineProperty(source, 'restoreRows', { value: undefined })
 		const vm = new ViewModel(source, makeView(FIELDS))
 		vm.toaster = createToaster()
 		vm.removeRows([source.rows[0]])
@@ -61,5 +63,19 @@ describe('ViewModel.retire', () => {
 		expect(live()).toBe(1)
 		source.write([{ row: source.rows[0], field: FIELDS[0].id, value: 'x' }])
 		expect(live()).toBe(0)
+	})
+	it('with a trash it lets go at once, and its Undo still brings the row back after newer changes', () => {
+		const { source, live } = counted()
+		const vm = new ViewModel(source, makeView(FIELDS))
+		vm.toaster = createToaster()
+		const gone = source.rows[0]
+		vm.removeRows([gone])
+		const undo = vm.toaster.toasts[0].action!.onClick
+		vm.retire()
+		expect(live()).toBe(0)
+		source.write([{ row: source.rows[0], field: FIELDS[0].id, value: 'x' }])
+		undo()
+		expect(source.rows).toContain(gone)
+		expect(source.cell(source.rows.find((r) => r !== gone)!, FIELDS[0].id).value).toBe('x')
 	})
 })

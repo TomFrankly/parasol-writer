@@ -199,6 +199,7 @@ describe('createTheme store and sync', () => {
 		computer(false)
 		const theme = createTheme({ key: KEY, sync: true })
 		flushSync()
+		localStorage.setItem(KEY, JSON.stringify({ choice: 'nordDark' }))
 		window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: JSON.stringify({ choice: 'nordDark' }) }))
 		flushSync()
 		expect(theme.choice).toBe('nordDark')

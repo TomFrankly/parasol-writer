@@ -8,7 +8,7 @@
 	import { type MenuWidthProps, menuBelowMaxWidthClass, menuMaxWidthClass, menuMotionClass, menuSurfaceClass, menuWideMaxWidthClass } from "../menu/menu.variants.js";
 	import DropdownMenuPortal from "./dropdown-menu-portal.svelte";
 	import { SUBMENU_SCRIM_ATTR, getSubmenu, pointOnMenu, submenuPlacement } from "./submenu.js";
-	import { phoneSheet, rowName } from "../../phone-sheet";
+	import { inSheetRoom, phoneSheet, rowName } from "../../phone-sheet";
 	import type { ComponentProps } from "svelte";
 
 	let {
@@ -161,6 +161,8 @@
 			const onRow = event.target instanceof Node && !!submenu?.trigger?.contains(event.target);
 			if (isScrim(event.target) || onRow) event.preventDefault();
 			else submenu?.permit();
+			// On a phone a submenu is a page of its menu's sheet: a tap beside the sheet closes both.
+			if (inSheetRoom(event.target)) submenu?.root?.close();
 		}}
 		{...restProps}
 	/>

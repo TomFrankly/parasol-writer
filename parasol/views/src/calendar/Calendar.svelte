@@ -38,7 +38,7 @@
 	import RowIcon from '../parts/RowIcon.svelte'
 	import { itemCopy, itemKey, menuItem } from '../parts/items'
 	import { liftGhost } from '../parts/ghost'
-	import { atMinutes, atRow, MAX_TITLE_LINES, calendarArrow, columnReader, DateReads, eventsByWeek, eventsIn, fitLanes, isWeekend, LANE_GAP, laneTops, layWeek, rowDates, shiftDate, shiftMinutes, stepAnchor, weeksFor, type Bar, type CalEvent, type CalSpan } from './place'
+	import { atMinutes, momentLike, atRow, MAX_TITLE_LINES, calendarArrow, columnReader, DateReads, eventsByWeek, eventsIn, fitLanes, isWeekend, LANE_GAP, laneTops, layWeek, rowDates, shiftDate, shiftMinutes, stepAnchor, weeksFor, type Bar, type CalEvent, type CalSpan } from './place'
 	import TimeGrid from './TimeGrid.svelte'
 
 	let { vm }: { vm: ViewModel } = $props()
@@ -258,7 +258,7 @@
 	/** A row's end dragged in the hours: the End date property takes the day and time. */
 	function resize(id: string, day: string, minutes: number) {
 		if (!cal.end) return
-		vm.source.write([{ row: id, field: cal.end.id, value: atMinutes(day, minutes) }], 'Change end time')
+		vm.source.write([{ row: id, field: cal.end.id, value: momentLike(vm.source.cell(id, cal.end.id).value, day, minutes) }], 'Change end time')
 	}
 
 	/** A new row on a day (at a time, in the hours): it takes that date, and its title is typed in place. */

@@ -25,7 +25,7 @@ export type MarkdownImportOptions = {
 	 * matter), when there is any. Default: no split, one document.
 	 */
 	split?: 1 | 2 | 3 | 4 | 5 | 6 | null;
-	/** Keep the heading a part starts at as its body's first line too. Default false: it's the title only. */
+	/** Keep the heading a part starts at as its body's first line too. Default false: it's the title only, unless it holds what a title can't (a picture, a link). */
 	keepHeading?: boolean;
 };
 
@@ -33,6 +33,9 @@ export type MarkdownPart = { title: string | null; level: number; body: string }
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
+
+/** A picture, a link or an address in a heading: a title keeps only its words. */
+const MORE_THAN_TITLE = /\]\(|\]\[|<\w+:/;
 
 /** A heading's text as plain text: no trailing `{#id}`, emphasis, code ticks or link addresses. */
 export function plainHeading(text: string): string {
@@ -73,7 +76,7 @@ export function splitMarkdown(body: string, level: number, keepHeading = false):
 			const h = HEADING.exec(line);
 			if (h && h[1].length <= level) {
 				close();
-				current = { title: plainHeading(h[2] ?? ''), level: h[1].length, lines: keepHeading ? [line] : [] };
+				current = { title: plainHeading(h[2] ?? ''), level: h[1].length, lines: keepHeading || MORE_THAN_TITLE.test(h[2] ?? '') ? [line] : [] };
 				continue;
 			}
 		}

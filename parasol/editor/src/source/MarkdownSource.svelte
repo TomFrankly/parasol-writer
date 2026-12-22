@@ -9,8 +9,10 @@
   be, in the same font and lines, so nothing jumps.
 
   - `value` is the Markdown; `onchange` gets the whole text after each change. A new `value` from
-    outside (another version came in) replaces the text; the parent handing back what it was given
-    changes nothing.
+    outside (another version came in) comes in as what it changes, keeping what was typed since; the
+    parent handing back what it was given, late or not, changes nothing. Another file's text replaces
+    the text and its undo: give each file its own editor (`{#key id}`) so nothing of one reaches another.
+    Lines end as the file's do (Windows line endings stay).
   - `shared`: the same text is edited in another editor too (a second pane). Its edits come in as
     just what changed: this editor's caret, selection, scroll and undo stay put.
   - `language` edits another language in place of Markdown (a code file): a CodeMirror language such
@@ -49,7 +51,7 @@
 		class: className = '',
 		...rest
 	}: {
-		/** The Markdown text. A new value from outside (another version came in) replaces the text. */
+		/** The Markdown text. A new value from outside (another version came in) merges in, keeping what was typed since; another file's replaces the text. Use `{#key id}` around it for each file. */
 		value: string
 		/** The editor's accessible name. */
 		label: string
@@ -135,7 +137,7 @@
 		})
 	})
 
-	// A new text from outside (another version came in) replaces the editor's.
+	// A new text from outside (another version came in) reaches the editor's.
 	$effect(() => {
 		const text = value
 		if (ready) untrack(() => made?.setText(text))

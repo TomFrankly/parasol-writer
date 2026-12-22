@@ -162,6 +162,8 @@ export async function cleanFile(blob: Blob, name: string, rule: UploadRule): Pro
 	} catch {
 		return reject(name, 'unreadable', `${label} couldn’t be read`);
 	}
+	// A note may open with "[link]" or with a drawing: a file named as text is text, never read as either.
+	if ((type === 'application/json' || type === 'image/svg+xml') && TEXT_NAMES.has(extensionOf(name))) type = 'text/plain';
 	const kind = type ? matchKind(kinds, type, name) : null;
 	if (!kind && keep) {
 		const ext = extensionOf(name);
@@ -203,6 +205,8 @@ export async function cleanFile(blob: Blob, name: string, rule: UploadRule): Pro
 	});
 }
 
+/** The names plain text goes by: `.txt`, `.md`, `.csv`, … */
+const TEXT_NAMES: ReadonlySet<string> = new Set([EXTENSION['text/plain'], ...(ALIASES['text/plain'] ?? [])]);
 const TEXT_TYPES: Record<string, string> = { md: 'text/markdown', markdown: 'text/markdown', csv: 'text/csv', tsv: 'text/tab-separated-values' };
 const textType = (name: string) => TEXT_TYPES[extensionOf(name)] ?? 'text/plain';
 

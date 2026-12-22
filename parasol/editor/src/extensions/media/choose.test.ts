@@ -1,5 +1,6 @@
 // The app's media chooser (`services.uploads.choose`): what it hands back lands where the caret is.
 import { describe, expect, it, vi } from 'vitest';
+import { TextSelection } from 'prosemirror-state';
 import { doc, editorWith, expectDoc, img, p } from '../../testing';
 import { chooseMedia, hasChooser } from './choose';
 import type { ChosenMedia, MediaKind } from '../../core/services';
@@ -36,6 +37,17 @@ describe('media chooser', () => {
 		});
 		expect(await chooseMedia(view, 'image', onerror)).toBe(false);
 		expect(onerror).toHaveBeenCalledWith('Offline');
+	});
+
+	it('lands where it was asked for, wherever the caret has gone since', async () => {
+		let answer = (_: string) => {};
+		const view = withChooser(doc(p('a<>'), p('b'), p('c')), () => new Promise<string>((done) => (answer = done)));
+		const put = chooseMedia(view, 'image');
+		view.dispatch(view.state.tr.insertText('!', view.state.doc.content.size - 1).insertText('new ', 1));
+		view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+		answer('/media/cat.png');
+		expect(await put).toBe(true);
+		expectDoc(view, doc(p('new a'), img('/media/cat.png'), p('b'), p('c!')));
 	});
 
 	it('without one, hasChooser is false (the file picker opens)', () => {

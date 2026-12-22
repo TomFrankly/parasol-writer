@@ -27,6 +27,9 @@ function textOf(m: Mark): string {
 		.join('; ')}`;
 }
 
+/** What a mark asks for, to see whether it changed (its screenshot can arrive meanwhile). */
+const saysOf = (m: Mark) => JSON.stringify([m.note, m.from, m.to, m.styles]);
+
 /** The note Send hands the app for one mark (and its screenshot, if it has one). */
 export function notePayload(
 	m: Mark,
@@ -64,12 +67,13 @@ function here() {
 
 /**
  * Sends every queued mark (or those in `ids`). Resolves to how many went and the first error, if
- * any; marks that failed stay in the queue.
+ * any; marks that failed stay in the queue, and so does one changed while it was being sent (what
+ * went is what it said before).
  */
 export async function sendMarks(ids?: string[]): Promise<{ sent: number; failed: number; error?: string }> {
 	const send = markupConfig.send;
 	if (!send || markup.sending) return { sent: 0, failed: 0 };
-	const marks = markup.marks.filter((m) => !ids || ids.includes(m.id));
+	const marks = $state.snapshot(markup.marks.filter((m) => !ids || ids.includes(m.id))) as Mark[];
 	if (!marks.length) return { sent: 0, failed: 0 };
 	markup.sending = true;
 	try {
@@ -90,11 +94,12 @@ export async function sendMarks(ids?: string[]): Promise<{ sent: number; failed:
 			}
 			const m = marks.find((x) => x.id === r.id);
 			if (!m) continue;
-			sent.push({ ...$state.snapshot(m), sentAt: now, task: r.task, agent: r.agent, ...(r.agent ? { state: 'queued' as const } : {}) });
+			sent.push({ ...m, sentAt: now, task: r.task, agent: r.agent, ...(r.agent ? { state: 'queued' as const } : {}) });
 		}
 		const gone = new Set(sent.map((s) => s.id));
-		markup.marks = markup.marks.filter((m) => !gone.has(m.id));
-		markup.sent = [...markup.sent, ...sent].slice(-SENT_KEEP);
+		const asSent = new Map(marks.map((m) => [m.id, saysOf(m)]));
+		markup.marks = markup.marks.filter((m) => !gone.has(m.id) || saysOf(m) !== asSent.get(m.id));
+		markup.sent = [...markup.sent.filter((s) => !gone.has(s.id)), ...sent].slice(-SENT_KEEP);
 		saveMarkup();
 		void pruneShots(new Set([...markup.marks, ...markup.sent].map((m) => m.id)));
 		if (sent.some((s) => s.agent)) followAgent();

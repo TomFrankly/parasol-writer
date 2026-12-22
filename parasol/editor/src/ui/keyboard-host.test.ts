@@ -19,7 +19,14 @@ function open(doc: unknown = page('Hello world', 'Second')) {
 	flushSync()
 	if (!handle) throw new Error('no handle')
 	const view = handle.view
-	const focus = () => (view.dom.dispatchEvent(new FocusEvent('focus')), flushSync())
+	/** The page has focus, and the tools, which load apart, are in. */
+	const focus = async () => {
+		view.dom.dispatchEvent(new FocusEvent('focus'))
+		flushSync()
+		await import('./touch-tools')
+		await new Promise((done) => setTimeout(done))
+		flushSync()
+	}
 	const blur = () => (view.dom.dispatchEvent(new FocusEvent('blur')), flushSync())
 	const caret = (pos: number) => (view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos))), flushSync())
 	return { view, focus, blur, caret }
@@ -51,12 +58,12 @@ afterEach(() => {
 })
 
 describe('keyboard toolbar host', () => {
-	it('gets the tools while the page has focus, and the page draws no bar of its own', () => {
+	it('gets the tools while the page has focus, and the page draws no bar of its own', async () => {
 		const { host, seen } = fakeHost()
 		setKeyboardToolbarHost(host)
 		const { focus, blur } = open()
 		expect(seen.tools).toBeNull()
-		focus()
+		await focus()
 		expect(document.querySelector('[data-testid="keyboard-toolbar"]')).toBeNull()
 		expect(ids(seen.tools)).toEqual(expect.arrayContaining(['add', 'format', 'indent', 'outdent', 'undo', 'redo', 'done']))
 		expect(ids(seen.tools).at(-1)).toBe('done')
@@ -65,11 +72,11 @@ describe('keyboard toolbar host', () => {
 		expect(seen.tools).toBeNull()
 	})
 
-	it('runs what the host says was pressed, and shows the change', () => {
+	it('runs what the host says was pressed, and shows the change', async () => {
 		const { host, seen } = fakeHost()
 		setKeyboardToolbarHost(host)
 		const { view, focus } = open()
-		focus()
+		await focus()
 		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 6)))
 		flushSync()
 		seen.run!('strong')

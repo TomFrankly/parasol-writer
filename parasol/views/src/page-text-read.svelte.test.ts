@@ -9,6 +9,8 @@ import { MemorySource } from './sources/memory.svelte'
 import { makeView, type Field } from './core'
 import { ViewModel } from './view-model.svelte'
 import { blankText } from './page/page-editor'
+import { QuerySource } from './sources/query.svelte'
+import { answerFromSource } from './core'
 import { loadAll } from './load-all'
 
 beforeAll(loadAll)
@@ -108,5 +110,35 @@ describe("a row page's text", () => {
 		cleanup()
 		const empty = await open('r1', { readOnly: true })
 		expect(empty.doc.querySelector('[data-testid="page-editor"]')).toBeNull()
+	})
+})
+
+describe('a row page whose text can’t be read', () => {
+	it('shows the error in place of an editor, and the text once a try works', async () => {
+		const rows = source()
+		let broken = true
+		const s = new QuerySource('x', structuredClone(FIELDS), {
+			query: async (req) => answerFromSource(rows, req),
+			records: async (req) => {
+				if (broken && req.body) throw new Error('The database is busy.')
+				return { rows: [], labels: {}, bodies: { r0: rows.body('r0') } }
+			},
+			saveBody: async () => {},
+		})
+		s.want(0, 2)
+		await vi.waitFor(() => expect(s.has('r0')).toBe(true))
+		const view = $state(makeView(s.fields, { kind: 'list' }))
+		view.openIn = 'page'
+		const { container } = render(ViewHost, { props: { source: s, view, opened: 'r0' } })
+		const doc = container.ownerDocument
+		const card = () => doc.querySelector<HTMLElement>('[data-testid="error-card"]')
+		await vi.waitFor(() => expect(card()?.textContent).toContain('The database is busy.'), { timeout: 5000 })
+		// Nothing to type in: a page typed here would replace the text that wasn't read.
+		await new Promise((r) => setTimeout(r, 50))
+		expect(doc.querySelector('[data-testid="page-editor"]')).toBeNull()
+		broken = false
+		card()!.querySelector<HTMLElement>('[data-testid="error-retry"]')!.click()
+		await vi.waitFor(() => expect(doc.querySelector('[data-testid="page-editor"] .pm-doc')?.textContent).toContain('It hides in tall grass.'), { timeout: 5000 })
+		expect(card()).toBeNull()
 	})
 })

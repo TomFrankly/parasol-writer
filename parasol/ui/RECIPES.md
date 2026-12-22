@@ -322,6 +322,8 @@ its answer is a `ChatTurn`.
 - `ChatActions` under an answer has Copy (`copy`) and Ask again (`onagain`); under a question, in
   `ChatBubble`'s `actions` snippet with `align="end"`, Rewind (`onrewind`).
 - `ChatComposer`'s `onsubmit` gets the text; while `running`, Send is Stop and calls `onstop`.
+  Return the promise of a send that can fail: the text stays until it resolves, and stays put if it
+  rejects or resolves to `false`. Clear the files you hold for it at the same point.
 
 <!-- recipe: chat.svelte -->
 ```svelte

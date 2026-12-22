@@ -19,6 +19,7 @@ export type Rules = {
 	marks: Map<string, MarkdownMarkWriter>;
 	column: Map<string, (node: Node, md: MarkdownWriter) => number>;
 	tight: NonNullable<MarkdownRules['tight']>[];
+	settle: NonNullable<MarkdownRules['settle']>[];
 	prepare: NonNullable<MarkdownRules['prepare']>[];
 };
 
@@ -27,7 +28,7 @@ const byPriority = <T extends { priority?: number }>(list: T[]) => list.sort((a,
 
 /** The rules of these extensions' `markdown`, merged. */
 export function mergeRules(all: readonly (MarkdownRules | undefined)[]): Rules {
-	const rules: Rules = { blocks: [], inline: new Map(), write: new Map(), marks: new Map(), column: new Map(), tight: [], prepare: [] };
+	const rules: Rules = { blocks: [], inline: new Map(), write: new Map(), marks: new Map(), column: new Map(), tight: [], settle: [], prepare: [] };
 	const inline: MarkdownInlineRule[] = [];
 	for (const md of all) {
 		if (!md) continue;
@@ -42,6 +43,7 @@ export function mergeRules(all: readonly (MarkdownRules | undefined)[]): Rules {
 		for (const [name, w] of Object.entries(md.marks ?? {})) rules.marks.set(name, w);
 		for (const [name, c] of Object.entries(md.column ?? {})) rules.column.set(name, c);
 		if (md.tight) rules.tight.push(md.tight);
+		if (md.settle) rules.settle.push(md.settle);
 		if (md.prepare) rules.prepare.push(md.prepare);
 	}
 	byPriority(rules.blocks);

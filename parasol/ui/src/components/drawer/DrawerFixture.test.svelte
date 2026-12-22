@@ -5,16 +5,18 @@
 		open = $bindable(true),
 		expanded = $bindable(false),
 		onOpenChange,
+		unsaved,
 	}: {
 		open?: boolean
 		expanded?: boolean
 		onOpenChange?: (open: boolean) => void
+		unsaved?: boolean | (() => boolean)
 	} = $props()
 </script>
 
 <button type="button" data-testid="opener" onclick={() => (open = true)}>Open</button>
 
-<Drawer.Root bind:open {onOpenChange}>
+<Drawer.Root bind:open {onOpenChange} {unsaved}>
 	<Drawer.Content bind:expanded growCard={false} data-testid="content">
 		<Drawer.Header data-testid="header">
 			<Drawer.Title>Playlists</Drawer.Title>

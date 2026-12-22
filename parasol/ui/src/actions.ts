@@ -19,7 +19,7 @@
  */
 
 import type { Snippet } from 'svelte'
-import { surfaceFor, undoKeyOf, undoRouterInstalled } from './undo-router'
+import { surfaceFor, undoKeyOf, undoRouterInstalled, undoStops } from './undo-router'
 import { kitHost } from './host'
 import { isMacOs } from './shortcut-keys'
 import type { Hue } from '@parasolui/tokens/hues'
@@ -675,7 +675,7 @@ export class ActionRegistry {
 		if (!a) return false
 		const did = undoKeyOf(e, e.metaKey)
 		if (did && !a.inFields && inField(e.target)) return false
-		if (did && undoRouterInstalled() && surfaceFor(e.target, did)) return false
+		if (did && undoRouterInstalled() && (surfaceFor(e.target, did) || (did === 'undo' && undoStops()))) return false
 		if (!a.inFields && !(e.metaKey || e.ctrlKey) && inField(e.target)) return false
 		e.preventDefault()
 		log.info('action', `Ran ${a.id}`, () => ({ id: a.id, via: 'key', key: e.key }))

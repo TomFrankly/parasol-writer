@@ -22,8 +22,12 @@ function open(props: Record<string, unknown> = {}, doc = page('Hello world', 'Se
 	flushSync()
 	if (!handle) throw new Error('no handle')
 	const view = handle.view
-	const focus = () => {
+	/** The page has focus, and the toolbar, which loads apart, is in. */
+	const focus = async () => {
 		view.dom.dispatchEvent(new FocusEvent('focus'))
+		flushSync()
+		await import('./touch-tools')
+		await new Promise((done) => setTimeout(done))
 		flushSync()
 	}
 	const caret = (pos: number) => (view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos))), flushSync())
@@ -46,10 +50,10 @@ afterEach(() => {
 })
 
 describe('KeyboardToolbar', () => {
-	it('shows on a touch screen only while the page has focus', () => {
+	it('shows on a touch screen only while the page has focus', async () => {
 		const { view, focus } = open()
 		expect(bar()).toBeNull()
-		focus()
+		await focus()
 		expect(bar()).not.toBeNull()
 		expect(bar()!.getAttribute('role')).toBe('toolbar')
 		view.dom.dispatchEvent(new FocusEvent('blur'))
@@ -57,29 +61,29 @@ describe('KeyboardToolbar', () => {
 		expect(bar()).toBeNull()
 	})
 
-	it('never shows with a mouse, read-only or when turned off', () => {
+	it('never shows with a mouse, read-only or when turned off', async () => {
 		pointer(false)
-		open().focus()
+		await open().focus()
 		expect(bar()).toBeNull()
 		cleanup()
 		pointer(true)
-		open({ readOnly: true }).focus()
+		await open({ readOnly: true }).focus()
 		expect(bar()).toBeNull()
 		cleanup()
-		open({ keyboardToolbar: false }).focus()
+		await open({ keyboardToolbar: false }).focus()
 		expect(bar()).toBeNull()
 	})
 
-	it('a press keeps focus in the text', () => {
-		open().focus()
+	it('a press keeps focus in the text', async () => {
+		await open().focus()
 		const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
 		tool('strong').dispatchEvent(down)
 		expect(down.defaultPrevented).toBe(true)
 	})
 
-	it('bolds the selection and shows Bold pressed', () => {
+	it('bolds the selection and shows Bold pressed', async () => {
 		const { view, focus } = open()
-		focus()
+		await focus()
 		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 6)))
 		flushSync()
 		expect(tool('strong').getAttribute('aria-pressed')).toBe('false')
@@ -88,9 +92,9 @@ describe('KeyboardToolbar', () => {
 		expect(tool('strong').getAttribute('aria-pressed')).toBe('true')
 	})
 
-	it('turns the caret’s block into a heading from the Turn into panel, then goes back', () => {
+	it('turns the caret’s block into a heading from the Turn into panel, then goes back', async () => {
 		const { view, focus, caret } = open()
-		focus()
+		await focus()
 		caret(3)
 		press('turn')
 		expect(tool('turn-h2').getAttribute('aria-pressed')).toBe('false')
@@ -102,9 +106,9 @@ describe('KeyboardToolbar', () => {
 		expect(tool('add')).not.toBeNull()
 	})
 
-	it('Undo and Redo run the page’s history, and are off when there is nothing to take back', () => {
+	it('Undo and Redo run the page’s history, and are off when there is nothing to take back', async () => {
 		const { view, focus, caret } = open()
-		focus()
+		await focus()
 		caret(3)
 		expect(tool('undo').disabled).toBe(true)
 		view.dispatch(view.state.tr.insertText('X'))
@@ -116,9 +120,9 @@ describe('KeyboardToolbar', () => {
 		expect(view.state.doc.textContent).toContain('X')
 	})
 
-	it('moves the caret’s block down and up', () => {
+	it('moves the caret’s block down and up', async () => {
 		const { view, focus, caret } = open()
-		focus()
+		await focus()
 		caret(3)
 		press('down')
 		expect(view.state.doc.firstChild!.textContent).toBe('Second')
@@ -126,9 +130,9 @@ describe('KeyboardToolbar', () => {
 		expect(view.state.doc.firstChild!.textContent).toBe('Hello world')
 	})
 
-	it('Indent nests the caret’s block under the one above, Outdent takes it back', () => {
+	it('Indent nests the caret’s block under the one above, Outdent takes it back', async () => {
 		const { view, focus } = open()
-		focus()
+		await focus()
 		const second = view.state.doc.firstChild!.nodeSize + 2
 		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, second)))
 		flushSync()
@@ -138,9 +142,9 @@ describe('KeyboardToolbar', () => {
 		expect(view.state.doc.child(1).attrs.depth).toBe(0)
 	})
 
-	it('Done closes the keyboard: the text loses focus', () => {
+	it('Done closes the keyboard: the text loses focus', async () => {
 		const { view, focus } = open()
-		focus()
+		await focus()
 		const blur = vi.spyOn(view.dom as HTMLElement, 'blur')
 		press('done')
 		expect(blur).toHaveBeenCalled()
@@ -148,9 +152,9 @@ describe('KeyboardToolbar', () => {
 })
 
 describe('typeTrigger', () => {
-	it('types / on an empty line, and on a new line below a line with text', () => {
+	it('types / on an empty line, and on a new line below a line with text', async () => {
 		const { view, focus, caret } = open({}, page('', 'Text'))
-		focus()
+		await focus()
 		caret(1)
 		typeTrigger(view, '/')
 		expect(view.state.doc.firstChild!.textContent).toBe('/')
@@ -162,9 +166,9 @@ describe('typeTrigger', () => {
 		expect(view.state.doc.child(2).textContent).toBe('/')
 	})
 
-	it('types @ after a space mid-line, so the mention menu opens', () => {
+	it('types @ after a space mid-line, so the mention menu opens', async () => {
 		const { view, focus } = open({}, page('Hi'))
-		focus()
+		await focus()
 		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)))
 		typeTrigger(view, '@')
 		expect(view.state.doc.textContent).toBe('Hi @')

@@ -9,7 +9,8 @@
  * - Duplicate makes a copy of the view, its tab after the original's. Duplicate as does the same in
  *   another layout, named after it (when the database has `duplicateViewAs`).
  * - Delete deletes the view from the database (as deleting a tab of a Notion linked view does) and
- *   takes its tab out of the block. Deleting the block itself leaves every view alone.
+ *   takes its tab out of the block; Undo on its toast brings both back when the database has
+ *   `restoreView`. Deleting the block itself leaves every view alone.
  * - The view's menu has Set as default (the block's stored default changes only this way), and Copy
  *   link to view when the database has `copyLink` (a paste into another page makes a linked view
  *   with a copy of that view), for readers too.
@@ -44,6 +45,8 @@ export type BlockTabsDb = {
 	duplicateViewAs?(view: ViewConfig, kind: ViewKind): string
 	/** Deletes a view. */
 	deleteView(id: string): void
+	/** Puts a deleted view back in the database, with the same id: Undo after Delete. Left out: the toast has no Undo. */
+	restoreView?(view: ViewConfig): void
 	/** Whether this person can change the database's views. */
 	canEdit: boolean
 	/** Copy link to view (view-clipboard.ts): the view's link, with the view for a paste into a page. Left out: not offered. */
@@ -54,6 +57,8 @@ export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 
 export class BlockViews implements SavedViews {
 	#picked = $state<string | null>(null)
+	/** The last tab deleted, if it was the block's default: Undo makes it that again. */
+	#wasDefault: string | null = null
 	constructor(
 		readonly block: () => BlockTabsOf,
 		readonly db: () => BlockTabsDb | null,
@@ -141,9 +146,23 @@ export class BlockViews implements SavedViews {
 			if (this.all.length < 2) return
 			const at = this.all.findIndex((v) => v.id === view.id)
 			const next = this.all[at > 0 ? at - 1 : 1]
+			this.#wasDefault = this.block().default === view.id ? view.id : null
 			this.block().removeTab(view.id)
 			this.db()!.deleteView(view.id)
 			if (this.current === view.id && next) this.select(next.id)
+		}
+	}
+
+	get restore() {
+		if (!this.#canEdit || !this.db()?.restoreView) return undefined
+		return (view: ViewConfig, at: number) => {
+			const block = this.block()
+			// After the tab it followed; the first one goes in last, since a block adds a tab after another.
+			const before = this.all[at - 1]?.id
+			this.db()!.restoreView!(view)
+			if (!block.tabs.some((t) => t.view === view.id)) block.addTab({ view: view.id, name: view.name }, before)
+			if (this.#wasDefault === view.id) block.setDefault(view.id)
+			this.select(view.id)
 		}
 	}
 

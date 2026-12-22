@@ -1,7 +1,8 @@
 // ChatComposer files: pasted, dropped and picked files go to `onfiles`; the plus button opens the
 // picker; `hasAttachments` lets Send go with no text.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render } from '@testing-library/svelte'
+import { cleanup, createEvent, fireEvent, render } from '@testing-library/svelte'
+import { tick } from 'svelte'
 import ChatComposer from './ChatComposer.svelte'
 
 afterEach(cleanup)
@@ -242,5 +243,88 @@ describe('ChatComposer expand and resize', () => {
 		await fireEvent.keyDown(c.field(), { key: 'Enter' })
 		expect(c.root().dataset.resized).toBeUndefined()
 		expect(c.field().style.height).toBe(`${NATURAL}px`)
+	})
+})
+
+describe('ChatComposer: a message leaves the field once it is accepted', () => {
+	const later = <T,>() => {
+		let done!: (value: T) => void
+		return { promise: new Promise<T>((resolve) => (done = resolve)), done: (value: T) => done(value) }
+	}
+	const write = async (container: HTMLElement, text: string) => {
+		const field = container.querySelector('textarea')!
+		await fireEvent.input(field, { target: { value: text } })
+		field.focus()
+		return field
+	}
+	const enter = (field: HTMLElement) => fireEvent.keyDown(field, { key: 'Enter' })
+	const settled = async () => {
+		await Promise.resolve()
+		await tick()
+	}
+
+	it('clears at once for a handler that returns nothing', async () => {
+		const { container } = render(ChatComposer, { onsubmit: () => {} })
+		const field = await write(container, 'Hello')
+		await enter(field)
+		expect(field.value).toBe('')
+	})
+
+	it('keeps the text, read-only, until a promise resolves, and sends it once', async () => {
+		const send = later<void>()
+		const onsubmit = vi.fn(() => send.promise)
+		const { container } = render(ChatComposer, { onsubmit })
+		const field = await write(container, 'Hello')
+		await enter(field)
+		await enter(field)
+		expect(onsubmit).toHaveBeenCalledTimes(1)
+		expect([field.value, field.readOnly, field.getAttribute('aria-busy')]).toEqual(['Hello', true, 'true'])
+		expect(container.querySelector('[data-chat-send]')!.getAttribute('aria-busy')).toBe('true')
+		send.done()
+		await settled()
+		expect([field.value, field.readOnly]).toEqual(['', false])
+	})
+
+	it('keeps the text, with the caret, when it wasn’t sent', async () => {
+		for (const answer of [false, Promise.resolve(false)]) {
+			const { container, unmount } = render(ChatComposer, { onsubmit: () => answer })
+			const field = await write(container, 'Hello')
+			await enter(field)
+			await settled()
+			expect([field.value, field.readOnly, document.activeElement === field]).toEqual(['Hello', false, true])
+			unmount()
+		}
+	})
+
+	it('leaves text the app put there during the send', async () => {
+		const { container, component } = render(ChatComposer, { onsubmit: () => void component.setText('Try this instead') })
+		const field = await write(container, 'Hello')
+		await enter(field)
+		expect(field.value).toBe('Try this instead')
+	})
+
+	it('an answer that begins clears the field; one that fails puts the message back over what was typed since', async () => {
+		const send = later<boolean>()
+		const props = { onsubmit: () => send.promise }
+		const { container, rerender } = render(ChatComposer, props)
+		const field = await write(container, 'Hello')
+		await enter(field)
+		await rerender({ ...props, running: true })
+		expect([field.value, field.readOnly]).toEqual(['', false])
+		await write(container, 'And')
+		send.done(false)
+		await settled()
+		expect(field.value).toBe('Hello\n\nAnd')
+	})
+
+	it('refuses files while a message is on its way, so its own aren’t mixed up, and the browser doesn’t open a dropped one', async () => {
+		const onfiles = vi.fn()
+		const { container } = render(ChatComposer, { onsubmit: () => new Promise(() => {}), onfiles })
+		await enter(await write(container, 'Hello'))
+		const root = container.querySelector<HTMLElement>('[data-chat-composer]')!
+		const over = createEvent.dragOver(root, { dataTransfer: transfer([png()]) })
+		await fireEvent(root, over)
+		await fireEvent.drop(root, { dataTransfer: transfer([png()]) })
+		expect([over.defaultPrevented, onfiles.mock.calls.length]).toEqual([true, 0])
 	})
 })

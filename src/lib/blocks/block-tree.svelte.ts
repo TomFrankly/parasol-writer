@@ -556,6 +556,8 @@ class BlockTree {
 	}
 	/** When each page's last version was taken in this session (ms). */
 	private versioned: Record<string, number> = {}
+	/** How often each row's page was put back to a version: its editor opens again, rather than taking the older text for a late copy of its own save. */
+	readonly restored = $state<Record<string, number>>({})
 	/** Goes up when a version is kept, named or deleted: the Page History tab reads again. */
 	versionsRev = $state(0)
 	/** A page's earlier versions, newest first. */
@@ -596,9 +598,10 @@ class BlockTree {
 		if (now) await this.write('saveVersion', id, Date.now(), now, this.title(id))
 		this.versioned[id] = Date.now()
 		const r = rowOf(id)
-		// A row's page: its editor follows the row's text, and takes this as an edit made elsewhere.
-		if (r) this.dbs.get(r.db).source.setBody(r.row, doc)
-		else {
+		if (r) {
+			this.dbs.get(r.db).source.setBody(r.row, doc)
+			this.restored[id] = (this.restored[id] ?? 0) + 1
+		} else {
 			this.docs.delete(id) // no second copy of the text just kept
 			this.setDoc(id, doc, 'history')
 		}
@@ -799,7 +802,7 @@ class BlockTree {
 	private async bringNotes() {
 		const old = (await this.vault!.call<{ path: string; text: string; created: number; modified: number }[]>('oldNotes')).filter((n) => !n.path.split('/').some((part) => part.startsWith('.')))
 		if (!old.length) return
-		const [{ readNote }, { pageSchemaWith }, { tagsOf }, { NOTE_FIELDS, folderViews }] = await Promise.all([import('../markdown/note-file'), import('@parasolui/editor'), import('../workspace/tags'), import('./notes')])
+		const [{ readNote }, { docJSON, pageSchemaWith }, { tagsOf }, { NOTE_FIELDS, folderViews }] = await Promise.all([import('../markdown/note-file'), import('@parasolui/editor'), import('../workspace/tags'), import('./notes')])
 		const schema = pageSchemaWith({ footnotes: true })
 		const byFolder = new Map<string, typeof old>()
 		for (const n of old) {
@@ -826,7 +829,7 @@ class BlockTree {
 				const id = crypto.randomUUID()
 				let doc: unknown = null
 				try {
-					doc = readNote(n.text, schema).doc.toJSON()
+					doc = docJSON(readNote(n.text, schema).doc)
 				} catch {
 					doc = { type: 'doc', content: [{ type: 'paragraph', content: n.text ? [{ type: 'text', text: n.text }] : [] }] }
 				}

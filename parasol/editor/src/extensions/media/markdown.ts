@@ -18,10 +18,10 @@
  * picture's own width (a percent) put in once someone resizes it; a picture whose block gives its
  * width in pixels keeps pixels there instead, its height scaled with it.
  *
- * A picture or clip whose address isn't kept is left out (in development, with a console warning):
- * kept are web addresses, paths, and base64 data addresses of PNG, JPEG, GIF, WebP and AVIF
- * pictures. An SVG data address is not, since an SVG can carry script. Alone on its line, the line
- * goes; inside a line, its alt text stays.
+ * An address is kept as written, whatever it is (a path, `file:///…`, an app's own, a picture's or
+ * clip's data): the page shows what the browser can load, and the save writes the line back. Only a
+ * script's (`javascript:`) and a `data:` address that isn't a picture, clip or sound make no
+ * picture: the line stays as the text it is (in development, with a console warning).
  *
  * A picture alone on its line inside a link, `[![alt](src "caption"){…}](href)`, is the block
  * picture with that `link`, when the picture node declares one; else the line is text, as below.
@@ -37,7 +37,7 @@
 import type { Node, NodeType } from 'prosemirror-model';
 import type { MarkdownInlineReader, MarkdownReader, MarkdownRules, MarkdownWriter } from '../../core/markdown';
 import { attributeOf, attributesAt, readAttributes, withAttribute } from '../../markdown/attributes';
-import { keptHref, linkAt, linkTitle, unescape } from '../../markdown/syntax';
+import { writtenHref, linkAt, linkTitle, manyLines, oneLine, unescape } from '../../markdown/syntax';
 import { embedUrl } from './paths';
 
 /** A picture's file (a video page's address never ends in one). */
@@ -71,14 +71,14 @@ function mediaLine(line: string): MediaLine | null {
 	if (block && /^loop\b/.test(link.label) && !LONE_WIDTH.test(block.block)) return null;
 	// A clip keeps its poster and size; any other block leaves the line text.
 	if (block && link.label === 'video' && !LONE_WIDTH.test(block.block) && !readAttributes(block.block).every((a) => CLIP_KEYS.has(a.key))) return null;
-	return { alt: unescape(link.label), src: link.href, title: link.title, width: attributeOf(block?.block, 'width') ?? undefined, attributes: block?.block };
+	return { alt: manyLines(unescape(link.label)), src: link.href, title: link.title, width: attributeOf(block?.block, 'width') ?? undefined, attributes: block?.block };
 }
 
 /** The picture's own attrs that this schema declares (a caption, a width). */
 function pictureExtras(image: NodeType, { title, width, attributes, link }: MediaLine): Record<string, unknown> {
 	const attrs = image.spec.attrs ?? {};
 	const extras: Record<string, unknown> = {};
-	const href = keptHref(link);
+	const href = writtenHref(link);
 	if ('link' in attrs && href) extras.link = href;
 	if ('caption' in attrs && title) extras.caption = title;
 	// A percent of the page. A bare number (pixels, from elsewhere) can't be turned into one.
@@ -88,27 +88,23 @@ function pictureExtras(image: NodeType, { title, width, attributes, link }: Medi
 	return extras;
 }
 
-/** A picture pasted into a page is kept inline as a data address; raster types only (an SVG can carry script). */
-const DATA_PICTURE = /^data:image\/(png|jpeg|gif|webp|avif);base64,[a-z0-9+/=]+$/i;
+/** A picture, clip or sound held in the page as data. An SVG is drawn in an `img`, which runs no script. */
+const DATA_MEDIA = /^data:(?:image|video|audio)\//i;
 
-/** Says, in development, that a picture or clip was left out for its address (a data address up to its data). */
-function leftOut(src: string) {
+/** A picture's or clip's address, kept as written; null for a script's and for other `data:` ones. */
+const mediaSrc = (raw: string): string | null => (DATA_MEDIA.test(raw.trim()) ? raw.trim() : writtenHref(raw));
+
+/** Says, in development, that a picture's line stayed text for its address (a data address up to its data). */
+function keptText(src: string) {
 	if (!import.meta.env?.DEV) return;
-	console.warn(
-		`[@parasolui/editor/markdown] Left out a picture or clip whose address isn't kept: ${src.trim().split(',')[0]}. Kept: web addresses, paths, and base64 data addresses of PNG, JPEG, GIF, WebP or AVIF pictures (an SVG can carry script).`,
-	);
+	console.warn(`[@parasolui/editor/markdown] A picture's address that can't be shown stays text: ${src.trim().split(',')[0]}. A picture takes web addresses, paths, an app's own addresses and picture, clip or sound data.`);
 }
 
 function mediaNode(line: MediaLine, md: MarkdownReader): Node | null {
 	const { alt, src } = line;
 	const { image, video, embed } = md.schema.nodes;
-	// Pasted pictures are saved as data addresses; keptHref turns every scheme but http and mailto away.
-	if (alt !== 'video' && !/^loop\b/.test(alt) && DATA_PICTURE.test(src.trim())) return image.create({ src: src.trim(), alt, ...pictureExtras(image, line) });
-	const kept = keptHref(src);
-	if (!kept) {
-		leftOut(src);
-		return null;
-	}
+	const kept = mediaSrc(src);
+	if (!kept) return null;
 	const title = line.title?.trim() || null;
 	if (alt === 'video' && embedUrl(kept)) return embed.create({ href: kept, title });
 	// A video page written as a picture (`![](https://www.youtube.com/embed/…)`, as some notes apps
@@ -131,11 +127,11 @@ const titled = (t: unknown) => (typeof t === 'string' && t.trim() ? ` ${linkTitl
 /** A poster's path as kept: a web address or a path of the app's own (no other scheme). */
 const keptPath = (p: string) => (/^https?:\/\//i.test(p) || !/^[a-z][a-z0-9+.-]*:/i.test(p) ? p : null);
 
-const alt = (s: unknown) => String(s ?? '').replace(/([\\[\]])/g, '\\$1');
+const alt = (s: unknown) => oneLine(String(s ?? '')).replace(/([\\[\]])/g, '\\$1');
 
 /** A picture: `![alt](src "caption"){width=…}`, the caption and width only when the node has them. */
 function writePicture(node: Node, md: MarkdownWriter): string {
-	const caption = typeof node.attrs.caption === 'string' ? node.attrs.caption.replace(/\s+/g, ' ').trim() : '';
+	const caption = typeof node.attrs.caption === 'string' ? node.attrs.caption.trim() : '';
 	const width = node.attrs.width == null || node.attrs.width === '' ? '' : String(node.attrs.width).replace(/[\s{}]/g, '');
 	const title = caption ? ` ${linkTitle(caption)}` : '';
 	// Its block as written; the picture's own width goes in when it has one, and a percent it no longer has comes out.
@@ -147,18 +143,18 @@ function writePicture(node: Node, md: MarkdownWriter): string {
 }
 
 /** `![alt](src "title"){…}` inside a line: the inline picture, or null (not a picture, or a schema without one). */
-function inlinePicture(s: string, i: number, md: MarkdownInlineReader): { nodes: Node[]; length: number } | null {
+function inlinePicture(s: string, i: number, md: MarkdownInlineReader): { nodes?: Node[]; text?: string; length: number } | null {
 	const type = md.schema.nodes.inline_image;
 	if (!type || s[i + 1] !== '[') return null;
-	const link = linkAt(s, i + 1);
+	const link = md.link(s, i + 1);
 	if (!link) return null;
-	const src = DATA_PICTURE.test(link.href.trim()) ? link.href.trim() : keptHref(link.href);
+	const src = mediaSrc(link.href);
 	if (!src) {
-		leftOut(link.href);
-		return null;
+		keptText(link.href);
+		return { text: s.slice(i, link.end), length: link.end - i };
 	}
 	const block = attributesAt(s, link.end);
-	const node = type.create({ src, alt: unescape(link.label), title: link.title || null, attributes: block?.block ?? null }, null, md.marks);
+	const node = type.create({ src, alt: manyLines(unescape(link.label)), title: link.title || null, attributes: block?.block ?? null }, null, md.marks);
 	return { nodes: [node], length: (block?.end ?? link.end) - i };
 }
 
@@ -182,10 +178,12 @@ export const mediaMarkdown: MarkdownRules = {
 			parse(lines, at, md) {
 				const line = mediaLine(lines[at])!;
 				const node = mediaNode(line, md);
+				// An address a picture can't have: the line is text.
+				if (!node) return null;
 				// A block the picture can't keep (a schema whose picture has no `attributes`) leaves the line text, apart from a lone width.
 				// A link only a block picture keeps: otherwise the line is text (an inline picture in a link).
-				if (line.link && !(node?.type.name === 'image' && node.attrs.link)) return null;
-				const kept = !line.attributes || (node?.type.name === 'image' && 'attributes' in node.attrs) || (node?.type.name === 'video' && 'poster' in node.attrs) || LONE_WIDTH.test(line.attributes);
+				if (line.link && !(node.type.name === 'image' && node.attrs.link)) return null;
+				const kept = !line.attributes || (node.type.name === 'image' && 'attributes' in node.attrs) || (node.type.name === 'video' && 'poster' in node.attrs) || LONE_WIDTH.test(line.attributes);
 				return kept ? { node, lines: 1 } : null;
 			},
 		},

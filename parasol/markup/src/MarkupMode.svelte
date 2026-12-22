@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { configureMarkup, markup, pickNote, setMarkup, type MarkupOptions } from './state.svelte';
+	import { configureMarkup, followMarkup, markup, pickNote, setMarkup, type MarkupOptions } from './state.svelte';
 
 	let {
 		enabled = import.meta.env.DEV,
@@ -28,6 +28,8 @@
 	onMount(() => {
 		if (!enabled) return;
 		configureMarkup(options);
+		// While it's off too: a mark made in another window is here when it's turned on.
+		const unfollow = followMarkup();
 		const key = (e: KeyboardEvent) => {
 			// Option changes `key` on a Mac, so the key is matched by where it sits.
 			if (!shortcut || (e.code !== 'KeyM' && e.code !== 'KeyI') || !e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey) return;
@@ -37,7 +39,10 @@
 			else setMarkup(!markup.on);
 		};
 		addEventListener('keydown', key, { capture: true });
-		return () => removeEventListener('keydown', key, { capture: true });
+		return () => {
+			unfollow();
+			removeEventListener('keydown', key, { capture: true });
+		};
 	});
 
 	$effect(() => {

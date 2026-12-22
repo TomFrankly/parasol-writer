@@ -95,6 +95,7 @@ Anything else in the package is private and can move.
 - `type RowDrop`
 - `type RowMenuFor`
 - `RowWindow`
+- `type SavedChange`
 - `type SavedSettings`
 - `type SavedSource`
 - `type SavedViewItem`
@@ -114,6 +115,8 @@ Anything else in the package is private and can move.
 - `type SyncWritesOptions`
 - `TabView`
 - `type TabViewOptions`
+- `type TrashItem`
+- `type Unreadable`
 - `VIEW_ICONS`
 - `VIEW_TYPE`
 - `ViewAddress`
@@ -142,6 +145,7 @@ Anything else in the package is private and can move.
 - `currentTab`
 - `decodeViewClip`
 - `defaultTab`
+- `deleteView`
 - `detail`
 - `details`
 - `draftOf`
@@ -284,6 +288,7 @@ Anything else in the package is private and can move.
 - `type PageRow`
 - `type PageTextCellValue`
 - `type PagedSupports`
+- `type Pasted`
 - `type PeekShows`
 - `type PictureValue`
 - `type Placeholder`
@@ -377,6 +382,8 @@ Anything else in the package is private and can move.
 - `dayOf`
 - `defaultValues`
 - `duplicateFilter`
+- `editText`
+- `exactText`
 - `exportCSV`
 - `fieldById`
 - `fillDown`
@@ -432,6 +439,7 @@ Anything else in the package is private and can move.
 - `isUnlisted`
 - `isWritable`
 - `joinRich`
+- `keepLinks`
 - `limitRows`
 - `limitsRows`
 - `listCard`
@@ -443,6 +451,8 @@ Anything else in the package is private and can move.
 - `moveFieldBefore`
 - `moveGroupBefore`
 - `moveSortBefore`
+- `namesFrom`
+- `namesText`
 - `nestResult`
 - `newId`
 - `newRowValues`
@@ -451,6 +461,7 @@ Anything else in the package is private and can move.
 - `openIn`
 - `openRef`
 - `openTip`
+- `optionNamed`
 - `optionOf`
 - `orderAt`
 - `orderMoves`
@@ -467,12 +478,15 @@ Anything else in the package is private and can move.
 - `parseDelimited`
 - `parseRef`
 - `parseTSV`
+- `pasteBlock`
 - `pasteText`
 - `peekListFields`
 - `peekListView`
 - `peekShows`
 - `pendingRowAt`
 - `pendingRowId`
+- `pickedText`
+- `picksById`
 - `placeOf`
 - `plainText`
 - `positionalOrder`
@@ -480,11 +494,13 @@ Anything else in the package is private and can move.
 - `previewLength`
 - `primaryField`
 - `queryOfView`
+- `readNumber`
 - `readPageParams`
 - `readSpan`
 - `refInfo`
 - `refKind`
 - `refLimit`
+- `refNames`
 - `refResolver`
 - `relativeDay`
 - `relativeSpan`

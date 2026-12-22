@@ -4,6 +4,11 @@
   while an answer is being written. Enter sends, Shift+Enter breaks the line, ⌘/Ctrl+Enter sends
   too, Esc leaves the field; typing with an input method (IME) never sends mid-word.
 
+  A message leaves the field once it is accepted, so one that couldn't be sent isn't lost. `onsubmit`
+  can return a promise: until it settles the text stays, read-only, with a spinner on Send. It
+  clears when the promise resolves (or `running` turns on: an answer has begun), and stays when it
+  resolves to false or rejects. Clear your own attachments at the same point: once it was accepted.
+
   `attachments` draws above the text (ChatAttachment tiles or chips); `tools` is the one line under
   the field (a model menu, a context menu, New chat), which never wraps: its children truncate.
 
@@ -24,7 +29,7 @@
     </ChatComposer>
 -->
 <script lang="ts">
-	import { tick, type Snippet } from 'svelte'
+	import { tick, untrack, type Snippet } from 'svelte'
 	import { Button } from '../components/button'
 	import ParasolIcon from '../icon.svelte'
 	import { shellTooltip } from '../desktop/shellTooltip.svelte'
@@ -55,7 +60,7 @@
 		collapseLabel = 'Collapse',
 		resizeLabel = 'Resize message field',
 	}: {
-		/** The message being written. Bindable; cleared after each send. */
+		/** The message being written. Bindable; cleared once each send is accepted. */
 		value?: string
 		/** Shown in the empty field. Default: 'Message…'. */
 		placeholder?: string
@@ -71,8 +76,8 @@
 		sendLabel?: string
 		/** The Stop button's accessible name and tooltip, while `running`. Default: 'Stop'. */
 		stopLabel?: string
-		/** The text to send (trimmed, never empty). The field clears after it returns. */
-		onsubmit: (text: string) => void
+		/** The text to send (trimmed, never empty). The field clears once it returns, or once the promise it returns resolves. Return or resolve to `false`, or reject, when it wasn't sent: the text stays. */
+		onsubmit: (text: string) => unknown
 		/** Called by Stop while an answer is being written. */
 		onstop?: () => void
 		/** Classes added to the composer's root element. */
@@ -108,19 +113,70 @@
 	// it (Add files); Stop takes the same fill and shape, so the button doesn't change between the two.
 	const SEND_SHAPE = 'shrink-0 rounded-[min(var(--radius-md),12px)] [--parasol-pill-r:min(var(--radius-md),12px)]'
 
+	/** A message waiting to be accepted: the field keeps its text, read-only. `gone` once it has left. */
+	let sent = $state.raw<{ text: string; gone: boolean } | null>(null)
+	const sending = $derived(!!sent)
+	/** The app put text in the field during the send (`setText`): that stays. */
+	let put = false
+	/** No typing or files right now. */
+	const locked = $derived(disabled || sending)
+
 	/** Sends what's written (the Send button calls this too). */
 	export function submit() {
 		const text = value.trim()
-		if ((!text && !hasAttachments) || running || disabled) return
-		onsubmit(text)
-		value = ''
+		if ((!text && !hasAttachments) || running || locked) return
+		const held = value
+		put = false
+		const result = onsubmit(text)
+		if (result === false) return
+		// Anything else that isn't a promise (a handler that returns nothing) has taken it.
+		if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') return leave(held)
+		const mine = { text: held, gone: false }
+		sent = mine
+		void (result as PromiseLike<unknown>).then(
+			(ok) => settle(mine, ok !== false),
+			(error: unknown) => {
+				// Stopping an answer rejects its request: the message was sent all the same.
+				settle(mine, mine.gone && (error as Error | null)?.name === 'AbortError')
+				throw error // the app's to report, as if the composer weren't there
+			},
+		)
+	}
+
+	/** The message leaves the field, unless the app has put other text there meanwhile. */
+	function leave(held: string) {
+		if (value === held && !put) value = ''
 		expanded = false
 		chosen = null
 	}
 
+	function settle(mine: { text: string; gone: boolean }, ok: boolean) {
+		if (sent === mine) sent = null
+		if (ok) {
+			if (!mine.gone) leave(mine.text)
+			return
+		}
+		// Not sent after all. What was typed since, if it had left the field, goes under it.
+		if (mine.gone) value = value.trim() ? `${mine.text}\n\n${value}` : mine.text
+		const active = document.activeElement
+		if (!active || active === document.body || root?.contains(active)) field?.focus()
+	}
+
+	// An answer has begun, so the message was accepted, however long the promise takes: a handler
+	// can be the whole of the answer.
+	$effect(() => {
+		if (!running) return
+		untrack(() => {
+			if (!sent) return
+			sent.gone = true
+			leave(sent.text)
+			sent = null
+		})
+	})
+
 	/** Opens the file picker (the plus button does this). */
 	export function pickFiles() {
-		if (onfiles && !disabled) picker?.click()
+		if (onfiles && !locked) picker?.click()
 	}
 
 	function picked(event: Event) {
@@ -134,16 +190,17 @@
 	// Dropping files: the field shows where they'll go while they're dragged over the composer.
 	// Counting enters and leaves keeps it lit while the pointer crosses the composer's own parts.
 	let dragDepth = $state(0)
-	const carriesFiles = (e: DragEvent) => !!onfiles && !disabled && !!e.dataTransfer?.types.includes('Files')
+	const carriesFiles = (e: DragEvent) => !!onfiles && !!e.dataTransfer?.types.includes('Files')
 	function ondragenter(e: DragEvent) {
 		if (!carriesFiles(e)) return
 		e.preventDefault()
-		dragDepth++
+		if (!locked) dragDepth++
 	}
 	function ondragover(e: DragEvent) {
 		if (!carriesFiles(e)) return
+		// Refused rather than left alone while it takes none: the browser would open the file over the page.
 		e.preventDefault()
-		if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+		if (e.dataTransfer) e.dataTransfer.dropEffect = locked ? 'none' : 'copy'
 	}
 	function ondragleave(e: DragEvent) {
 		if (!carriesFiles(e)) return
@@ -153,6 +210,7 @@
 		if (!carriesFiles(e)) return
 		e.preventDefault()
 		dragDepth = 0
+		if (locked) return
 		const files = [...(e.dataTransfer?.files ?? [])]
 		if (files.length) onfiles?.(files)
 		field?.focus()
@@ -164,6 +222,7 @@
 
 	/** Puts `text` in the field without sending it, the caret at its end. */
 	export async function setText(text: string) {
+		put = true
 		value = text
 		await tick()
 		field?.focus()
@@ -287,6 +346,7 @@
 	 * its paragraph break, which would leave an empty line under what was pasted.
 	 */
 	function onpaste(event: ClipboardEvent) {
+		if (locked) return
 		// Pasted files (a screenshot, a file copied in Finder) go to the app, not into the text.
 		const files = [...(event.clipboardData?.files ?? [])]
 		if (onfiles && files.length) {
@@ -386,6 +446,8 @@
 				rows="1"
 				{placeholder}
 				{disabled}
+				readonly={sending}
+				aria-busy={sending || undefined}
 				aria-label={label}
 				data-chat-input=""
 				data-full={full || undefined}
@@ -422,6 +484,7 @@
 					class={SEND_SHAPE}
 					aria-label={sendLabel}
 					disabled={empty || disabled}
+					status={sending ? 'pending' : undefined}
 					data-chat-send=""
 					{@attach shellTooltip({ text: sendLabel, keys: '↵' })}
 					onclick={submit}>
@@ -441,7 +504,7 @@
 					class="shrink-0 text-muted-foreground"
 					aria-label={attachLabel}
 					data-chat-attach=""
-					{disabled}
+					disabled={locked}
 					{@attach shellTooltip(attachLabel)}
 					onclick={pickFiles}>
 					<ParasolIcon name="lucide:plus" />
@@ -546,6 +609,10 @@
 	.chat-field-text[data-full] {
 		overflow-y: auto;
 		overscroll-behavior-y: none;
+	}
+	/* On its way: quieter, and not to be edited until it's accepted. */
+	.chat-field-text[aria-busy='true'] {
+		color: var(--muted-foreground);
 	}
 	.chat-field-text::placeholder {
 		color: var(--muted-foreground);

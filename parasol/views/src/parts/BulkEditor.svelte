@@ -11,6 +11,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
 	import type { Value } from '../core/model'
+	import { editText } from '../core/types'
 	import type { ViewModel } from '../view-model.svelte'
 	import CellEditor from './CellEditor.svelte'
 	import { refEditor } from './ref-editor'
@@ -52,9 +53,8 @@
 		const was = start
 		close()
 		if (!field || !targets.length) return
-		// A field left as it opened (clicked away from) writes nothing.
-		const opened = field.type === 'date' && !vm.kind(field)?.editor ? String(was ?? '') : vm.format(was, field)
-		if (move === null && text === opened) return
+		// A field left as it opened writes nothing, however it was left: rows that differ open it empty, and keep their values.
+		if (move !== 'pick' && text === editText(was, field, vm.kinds)) return
 		vm.setAll(
 			targets.map((row) => ({ row, field: field.id })),
 			text,
@@ -65,13 +65,13 @@
 {#if s && f && rows.length && ownPopover}
 	{#key s}
 		<div class="dv-bulk-hang" {@attach fixedAt(() => s!.at)} data-testid="bulk-editor">
-			<CellEditor field={f} value={start} count={rows.length} kinds={vm.kinds} {rows} oncommit={(t, m) => set(t, m)} oncancel={close} />
+			<CellEditor field={f} value={start} count={rows.length} kinds={vm.kinds} {rows} create={vm.canAddOption(f)} oncommit={(t, m) => set(t, m)} oncancel={close} />
 		</div>
 	{/key}
 {:else if s && f && rows.length && ownSurface}
 	{#key s}
 		<div class="dv-bulk-hang" {@attach fixedAt(() => under!)} data-testid="bulk-editor">
-			<CellEditor field={f} value={start} count={rows.length} kinds={vm.kinds} {rows} onoptions={vm.canEditOptions(f) ? () => (close(), vm.editOptions(f.id)) : undefined} oncommit={(t, m) => set(t, m)} oncancel={close} />
+			<CellEditor field={f} value={start} count={rows.length} kinds={vm.kinds} {rows} create={vm.canAddOption(f)} onoptions={vm.canEditOptions(f) ? () => (close(), vm.editOptions(f.id)) : undefined} oncommit={(t, m) => set(t, m)} oncancel={close} />
 		</div>
 	{/key}
 {:else if s && f && rows.length}

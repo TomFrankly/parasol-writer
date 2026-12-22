@@ -24,7 +24,7 @@ import { Mapping } from 'prosemirror-transform';
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isHistoryTransaction } from 'prosemirror-history';
-import { servicesOf } from '../../core/runtime';
+import { RELOAD, servicesOf } from '../../core/runtime';
 import type { PagesService } from '../../core/services';
 import { pageBlocks, pageIds, pageOf } from './blocks';
 import { PAGE_MENTION } from './schema';
@@ -153,7 +153,7 @@ class SyncView {
 		});
 	}
 	update(view: EditorView, prev: EditorState) {
-		// A document loaded in place of the last one (loadDoc): nothing was deleted, so only follow.
+		// A page that came in (loadDoc, reloadDoc): nothing was deleted, so only follow.
 		if (pageSyncKey.getState(view.state) !== pageSyncKey.getState(prev)) return this.later();
 		if (view.state.doc === prev.doc) return;
 		// No pages service (or no page): nothing to tell, so the documents aren't compared.
@@ -171,10 +171,10 @@ class SyncView {
 export const pageSync = () =>
 	new Plugin<object>({
 		key: pageSyncKey,
-		// A fresh token for each new state (`loadDoc` makes one), kept through every change.
-		state: { init: () => ({}), apply: (_tr, token) => token },
+		// A fresh token for each page that came in (`loadDoc`'s new state, `reloadDoc`), kept through every other change.
+		state: { init: () => ({}), apply: (tr, token) => (tr.getMeta(RELOAD) ? {} : token) },
 		appendTransaction(trs, before, state) {
-			if (!trs.some((t) => t.docChanged) || trs.some((t) => t.getMeta(pageSyncKey))) return null;
+			if (!trs.some((t) => t.docChanged) || trs.some((t) => t.getMeta(pageSyncKey) || t.getMeta(RELOAD))) return null;
 			const pages = servicesOf(state).pages;
 			const self = pageOf(state);
 			return pages && self ? settleCopies(trs, before, state, pages, self) : null;

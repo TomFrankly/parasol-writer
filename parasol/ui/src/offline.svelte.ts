@@ -17,6 +17,7 @@
 import { untrack } from 'svelte'
 import type { ToastAction, Toaster, ToastInput } from './components/toast/toast-store.svelte'
 import { whenFirstContent } from './first-content'
+import { beforeReload, saveForReload } from './reload'
 
 /** The update toast's id: a later version updates it in place. */
 export const UPDATE_TOAST = 'parasol-update-ready'
@@ -29,7 +30,7 @@ const CHECK_GAP = 60_000
 export type OfflineStartOptions = {
 	/** Where "A new version is ready" shows, with Reload. Without it, show `offline.updateReady` your own way. */
 	toaster?: Pick<Toaster, 'show'>
-	/** Saves what isn't saved yet. Reload waits for it, and doesn't happen if it throws or rejects. */
+	/** Saves what isn't saved yet. Every Reload the kit offers waits for it, and doesn't happen if it throws or rejects. */
 	beforeReload?: () => unknown
 }
 
@@ -73,6 +74,7 @@ export class Offline {
 		this.#options = options
 		const end = new AbortController()
 		const { signal } = end
+		if (options.beforeReload) signal.addEventListener('abort', beforeReload(options.beforeReload))
 		const listen = (target: EventTarget, type: string, run: (e: Event) => void) => target.addEventListener(type, run, { signal })
 		listen(window, 'beforeinstallprompt', (e) => {
 			// Chrome's own bar stays away: the app's Install button asks.
@@ -166,7 +168,7 @@ export class Offline {
 				next.postMessage('skip-waiting')
 			})
 		try {
-			await this.#options.beforeReload?.()
+			await saveForReload()
 		} catch (error) {
 			this.#updating = false
 			console.error('Not reloaded: beforeReload failed.', error)

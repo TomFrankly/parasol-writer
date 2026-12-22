@@ -19,6 +19,8 @@ export const hardBreak: Extension = {
 	markdown: hardBreakMarkdown,
 	nodes: {
 		hard_break: {
+			// A new line in code is a line break in text, and the other way around, when a block turns into the other.
+			linebreakReplacement: true,
 			/**
 			 * `lineEnd`: how the line ended in Markdown read with `lineBreaks: 'paragraph'` (`\\`, its
 			 * spaces, or `''` for a new line alone), so it's written back the same; null for one typed.

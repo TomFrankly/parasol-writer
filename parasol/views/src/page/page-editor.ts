@@ -4,7 +4,7 @@
  * and an app with no such view never loads it. A page opened before it's in gets its text late.
  */
 import type PageEditor from '@parasolui/editor/page-editor'
-import { lazy } from '../parts/lazy.svelte'
+import { lazy } from '@parasolui/ui/lazy'
 
 /**
  * ProseMirror's model first, in a chunk and a task of its own: as it starts it reads an Error's

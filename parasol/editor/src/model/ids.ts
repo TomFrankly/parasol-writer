@@ -56,6 +56,12 @@ export function seededIds(seed: string): () => string {
 	return () => newBlockId(random);
 }
 
+/** `seededIds(seed())`, with the seed only worked out when the first id is asked for. */
+export function lazyIds(seed: () => string): () => string {
+	let make: (() => string) | undefined;
+	return () => (make ??= seededIds(seed()))();
+}
+
 /** True if this node takes a block id. */
 export const takesId = (node: Node): boolean => node.isBlock && node.type.spec.attrs?.id !== undefined && node.type !== node.type.schema.topNodeType;
 
@@ -195,6 +201,13 @@ function remember(doc: Node, ids: Set<string>): Node {
 	idsOf.set(doc, ids);
 	return doc;
 }
+
+/**
+ * A document about to be shown, every block with its id: one made from Markdown or an app's own
+ * JSON has none. A block given its id once it's being typed in is drawn again, which breaks off the
+ * word an input method is composing there.
+ */
+export const readyDoc = (doc: Node): Node => (idsOf.has(doc) ? doc : withIds(doc, lazyIds(() => JSON.stringify(doc.toJSON()))));
 
 /** Every block id in `doc`, when `withIds` made it (a copy, the caller's to change); else undefined. */
 export function knownIds(doc: Node): Set<string> | undefined {

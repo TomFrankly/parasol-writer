@@ -108,39 +108,41 @@
 
 <!-- A section of one row named like the row has no heading: "Theme" over "Theme" said it twice. -->
 <section class="parasol-appearance" aria-label="Theme">
-	<SettingRow label="Theme" description={say(`System follows your ${viewport.phone ? "phone" : "computer"}’s light or dark mode.`)}>
+	<SettingRow label="Theme" description={say(`System follows your ${viewport.phone ? 'phone' : 'computer'}’s light or dark mode.`)}>
 		{#if viewport.phone}
 			<!-- The Theme page itself, over Settings: Back comes back here. -->
 			<ThemeMenu {theme}>
 				{#snippet trigger(props)}<Button {...props} variant="outline" size="sm" aria-label="Theme: {themeLabel(theme.choice)}" data-testid="appearance-theme">{themeLabel(theme.choice)}<ParasolIcon name="lucide:chevron-right" class="size-4 text-muted-foreground" /></Button>{/snippet}
 			</ThemeMenu>
 		{:else}
-		<Select.Root type="single" value={theme.choice} onValueChange={setTheme}>
-			<Select.Trigger size="sm" aria-label="Theme" bind:ref={trigger}>{themeLabel(theme.choice)}</Select.Trigger>
-			<Select.Content align="end">
-				{#each THEME_CHOICES as g (g.id)}
-					<Select.Group>
-						{#if g.label}<Select.GroupHeading>{g.label}</Select.GroupHeading>{/if}
-						{#each g.choices as c (c)}<Select.Item value={c} label={themeLabel(c)} />{/each}
-					</Select.Group>
-				{/each}
-			</Select.Content>
-		</Select.Root>
+			<Select.Root type="single" value={theme.choice} onValueChange={setTheme}>
+				<Select.Trigger size="sm" aria-label="Theme" bind:ref={trigger}>{themeLabel(theme.choice)}</Select.Trigger>
+				<Select.Content align="end">
+					{#each THEME_CHOICES as g (g.id)}
+						<Select.Group>
+							{#if g.label}<Select.GroupHeading>{g.label}</Select.GroupHeading>{/if}
+							{#each g.choices as c (c)}<Select.Item value={c} label={themeLabel(c)} />{/each}
+						</Select.Group>
+					{/each}
+				</Select.Content>
+			</Select.Root>
 		{/if}
 	</SettingRow>
 </section>
 
-{#if look}<section class="parasol-appearance" aria-label={oncustomize ? 'Look' : undefined} aria-labelledby={oncustomize ? undefined : 'parasol-appearance-look'}>
-	{#if !oncustomize}<h2 class="parasol-appearance-heading" id="parasol-appearance-look">Look</h2>{/if}
-	{#if oncustomize}
-		<SettingRow label="Look" description={say("Layout, tones, backdrop, glass and grain, on top of the theme. Customize it beside the app, so each change shows as you make it.")}>
-			<span class="parasol-appearance-value">{preset?.name ?? 'Custom'}</span>
-			<Button size="sm" variant="secondary" onclick={oncustomize} data-testid="appearance-customize">Customize…</Button>
-		</SettingRow>
-	{:else}
-		<LookSettings {theme} {look} {descriptions} />
-	{/if}
-</section>{/if}
+{#if look}
+	<section class="parasol-appearance" aria-label={oncustomize ? 'Look' : undefined} aria-labelledby={oncustomize ? undefined : 'parasol-appearance-look'}>
+		{#if !oncustomize}<h2 class="parasol-appearance-heading" id="parasol-appearance-look">Look</h2>{/if}
+		{#if oncustomize}
+			<SettingRow label="Look" description={say("Layout, tones, backdrop, glass and grain, on top of the theme. Customize it beside the app, so each change shows as you make it.")}>
+				<span class="parasol-appearance-value">{preset?.name ?? 'Custom'}</span>
+				<Button size="sm" variant="secondary" onclick={oncustomize} data-testid="appearance-customize">Customize…</Button>
+			</SettingRow>
+		{:else}
+			<LookSettings {theme} {look} {descriptions} />
+		{/if}
+	</section>
+{/if}
 
 {#if collapse}
 	<section class="parasol-appearance" aria-labelledby="parasol-appearance-sidebar">

@@ -20,24 +20,33 @@ import { groupEnd, isFlatListItem, rebaseFlatListDepths } from '../list';
 
 type Dest = { mode: 'keep'; pos: number; node: PMNode; plain: boolean } | { mode: 'yield'; pos: number; node: PMNode } | { mode: 'replace' };
 
-/** Loose inline content becomes one paragraph; blocks pass through. */
+/** Each run of loose inline content becomes a paragraph (the words after a picture in a line); blocks pass through. */
 export function normalizePastedBlocks(nodes: PMNode[]): PMNode[] {
-	if (nodes.length > 0 && nodes.every((node) => node.isInline)) {
-		const inline = nodes.filter((node) => !node.isText || (node.text ?? '').length > 0);
-		return inline.length ? [nodes[0].type.schema.nodes.paragraph.create(null, inline)] : [];
+	const out: PMNode[] = [];
+	let run: PMNode[] = [];
+	const flush = () => {
+		// Spaces between two blocks are the markup's own.
+		if (run.some((n) => !n.isText || (out.length || run.length < nodes.length ? n.text!.trim() : n.text))) out.push(run[0].type.schema.nodes.paragraph.create(null, run));
+		run = [];
+	};
+	for (const node of nodes) {
+		if (node.isInline) run.push(node);
+		else {
+			flush();
+			out.push(node);
+		}
 	}
-	return nodes.filter((node) => node.isBlock);
+	flush();
+	return out;
 }
 
-const mergeable = (node: PMNode) => node.isTextblock || node.type.name === 'blockquote';
+/** A block whose text can go into a line: a line, or a quote of only one. */
+const mergeable = (node: PMNode) => node.isTextblock || (node.type.name === 'blockquote' && node.childCount === 1 && node.firstChild!.isTextblock);
 
-function inlineFragment(node: PMNode): Fragment {
-	if (node.isTextblock) return node.content;
-	return node.firstChild?.isTextblock ? node.firstChild.content : Fragment.empty;
-}
+const inlineFragment = (node: PMNode): Fragment => (node.isTextblock ? node : node.firstChild!).content;
 
 function plainFragment(node: PMNode): Fragment {
-	const text = node.textContent;
+	const text = node.textBetween(0, node.content.size, '\n');
 	return text ? Fragment.from(node.type.schema.text(text)) : Fragment.empty;
 }
 

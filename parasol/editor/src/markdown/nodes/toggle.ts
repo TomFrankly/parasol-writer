@@ -14,14 +14,16 @@
 import type { MarkdownRules } from '../../core/markdown';
 
 /** `<details>` alone on a line (or with its summary after it): a toggle starts. */
-export const DETAILS_OPEN = /^ {0,3}<details(?:\s+open(?:=(?:""|''|"open"|'open'))?)?\s*>[ \t]*(?:<summary>(.*)<\/summary>[ \t]*)?$/i;
+export const DETAILS_OPEN = /^ {0,3}<details(?:\s+open(?:=(?:""|''|"open"|'open'))?)?\s*>[ \t]*(?:<summary>(.*)<\/summary>[ \t]*)?$/is;
 /** `</details>` alone on a line: a toggle ends. */
 export const DETAILS_CLOSE = /^ {0,3}<\/details>[ \t]*$/i;
 /** A toggle's `<summary>…</summary>` line. */
-const SUMMARY = /^[ \t]*<summary>(.*)<\/summary>[ \t]*$/i;
+const SUMMARY = /^[ \t]*<summary>(.*)<\/summary>[ \t]*$/is;
+/** A `<details>` this extension doesn't read as a toggle (one with attributes) nests too. */
+const NESTED = /^ {0,3}<details(?=[\s>])(?!.*<\/details>\s*$)/i;
 const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
 /** A summary that is one heading: `<h2>Title</h2>`. */
-const HEADING = /^<h([1-3])>(.*)<\/h\1>$/i;
+const HEADING = /^<h([1-3])>(.*)<\/h\1>$/is;
 
 /**
  * The toggle whose `<details>` is line `i`: its summary's Markdown, its blocks' lines and the line
@@ -47,7 +49,7 @@ export function readDetails(lines: readonly string[], i: number): { summary: str
 			const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
 			if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = '';
 		} else if (FENCE_OPEN.test(line)) fence = FENCE_OPEN.exec(line)![1];
-		else if (DETAILS_OPEN.test(line)) depth++;
+		else if (NESTED.test(line)) depth++;
 		else if (DETAILS_CLOSE.test(line) && --depth === 0) return { summary: summary ?? '', body, next: j + 1 };
 		body.push(line);
 	}
@@ -64,7 +66,8 @@ export const toggleMarkdown: MarkdownRules = {
 			parse(lines, at, md) {
 				const details = readDetails(lines, at)!;
 				const { toggle, toggle_summary } = md.schema.nodes;
-				const text = details.summary.trim();
+				// A title of one space is a title.
+				const text = details.summary.trim() || (details.summary && ' ');
 				const heading = HEADING.exec(text);
 				const level = heading && toggle_summary.spec.attrs?.heading ? Number(heading[1]) : 0;
 				const summary = toggle_summary.create(level ? { heading: level } : null, md.inline(level ? heading![2].trim() : text));

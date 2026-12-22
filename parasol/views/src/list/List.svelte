@@ -123,9 +123,12 @@
 	const canTick = $derived(!!checkField && vm.source.can.edit && !checkField.readOnly && !checkField.computed)
 	function tickRow(id: string) {
 		const f = checkField!
-		const value = toggledCheck(f, vm.cell(id, f.id).value)
-		if (value === undefined) return
-		vm.source.write([{ row: id, field: f.id, value }], checkOf(id) === 'checked' ? `Uncheck ${f.name}` : `Check ${f.name}`)
+		// A choice in several may be here only in part (vm.held).
+		vm.held([id], [f.id], () => {
+			const value = toggledCheck(f, vm.cell(id, f.id).value)
+			if (value === undefined) return
+			vm.source.write([{ row: id, field: f.id, value }], checkOf(id) === 'checked' ? `Uncheck ${f.name}` : `Check ${f.name}`)
+		})
 	}
 	/** Option/Alt-click or a long press on a choice's box, or any click on an in-between one (Doing could mean either way): its options, under the box (the picker a placeholder opens). */
 	const checkChoices = (id: string) => (e: HTMLElement) => checkField && vm.setProperty(checkField.id, [id], e.getBoundingClientRect(), true)

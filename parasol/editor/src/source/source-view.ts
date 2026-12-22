@@ -6,9 +6,9 @@
  *
  * Every color is a token, so a theme change restyles it with no rebuild.
  */
-import { Compartment, EditorState, Transaction, type Extension } from '@codemirror/state'
+import { Compartment, EditorState, Transaction, type Extension, type Text } from '@codemirror/state'
 import { EditorView, drawSelection, highlightActiveLine, keymap, placeholder as placeholderText } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory } from '@codemirror/commands'
 import { closeSearchPanel, highlightSelectionMatches, openSearchPanel, search, searchKeymap, searchPanelOpen } from '@codemirror/search'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
@@ -164,6 +164,18 @@ export function textChange(a: string, b: string): { from: number; to: number; in
 	return { from: start, to: a.length - end, insert: b.slice(start, b.length - end) }
 }
 
+/** How much of the two is the same at their starts and ends, as a share of the longer (0..1). */
+function alike(a: string, b: string): number {
+	const { from, to } = textChange(a, b)
+	return (from + a.length - to) / Math.max(1, a.length, b.length)
+}
+
+/** How long an app may take to hand back a text it was given: an earlier one coming in before then is a save finishing. */
+const SAVE_ECHO = 10_000
+
+/** Most texts to remember as handed out: they share their lines with the document, so each is small. */
+const GIVEN = 500
+
 /** Makes the editor in `parent` and gives back its handle and a way to take it down. */
 export function createSourceView(
 	parent: HTMLElement,
@@ -175,11 +187,29 @@ export function createSourceView(
 	const ownSlot = new Compartment()
 	let language = o.language
 	let own = o.extensions
-	const all = () => withSlots(o, languageSlot.of(languageOf(language)), ownSlot.of(own ?? []))
-	const view = new EditorView({ parent, state: EditorState.create({ doc: o.value, extensions: all() }) })
+	// CodeMirror's own lines end in \n: a file whose lines end the Windows way is handed back that way.
+	let eol = '\n'
+	const read = (text: string): string => {
+		const windows = text.split('\r\n').length - 1
+		eol = windows > text.split('\n').length - 1 - windows ? '\r\n' : '\n'
+		return text.replace(/\r\n?/g, '\n')
+	}
+	const write = (doc: Text): string => (eol === '\n' ? doc.toString() : doc.toString().replaceAll('\n', eol))
+	/** The text the app last gave or took back, and what it was handed since (or, saving, a moment ago). */
+	let agreed = read(o.value)
+	let given: { doc: Text; at: number; taken?: boolean }[] = []
+	const hand = () => {
+		given.push({ doc: view.state.doc, at: Date.now() })
+		if (given.length > GIVEN) given.shift()
+		o.onchange?.(write(view.state.doc))
+	}
+	// Read through `o`, so each option stays the current one.
+	const mine: ExtensionOptions = Object.create(o, { onchange: { value: hand } })
+	const all = () => withSlots(mine, languageSlot.of(languageOf(language)), ownSlot.of(own ?? []))
+	const view = new EditorView({ parent, state: EditorState.create({ doc: agreed, extensions: all() }) })
 	const handle: MarkdownSourceHandle = {
 		get text() {
-			return view.state.doc.toString()
+			return write(view.state.doc)
 		},
 		get lines() {
 			return view.state.doc.lines
@@ -203,15 +233,43 @@ export function createSourceView(
 		view,
 		handle,
 		/**
-		 * New text from outside. Shared (another editor has the same text), only the part that differs
-		 * changes, outside the undo history, and the selection maps through it. Otherwise (a save
-		 * brought another version) it replaces the document, as one change nobody can undo into.
+		 * New text from outside. A text this editor handed out, coming back once more was typed, is a
+		 * save finishing: it changes nothing. Another version of this text comes in as the part that
+		 * differs, outside the undo history, with what was typed and not taken yet kept: where both
+		 * changed the same place, theirs shows and Undo brings back what was typed. A text that is mostly
+		 * another one (another file) replaces the document and its undo.
 		 */
-		setText(text) {
+		setText(raw) {
+			const text = read(raw)
 			const now = view.state.doc.toString()
-			if (now === text) return
-			if (o.shared) view.dispatch({ changes: textChange(now, text), annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(false)] })
-			else view.setState(EditorState.create({ doc: text, extensions: all() }))
+			const lines = view.state.toText(text)
+			const before = Date.now() - SAVE_ECHO
+			const k = given.findLastIndex((g) => g.doc.eq(lines))
+			const late = k >= 0 && now !== text && (!given[k].taken || (!o.shared && given[k].at > before))
+			if (now === text || late) {
+				given = given.map((g, i) => (i <= k ? { ...g, taken: true } : g)).filter((g) => !g.taken || g.at > before)
+				agreed = text
+				return
+			}
+			const base = agreed
+			const typed = textChange(base, now)
+			const theirs = textChange(now, text)
+			const pending = base !== now
+			const apart = (a: { from: number; to: number }, b: { from: number; to: number }) => a.to < b.from || b.to < a.from
+			const holdsTyped = pending && apart(theirs, { from: typed.from, to: typed.from + typed.insert.length })
+			agreed = text
+			given = []
+			if (!o.shared && !holdsTyped && alike(base, text) < 0.5) return view.setState(EditorState.create({ doc: text, extensions: all() }))
+			const other = textChange(base, text)
+			const merge = pending && !holdsTyped && apart(typed, other)
+			const shift = typed.insert.length - (typed.to - typed.from)
+			const by = merge && other.from > typed.to ? shift : 0
+			view.dispatch({
+				changes: merge ? { ...other, from: other.from + by, to: other.to + by } : theirs,
+				annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(pending && !holdsTyped && !merge), isolateHistory.of('full')],
+			})
+			// The app has their version alone: it gets the two together.
+			if (merge) hand()
 		},
 		/** A new language (undefined: Markdown). The same one again changes nothing. */
 		setLanguage(next) {

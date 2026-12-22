@@ -128,7 +128,7 @@ export function itemKey(e: KeyboardEvent, vm: ViewModel): boolean {
 	else if (k === 'Escape' && vm.opened) vm.close()
 	else if (k === 'Escape') vm.sel.clear()
 	// Delete deletes the selected items, with an Undo toast (design rule 97).
-	else if ((k === 'Delete' || k === 'Backspace') && vm.sel.rows.length && vm.source.removeRows) vm.removeRows(vm.rows.filter((r) => vm.sel.isRow(r)))
+	else if ((k === 'Delete' || k === 'Backspace') && vm.sel.rows.length && vm.canRemove) vm.removeRows(vm.rows.filter((r) => vm.sel.isRow(r)))
 	// ⌘⇧ and an arrow moves the selected items: up and down in their column or list, left and right to the next group.
 	else if (mod && e.shiftKey && !e.altKey && MOVES[k]) return vm.moveSelected(MOVES[k])
 	else if (k === 'ArrowDown' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowLeft') return stepItem(vm, k === 'ArrowDown' || k === 'ArrowRight' ? 1 : -1, e.shiftKey, k)
@@ -199,7 +199,7 @@ export function triageKey(e: KeyboardEvent, vm: ViewModel): boolean {
 export function itemCopy(e: ClipboardEvent, vm: ViewModel) {
 	if (!vm.sel.rows.length) return
 	e.preventDefault()
-	e.clipboardData?.setData('text/plain', vm.copy())
+	vm.copyTo(e.clipboardData)
 }
 
 /**

@@ -131,6 +131,29 @@ export function keepStyledNewlines(root: Element): void {
 	}
 }
 
+/**
+ * What a table can't hold here, put where it can be read: a caption becomes a line above its table,
+ * and a table inside a cell becomes lines in that cell, one for each of its own.
+ */
+function plainTables(root: Element) {
+	const doc = root.ownerDocument;
+	const line = (from: Element) => {
+		const p = doc.createElement('p');
+		p.append(...from.childNodes);
+		return p;
+	};
+	for (const caption of root.querySelectorAll('table > caption')) {
+		const table = caption.parentElement!;
+		if (caption.textContent?.trim()) table.before(line(caption));
+		caption.remove();
+	}
+	// The innermost first, so a table three deep comes out as lines too.
+	for (const inner of [...root.querySelectorAll('td table, th table')].reverse()) {
+		const cells = [...inner.querySelectorAll('td, th')];
+		inner.replaceWith(...cells.flatMap((cell) => (cell.querySelector('p, div, ul, ol, h1, h2, h3, h4, h5, h6, pre, blockquote') ? [...cell.childNodes] : [line(cell)])));
+	}
+}
+
 /** The HTML in the body of a windowless document, cleaned: nothing in it loads or runs, nothing hidden stays. */
 export function externalHtmlBody(html: string): HTMLElement {
 	const doc = document.implementation.createHTMLDocument('');
@@ -138,6 +161,7 @@ export function externalHtmlBody(html: string): HTMLElement {
 	doc.body.innerHTML = html.replace(/<!\[(?:end)?if[^\]]*\]>/gi, '');
 	dropStaticHidden(doc.body);
 	for (const el of doc.body.querySelectorAll(DROP)) el.remove();
+	plainTables(doc.body);
 	keepStyledNewlines(doc.body);
 	return doc.body;
 }

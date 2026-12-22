@@ -60,7 +60,7 @@
 				}
 				await tick()
 			},
-			close: () => root?.close(),
+			close: () => root?.close() ?? true,
 			still: () => kitHost().animationDuration?.('long') === 0,
 		})
 		controller = c

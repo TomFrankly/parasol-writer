@@ -18,12 +18,16 @@ const record: Extension = {
 	keyboardItems: () => [{ id: 'record', label: 'Record', icon: 'lucide:mic', run: () => (recorded++, true) }],
 }
 
-function open(extensions: Extension[] = [record]) {
+/** The page with focus, and the keyboard toolbar, which loads apart, in. */
+async function open(extensions: Extension[] = [record]) {
 	let handle: PageEditorHandle | undefined
 	render(PageEditor, { props: { doc: page, extensions, onchange: () => {}, onready: (h: PageEditorHandle) => (handle = h) } })
 	flushSync()
 	const view = handle!.view
 	view.dom.dispatchEvent(new FocusEvent('focus'))
+	flushSync()
+	await import('./touch-tools')
+	await new Promise((done) => setTimeout(done))
 	flushSync()
 	return view
 }
@@ -39,8 +43,8 @@ afterEach(() => {
 })
 
 describe('keyboardItems', () => {
-	it('puts an extension’s tool on the keyboard toolbar, before Undo, and runs it', () => {
-		open()
+	it('puts an extension’s tool on the keyboard toolbar, before Undo, and runs it', async () => {
+		await open()
 		const button = document.querySelector<HTMLButtonElement>('[data-testid="kb-item-record"]')!
 		expect(button.getAttribute('aria-label')).toBe('Record')
 		const order = [...document.querySelectorAll('[data-keyboard-toolbar] button')].map((b) => b.getAttribute('data-testid'))
@@ -49,8 +53,8 @@ describe('keyboardItems', () => {
 		expect(recorded).toBe(1)
 	})
 
-	it('hands it to a host as `item:<id>`, which runs it', () => {
-		const view = open()
+	it('hands it to a host as `item:<id>`, which runs it', async () => {
+		const view = await open()
 		const tools = keyboardTools(view, { canLink: () => false })
 		const ids = tools.map((t) => t.id)
 		expect(ids).toContain('item:record')
@@ -60,13 +64,13 @@ describe('keyboardItems', () => {
 		expect(recorded).toBe(1)
 	})
 
-	it('takes an app’s tools too, and leaves out one that doesn’t fit where the caret is', () => {
+	it('takes an app’s tools too, and leaves out one that doesn’t fit where the caret is', async () => {
 		let pressed = true
 		setHostKeyboardItems([
 			{ id: 'stamp', label: 'Insert time', icon: 'lucide:clock', run: () => true, isActive: () => pressed },
 			{ id: 'nowhere', label: 'Never here', icon: 'lucide:ban', run: () => true, fits: (_s: EditorState) => false },
 		])
-		const view = open([])
+		const view = await open([])
 		const tools = keyboardTools(view, { canLink: () => false })
 		expect(tools.find((t) => t.id === 'item:stamp')?.pressed).toBe(true)
 		expect(tools.some((t) => t.id === 'item:nowhere')).toBe(false)

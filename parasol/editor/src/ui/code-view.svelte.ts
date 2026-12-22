@@ -24,6 +24,7 @@ import { codeTokens, highlightNow, type CodeToken } from '@parasolui/ui/code-hig
 import type { Extension } from '../core/extension';
 import { decorateAll, redecorate, type BuildDecorations } from '../core/decorations';
 import { COLLAPSED_HEIGHT, NO_SPELLCHECK, codeBlockLook, codeDefaultsKey, codeDefaultsOf, type CodeBlockDefaults } from '../extensions/code';
+import { writeClipboard } from '../extensions/clipboard';
 import CodeBlockHead, { type CodeHeadState } from './CodeBlockHead.svelte';
 
 /** How long Copy shows its tick. */
@@ -261,11 +262,7 @@ export class CodeBlockView implements NodeView {
 	}
 
 	private async copy() {
-		try {
-			await navigator.clipboard.writeText(this.node.textContent);
-		} catch {
-			return;
-		}
+		if (!(await writeClipboard({ text: this.node.textContent }))) return;
 		this.look.copied = true;
 		clearTimeout(this.copiedTimer);
 		this.copiedTimer = setTimeout(() => (this.look.copied = false), COPIED_MS);

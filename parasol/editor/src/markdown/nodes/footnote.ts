@@ -2,7 +2,8 @@
  * Footnotes in Markdown, the footnote extension's `markdown` (extensions/footnote):
  *
  *   reference   `[^id]` in the text (`[^id](…)` is a link)
- *   footnote    `[^id]: text`, its lines after the first indented four spaces; written after the
+ *   footnote    `[^id]: text`, its lines after the first indented four spaces
+ *               (two line breaks are a second paragraph, after a blank line); written after the
  *               rest of the page, one to a line, in the order of their first references (ones
  *               nothing refers to last)
  *
@@ -13,7 +14,7 @@ import type { Node } from 'prosemirror-model';
 import type { MarkdownRules } from '../../core/markdown';
 
 /** `[^id]: text` at the start of a line. */
-export const FOOTNOTE_DEF = /^ {0,3}\[\^([^\]\s^]+)\]:(?:[ \t]+(.*)|[ \t]*)$/;
+export const FOOTNOTE_DEF = /^ {0,3}\[\^([^\]\s^]+)\]:(?:[ \t]+(.*)|[ \t]*)$/s;
 
 /** A footnote reference `[^id]` starting at `i`, or null. `[^id](…)` is a link, not a reference. */
 export function footnoteRefAt(s: string, i: number): { id: string; end: number } | null {
@@ -62,7 +63,18 @@ export const footnoteMarkdown: MarkdownRules = {
 				const text = [note[2] ?? ''];
 				let i = at + 1;
 				for (; i < lines.length && lines[i].trim() && !md.blockAt(lines, i); i++) text.push(lines[i]);
-				return { node: md.schema.nodes.footnote.create({ label: note[1] }, md.text(text)), lines: i - at };
+				const content = md.text(text);
+				// More paragraphs of it, each after a blank line and indented: two line breaks stand between them.
+				const br = md.schema.nodes.hard_break;
+				for (let next = i; br; ) {
+					while (next < lines.length && !lines[next].trim()) next++;
+					if (next === i || !/^(?: {4}|\t)\s*\S/.test(lines[next] ?? '')) break;
+					const more: string[] = [];
+					for (; next < lines.length && lines[next].trim() && (!more.length || !md.blockAt(lines, next)); next++) more.push(lines[next]);
+					content.push(br.create(), br.create(), ...md.text(more));
+					i = next;
+				}
+				return { node: md.schema.nodes.footnote.create({ label: note[1] }, content), lines: i - at };
 			},
 		},
 	],
@@ -84,8 +96,10 @@ export const footnoteMarkdown: MarkdownRules = {
 			// A line break goes on to a line indented four spaces.
 			const text = md
 				.inline(node)
+				// Two line breaks start another paragraph of it.
+				.replace(/([^\n])\\\n\\\n(?!\\\n)/g, '$1\n\n')
 				.split('\n')
-				.map((l, k) => (k ? `    ${md.escapeLine(l)}` : l))
+				.map((l, k) => (k && l ? `    ${md.escapeLine(l)}` : l))
 				.join('\n');
 			return `[^${node.attrs.label}]:${text ? ` ${text}` : ''}`;
 		},

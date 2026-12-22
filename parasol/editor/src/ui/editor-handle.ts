@@ -14,3 +14,6 @@ export type PageEditorHandle = HistoryHandle & {
 	/** Whether `editLink()` would open the field now: a palette's Insert link shows or greys out by it. */
 	canEditLink: () => boolean
 }
+
+/** A block changed here and somewhere else at once (PageEditor's `onconflict`), as saved JSON: `mine` is in the page, `theirs` is only here. */
+export type PageConflict = { mine: unknown; theirs: unknown }

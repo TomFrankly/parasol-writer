@@ -9,24 +9,29 @@
 -->
 <script lang="ts">
 	import type { EditorView } from 'prosemirror-view'
+	import { onMount } from 'svelte'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
 	import { shellTooltip } from '@parasolui/ui/desktop'
 	import { commandsOf } from '../core/runtime'
 	import { alignAt, connectTableMenu, hasHeaderRow, releaseTableMenu, type TableMenuRequest } from '../extensions/table'
 
-	let { view }: { /** The editor. */ view: EditorView } = $props()
+	let { view, asked = null }: { /** The editor. */ view: EditorView; /** A menu asked for while this was loading: it opens at once. */ asked?: TableMenuRequest | null } = $props()
 
 	type Open = TableMenuRequest & { header: boolean; align: 'left' | 'center' | 'right' }
 	let menu = $state<Open | null>(null)
 	const at = $derived(menu && { at: menu.anchor, keyboard: false, returnTo: null })
 
+	function open(request: TableMenuRequest) {
+		const table = view.state.doc.nodeAt(request.tablePos)
+		menu = { ...request, header: !!table && hasHeaderRow(table), align: alignAt(view.state) }
+	}
+	onMount(() => {
+		if (asked?.anchor.isConnected) open(asked)
+	})
 	$effect(() =>
 		connectTableMenu(view, {
-			open(request) {
-				const table = view.state.doc.nodeAt(request.tablePos)
-				menu = { ...request, header: !!table && hasHeaderRow(table), align: alignAt(view.state) }
-			},
+			open,
 			dress: (grip) => shellTooltip({ text: grip.getAttribute('aria-label') ?? '' })(grip),
 		}),
 	)

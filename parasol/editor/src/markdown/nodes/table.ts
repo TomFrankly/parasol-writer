@@ -159,17 +159,19 @@ export const tableMarkdown: MarkdownRules = {
 			parse(lines, at, md) {
 				const head = splitRow(lines[at])!;
 				const aligns = delimiterRow(lines[at + 1])!;
-				const rows: string[][] = [head];
+				const read: string[][] = [head];
 				let j = at + 2;
 				// Rows go on until a blank line, or a line that starts another block.
 				for (; j < lines.length && lines[j].trim() && !md.blockAt(lines, j); j++) {
-					// A row is as wide as the header: extra cells are dropped, missing ones are empty.
-					const cells = splitRow(lines[j]) ?? [lines[j].trim()];
-					rows.push(head.map((_, k) => cells[k] ?? ''));
+					read.push(splitRow(lines[j]) ?? [lines[j].trim()]);
 				}
+				// The table is as wide as its widest row, the header's missing cells empty with the rest:
+				// a cell past the header's is text someone wrote, though Markdown's readers leave it out.
+				const cols = Math.max(...read.map((r) => r.length));
+				const rows = read.map((r) => Array.from({ length: cols }, (_, k) => r[k] ?? ''));
 				const header = head.some((c) => c !== '');
 				const body = header ? rows : rows.slice(1);
-				if (!body.length) body.push(head.map(() => ''));
+				if (!body.length) body.push(rows[0].map(() => ''));
 				const cells = body.map((r) => r.map((c) => md.inline(unescapePipes(c))));
 				return { node: createTable(md.schema, { header, cells, aligns }), lines: j - at };
 			},

@@ -9,6 +9,7 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { blockStarts, type Container } from '../../model/blocks';
+import { keepsEmpty } from '../../model/normalize';
 import { keepSelectionIn } from '../block-commands';
 import { withBlockSelection } from '../box-select';
 import { blocksFitColumn, isColumn, placeBeside, type Side } from '../columns';
@@ -21,7 +22,13 @@ export type BesideTarget = { at: number; side: Side };
 export type Dragged = { c: Container; set: number[] };
 
 /** True when every block of the container is dragged (and it would go with them). */
-const emptying = (from: Dragged) => from.c.depth > 0 && from.set.length === from.c.node.childCount;
+export const emptying = (from: Dragged) => from.c.depth > 0 && from.set.length === from.c.node.childCount;
+
+/** Takes an emptied container out whole, or leaves an empty line in one that stays (`keepsEmpty`: a callout with a title). */
+export function takeEmptied(tr: Transaction, c: Container) {
+	if (keepsEmpty(c.node)) tr.replaceWith(c.start, c.start + c.node.content.size, tr.doc.type.schema.nodes.paragraph.create());
+	else tr.delete(c.start - 1, c.start - 1 + c.node.nodeSize);
+}
 
 /**
  * True when landing beside `target` changes nothing: every block of a column dragged to that
@@ -51,7 +58,7 @@ export function dropBeside(state: EditorState, from: Dragged, target: BesideTarg
 	if (!options.copy && besideInPlace(doc, from, target)) return null;
 	const tr = state.tr;
 	if (!options.copy) {
-		if (emptying(from)) tr.delete(from.c.start - 1, from.c.start - 1 + from.c.node.nodeSize);
+		if (emptying(from)) takeEmptied(tr, from.c);
 		else for (let k = starts.length - 1; k >= 0; k--) tr.delete(starts[k], starts[k] + nodes[k].nodeSize);
 	}
 	const landed = placeBeside(tr, nodes, tr.mapping.map(target.at), target.side);

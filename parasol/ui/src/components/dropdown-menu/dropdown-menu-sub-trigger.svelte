@@ -4,6 +4,7 @@
 	import { cn } from "../../utils.js";
 	import { menuActionTextClass, menuItemClass, menuRowNameClass, menuRowValueClass, menuInsetClass } from "../menu/menu.variants.js";
 	import type { Snippet } from "svelte";
+	import { onPhoneSheet } from "../../phone-sheet.js";
 	import { SUBMENU_GRACE_MS, SUBMENU_OPENED_EVENT, getSubmenu, registerSubmenuRow, submenuOfRow, type SubmenuControl } from "./submenu.js";
 
 	let {
@@ -12,6 +13,7 @@
 		inset,
 		children,
 		value,
+		openDelay,
 		onpointermove,
 		...restProps
 	}: DropdownMenuPrimitive.SubTriggerProps & {
@@ -24,6 +26,12 @@
 		 */
 		value?: string | Snippet;
 	} = $props();
+
+	/**
+	 * On a phone's sheet a submenu is a page that slides over its menu, so it opens on a press, a tap
+	 * or a key, never because a mouse rested on its row (a delay as long as a timer goes: 24 days).
+	 */
+	const NEVER_MS = 2 ** 31 - 1;
 
 	// Parasol UI: the submenu returns focus here when a click outside or Escape closes it.
 	const submenu = getSubmenu();
@@ -108,6 +116,7 @@
 		menuInsetClass,
 		className
 	)}
+	openDelay={onPhoneSheet() ? NEVER_MS : openDelay}
 	{onpointermove}
 	{...restProps}
 >

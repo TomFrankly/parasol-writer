@@ -117,8 +117,8 @@ type Options = {
 	snap: () => DrawerSnap
 	/** A drag or a snap landed at `snap`: set the state, then `settled` once it's rendered. */
 	land: (snap: DrawerSnap) => Promise<void> | void
-	/** A drag ended past the close point. */
-	close: () => void
+	/** A drag ended past the close point. False: it stays open, so the card goes back where it was. */
+	close: () => boolean | void
 	/** The app's animations are off (Disable animations), on top of reduced motion. */
 	still?: () => boolean
 }
@@ -330,7 +330,7 @@ export function drawerDrag(el: HTMLElement, options: Options) {
 		})
 		if (result === 'close') {
 			// The card stays where it was let go; the close animation carries it on down from there.
-			options.close()
+			if (options.close() === false) void play(d.offset, d.from, d.range)
 			return
 		}
 		void play(d.offset, result, d.range)

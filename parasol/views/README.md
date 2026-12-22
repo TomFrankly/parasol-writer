@@ -100,7 +100,11 @@ That one ViewHost gives:
   `persistedViews`
 - the keys: ↑ ↓ to move, ⌘↵ to open, Delete with Undo, ⌘/ for the row's menu, Esc to close a page
 
-An app whose views are fixed passes `views={{ all, select }}` instead (`SavedViews`).
+An app whose views are fixed passes `views={{ all, select }}` instead (`SavedViews`). One that keeps
+its own list of views and lets people delete them gives `restore(view, at)` beside `remove`, so the
+toast after a delete can put the view back; `persistedViews` needs nothing. A list of the views
+outside the toolbar (a sidebar) deletes with `deleteView(views, view, toaster)`, which shows that
+toast too.
 `persistedViews` takes a fourth argument: `{ drafts: true }` keeps changes to what a view shows
 unsaved until Save, and `{ store: { load, save } }` keeps the views on the app's server as well as
 in the browser.
@@ -121,7 +125,28 @@ starters and let people pick it, or keep a phone's views under a key of their ow
 - `source.put(rows)` takes rows from outside, not as an undo step: a new id is added, and a row
   whose id is there takes the values given **in place of its own**, so a key left out is removed.
   Give it a row's whole values, or use `write` for one property.
-- `source.load(rows)` replaces every row.
+- `source.load(rows)` replaces every row, and clears undo: an earlier step would put the old rows
+  back. Setting `source.data` does the same.
+- `source.can` says what people can do. `edit` is for values, and rows can be deleted when it's on;
+  `removeRows` sets deleting by itself, either way. Without `editFields` the properties stay as they
+  are, and no new options are made from a name someone types, pastes or imports.
+- A deleted row is in the trash (`source.trashed()`, `restoreRows`, `purgeRows`). So is a new row
+  that had a page or values typed in it when undo went back past adding it.
+
+### What a value becomes when it's copied, imported or read as another type
+
+- Copying puts the stored values on the clipboard beside the text, so a paste in a view keeps a
+  number's digits, a date's time zone, a choice's option and text's bold and links. Other apps get
+  the text.
+- Export as CSV writes numbers with all their digits, dates as `2026-11-12` or with their time and
+  zone, and an option whose name has a comma in quotes. Bold and links in text are left out.
+- A paste, an import and a change of type say how many values didn't fit. A paste leaves the old
+  value where one didn't fit.
+- A link is copied as the thing it points at. As text it's the thing's name, which links again only
+  when one thing has that name.
+- `parseDate` reads dates as people write them ("Nov 12, 2026", "12 November", "11/12/2026", "Mar 3"
+  as this year's), and nothing else: "Item 5" and "12" aren't dates. Numbers are read as they're
+  written in other countries too: "1.234,56", "1,5".
 
 ## Several collections, one page each
 
@@ -249,7 +274,11 @@ When a book's Authors changes, the author's Books follows (in `src/guide/library
 `books.subscribe`, then `authors.put`).
 
 The views don't know what an id means. The app's resolver names each link, opens its row's page
-when it's clicked, and finds rows by name when a link is typed or picked. `setRefResolver` and
+when it's clicked, and finds rows by name when a link is typed or picked. The picker shows every
+row `search` finds. Text that's typed, pasted or imported links only when it says which row: its id,
+or its whole name, when one row has that name (written just so, else in any case). Anything else
+doesn't fit: the old value stays and the view says so, and an import leaves the value blank and
+lists it. So `search` puts every row of exactly that name first, before any limit. `setRefResolver` and
 `refKind` are in the headless entry, not the root one:
 `import { refKind, setRefResolver } from '@parasolui/views/core'`.
 
@@ -342,6 +371,8 @@ const actions = new ActionRegistry().register(
 ```
 
 The page's text is the row's body, not a property: `source.body(id)` and `source.setBody(id, doc)`.
+When the app is only loading a page into a `MemorySource`, `setBody(id, doc, { outside: true })`
+leaves the row's Last edited time as it was.
 A source that reads a page's text only when its row opens also needs `loadBody(id)`: a promise that
 settles once `body(id)` has the text, and rejects when it can't be read. Duplicate waits for it, and
 makes no copy when it rejects. Without it, the copy of a row that was never opened has no text.
@@ -441,9 +472,13 @@ const { source: books } = syncWrites(new MemorySource(BOOK_FIELDS, data.books), 
 `<SyncStatus {sync} />` (in ViewHost's `end` snippet in the nav block above) says Saving, Saved or
 Couldn't save. `syncWrites` sends values only; added and removed rows, properties and pages are the
 app's to save, from `source.subscribe(({ changes }) => …)`. Edits kept in the browser only (no
-server) are `persistSource(source, { key, version })`. For rows in a database of your own,
+server) are `persistSource(source, { key })`. When what's saved changes shape, raise its `version` and pass
+`migrate`; without one, older data is left alone and nothing is saved. `<SaveNotice of={saved} />`
+(`@parasolui/ui/save-notice`) says so, and when a save fails. For rows in a database of your own,
 `persistSource(source, { key, only: 'settings', store })` keeps just what people change in the
-properties (a page cover's height, options' colors, number formats, names).
+properties (a page cover's height, options' colors, number formats, names), and `saveQueue` from
+`@parasolui/ui/unsaved` saves the rows. Both keep what a closing tab couldn't save, as does a
+`QuerySource` given `keepUnsaved`.
 
 ## Rows the app doesn't own: a read-only view
 
@@ -458,8 +493,8 @@ its settings, and opening a row still work, and the app's own row menu items (`m
 table drops its row numbers and checkboxes too, unless `rowNumbers` or `checkboxes` turn them back
 on. The source itself stays writable, so the app can still `load` or `put` fresh rows into it.
 
-Marking every property `readOnly`, or setting `source.can.edit = false`, is not the same: Delete is
-still in the row menu, and it works. A property's own `readOnly` is for one value people can't
+Marking every property `readOnly` is not the same: Delete is still in the row menu, and it works.
+Setting `source.can.edit = false` takes Delete away too, unless `can.removeRows` is `true`. A property's own `readOnly` is for one value people can't
 change in an otherwise editable collection (a computed count, a link kept from the other side, a
 picture from the server).
 

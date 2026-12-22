@@ -4,8 +4,8 @@
  * or a quote). List rows have always had one; the nest extension gives one to every block
  * (`blockAttrs`), so paragraphs, headings, quotes, pictures and page blocks nest as Notion's do.
  * As in Notion, nothing is put under a plain heading (`childless`, below); a toggle heading takes children.
- * A block without one (an unsupported block, or every non-list block in a schema without the
- * nest extension) sits at depth 0 and never moves a level. Pure: ProseMirror only.
+ * A block without one (every non-list block in a schema without the nest extension) sits at depth 0
+ * and never moves a level; an unsupported block stays at the depth it was saved with. Pure: ProseMirror only.
  */
 import type { Node, NodeType } from 'prosemirror-model';
 
@@ -25,6 +25,13 @@ export const isChildless = (node: Node | null | undefined): boolean => !!node?.t
 /** The block's depth: a whole number ≥ 0 (0 for a block that can't nest). */
 export function depthOf(node: Node): number {
 	const raw = Number(node.attrs.depth ?? 0);
+	return Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+}
+
+/** How deep a block says it is to the one after it: a block kept as it was read (extensions/unsupported) still nests as it did. */
+export function depthAbove(node: Node): number {
+	if (nests(node)) return depthOf(node);
+	const raw = Number((node.attrs.json as { attrs?: { depth?: unknown } } | undefined)?.attrs?.depth ?? 0);
 	return Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
 }
 

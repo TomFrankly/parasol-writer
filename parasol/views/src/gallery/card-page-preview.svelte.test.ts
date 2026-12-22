@@ -18,13 +18,13 @@ import type { Field } from '../core/model'
 import { loadLayouts } from '../layouts'
 import LayoutOptions from '../toolbar/LayoutOptions.svelte'
 import { ViewModel } from '../view-model.svelte'
-import type { Lazy } from '../parts/lazy.svelte'
+import type { Lazy } from '@parasolui/ui/lazy'
 
 /** The preview's code arrives when a test opens the gate, or fails when it fails it. `fresh` starts each test with it not fetched. */
 const gate = vi.hoisted(() => ({ calls: 0, open: () => {}, fail: (_: Error) => {}, code: null as unknown, fresh: () => {} }))
 vi.mock('./page-preview', async (real) => {
 	const mod = await real<typeof import('./page-preview')>()
-	const { lazy } = await import('../parts/lazy.svelte')
+	const { lazy } = await import('@parasolui/ui/lazy')
 	const fetch = async () => {
 		gate.calls++
 		await new Promise<void>((resolve, reject) => ((gate.open = resolve), (gate.fail = reject)))

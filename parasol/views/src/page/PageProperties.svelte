@@ -14,10 +14,11 @@
 	import { DetailFields, shellTooltip, type DetailField } from '@parasolui/ui/desktop'
 	import { stripFadeMask, scrollEdges, wheelSideways } from '@parasolui/ui/tab-strip'
 	import { srcOf } from '@parasolui/ui/picture'
-	import { isOverride, type Field, type Value } from '../core/model'
+	import { isOverride, type Field } from '../core/model'
 	import type { ViewModel } from '../view-model.svelte'
 	import { copyValueText, writable } from '../core/commands'
 	import CellEditor from '../parts/CellEditor.svelte'
+	import { FieldEdit } from '../parts/field-edit.svelte'
 	import CellValue from '../parts/CellValue.svelte'
 	import ImageSlot from '../parts/ImageSlot.svelte'
 
@@ -60,29 +61,12 @@
 	)
 
 	// Editing, as ItemPage's: what's typed is written as it's typed, one undo step; Esc puts back what was there.
-	let editing = $state<string | null>(null)
-	let key = ''
-	let edit = 0
-	let was: { value: Value; written: boolean } | null = null
+	const fieldEdit = new FieldEdit(() => vm, () => id)
+	const editing = $derived(fieldEdit.field)
 	function start(f: Field) {
 		// Where the row was scrolled to, before it stops clipping (and scrolling) for the editor.
 		if (form === 'row' && scroller) held = scroller.scrollLeft
-		editing = f.id
-		key = `field:${id}:${f.id}:g${++edit}`
-		was = { value: $state.snapshot(vm.source.cell(id, f.id).value) as Value, written: false }
-	}
-	function live(f: Field, text: string) {
-		if (was) was.written = true
-		vm.source.writeText([{ row: id, field: f.id, text }], `Edit ${f.name}`, key)
-	}
-	function commit(f: Field, text: string) {
-		vm.source.writeText([{ row: id, field: f.id, text }], `Edit ${f.name}`, key)
-		editing = was = null
-	}
-	function cancel(f: Field) {
-		const w = was
-		if (w?.written) vm.source.write([w.value == null || w.value === '' ? { row: id, field: f.id, revert: true } : { row: id, field: f.id, value: w.value }], `Edit ${f.name}`, key)
-		editing = was = null
+		fieldEdit.start(f)
 	}
 
 	// The row: no scroll bar, a fade at a side with more. While a value is edited its editor may
@@ -115,7 +99,7 @@
 			{/if}
 		{/snippet}
 		{#snippet editor(p)}
-			<CellEditor field={p.field} value={p.data.value} kinds={vm.kinds} rows={[id]} oncommit={(t) => commit(p.field, t)} oncancel={() => cancel(p.field)} onlive={(t) => live(p.field, t)} onoptions={vm.canEditOptions(p.field) ? () => ((editing = null), vm.editOptions(p.field.id, document.querySelector<HTMLElement>(`[data-testid="page-prop-name-${CSS.escape(p.field.id)}"]`) ?? vm.host)) : undefined} />
+			<CellEditor field={p.field} value={p.data.value} kinds={vm.kinds} rows={[id]} create={vm.canAddOption(p.field)} oncommit={(t) => fieldEdit.commit(t)} oncancel={() => fieldEdit.cancel()} onlive={(t) => fieldEdit.live(t)} onoptions={vm.canEditOptions(p.field) ? () => (fieldEdit.cancel(), vm.editOptions(p.field.id, document.querySelector<HTMLElement>(`[data-testid="page-prop-name-${CSS.escape(p.field.id)}"]`) ?? vm.host)) : undefined} />
 		{/snippet}
 		{#snippet label(p)}
 			{#if p.icon}<ParasolIcon name={p.icon} class="size-3.5 shrink-0 opacity-60" />{/if}<span class="dv-pp-label" {@attach shellTooltip({ text: p.label, truncated: true })}>{p.label}</span>

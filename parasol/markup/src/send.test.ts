@@ -93,6 +93,22 @@ describe('sendMarks', () => {
 		expect(markup.sent[0]).toMatchObject({ state: 'fixing', message: 'On it' })
 		expect(JSON.parse(localStorage.getItem('parasol-markup') ?? '{}').sent[0].state).toBe('fixing')
 	})
+	it('keeps a note changed while it was on its way, and puts what went in Sent', async () => {
+		configureMarkup({
+			send: {
+				onsend: async (notes) => {
+					markup.marks[0].note = 'One, and the other button too'
+					return notes.map((n) => ({ id: n.id, ok: true }))
+				}
+			}
+		})
+		markup.marks = [note('a', 'One'), note('b', 'Two')]
+		await sendMarks()
+		expect(markup.marks.map((m) => m.note)).toEqual(['One, and the other button too'])
+		expect(markup.sent.map((m) => m.note)).toEqual(['One', 'Two'])
+		await sendMarks()
+		expect(markup.sent.map((m) => m.id)).toEqual(['b', 'a'])
+	})
 	it('keeps everything queued when the app throws', async () => {
 		configureMarkup({ send: { onsend: async () => Promise.reject(new Error('offline')) } })
 		markup.marks = [note('a', 'One')]

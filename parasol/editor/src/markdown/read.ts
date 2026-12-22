@@ -13,7 +13,8 @@ import type { Mark, Node, Schema } from 'prosemirror-model';
 import type { MarkdownInlineReader, MarkdownReader } from '../core/markdown';
 import { depthOf, withDepth } from '../model/depth';
 import { rulesOf, type Rules } from './rules';
-import { bracketClose, delimClose, linkAt, PUNCT, unescape } from './syntax';
+import { bracketClose, delimClose, linkAt, mathEnd, PUNCT, unescape } from './syntax';
+import { addDefinition, frontMatterLines, labelKey, verbatimLines, verbatimParagraph, type Definition } from './verbatim';
 
 /**
  * How a single line break between two lines of text reads. `space` (the default): the lines are one
@@ -34,22 +35,52 @@ export type ReadOptions = {
 	lineBreaks?: LineBreaks;
 };
 
-/** A line break that ended a line, in joined text, until it becomes a `hard_break` that keeps how (`lineEnd`). */
-const LINE_END = '\uE000';
+/** A character the lines don't hold, to stand for a line's end in joined text until it becomes a `hard_break` that keeps how (`lineEnd`). */
+function lineEndFor(lines: string[]): string {
+	let code = 0xe000;
+	while (lines.some((l) => l.includes(String.fromCharCode(code)))) code++;
+	return String.fromCharCode(code);
+}
 
-function reader(schema: Schema, rules: Rules, options: ReadOptions = {}): MarkdownReader {
+/** The addresses a file gives its references (`[a]: https://…`), outside its code. */
+function definitionsOf(lines: string[]): Map<string, Definition> {
+	const all = new Map<string, Definition>();
+	let fence = '';
+	for (const [k, line] of lines.entries()) {
+		const mark = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+		if (fence) {
+			if (mark && mark[1][0] === fence[0] && mark[1].length >= fence.length && !mark[2].trim()) fence = '';
+		} else if (mark) fence = mark[1];
+		else if (line.trimStart()[0] === '[') for (let n = verbatimLines(lines, k); n > 0; n--) addDefinition(all, lines[k + n - 1]);
+	}
+	return all;
+}
+
+/** `[text][label]`, `[label][]` or `[label]` with its `[` at `i`, when the file gives that label an address. */
+function referenceAt(s: string, i: number, all: Map<string, Definition>) {
+	const close = all.size ? bracketClose(s, i) : -1;
+	if (close < 0) return null;
+	const label = s.slice(i + 1, close);
+	const second = s[close + 1] === '[' ? bracketClose(s, close + 1) : -1;
+	const own = second > 0 ? s.slice(close + 2, second) : '';
+	const def = all.get(labelKey(own || label));
+	return def ? { label, href: def.href, ...(def.title && { title: def.title }), end: (second > 0 ? second : close) + 1, ref: own || label } : null;
+}
+
+function reader(schema: Schema, rules: Rules, options: ReadOptions = {}, refs = new Map<string, Definition>()): MarkdownReader {
 	const eachLine = options.lineBreaks === 'paragraph';
 	const md: MarkdownReader = {
 		schema,
 		blocks: (lines) => readBlocks(lines, md, rules, eachLine),
 		inline: (text, marks = []) => readInline(text, marks, md, rules),
 		text: (lines) => {
-			if (!eachLine) return md.inline(joinLines(lines));
+			if (!eachLine && !lines.some((l, k) => k && DEFINES.test(l))) return md.inline(joinLines(lines));
 			const ends: string[] = [];
-			return withLineEnds(md.inline(joinLines(lines, ends)), ends, schema);
+			const mark = lineEndFor(lines);
+			return withLineEnds(md.inline(joinLines(lines, mark, ends, eachLine)), mark, ends, schema);
 		},
 		blockAt: (lines, at) => rules.blocks.find((r) => r.starts(lines, at))?.name ?? null,
-		link: linkAt,
+		link: (text, at) => linkAt(text, at) ?? referenceAt(text, at, refs),
 		bracketClose,
 		unescape,
 	};
@@ -63,39 +94,45 @@ function breakAtEnd(line: string): string | null {
 	return / {2,}$/.exec(line)?.[0] ?? null;
 }
 
+/** A definition's line under its term (`: what it means`): a line of its own in any reading. */
+const DEFINES = /^[ \t]*:[ \t]/;
+
+/** A line without the spaces and tabs at its start (`start`) or end; a no-break space is text. */
+const trimLine = (line: string, end: boolean) => line.replace(end ? /[ \t\f\v]+$/ : /^[ \t\f\v]+/, '');
+
 /**
  * The lines of one paragraph (or list row) as one line: `\` or two spaces at a line's end is a
- * `<br>`. With `ends` (`lineBreaks: 'paragraph'`), any other line's end is a line break too, and
- * each one is LINE_END, how its line ended going in `ends` (`''` for a bare one).
+ * `<br>`. With `ends`, some line ends become `mark`, how each ended going in `ends` (`''` for a bare
+ * one): every one when `each` (`lineBreaks: 'paragraph'`), else those before a definition's line.
  */
-function joinLines(lines: string[], ends?: string[]): string {
+function joinLines(lines: string[], mark = '', ends?: string[], each = false): string {
 	let joined = '';
 	lines.forEach((raw, k) => {
-		const line = raw.replace(/^\s+/, '');
-		if (k === lines.length - 1) return void (joined += line.replace(/\s+$/, ''));
+		const line = trimLine(raw, false);
+		if (k === lines.length - 1) return void (joined += trimLine(line, true));
 		const end = breakAtEnd(line);
-		const text = end === '\\' ? line.slice(0, -1) : line.replace(/\s+$/, '');
-		if (ends) {
+		const text = end === '\\' ? line.slice(0, -1) : trimLine(line, true);
+		if (ends && (each || (end === null && DEFINES.test(lines[k + 1])))) {
 			ends.push(end ?? '');
-			joined += text + LINE_END;
+			joined += text + mark;
 		} else joined += text + (end ? '<br>' : ' ');
 	});
 	return joined;
 }
 
-/** Inline nodes with each LINE_END in their text a `hard_break` that keeps how its line ended (`lineEnd`). */
-function withLineEnds(nodes: Node[], ends: string[], schema: Schema): Node[] {
+/** Inline nodes with each `mark` in their text a `hard_break` that keeps how its line ended (`lineEnd`). */
+function withLineEnds(nodes: Node[], mark: string, ends: string[], schema: Schema): Node[] {
 	if (!ends.length) return nodes;
 	const br = schema.nodes.hard_break;
 	let n = 0;
 	const out: Node[] = [];
 	for (const node of nodes) {
-		if (!node.isText || !node.text!.includes(LINE_END)) {
+		if (!node.isText || !node.text!.includes(mark)) {
 			// One the inline rules took whole (a picture's alt text): a space, as a line's end reads in Markdown.
-			out.push(node.isText ? node : node.type.create(JSON.parse(JSON.stringify(node.attrs).replaceAll(LINE_END, ' ')), node.content, node.marks));
+			out.push(node.isText ? node : node.type.create(JSON.parse(JSON.stringify(node.attrs).replaceAll(mark, ' ')), node.content, node.marks));
 			continue;
 		}
-		node.text!.split(LINE_END).forEach((part, k) => {
+		node.text!.split(mark).forEach((part, k) => {
 			if (k) {
 				const end = ends[n++] ?? '';
 				out.push(br ? br.create('lineEnd' in (br.spec.attrs ?? {}) ? { lineEnd: end } : null) : schema.text(' '));
@@ -123,9 +160,22 @@ function readInline(s: string, active: readonly Mark[], md: MarkdownReader, rule
 
 	for (let i = 0; i < s.length; ) {
 		const c = s[i];
+		const math = c === '$' || c === '\\' ? mathEnd(s, i) : -1;
+		if (math > 0) {
+			text += s.slice(i, math);
+			i = math;
+			continue;
+		}
 		if (c === '\\' && i + 1 < s.length && PUNCT.test(s[i + 1])) {
 			text += s[i + 1];
 			i += 2;
+			continue;
+		}
+		// A space written so a line's indent stays text (write.ts keepIndent).
+		const space = c === '&' ? /^&#(?:32|9);/.exec(s.slice(i, i + 5)) : null;
+		if (space) {
+			text += space[0] === '&#9;' ? '\t' : ' ';
+			i += space[0].length;
 			continue;
 		}
 		let took = false;
@@ -148,6 +198,9 @@ function readInline(s: string, active: readonly Mark[], md: MarkdownReader, rule
 	flush();
 	return out;
 }
+
+/** True for a line of nothing but spaces and tabs (a no-break space is text). */
+const isBlank = (line: string) => !/[^ \t\f\v]/.test(line);
 
 /** How far in a line starts: its leading spaces, a tab as four. */
 function indentOf(line: string): number {
@@ -182,14 +235,34 @@ function readBlock(lines: string[], at: number, md: MarkdownReader, rules: Rules
 	// A paragraph: lines up to a blank one or one that starts a block.
 	const para: string[] = [lines[at]];
 	let i = at + 1;
-	for (; i < lines.length && lines[i].trim() && !md.blockAt(lines, i) && (!eachLine || breakAtEnd(lines[i - 1].trimStart()) !== null); i++) para.push(lines[i]);
+	for (; i < lines.length && !isBlank(lines[i]) && !md.blockAt(lines, i) && !/^ {0,3}={2,}[ \t]*$/.test(lines[i]) && (!eachLine || breakAtEnd(lines[i - 1].trimStart()) !== null); i++) para.push(lines[i]);
 	const content = md.text(para);
-	const { paragraph } = md.schema.nodes;
+	const { paragraph, heading } = md.schema.nodes;
+	// A line of `=` or `-` under it makes it a heading.
+	const under = heading && content.length ? /^ {0,3}(?:(={2,})|-{3,})[ \t]*$/.exec(lines[i] ?? '') : null;
+	if (under) return { nodes: [heading.create({ level: under[1] ? 1 : 2 }, content)], lines: i - at + 1 };
 	return { nodes: content.length && paragraph ? [paragraph.create(null, content)] : [], lines: i - at };
 }
 
 /** The block with `gap`, the blank lines before it as read, where its type keeps them. */
 const withGap = (node: Node, gap: number): Node => ('gap' in (node.type.spec.attrs ?? {}) && node.attrs.gap !== gap ? node.type.create({ ...node.attrs, gap }, node.content, node.marks) : node);
+
+/**
+ * Code marked by its indent: four spaces or more past the block above, which isn't a list row (or
+ * eight past a row's, and nothing a row could hold), up to a line indented less. Null for any other line.
+ */
+function indentedCode(lines: string[], at: number, indent: number, open: number[], out: Node[], md: MarkdownReader): { node: Node; next: number } | null {
+	const type = md.schema.nodes.code_block;
+	const above = [...open].reverse().find((n) => n < indent) ?? 0;
+	const row = out[out.length - 1]?.type.name === 'flat_list_item';
+	const from = above + (row ? 8 : 4);
+	if (!type || indent < from || (row && md.blockAt([lines[at].trimStart()], 0))) return null;
+	let next = at + 1;
+	for (let i = next; i < lines.length && (isBlank(lines[i]) || indentOf(lines[i]) >= from); i++) if (!isBlank(lines[i])) next = i + 1;
+	const text = lines.slice(at, next).map((line) => dedent(line, from)).join('\n');
+	const depth = open.filter((n) => n <= above).length;
+	return { node: withDepth(type.create(null, md.schema.text(text)), out.length ? depth : 0), next };
+}
 
 function readBlocks(lines: string[], md: MarkdownReader, rules: Rules, eachLine = false): Node[] {
 	const out: Node[] = [];
@@ -205,12 +278,18 @@ function readBlocks(lines: string[], md: MarkdownReader, rules: Rules, eachLine 
 		out.push(...nodes);
 	};
 	for (let i = 0; i < lines.length; ) {
-		if (!lines[i].trim()) {
+		if (isBlank(lines[i])) {
 			blank++;
 			i++;
 			continue;
 		}
 		const indent = indentOf(lines[i]);
+		const code = indent >= 4 && (blank || !out.length || !eachLine) ? indentedCode(lines, i, indent, open, out, md) : null;
+		if (code) {
+			add([code.node]);
+			i = code.next;
+			continue;
+		}
 		while (open.length && open[open.length - 1] >= indent) open.pop();
 		const depth = open.length;
 		open.push(indent);
@@ -222,7 +301,7 @@ function readBlocks(lines: string[], md: MarkdownReader, rules: Rules, eachLine 
 		}
 		// An indented block reads from its own lines, up to the first one indented less, with its indent off.
 		let end = i + 1;
-		while (end < lines.length && (!lines[end].trim() || indentOf(lines[end]) >= indent)) end++;
+		while (end < lines.length && (isBlank(lines[end]) || indentOf(lines[end]) >= indent)) end++;
 		const got = readBlock(
 			lines.slice(i, end).map((line) => dedent(line, indent)),
 			0,
@@ -233,14 +312,16 @@ function readBlocks(lines: string[], md: MarkdownReader, rules: Rules, eachLine 
 		add(got.nodes.map((node) => withDepth(node, depth + depthOf(node))));
 		i += got.lines;
 	}
-	return out;
+	return rules.settle.reduce((blocks, settle) => settle(blocks), out);
 }
 
-const split = (text: string) => text.replace(/\r\n?/g, '\n').split('\n');
+/** A file's lines, its byte order mark left out (`markdownFormat` tells of it). */
+const split = (text: string) => text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
 
 /** Markdown text as blocks of `schema` (by its extensions' rules), or null when there are none. `options`: how it reads (ReadOptions). */
 export function markdownToNodes(text: string, schema: Schema, options: ReadOptions = {}): Node[] | null {
-	const blocks = reader(schema, rulesOf(schema), options).blocks(split(text));
+	const lines = split(text);
+	const blocks = reader(schema, rulesOf(schema), options, definitionsOf(lines)).blocks(lines);
 	return blocks.length ? blocks : null;
 }
 
@@ -256,14 +337,31 @@ export function inlineMarkdown(text: string, schema: Schema): Node[] {
 
 /**
  * A Markdown page as a document of `schema`. Empty Markdown is an empty page (one empty paragraph).
- * Pictures and links keep only safe addresses: an SVG `data:` picture, a `javascript:` link and the
- * like are left out (a console warning in development names a picture); see extensions/media/markdown.ts.
+ * Pictures and links keep their addresses as written, whatever a page can do with them; only a
+ * `javascript:` link (or a `data:` one) is left as its text, and such a picture as its line.
  * `options`: how it reads (ReadOptions); `{ lineBreaks: 'paragraph' }` reads a note from an
  * Obsidian vault as Obsidian shows it, for `writeMarkdown` with the same option to write back.
  */
 export function fromMarkdown(text: string, schema: Schema, options: ReadOptions = {}): Node {
-	const blocks = markdownToNodes(text, schema, options) ?? [schema.nodes.paragraph.create()];
+	const lines = split(text);
+	// Front matter is a file's own, so only here: a paragraph holding it as written.
+	const front = frontMatterLines(lines);
+	const matter = front ? verbatimParagraph(schema, lines.slice(0, front)) : null;
+	let blocks = markdownToNodes(matter ? lines.slice(front).join('\n') : text, schema, options) ?? (matter ? [] : [schema.nodes.paragraph.create()]);
+	if (matter) {
+		const next = lines.findIndex((line, k) => k >= front && !isBlank(line));
+		if (blocks.length && options.lineBreaks === 'paragraph') blocks = [withGap(blocks[0], next - front), ...blocks.slice(1)];
+		blocks = [matter, ...blocks];
+	}
 	// The page as it will be written (footnotes' text last, as Markdown's readers draw it), so a
 	// footnote written mid-page shows at the end, where saving puts it.
 	return rulesOf(schema).prepare.reduce((doc, prepare) => prepare(doc), schema.topNodeType.create(null, blocks));
+}
+
+/** True when the tag at `at` in a line of Markdown reads as something the page has (a color, underline, a line break) rather than as text. */
+export function readsAsMarkup(text: string, at: number, schema: Schema): boolean {
+	const rules = rulesOf(schema);
+	const md = reader(schema, rules);
+	const here: MarkdownInlineReader = { ...md, marks: [], wrap: () => [], closer: delimClose };
+	return (rules.inline.get('<') ?? []).some((rule) => !!rule.parse(text, at, here));
 }

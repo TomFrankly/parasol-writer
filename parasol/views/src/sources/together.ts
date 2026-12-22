@@ -75,6 +75,7 @@ export type FollowOptions = {
  *
  * `react` sees the edit already written; undo and redo don't call it (they put the steps back).
  * A followed edit is its own step: name `fields` so typing elsewhere still merges as it's typed.
+ * If `react` throws, the edit stays, what `react` had written is taken back, and the error goes on.
  * Returns a function that stops following.
  */
 export function followWrites(source: DataSource, react: (written: Written[], label: string) => void, options: FollowOptions = {}): () => void {
@@ -82,26 +83,38 @@ export function followWrites(source: DataSource, react: (written: Written[], lab
 	const writeText = source.writeText
 	const watched = options.fields && new Set(options.fields)
 	let inside = false
+	let stopped = false
 	const wrap =
-		<E extends Written>(original: (edits: E[], label?: string, merge?: string) => void) =>
-		(edits: E[], label = 'Edit', merge?: string) => {
+		<E extends Written, R>(original: (edits: E[], label?: string, merge?: string) => R) =>
+		(edits: E[], label = 'Edit', merge?: string): R => {
 			const hit = edits.filter((e) => !watched || watched.has(e.field))
 			// A write from react itself, or one that touches no followed field, goes straight through.
-			if (inside || !hit.length) return original.call(source, edits, label, merge)
-			transactAll([source, ...(options.also ?? [])], label, () => {
-				original.call(source, edits, label)
-				inside = true
-				try {
+			if (stopped || inside || !hit.length) return original.call(source, edits, label, merge)
+			let reacting = false
+			// (What a paste couldn't take is said to whoever pasted.)
+			let answer!: R
+			try {
+				transactAll([source, ...(options.also ?? [])], label, () => {
+					answer = original.call(source, edits, label)
+					inside = reacting = true
 					react(hit.map(({ row, field }) => ({ row, field })), label)
-				} finally {
-					inside = false
-				}
-			})
+					reacting = false
+				})
+			} catch (error) {
+				// The step is taken back with what `react` had done; what the person typed goes in again.
+				if (reacting && source.transact) original.call(source, edits, label)
+				throw error
+			} finally {
+				inside = false
+			}
+			return answer
 		}
-	source.write = wrap(write)
-	if (writeText) source.writeText = wrap(writeText)
+	const following = (source.write = wrap(write))
+	const followingText = writeText && (source.writeText = wrap(writeText))
 	return () => {
-		source.write = write
-		if (writeText) source.writeText = writeText
+		// Another may follow after this one: taking its wrapper off would stop it too.
+		stopped = true
+		if (source.write === following) source.write = write
+		if (source.writeText === followingText) source.writeText = writeText
 	}
 }

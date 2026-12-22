@@ -35,7 +35,7 @@
 		icon?: IconName
 		/** The words: what is true and what still works. */
 		children: Snippet
-		/** A kit Button at size xs (Retry). */
+		/** A kit Button at size xs (Retry), or a few. In a narrow pane several go on a line of their own, under the words. */
 		action?: Snippet
 	} = $props()
 </script>
@@ -90,5 +90,19 @@
 	.parasol-notice-action {
 		flex: none;
 		margin-inline-start: auto;
+	}
+	/* Several buttons leave the words no room beside them in a narrow pane (a phone): they go under them. */
+	.parasol-notice:has(:global(button ~ button)) {
+		container: parasol-notice / inline-size;
+		flex-wrap: wrap;
+	}
+	@container parasol-notice (width < 28rem) {
+		.parasol-notice-action {
+			flex: 1 0 100%;
+		}
+		/* From where the words start: past the icon and the gap. */
+		.parasol-notice:has(> :global(.parasol-notice-icon)) .parasol-notice-action {
+			padding-inline-start: 1.375rem;
+		}
 	}
 </style>

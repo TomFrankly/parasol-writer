@@ -104,6 +104,7 @@ Anything else in the package is private and can move.
 - `type MentionSource`
 - `type OpenRequest`
 - `PLAIN_TEXT`
+- `type PageConflict`
 - `PageEditor`
 - `type PageEditorHandle`
 - `type PageExtras`
@@ -491,6 +492,9 @@ Anything else in the package is private and can move.
 - `FOOTNOTE_DEF`
 - `type LineBreaks`
 - `type MarkdownBlockRule`
+- `type MarkdownChange`
+- `type MarkdownChanges`
+- `type MarkdownFormat`
 - `type MarkdownInlineReader`
 - `type MarkdownInlineRule`
 - `type MarkdownMarkWriter`
@@ -521,6 +525,8 @@ Anything else in the package is private and can move.
 - `kindIcon`
 - `labelText`
 - `looksLikeMarkdown`
+- `markdownChanges`
+- `markdownFormat`
 - `markdownSyntax`
 - `markdownToNodes`
 - `mergeRules`

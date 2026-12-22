@@ -10,7 +10,7 @@ import { readDoc, docJSON } from '../../model/read';
 import { pageText } from '../../model/text';
 import { pageEditorExtensions } from '../../presets/page-editor';
 import { schema } from '../../presets/page';
-import { doc, editorWith, p, press } from '../../testing';
+import { doc, editorWith, p, press, withoutIds } from '../../testing';
 import { DatabaseBlockView, databaseViews, type DatabaseBlockProps } from '../../ui/database-view.svelte';
 import { addTab, DATABASE, databaseLine, makeDatabase, moveTab, refreshNames, removeTab, setDatabase, setDefaultTab, tabsOf } from '.';
 import { readDatabase, writeDatabase } from './markdown';
@@ -42,7 +42,7 @@ describe('the database view block', () => {
 
 	it('holds references only: its JSON has ids and names, never rows', () => {
 		const json = block().toJSON();
-		expect(json).toEqual({
+		expect(withoutIds(json)).toEqual({
 			type: 'database',
 			attrs: expect.objectContaining({ database: 'tasks', title: 'Tasks', default: 'v2', pending: '' }),
 			content: [

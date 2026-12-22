@@ -9,8 +9,12 @@ import { toBlock } from '../list';
 import { blockConvertInputRule, exitHeadingOnEnter, unsetEmptyHeading } from './commands';
 import { keptAttributes } from '../../markdown/attributes';
 
-/** A heading read from HTML: its level, and the attribute block the editor's own copy carries. */
-const read = (level: number) => (dom: HTMLElement | string) => ({ level, attributes: typeof dom === 'string' ? null : keptAttributes(dom.getAttribute('data-attributes')) });
+/** A heading read from HTML: its level, the depth it was written with, and the attribute block the editor's own copy carries. */
+const read = (depth: number) => (dom: HTMLElement | string) => {
+	const own = typeof dom === 'string' ? null : dom;
+	const written = depth > 3 ? depth : Number(own?.getAttribute('data-written')) || null;
+	return { level: Math.min(3, depth), attributes: keptAttributes(own?.getAttribute('data-attributes')), ...(depth >= 3 && written && { written }) };
+};
 
 export { blockConvertInputRule, exitHeadingOnEnter } from './commands';
 
@@ -23,8 +27,13 @@ export const heading: Extension = {
 	requires: ['paragraph'],
 	nodes: {
 		heading: {
-			/** `attributes`: its Markdown attribute block as written, ` {#id}` (markdown/attributes.ts), or null. */
-			attrs: { level: { default: 1 }, attributes: { default: null } },
+			/**
+			 * `attributes`: its Markdown attribute block as written, ` {#id}` (markdown/attributes.ts), or null.
+			 * `written`: 4 to 6 for a deeper heading of the file it was read from (`####`), which is a
+			 * Heading 3 here and is written back as deep as it was; null otherwise.
+			 */
+			attrs: { level: { default: 1 }, attributes: { default: null }, written: { default: null } },
+			unsetAttrs: { written: null },
 			content: 'inline*',
 			group: 'block',
 			defining: true,
@@ -35,12 +44,12 @@ export const heading: Extension = {
 				{ tag: 'h1', getAttrs: read(1) },
 				{ tag: 'h2', getAttrs: read(2) },
 				{ tag: 'h3', getAttrs: read(3) },
-				{ tag: 'h4', getAttrs: read(3) },
-				{ tag: 'h5', getAttrs: read(3) },
-				{ tag: 'h6', getAttrs: read(3) },
+				{ tag: 'h4', getAttrs: read(4) },
+				{ tag: 'h5', getAttrs: read(5) },
+				{ tag: 'h6', getAttrs: read(6) },
 			],
 			// The weight is the kit's (a Tailwind class), so the stylesheet needs no number of its own.
-			toDOM: (node) => ['h' + node.attrs.level, { class: 'font-semibold', ...(keptAttributes(node.attrs.attributes) && { 'data-attributes': String(node.attrs.attributes) }) }, 0],
+			toDOM: (node) => ['h' + node.attrs.level, { class: 'font-semibold', ...(keptAttributes(node.attrs.attributes) && { 'data-attributes': String(node.attrs.attributes) }), ...(node.attrs.written && { 'data-written': String(node.attrs.written) }) }, 0],
 		},
 	},
 	commands: ({ schema }) => ({

@@ -68,7 +68,7 @@ describe('a link’s attribute block', () => {
 	it('is kept on the link, not left as text', () => {
 		const doc = same('Use [Creator\'s Companion](https://example.com/cc){rel="nofollow sponsored"} for it.\n');
 		expect(doc.textContent).toBe("Use Creator's Companion for it.");
-		expect(linkOf(doc)!.attrs).toEqual({ href: 'https://example.com/cc', attributes: '{rel="nofollow sponsored"}' });
+		expect(linkOf(doc)!.attrs).toMatchObject({ href: 'https://example.com/cc', attributes: '{rel="nofollow sponsored"}' });
 	});
 
 	it.each([

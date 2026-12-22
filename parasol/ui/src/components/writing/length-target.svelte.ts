@@ -22,7 +22,7 @@ export type LengthTargets = {
 }
 
 export function lengthTargets(key: string): LengthTargets {
-	const saved = persisted<Record<string, number>>(key, {}, (v) => !!v && typeof v === 'object' && !Array.isArray(v))
+	const saved = persisted<Record<string, number>>(key, {}, { sync: true })
 	return {
 		of(id) {
 			const words = saved.current[id]

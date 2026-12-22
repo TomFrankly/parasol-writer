@@ -34,8 +34,11 @@ export const runtimeOf = (state: EditorState): Runtime | undefined => runtimeKey
 /** The editor's services; the global defaults for a state built without `createEditor`. */
 export const servicesOf = (state: EditorState): Services => runtimeOf(state)?.ctx.services ?? resolveServices();
 
-/** Whether a change came from somewhere else (a collaborator, a shared undo): an extension's `remote` says so. */
-export const isRemote = (state: EditorState, tr: Transaction): boolean => !!runtimeOf(state)?.extensions.some((e) => e.remote?.(tr));
+/** Set on the change that brings in an edit made elsewhere (`reloadDoc`): the page as the app has it now, not something to save. */
+export const RELOAD = 'reload';
+
+/** Whether a change came from somewhere else (a collaborator, a shared undo, a newer page from the app): `reloadDoc`'s, or an extension's `remote` says so. */
+export const isRemote = (state: EditorState, tr: Transaction): boolean => !!tr.getMeta(RELOAD) || !!runtimeOf(state)?.extensions.some((e) => e.remote?.(tr));
 
 /** The editor's named commands. */
 export const commandsOf = (state: EditorState): ReadonlyMap<string, CommandSpec> => runtimeOf(state)?.ctx.commands ?? new Map();

@@ -66,12 +66,12 @@ describe('tables in markdown', () => {
 		expect(back.eq(table)).toBe(true);
 	});
 
-	it('fills short rows and drops cells past the header', () => {
+	it('fills short rows, and widens the table for cells past the header', () => {
 		const t = fromMarkdown('a | b | c\n--|--|--\n1\n1 | 2 | 3 | 4\n').firstChild!;
 		expect(texts(t)).toEqual([
-			['a', 'b', 'c'],
-			['1', '', ''],
-			['1', '2', '3'],
+			['a', 'b', 'c', ''],
+			['1', '', '', ''],
+			['1', '2', '3', '4'],
 		]);
 	});
 

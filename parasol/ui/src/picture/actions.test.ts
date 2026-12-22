@@ -2,7 +2,7 @@
 // never made into an object URL that could open as a page, an SVG is cleaned first, and a picture
 // that can't be read opens in a tab only when it's on another site.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { copyPicture, downloadPicture } from './actions'
+import { copyPicture, downloadPicture, setPictureHost } from './actions'
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52])
 let made: Blob[] = []
@@ -70,5 +70,33 @@ describe('copyPicture', () => {
 		expect(await copyPicture({ src: 'media/x.png' })).toBe(false)
 		serve(PNG, 'image/png')
 		expect(await copyPicture({ src: 'media/x.png' })).toBe(true)
+	})
+})
+
+describe('setPictureHost', () => {
+	afterEach(() => setPictureHost(null))
+
+	it('gives Copy and Download to the shell, and gives them back', async () => {
+		const copy = vi.fn(async (_: Blob) => true)
+		const share = vi.fn(async (_: Blob, __: string) => true)
+		setPictureHost({ copy, share })
+		serve(PNG, 'image/png')
+		expect(await copyPicture({ src: 'https://example.com/cat.png' })).toBe(true)
+		expect(copy.mock.calls[0][0].type).toBe('image/png')
+		expect(await downloadPicture({ src: 'https://example.com/cat.png', title: 'A cat' })).toBe(true)
+		expect(share.mock.calls[0][1]).toBe('cat.png')
+		expect(made).toEqual([])
+		setPictureHost(null)
+		await downloadPicture({ src: 'https://example.com/cat.png', title: 'A cat' })
+		expect(share).toHaveBeenCalledTimes(1)
+		expect(made).toHaveLength(1)
+	})
+
+	it('never hands a file that isn’t a picture to the shell’s clipboard', async () => {
+		const copy = vi.fn(async (_: Blob) => true)
+		setPictureHost({ copy, share: async () => true })
+		serve('<!doctype html><html></html>', 'image/png')
+		expect(await copyPicture({ src: 'https://example.com/cat.png' })).toBe(false)
+		expect(copy).not.toHaveBeenCalled()
 	})
 })

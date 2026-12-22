@@ -1,17 +1,17 @@
 /**
  * A Block Tree's databases. A database is a node of the tree (kind `database`), so it has a place,
  * a name and an icon as a page does. Its rows, properties and each row's page are the kit's
- * MemorySource, kept whole in the vault (`db:<id>`, the kit's persistSource), and its saved views
+ * MemorySource, kept in the vault row by row (dbStore), and its saved views
  * are the kit's persistedViews (`views:<id>`). Each is opened the first time it's shown.
  *
  * An inline database lives inside one page (made from that page's `/` menu) and is shown by a
  * database block there. Any other is a page of its own; a block that shows it is a linked view.
  */
-import { persistSource, persistedViews, type MemoryRow, type PersistedViews } from '@parasolui/views'
+import { persistedViews, type MemoryRow, type PersistedViews } from '@parasolui/views'
 import { hasRow, makeView, primaryField, setRefResolver, type Field, type ViewConfig, type ViewKind } from '@parasolui/views/core'
 import { DbSource, dbKind, dbOfKind, mirror, refParts, refTo, rollupOf, type DbWorld } from './db-source.svelte'
 import { workspaceKey } from '../workspace/workspaces.svelte'
-import { dbStore } from './db-store'
+import { dbStore, type DbStore } from './db-store'
 import type { RecordCopy, TrashedRecord } from './page-store'
 
 /** One open database. `loaded` turns true once what the vault kept is in the source. */
@@ -43,8 +43,8 @@ type Call = <T = unknown>(op: string, ...args: unknown[]) => Promise<T>
 
 export class Databases {
 	#open = new Map<string, Db>()
-	/** The databases changed since they were last sent to the vault (the kit sends one a moment after a change). */
-	#unsaved = new Set<string>()
+	/** What saves each open database. */
+	#stores = new Map<string, DbStore>()
 	/** What was sent to the vault and hasn't been answered. */
 	#sending = new Set<Promise<unknown>>()
 	/** Goes up as databases open or are forgotten, so what reads `get` reads again. */
@@ -170,34 +170,17 @@ export class Databases {
 		const call = this.call()
 		const made = new DbSource(id, seed?.fields ?? NEW_FIELDS(), seed?.rows ?? [], this.world)
 		const gone = this.#goneOf(id)
-		const kit = call && dbStore(id, made, (op, ...args) => (op === 'change' ? this.#send(call, op, ...args) : call(op, ...args)), (row) => gone.has(row))
-		const store = kit
-			? {
-					load: () => kit.load(),
-					save: () => {
-						this.#unsaved.delete(id)
-						// One that couldn't be kept is still to be saved.
-						return kit.save().catch((e) => {
-							this.#unsaved.add(id)
-							throw e
-						})
-					},
-				}
-			: undefined
-		/** What the vault kept has come, or is known not to be there: an error before that is a failed read. */
-		let read = false
-		const kept = persistSource(made, {
-			key: `db:${id}`,
-			...(store ? { store } : { storage: null }),
-			onError: (e) => {
-				console.error(`Block Tree: a database couldn’t be ${read ? 'saved' : 'read'}`, e)
-				this.failed(id, read ? 'save' : 'read')
-			},
-		})
-		const { source, ready } = kept
-		void ready.then(() => (read = true))
-		// A new database's seed is saved once the vault has answered (nothing kept yet).
-		if (seed) void ready.then(() => kept.save())
+		const source = made
+		const store =
+			call &&
+			dbStore(id, source, (op, ...args) => (op === 'change' ? this.#send(call, op, ...args) : call(op, ...args)), (row) => gone.has(row), (what, e) => {
+				if (what === 'save') console.error('Block Tree: a database couldn’t be saved', e)
+				this.failed(id, what)
+			})
+		if (store) this.#stores.set(id, store)
+		const ready = store?.ready ?? Promise.resolve()
+		// A new database's seed is saved once the vault has answered (nothing kept yet). A failure is said by `failed`.
+		if (seed) store?.saveAll().catch(() => {})
 		// Until what the vault kept is in, pages are being filled in, not edited: Last edited isn't stamped.
 		source.quiet = true
 		void ready.then(() => (source.quiet = false))
@@ -208,18 +191,17 @@ export class Databases {
 			() => seed?.views?.(source.fields) ?? [makeView(source.fields, { name: VIEW_NAMES[kind], kind })],
 			call ? { store: { load: () => call<ViewConfig[] | null>('kept', `views:${id}`), save: (all) => this.#keep(call, `views:${id}`, all) } } : {},
 		)
-		const db = new Db(id, source, views, ready, () => kept.flush())
+		const db = new Db(id, source, views, ready, () => store?.flush())
 		source.held = (row) => this.open(id, row)
 		source.unread = (row) => this.failed(id, 'text', row)
 		source.edited = (row, before) => this.edited(id, row, before)
 		// A deleted row goes to the vault's Trash as it is now (its last edits may not be saved yet).
-		source.trash = (rows) => {
+		source.toTrash = (rows) => {
 			for (const r of rows) gone.add(r.id)
 			void call?.('trashRecords', id, rows, Date.now()).then(() => this.trashRev++)
 		}
 		source.subscribe((c) => {
 			if (!db.loaded) return
-			this.#unsaved.add(id)
 			this.changed()
 			// A trashed row that's back (Undo): it leaves the Trash before the database is saved with it.
 			const back = gone.size ? source.rows.filter((r) => gone.has(r)) : []
@@ -248,7 +230,7 @@ export class Databases {
 	}
 	/** Every change so far is in the vault: those still waiting for their pause are sent now. Throws if one couldn't be kept. */
 	async saveNow() {
-		await Promise.all([...this.#unsaved].map((id) => this.#open.get(id)?.save()))
+		await Promise.all([...this.#stores.values()].map((s) => s.flush()))
 		await Promise.all(this.#sending)
 	}
 	/** Copies a database's rows, properties, row pages and views to another id (Duplicate). */
@@ -269,13 +251,15 @@ export class Databases {
 	/** Forgets what's open (the vault changed in another tab). */
 	clear() {
 		this.#open.clear()
-		this.#unsaved.clear()
+		for (const s of this.#stores.values()) s.stop()
+		this.#stores.clear()
 		this.#rev++
 	}
 	/** Deletes a database's rows and views from the vault (Delete Forever). */
 	drop(id: string) {
 		this.#open.delete(id)
-		this.#unsaved.delete(id)
+		this.#stores.get(id)?.stop(true)
+		this.#stores.delete(id)
 		const call = this.call()
 		void call?.('keep', `db:${id}`, null)
 		void call?.('keep', `views:${id}`, null)

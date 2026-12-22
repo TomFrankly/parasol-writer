@@ -6,7 +6,7 @@
 import { InputRule } from 'prosemirror-inputrules';
 import { ruleRefused } from '../../core/input-rules';
 import { TextSelection, type Command } from 'prosemirror-state';
-import { keptBlockAttrs, setBlockKeeping } from '../../model/blocks';
+import { keptBlockAttrs, setBlockKeeping, turnBlocks } from '../../model/blocks';
 import { depthOf, keepDepth } from '../../model/depth';
 import { outdentWhenLeavingFlatList } from '../list';
 import { codeDefaultsOf } from './defaults';
@@ -50,7 +50,8 @@ export const codeRule = () =>
 		const $start = state.doc.resolve(start);
 		if (ruleRefused(state, start, end) || !$start.node(-1).canReplaceWith($start.index(-1), $start.indexAfter(-1), type)) return null;
 		// The block's colour stays, as Turn into keeps it.
-		const tr = state.tr.delete(start, end).setBlockType(start, start, type, keptBlockAttrs($start.parent));
+		const tr = state.tr.delete(start, end);
+		turnBlocks(tr, start, start, type, keptBlockAttrs($start.parent));
 		outdentWhenLeavingFlatList(tr, state.doc, start);
 		return tr;
 	});

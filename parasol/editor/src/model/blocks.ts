@@ -35,6 +35,30 @@ export function keptBlockAttrs(node: Node): Record<string, unknown> {
 }
 
 /**
+ * `setBlockType` over a range that keeps every word: before a block becomes code, which holds only
+ * text, a mention in it becomes its name (`leafText`). Line breaks and new lines become each other
+ * by themselves (the hard break's `linebreakReplacement`).
+ */
+export function turnBlocks(tr: Transform, from: number, to: number, type: NodeType, attrs: Attrs | ((node: Node) => Attrs)): Transform {
+	const steps = tr.steps.length;
+	if (type.spec.code) {
+		const spelled: { pos: number; end: number; text: string }[] = [];
+		tr.doc.nodesBetween(from, to, (block, at) => {
+			if (!block.isTextblock) return true;
+			block.forEach((leaf, offset) => {
+				const text = leaf.isText ? '' : (leaf.type.spec.leafText?.(leaf) ?? '');
+				if (text) spelled.push({ pos: at + 1 + offset, end: at + 1 + offset + leaf.nodeSize, text });
+			});
+			return false;
+		});
+		const { schema } = tr.doc.type;
+		for (const s of spelled.reverse()) tr.replaceWith(s.pos, s.end, schema.text(s.text));
+	}
+	const moved = tr.mapping.slice(steps);
+	return tr.setBlockType(moved.map(from, -1), moved.map(to), type, attrs);
+}
+
+/**
  * prosemirror-commands' `setBlockType`, keeping what every block carries (`keptBlockAttrs`: its
  * colour, depth and an app's own `blockAttrs`) as Turn into does: the ⌘⌥ digit keys, the
  * `/` menu's Text and headings, and Backspace that makes a heading or code block text again.
@@ -45,7 +69,7 @@ export const setBlockKeeping =
 		if (!setBlockType(type, attrs)(state)) return false;
 		if (dispatch) {
 			const tr = state.tr;
-			for (const { $from, $to } of state.selection.ranges) tr.setBlockType($from.pos, $to.pos, type, (node) => ({ ...keptBlockAttrs(node), ...attrs }));
+			for (const { $from, $to } of [...state.selection.ranges].reverse()) turnBlocks(tr, $from.pos, $to.pos, type, (node) => ({ ...keptBlockAttrs(node), ...attrs }));
 			dispatch(tr.scrollIntoView());
 		}
 		return true;
@@ -277,3 +301,6 @@ export function deleteBlockRanges(tr: Transform, c: Container, ranges: { from: n
 /** True if there is nothing in it worth keeping. */
 export const isEmptyDoc = (doc: { childCount: number; firstChild: { type: { name: string }; content: { size: number } } | null }): boolean =>
 	doc.childCount === 1 && doc.firstChild?.type.name === 'paragraph' && doc.firstChild.content.size === 0;
+
+/** What the editor says when something pasted in a cell couldn't stay there. */
+export const underTable = (picture: boolean, several = false): string => `A table cell holds only text, so ${several ? 'the images went' : picture ? 'the image went' : 'the rest went'} under the table.`;

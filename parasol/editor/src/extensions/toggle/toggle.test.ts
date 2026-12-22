@@ -6,6 +6,7 @@ import { undoDepth } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
 import { blockPosAt, moveBlocks, turnBlocksInto, turnIntoFor } from '../block-commands';
+import { reloadDoc } from '../../core/reload';
 import { buildSchema } from '../../core/schema';
 import { fromMarkdown, writeMarkdown } from '../../markdown';
 import { pageEditorExtensions } from '../../presets/page-editor';
@@ -465,6 +466,12 @@ describe('Markdown', () => {
 		paste(v, { text: '<details>\n<summary>More</summary>\n\n- a\n</details>\n\nafter' });
 		expectDoc(v, doc(toggle('More', bullet('a')), p('after<>')));
 		expect(opens(v)).toEqual([true]);
+	});
+
+	it('one that comes in from another window is closed, and the others stay as they are', () => {
+		const v = allOpen(doc(toggle('Mine', p('in')), p('<>end')));
+		reloadDoc(v, v.state.schema.nodeFromJSON(doc(toggle('Mine', p('in')), toggle('Theirs', p('new')), p('end')).node.toJSON()));
+		expect(opens(v)).toEqual([true, false]);
 	});
 
 	it('the page editor has toggles', () => {

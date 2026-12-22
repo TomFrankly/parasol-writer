@@ -1544,8 +1544,15 @@
 		opacity: 0;
 		pointer-events: none;
 	}
-	.pm-doc .parasol-action-bar:is([data-picture-bar], [data-embed-bar]) {
-		display: none;
+	/* Out of a finger's way, and still there for a screen reader and the keyboard. A page that can't be
+	   edited has no hold, so its bars stay. */
+	:is(.pm-doc[contenteditable='true'], .pm-locked .pm-doc) .parasol-action-bar:is([data-picture-bar], [data-embed-bar]):not(:focus-within, .open) {
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		border: 0;
+		overflow: hidden;
+		opacity: 0;
 	}
 	/* The hold is the page's: not the browser's menu, its picture drag or a selection. */
 	.pm-doc [contenteditable='false'] {

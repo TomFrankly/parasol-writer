@@ -110,7 +110,8 @@ export function withLink(field: Field, v: Value, from: string): Value | null {
 /** The field's new value with the link to `from` taken out. */
 export function withoutLink(field: Field, v: Value, from: string): Value {
 	const left = refsOf(v).filter((r) => !refIs(r, from))
-	return field.many ? left : (left[0] ?? null)
+	// Several left where the property takes one now (a source that kept them): they stay.
+	return field.many || left.length > 1 ? left : (left[0] ?? null)
 }
 
 /** An arrow's path: a curve from the right edge of `a` to the left edge of `b` (each a box), bending round when `b` sits left of `a`. */

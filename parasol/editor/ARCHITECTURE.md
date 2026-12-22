@@ -190,6 +190,10 @@ and becomes a `<video preload="none">` when played (or, with `loadClipsNearby`, 
 the page is idle; off by default, as making players mid-scroll drops frames) (`extensions/media/view.ts`,
 `extensions/media/playback.ts`: one IntersectionObserver per margin, with `scrollMargin` so it works inside a
 scrolling pane). Space plays or pauses a selected clip or embed (`extensions/media/play-key.ts`).
+A file on its way holds a place in the page (`holdPlace`, `extensions/media/upload.ts`), mapped
+through every change, an edit made elsewhere included: when its block is moved, turned into another
+or deleted, the file goes in at the nearest place left. If the page was closed first, the editor
+says so and hands the app the stored file (`uploads.unplaced(file, src)`).
 Not yet per editor: the schema's `toDOM`/`parseDOM` and the clipboard's absolute URLs read the
 global media paths and mention source, because a schema is shared between editors.
 
@@ -340,12 +344,30 @@ Undo steps follow these rules on top of prosemirror-history (`extensions/history
   step left selected.
 - **Scrolling**: undo and redo scroll only when the change is off screen, jump, and land 30% in
   (`mode: 'reveal'`, see Scrolling). Loading a document (`loadDoc`, a new `doc`) never scrolls;
-  an edit made elsewhere to the page on show (`reloadDoc`, PageEditor's `doc` changing) replaces only
-  the blocks that differ, so the caret, the selection and the scroll stay where they are.
+  an edit made elsewhere to the page on show (`reloadDoc`, PageEditor's `doc` changing) changes only
+  what differs, so the caret, the selection and the scroll stay where they are, and undo still
+  takes back what was typed here, never what came in.
+- **A page that changes elsewhere while someone types** (`ui/PageEditor.svelte`, `core/merge.ts`,
+  `ui/known-pages.ts`): the editor keeps the document its typing started from and its last several
+  saves. A `doc` that is one of those saves is a late copy and is ignored. Any other is merged by
+  block (`mergeDocs`): changes to different blocks are both kept; where both changed the same
+  block, what was typed here stays and the other version goes to `onconflict`, or to the notice
+  under the page (`ui/ChangedElsewhere.svelte`: Keep both, Keep mine). While that notice is
+  unanswered, every page handed over holds both versions (`withBoth`), so closing at any moment loses
+  neither; the page on show has this side's only, and one that comes back or in is shown without
+  the copies (`join`, `ui/changed-elsewhere.ts`). That code loads when idle. Until it has, or when it
+  can't, a page that came in is kept and nothing is saved over it; it's tried again at the next typing and
+  on `online`, and a notice in the editor's own code offers **Save mine instead**. A page that can't be read is
+  never saved over, by typing or by the page tree; words typed before it came are saved only with
+  **Save mine instead**.
+- **Handing back**: `onchange` runs after a 400 ms pause, and at least every 1.5 s while typing goes
+  on. If it throws, the page is still unsaved, and is handed over again.
 - **Leaving**: PageEditor saves typing not yet handed back and ends the typing step on `pagehide`,
-  `beforeunload` and a hidden tab (`ui/page-leave.ts`, `endStep`). `onexit` gets the reason as its
+  `beforeunload` and a hidden tab (`onPageLeave`, `endStep`). `onexit` gets the reason as its
   third argument: `'closing'` (send with keepalive) or `'hidden'` (the page is still there:
-  save as usual, so the app keeps its own bookkeeping, a document's revision).
+  save as usual, so the app keeps its own bookkeeping, a document's revision). With a page from
+  elsewhere still waiting for the code that joins the two, it gets both in one, block by block
+  (`bothPages`, `core/reload.ts`): a block changed on both sides is there twice.
 
 ## Markdown
 
@@ -366,6 +388,7 @@ type MarkdownRules = {
   write?: Record<nodeName, (node, md) => string>        // a block's lines, or an inline atom's text
   marks?: Record<markName, { open, close, rank, flanked?, span? }>
   column?: Record<nodeName, (node, md) => number>       // where the blocks nested under it start, past its indent (a row's marker; 2 if not given)
+  settle?(blocks): Node[]                                // a container's blocks once read (a list's first number)
   tight?(node, md): boolean                              // no blank line before it (list rows, footnotes)
   prepare?(doc): Node                                    // before writing (footnotes go last)
 }
@@ -395,7 +418,8 @@ type MarkdownRules = {
   (an inline database's `::database` line, before the directives), `directive` 90, `html-comment` 90,
   `columns` 85, `divider` 80, `heading` 70, `toggle` 60, `toggle-end` 60 (a stray `</details>` ends
   the paragraph above it), `callout` 55, `quote` 50, `media` 40 (a picture or clip alone on its line),
-  `page` 35 (`[Title](page:<id>)` alone on a line), `footnote` 30, `table` 20, `list` 10. Inline
+  `page` 35 (`[Title](page:<id>)` alone on a line), `footnote` 30, `verbatim` 25 (lines kept as
+  written: below), `table` 20, `list` 10. Inline
   rules at `[`: `footnote-ref` 20, `mention` 10, `link` 0. `architecture.test.ts` checks these
   lists against the merged rules.
 - **Tables**: GFM pipe tables with each column's alignment (`markdown/nodes/table.ts`, the
@@ -425,6 +449,23 @@ type MarkdownRules = {
   definitions go last), set by the footnote, directive and HTML comment extensions as their
   `markdown`. `testing/markdown-nodes.ts` adds a docs host's directives, written the way a docs
   app writes its own.
+- **Kept as written** (`markdown/verbatim.ts`): what a page has no block for is a paragraph holding
+  its source, line for line, with nothing in it read as Markdown: a block of raw HTML, `$$` math, a
+  container directive's fences (`:::warning` and its `:::`, the blocks between them read as usual), reference
+  definitions (`[a]: https://…`) and front matter. It's known by its text alone, read or written, so
+  one typed is written as it stands too. In a toggle or a column a fence needs the one that ends it
+  beside it, or it's escaped. Math in a line (`$x$` as Pandoc reads it, `\(x\)`) is text, its
+  backslashes kept.
+- **Said by the file, not shown**: a heading of 4 to 6 is a Heading 3 with `written`, a fence's
+  words after its language are the code block's `info`, a list that starts at 5 has `start` on its first
+  row, a column's other attributes are its `directive`, a link's title and reference label are its
+  `title` and `ref`. Each is null, and not saved, on a block or link made here.
+- **A file's own format**: `markdownFormat(file)` gives its line endings, byte order mark and last
+  new lines; `writeMarkdown(doc, { format })` writes them back. A page doesn't hold them.
+- **What a save would change**: `markdownChanges(file, schema, { lineBreaks })` reads a file, writes
+  it, and gives the lines that come out another way (`changes`) and any words that would be missing
+  (`lost`). It's async, and its code loads when first called: an app that keeps `.md` files runs it
+  once a file is on screen, never on the way to the first keystroke.
 - **Not written**: block ids (Markdown never holds them). A block the editor can't show
   (`unsupported_block`) is written as its text, a paragraph per block inside it (a table's rows),
   escaped; Markdown is a reading copy of it and only the saved JSON keeps the block itself.
@@ -454,13 +495,13 @@ type MarkdownRules = {
 - **HTML comments** (extensions/html-comment, opt-in the same way: `htmlComments`): a comment alone
   on its lines (it may run over several, and must end its last) is an `html_comment` node holding
   its source, written back as it was. `<!--more-->` shows as a Read more line, `<!--nextpage-->`
-  as Page break, any other as Comment with its text. The editor has no raw HTML block: other raw
-  HTML in Markdown is still read as text and its `<` escaped when written, and without the option
-  so is a comment.
-- **Addresses**: a link or picture address is kept as written (`cells.md` stays relative) unless its
-  scheme is one a page can't follow (`keptHref` in `markdown/syntax.ts`, which the link mark also
-  uses to show and read its address; `safeHref`, which adds `https://`, is only for addresses
-  someone types).
+  as Page break, any other as Comment with its text. Other raw HTML, and a comment without the
+  option, is text kept as written.
+- **Addresses**: a link or picture address is kept as written (`cells.md` stays relative), another
+  app's included (`obsidian://…`), unless it's a script's or a `data:` one that isn't a picture, clip
+  or sound (`writtenHref` in `markdown/syntax.ts`). What a click may follow is narrower (`keptHref`:
+  web, mail, phone, in the page), so the link mark draws the others with no `href`; `safeHref`, which
+  adds `https://`, is only for addresses someone types.
 - **Pictures**: `![alt](src "caption"){width=320}`; the caption and width are read and written only
   when the picture node declares `caption` and `width` attrs.
 - The markdown tests in `markdown/` read and write byte for byte (an older `{{name}}` mention is
@@ -745,7 +786,9 @@ their own; the rest are tested through the extensions and `behaviour/` that use 
   unknown mark; an older `{ name }` mention) is kept whole in an `unsupported_block` or
   `unsupported_inline` (extensions/unsupported), and `docJSON(doc)` writes it back exactly as
   read. Nested `ul`/`ol` JSON becomes flat rows; an older mention becomes a `variable` when the
-  schema has one. Then it normalizes and gives ids (seeded from the JSON, so the same JSON reads
+  schema has one. An attribute the schema doesn't have (a newer version's) is kept on its block or
+  mark and written back too, and the block edits as usual; `readDoc` lists them in `unread`, as
+  `type.attribute`. Then it normalizes and gives ids (seeded from the JSON, so the same JSON reads
   the same). Only a schema without the unsupported nodes loses anything; it says `readOnly`, and
   PageEditor then opens the page read-only with a note. **Save with `docJSON(doc)`, not
   `doc.toJSON()`** (PageEditor's `onchange` already does). `docJSON` also leaves out an unset

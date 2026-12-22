@@ -13,6 +13,7 @@
 	import { ActionBar, type BarAction } from '@parasolui/ui/action-bar'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { ParasolIcon } from '@parasolui/ui/icon'
+	import { writeClipboard } from '../extensions/clipboard'
 	import type { EmbedControl, EmbedLook } from '../extensions/media'
 	import { safeHref } from '../extensions/link'
 	import type { KeyboardCardItem } from './keyboard-host.svelte'
@@ -28,11 +29,7 @@
 		if (href) window.open(href, '_blank', 'noopener,noreferrer')
 	}
 	async function copyLink() {
-		try {
-			await navigator.clipboard.writeText(look.href)
-		} catch {
-			return
-		}
+		if (!(await writeClipboard({ text: look.href }))) return
 		copied = true
 		clearTimeout(copiedTimer)
 		copiedTimer = setTimeout(() => (copied = false), 1500)

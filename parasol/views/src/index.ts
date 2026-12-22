@@ -55,11 +55,8 @@ export { default as PageShell } from './page/PageShell.svelte'
 export { default as PageTitleField } from './page/PageTitleField.svelte'
 export { default as PageFold } from './page/PageFold.svelte'
 export { pageEditor } from './page/page-editor'
-// An app's own code that loads on first use (its Settings, a panel), the way ViewHost loads its
-// later parts: `lazy` (current, error, load, preload), `whenIdle` to fetch ahead once the browser is
-// idle, and `openLater` to open it once it's in, with a Try again toast if it doesn't come.
-export { lazy, whenIdle, RELOAD_SAYS, type Lazy, type LazyOptions } from './parts/lazy.svelte'
-export { openLater, type OpenLaterOptions } from './parts/open-later'
+// The kit's `@parasolui/ui/lazy`, here too for the apps that took it from the views.
+export { lazy, whenIdle, RELOAD_SAYS, openLater, type Lazy, type LazyOptions, type OpenLaterOptions } from '@parasolui/ui/lazy'
 export { default as LoadMore } from './parts/LoadMore.svelte'
 export { default as SortOnceItems } from './parts/SortOnceItems.svelte'
 export { default as SortOnceDialog } from './SortOnceDialog.svelte'
@@ -81,15 +78,16 @@ export { details, detail, hueOf, keyLabel, type Detail, type DetailProperty, typ
 export { ViewModel, type Arrow, type CardCover, type DeleteWords, type FillStretch, type RowDrop, type OpenAs, type Panel as ViewPanel, type SettingsPage as ViewSettingsPage, type FieldMenuItem, type FormulaEditorFor, type MenuAt, type RowMenuFor, type ScopeChip, type SortOnceScope, type ViewSelection } from './view-model.svelte'
 export { RowAddress, ViewAddress, type AddressHistory, type AddressedViews } from './address.svelte'
 export { Selection } from './selection.svelte'
-export { MemorySource, type MemoryRow, type MemorySourceOptions } from './sources/memory.svelte'
+export { MemorySource, type MemoryRow, type MemorySourceOptions, type TrashItem } from './sources/memory.svelte'
 export type { SavedSettings, SkipSetting } from './sources/field-settings'
-export { persistSource, type PersistOptions, type PersistedSource, type SavedSource, type SourceStore, type StorageLike } from './sources/persist.svelte'
+export { persistSource, type PersistOptions, type PersistedSource, type SavedChange, type SavedSource, type SourceStore, type StorageLike, type Unreadable } from './sources/persist.svelte'
 export { syncWrites, cellKey, type SyncWritesOptions } from './sources/sync.svelte'
 export { CalculatedSource } from './sources/calculated.svelte'
 export { PagedSource, PAGED_OFF, isPaged, type PageFetcher, type PagedSourceOptions, type PagedInitial } from './sources/paged.svelte'
 export { QuerySource, type QueryTransport, type QuerySourceOptions, type OutsideChange, type RowCache } from './sources/query.svelte'
 export { transactAll, followWrites, type Written, type FollowOptions } from './sources/together'
 export type { SavedViews, SavedViewItem } from './saved-views'
+export { deleteView } from './delete-view.svelte'
 export type { ViewMenuItem, ViewMore } from './toolbar/more-items'
 // The toolbar's Sort panel on its own, for an app's list that isn't a view (a notes list's sort).
 export { default as SortPanel } from './toolbar/SortPanel.svelte'

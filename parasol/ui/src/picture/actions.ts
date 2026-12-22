@@ -20,7 +20,7 @@ export type PictureHost = {
 	view?(img: HTMLImageElement, share: () => void): void
 }
 let host: PictureHost | null = null
-/** Hands Copy image and Download to a shell (null gives them back). */
+/** Hands Copy image, Download and a tapped picture's viewer to a shell (null gives them back). */
 export const setPictureHost = (next: PictureHost | null): void => void (host = next)
 export const pictureHost = (): PictureHost | null => host
 

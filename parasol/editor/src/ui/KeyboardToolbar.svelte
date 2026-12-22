@@ -5,7 +5,8 @@
   the page has focus; with a mouse it never shows, and the format bar and grips work as ever.
 
   The row scrolls sideways: Add block (the `/` menu), Turn into, Bold, Italic, Underline,
-  Strikethrough, Code, Link, Mention (the `@` menu), Indent, Outdent, Move up, Move down, the
+  Strikethrough, Code, Link, Mention (the `@` menu), Indent, Outdent, Move up, Move down, Block
+  options (the block menu, which a touch screen has no grip for), the
   extensions' and the app's own tools (`keyboardItems`, `setHostKeyboardItems`), Undo and Redo.
   Done, pinned at the end, closes the keyboard. Turn into swaps the row for the block
   kinds, with Back to return. Each tool runs the page's own command (keyboard-toolbar.ts), and a
@@ -24,7 +25,8 @@
 	import { rovingToolbar } from '@parasolui/ui/toolbar'
 	import type { BlockKind } from '../extensions/block-commands'
 	import { floating, fixedAt } from './floating'
-	import { caretKind, hasCommand, markActive, pressKey, runCommand, toggleMark, TOOLBAR_MARKS, turnInto, turnKinds, typeTrigger } from './keyboard-toolbar'
+	import { caretKind, hasCommand, markActive, pressKey, runCommand, toggleMark, TOOLBAR_MARKS, turnInto, typeTrigger } from './keyboard-toolbar'
+	import { turnKinds } from './turn-kinds'
 	import { keyboardItemsOf } from '../core/runtime'
 	import { keyboardOverlaid, visibleArea } from './touch-dock.svelte'
 
@@ -159,6 +161,9 @@
 			{#if hasCommand(pm, 'blocks.up')}
 				<Button variant="ghost" size="icon-lg" class={tool} aria-label="Move up" onclick={() => runCommand(view, 'blocks.up')} data-testid="kb-up"><ParasolIcon name="lucide:arrow-up" /></Button>
 				<Button variant="ghost" size="icon-lg" class={tool} aria-label="Move down" onclick={() => runCommand(view, 'blocks.down')} data-testid="kb-down"><ParasolIcon name="lucide:arrow-down" /></Button>
+			{/if}
+			{#if hasCommand(pm, 'blocks.menu')}
+				<Button variant="ghost" size="icon-lg" class={tool} aria-label="Block options" aria-haspopup="menu" onclick={() => runCommand(view, 'blocks.menu')} data-testid="kb-block"><ParasolIcon name="lucide:ellipsis" /></Button>
 			{/if}
 			{#if extra.length}
 				<span class="mx-0.5 h-6 w-px shrink-0 bg-border" aria-hidden="true"></span>

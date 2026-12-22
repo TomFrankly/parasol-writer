@@ -64,6 +64,8 @@ export type ToastItem = Omit<ToastInput, 'id' | 'status' | 'duration'> & {
 	duration: number
 	/** Closing: playing its exit, then removed. */
 	leaving: boolean
+	/** Its action was run, so it didn't close with its Undo unused. */
+	acted?: boolean
 	/** Bumps on every in-place change, so the icon and text re-run their entrance. */
 	version: number
 }
@@ -166,6 +168,7 @@ export class Toaster {
 		const action = index === 0 ? item?.action : item?.actions?.[index - 1]
 		if (!item || !action || item.leaving) return
 		action.onClick()
+		item.acted = true
 		if (!action.keepOpen) this.dismiss(id)
 	}
 

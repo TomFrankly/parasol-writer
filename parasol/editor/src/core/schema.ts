@@ -12,6 +12,7 @@
  */
 import { Schema, type AttributeSpec, type MarkSpec, type NodeSpec } from 'prosemirror-model';
 import type { Extension } from './extension';
+import { UNREAD } from '../model/migrate';
 import { withoutReplaced } from './replaces';
 
 type Trie = { schema?: Schema; next: WeakMap<Extension, Trie> };
@@ -49,11 +50,17 @@ function makeSchema(parts: readonly Extension[]): Schema {
 		for (const [name, spec] of Object.entries(nodes)) if (isBlockSpec(spec)) nodes[name] = { ...spec, attrs: { ...spec.attrs, ...blockAttrs } };
 	}
 	if (!('text' in nodes)) nodes.text = { group: 'inline' };
+	// What a saved node or mark says that this schema has no attribute for (a newer version of the
+	// kit, an extension that's gone): kept on it and written back as it was (model/read.ts).
+	for (const [name, spec] of Object.entries(nodes)) if (name !== 'text' && !spec.noBlockAttrs) nodes[name] = { ...spec, attrs: { ...spec.attrs, [UNREAD]: { default: null } } };
+	for (const [name, spec] of Object.entries(marks)) marks[name] = { ...spec, attrs: { ...spec.attrs, [UNREAD]: { default: null } } };
 	const schema = new Schema({ nodes, marks });
 	schema.cached.extensions = parts;
 	// What docJSON leaves out when unset (a block with no colour saves as before).
 	const unsetAttrs = Object.assign({}, ...Object.values(nodes).map((spec) => (spec.unsetAttrs as Record<string, unknown> | undefined) ?? {}));
-	schema.cached.blockAttrDefaults = { ...unsetAttrs, ...Object.fromEntries(Object.entries(blockAttrs).map(([k, v]) => [k, v.default])) };
+	schema.cached.blockAttrDefaults = { [UNREAD]: null, ...unsetAttrs, ...Object.fromEntries(Object.entries(blockAttrs).map(([k, v]) => [k, v.default])) };
+	// The same for marks, which say theirs apart (a link's `title`, not a video page's).
+	schema.cached.markAttrDefaults = Object.assign({ [UNREAD]: null }, ...Object.values(marks).map((spec) => (spec.unsetAttrs as Record<string, unknown> | undefined) ?? {}));
 	return schema;
 }
 

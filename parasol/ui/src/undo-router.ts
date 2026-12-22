@@ -15,6 +15,10 @@
 // 3. Focus inside a registered surface's `root` (a button in a view's toolbar): that surface.
 // 4. Otherwise (the body, the sidebar, a menu, a button): the most recently used surface that can
 //    undo (or redo); one that can't is skipped for the next most recent.
+// 5. Undo never goes back past a change that can't be undone any more (a deletion whose Undo toast
+//    has closed): with focus outside every surface, ⌘Z then does nothing, rather than undo an
+//    older edit out of sight. A surface that recorded the same change (a data view, whose own
+//    history holds the rows deleted) still undoes it.
 //
 // The app opts in once, at its shell: `$effect(() => installUndoRouter())`. Without it nothing is
 // routed, and each surface keeps only its own keys. A surface is anything with this shape:
@@ -27,6 +31,7 @@
 //       redo: ({ focus }) => stack.redo(),
 //     })
 //     surface.used()        // after each change it makes (not an undo the router asked for: done for you)
+//                           // it returns a function: call it if that change can't be undone any more
 //     surface.unregister()  // when it goes (onDestroy)
 //
 // A setting can be a surface too: whether a theme change is undoable is the app's call. To make
@@ -56,25 +61,46 @@ export type UndoSurface = {
 }
 
 export type UndoRegistration = {
-	/** It just changed: it's the one ⌘Z outside any field undoes next. */
-	used(): void
+	/** It just changed: it's the one ⌘Z outside any field undoes next. Call what it returns if that change can't be undone any more. */
+	used(): () => void
 	unregister(): void
 }
 
-type Entry = { surface: UndoSurface; at: number }
+/** `at`: when it was last used. `turn`: the one it was used in (see `turnNow`). */
+type Entry = { surface: UndoSurface; at: number; turn: number }
 
 const entries = new Set<Entry>()
 /** Bumps on each use, so the most recent has the highest `at`. */
 let clock = 0
+/** The newest change that can't be undone any more: ⌘Z doesn't go back past it. */
+let lost = { at: 0, turn: 0 }
+
+let turn = 0
+let turnOpen = false
+/** One number for everything that happens in one go: a view that deletes rows and the toast that says so are the same change. */
+function turnNow(): number {
+	if (!turnOpen) {
+		turn++
+		turnOpen = true
+		setTimeout(() => (turnOpen = false))
+	}
+	return turn
+}
+const touch = (e: Entry) => Object.assign(e, { at: ++clock, turn: turnNow() })
+
 let installs = 0
 
 /** Adds a surface. It counts as used only once it calls `used()`. */
 export function registerUndo(surface: UndoSurface): UndoRegistration {
-	const entry: Entry = { surface, at: 0 }
+	const entry: Entry = { surface, at: 0, turn: 0 }
 	entries.add(entry)
 	return {
 		used: () => {
-			if (entries.has(entry)) entry.at = ++clock
+			if (!entries.has(entry)) return () => {}
+			const { at, turn } = touch(entry)
+			return () => {
+				if (at > lost.at) lost = { at, turn }
+			}
 		},
 		unregister: () => {
 			entries.delete(entry)
@@ -121,8 +147,18 @@ export function surfaceFor(target: EventTarget | null, did: 'undo' | 'redo'): Un
 		if (!inner || inner.surface.root?.()?.contains(root)) inner = e
 	}
 	if (inner && can(inner.surface)) return inner.surface
-	const recent = [...entries].filter((e) => e.at > 0).sort((a, b) => b.at - a.at)
-	return recent.find((e) => can(e.surface))?.surface ?? null
+	const next = mostRecent(can)
+	return next && !(did === 'undo' && isPast(next)) ? next.surface : null
+}
+
+const mostRecent = (can: (s: UndoSurface) => boolean) => [...entries].filter((e) => e.at > 0).sort((a, b) => b.at - a.at).find((e) => can(e.surface))
+/** What it would undo came before a change that can't be undone any more. */
+const isPast = (e: Entry) => e.at <= lost.at && e.turn !== lost.turn
+
+/** ⌘Z does nothing now: all there is to undo came before a change that can't be. Another part with the key leaves it alone too. */
+export function undoStops(): boolean {
+	const next = mostRecent((s) => s.canUndo())
+	return !!next && isPast(next)
 }
 
 /**
@@ -135,7 +171,7 @@ export function routeUndo(did: 'undo' | 'redo', target: EventTarget | null = glo
 	const options = { focus: !inOverlay(target) }
 	if (did === 'undo') surface.undo(options)
 	else surface.redo(options)
-	for (const e of entries) if (e.surface === surface) e.at = ++clock
+	for (const e of entries) if (e.surface === surface) touch(e)
 	return true
 }
 
@@ -166,4 +202,5 @@ export function installUndoRouter(target: Window | Document = window, { mac = is
 export function resetUndoRouter() {
 	entries.clear()
 	clock = 0
+	lost = { at: 0, turn: 0 }
 }

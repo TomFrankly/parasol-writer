@@ -80,6 +80,8 @@
 		const label = draft.trim()
 		if (!id || !label) return
 		const o = options.find((x) => x.id === id)
+		// Two options with one name can't be told apart by typing, pasting or importing it.
+		if (o && options.some((x) => x.id !== id && x.label.toLowerCase() === label.toLowerCase())) return vm.tell(`There's an option called ${label} already`, null)
 		if (o && label !== o.label) change(o, { label })
 		const g = groups.find((x) => x.id === id)
 		if (g && label !== g.label) s.updateField?.(f.id, { optionGroups: groups.map((x) => (x.id === id ? { ...x, label } : x)) })

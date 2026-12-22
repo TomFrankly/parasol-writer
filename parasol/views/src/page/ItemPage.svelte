@@ -41,6 +41,7 @@
 	import { TableOfContentsMenu } from '@parasolui/ui/table-of-contents'
 	import type { CoverHeight } from '@parasolui/ui/cover'
 	import { COVER_NEIGHBORS, decodedPictures, pictureOf, savingData, srcOf } from '@parasolui/ui/picture'
+	import { ErrorCard } from '@parasolui/ui/error-card'
 	import { DetailFields, PrevNext, shellTooltip, type DetailField } from '@parasolui/ui/desktop'
 	import { formatOf } from '@parasolui/ui/text'
 	import type PageEditor from '@parasolui/editor/page-editor'
@@ -50,6 +51,7 @@
 	import { copyValueText, iconField, rowIconUpload, setRowIcon, writable } from '../core/commands'
 	import { isIconCell } from '../core/model'
 	import CellEditor from '../parts/CellEditor.svelte'
+	import { FieldEdit } from '../parts/field-edit.svelte'
 	import CellValue from '../parts/CellValue.svelte'
 	import ImageSlot from '../parts/ImageSlot.svelte'
 	import PageShell from './PageShell.svelte'
@@ -269,7 +271,8 @@
 	)
 	const shownProps = $derived(staged.count >= rowProps.length ? rowProps : rowProps.slice(0, staged.count))
 	const shownCalc = $derived(staged.count <= rowProps.length ? [] : staged.count >= rowProps.length + calcProps.length ? calcProps : calcProps.slice(0, staged.count - rowProps.length))
-	let editing = $state<string | null>(null)
+	const fieldEdit = new FieldEdit(() => vm, () => id)
+	const editing = $derived(fieldEdit.field)
 	let page = $state<PageEditor>()
 	const Editor = $derived(pageEditor.current)
 	$effect.pre(() => {
@@ -309,27 +312,6 @@
 		if (typed) vm.setTitle(id, titleWas, titleKey)
 		typed = false
 		title = vm.title(id)
-	}
-	let fieldKey = ''
-	/** The value the field had when its editor opened, and whether typing has written over it. */
-	let fieldWas: { value: Value; written: boolean } | null = null
-	function startEdit(f: Field) {
-		editing = f.id
-		fieldKey = `field:${id}:${f.id}:${++edit}`
-		fieldWas = { value: $state.snapshot(vm.source.cell(id, f.id).value) as Value, written: false }
-	}
-	function live(f: Field, text: string) {
-		if (fieldWas) fieldWas.written = true
-		vm.source.writeText([{ row: id, field: f.id, text }], `Edit ${f.name}`, fieldKey)
-	}
-	function commit(f: Field, text: string) {
-		vm.source.writeText([{ row: id, field: f.id, text }], `Edit ${f.name}`, fieldKey)
-		editing = fieldWas = null
-	}
-	function cancel(f: Field) {
-		const was = fieldWas
-		if (was?.written) vm.source.write([was.value == null || was.value === '' ? { row: id, field: f.id, revert: true } : { row: id, field: f.id, value: was.value }], `Edit ${f.name}`, fieldKey)
-		editing = fieldWas = null
 	}
 	// A shown section's title is its heading: typing renames it (the editor hands back the new path).
 	let headTyped = $state<string | null>(null)
@@ -489,7 +471,7 @@
 				{#if vm.source.addRow || menu}<DropdownMenu.Separator />{/if}
 				{@render writing?.menu?.(id)}
 				<TableOfContentsMenu />
-				{#if vm.source.removeRows}
+				{#if vm.canRemove}
 					<DropdownMenu.Separator />
 					<DropdownMenu.Item variant="destructive" onSelect={() => (vm.close(), vm.removeRows([id]))} data-testid="page-delete"><ParasolIcon name="lucide:trash-2" />{vm.deleteWords?.label ?? 'Delete'}</DropdownMenu.Item>
 				{/if}
@@ -504,7 +486,7 @@
 	<PageFold label="Properties" open={propsOpen} count={propCount} controls={propsId} ontoggle={() => (vm.view.propertiesClosed = propsOpen || undefined)} testid="page-properties-toggle" />
 	{#if propsOpen}
 	<div class="dv-props" id={propsId} data-no-box-select>
-		<DetailFields fields={shownProps} {editing} onedit={(p) => startEdit(p.field)} label={propsEditable ? propLabel : plainLabel}>
+		<DetailFields fields={shownProps} {editing} onedit={(p) => fieldEdit.start(p.field)} label={propsEditable ? propLabel : plainLabel}>
 			{#snippet value(p)}
 				{#if slot(p.field)}
 					<ImageSlot value={srcOf(p.data.value)} label={p.field.name} testid="page-image-{p.field.id}" onput={(file) => vm.source.putImage?.(id, p.field.id, file)} />
@@ -513,7 +495,7 @@
 				{/if}
 			{/snippet}
 			{#snippet editor(p)}
-				<CellEditor field={p.field} value={p.data.value} kinds={vm.kinds} rows={[id]} oncommit={(t) => commit(p.field, t)} oncancel={() => cancel(p.field)} onlive={(t) => live(p.field, t)} onoptions={vm.canEditOptions(p.field) ? () => ((editing = null), vm.editOptions(p.field.id, document.querySelector<HTMLElement>(`[data-testid="page-prop-name-${CSS.escape(p.field.id)}"]`) ?? vm.host)) : undefined} />
+				<CellEditor field={p.field} value={p.data.value} kinds={vm.kinds} rows={[id]} create={vm.canAddOption(p.field)} oncommit={(t) => fieldEdit.commit(t)} oncancel={() => fieldEdit.cancel()} onlive={(t) => fieldEdit.live(t)} onoptions={vm.canEditOptions(p.field) ? () => (fieldEdit.cancel(), vm.editOptions(p.field.id, document.querySelector<HTMLElement>(`[data-testid="page-prop-name-${CSS.escape(p.field.id)}"]`) ?? vm.host)) : undefined} />
 			{/snippet}
 		</DetailFields>
 		{#if calcProps.length && (!calcOpen || shownCalc.length)}
@@ -568,7 +550,10 @@
 	<!-- The text is drawn last as the page opens (staged), and only once its document is here: a
 	     source that fetches a page when it's opened (a query source) has it a moment later, and the
 	     editor reads its document once, so it waits. -->
-	{#if Editor && staged.done}
+	<!-- A page that couldn't be read shows the error, not an empty editor to type over its text in. -->
+	{#if staged.done && vm.source.bodyError?.(id)}
+		<ErrorCard title="This page didn’t load" description="Its text is safe. {vm.source.bodyError(id)}" retry={() => vm.source.loadBody?.(id)} />
+	{:else if Editor && staged.done}
 		{#key `${id}${vm.textLocked ? ' read' : ''}`}{#if (vm.source.bodyLoaded?.(id) ?? true) && !noText(id)}
 			<!-- The source's editor services and extensions: the app's page tree and mentions, its own block kinds.
 			     Text that can't be changed here (`readOnly`, `pageText="read"`) shows no "Write, or type / for blocks" line. -->

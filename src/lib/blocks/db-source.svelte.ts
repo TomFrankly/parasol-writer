@@ -216,13 +216,13 @@ export class DbSource extends MemorySource {
 	/** Set by the workspace: a row's page was edited, with its text as it was before (Page History keeps versions of it). */
 	edited?: (row: string, before: unknown) => void
 	/** Set by the workspace: rows deleted here go to its Trash (the vault keeps them as they were), to restore later. */
-	trash?: (rows: RecordCopy[]) => void
+	toTrash?: (rows: RecordCopy[]) => void
 	/** Deleting a row moves it to the Trash: the row leaves the database, and the vault keeps it with its page. Undo brings it back. */
 	override removeRows(ids: string[]) {
 		const set = new Set(ids)
-		const rows = this.trash ? ($state.snapshot(this.data.filter((r) => set.has(r.id))) as MemoryRow[]).map((r) => ({ id: r.id, values: r.values as Record<string, unknown>, ...(this.#waiting.has(r.id) ? {} : { body: $state.snapshot(this.bodies[r.id]) ?? null }) })) : []
+		const rows = this.toTrash ? ($state.snapshot(this.data.filter((r) => set.has(r.id))) as MemoryRow[]).map((r) => ({ id: r.id, values: r.values as Record<string, unknown>, ...(this.#waiting.has(r.id) ? {} : { body: $state.snapshot(this.bodies[r.id]) ?? null }) })) : []
 		super.removeRows(ids)
-		if (rows.length) this.trash?.(rows)
+		if (rows.length) this.toTrash?.(rows)
 	}
 	/** Takes rows away past the Trash: a note moved to another folder is there now. */
 	removeForGood(ids: string[]) {
@@ -383,12 +383,6 @@ export class DbSource extends MemorySource {
 			this.#waiting.add(row)
 			delete this.bodies[row]
 		}
-	}
-
-	/** Draws worked-out values again (a rollup reads another database, which has changed). */
-	recalculate() {
-		// eslint-disable-next-line no-self-assign
-		this.data = this.data
 	}
 }
 

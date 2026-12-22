@@ -60,6 +60,7 @@ export const calloutNodes: Record<string, NodeSpec> = {
 		container: true,
 		defining: true,
 		isolating: true,
+		keepsEmpty: (node) => !!node.attrs.summary,
 		attrs: { kind: { default: null }, icon: { default: null }, marker: { default: null }, fold: { default: null }, summary: { default: null } },
 		unsetAttrs: { marker: null, fold: null, summary: null },
 		parseDOM: [

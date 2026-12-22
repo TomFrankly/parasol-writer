@@ -36,6 +36,16 @@ describe('Block Tree export', () => {
 		expect([...exportPaths(src, ['a']).values()]).toEqual(['Ideas.md', 'Ideas/Untitled.md'])
 	})
 
+	it('keeps the rest of a page that holds a block this version doesn’t know', async () => {
+		const page: PageSource = {
+			children: (id) => (id ? [] : [{ id: 'n', title: 'Newer' }]),
+			doc: async () => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Before' }] }, { type: 'from_the_future', content: [{ type: 'text', text: 'New' }] }, { type: 'paragraph', content: [{ type: 'text', text: 'After' }] }] }),
+		}
+		const text = String((await exportFiles(page, null))[0]!.data)
+		expect(text).toContain('Before')
+		expect(text).toContain('After')
+	})
+
 	it('makes links between files relative', () => {
 		expect(relativePath('Welcome.md', 'Welcome/Ideas.md')).toBe('Welcome/Ideas.md')
 		expect(relativePath('Welcome/Ideas/Untitled.md', 'Welcome.md')).toBe('../../Welcome.md')

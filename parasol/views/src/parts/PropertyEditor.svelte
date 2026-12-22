@@ -279,7 +279,7 @@
 		{/if}
 		{#if can && f.type === 'ref'}
 			<SettingRow size="sm" label="Limit">
-				<PanelPick items={LIMITS} key={(o: Pick<'one' | 'many'>) => o.id} label={(o: Pick<'one' | 'many'>) => o.label} selected={(o: Pick<'one' | 'many'>) => o.id === (f.many ? 'many' : 'one')} onSelect={(o: Pick<'one' | 'many'>) => !!f.many !== (o.id === 'many') && s.updateField?.(f.id, { many: o.id === 'many' })} search={false} listLabel="Limit" align="end" name="Limit" value={f.many ? 'No limit' : LIMITS[0].label} testid="prop-limit" itemTestid={(o: Pick<'one' | 'many'>) => `prop-limit-${o.id}`} />
+				<PanelPick items={LIMITS} key={(o: Pick<'one' | 'many'>) => o.id} label={(o: Pick<'one' | 'many'>) => o.label} selected={(o: Pick<'one' | 'many'>) => o.id === (f.many ? 'many' : 'one')} onSelect={(o: Pick<'one' | 'many'>) => vm.setLimit(f.id, o.id === 'many')} search={false} listLabel="Limit" align="end" name="Limit" value={f.many ? 'No limit' : LIMITS[0].label} testid="prop-limit" itemTestid={(o: Pick<'one' | 'many'>) => `prop-limit-${o.id}`} />
 			</SettingRow>
 		{/if}
 		{#if can && isRelation && s.setReverse && (target || f.reverse)}

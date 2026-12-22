@@ -8,8 +8,10 @@
  */
 import type { Abilities, CellData, DataSource, Edit, Field, FieldType, FormulaRunner, RowChange, SourceChange, StepLink, TextEdit, TrashedRow, Value } from '../core/model'
 import { sortOptions } from '../core/model'
+import { setOwn } from '@parasolui/ui/merge-values'
 import { untrack } from 'svelte'
 import type { Hue } from '@parasolui/tokens/hues'
+import { convertValue, valueForNow } from '../core/convert'
 import { formatValue, TYPES, typeOf } from '../core/types'
 import type { FieldKinds } from '../core/kinds'
 import { isRich, joinRich, plainText, richText } from '../core/rich'
@@ -18,6 +20,8 @@ import { isPicture, type PictureValue } from '../core/picture'
 import { grown, grownFrom } from '../core/columns'
 
 export type MemoryRow = { id: string; values: Record<string, Value> }
+/** A deleted row: where it was, and when it was deleted (ms). */
+export type TrashItem = { row: MemoryRow; at: number; deleted: number }
 
 export type MemorySourceOptions = {
 	kinds?: FieldKinds
@@ -40,7 +44,8 @@ export type MemorySourceOptions = {
 }
 
 /** What undo goes back to: every field and row, or (a move) only the rows' order, which is far cheaper. */
-type Snapshot = { fields: Field[]; rows: MemoryRow[] } | { order: string[] }
+/** `gone`: rows that had arrived (`put`) and were deleted again by then. */
+type Snapshot = { fields: Field[]; rows: MemoryRow[]; gone?: string[] } | { order: string[] }
 /** `link`: steps in other sources it undoes and redoes with (transactAll). */
 type Step = { label: string; before: Snapshot; link?: StepLink }
 
@@ -50,6 +55,18 @@ const LIMIT = 200
 const emptyOf = (f: Field): Value => (f.type === 'multi' ? [] : f.type === 'checkbox' ? false : null)
 /** Two stored values are the same (values are JSON: text, numbers, lists of ids). */
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify($state.snapshot(a)) === JSON.stringify(b)
+
+/** Sets a row's page whatever its id: deep state doesn't list a key every object has (`constructor`) unless it was there from the start. */
+export function setPage(source: { bodies: Record<string, unknown> }, row: string, doc: unknown): void {
+	if (!(row in Object.prototype)) {
+		source.bodies[row] = doc
+		return
+	}
+	const next: Record<string, unknown> = {}
+	for (const id of Object.keys(source.bodies)) setOwn(next, id, source.bodies[id])
+	setOwn(next, row, doc)
+	source.bodies = next
+}
 
 export class MemorySource implements DataSource {
 	fields = $state<Field[]>([])
@@ -87,18 +104,26 @@ export class MemorySource implements DataSource {
 	 * Read them, don't change them in place: a row or a value changed here (`data[0].values.n = 2`,
 	 * a push onto a value's array) skips the change events and the undo steps, which reuse a row's
 	 * last copy until one of the source's own methods (write, load, …) says the row changed. Change
-	 * rows through those, or set `data` to new rows.
+	 * rows through those, or set `data` to new rows, which clears the undo steps: each holds every row
+	 * as it was, and would put the old ones back over the new.
 	 */
 	get data() {
 		return this.#data
 	}
 	set data(rows: MemoryRow[]) {
+		this.#forget()
 		this.#data = rows
 		this.#ownArray = false
 		this.#snapCache.clear()
 		this.#lastSnap = null
 		if (this.raw) this.#versions = {}
 		this.#epoch++
+	}
+	/** Works every value out again: something a formula reads outside this source has changed. The rows and the undo steps stay. */
+	recalculate() {
+		this.#columns.clear()
+		this.#colAll = untrack(() => this.#colAll) + 1
+		this.#epoch = untrack(() => this.#epoch) + 1
 	}
 	can: Abilities = { edit: true, moveRows: true, editFields: true, undo: true }
 	/** Its data is Svelte state: views redraw only what a change touched. */
@@ -408,15 +433,18 @@ export class MemorySource implements DataSource {
 
 	/** Rows `put` added at the end since the undo history was last cleared: an undo or redo keeps them. */
 	#arrived = new Set<string>()
+	/** The arrived rows that have been deleted, now or by an undone step: `Snapshot.gone` says which were gone at a step. */
+	#left = new Set<string>()
 	#forget() {
 		this.past = []
 		this.future = []
 		this.#arrived.clear()
+		this.#left.clear()
 	}
-	/** A step's rows, and after them the rows that arrived since (`#arrived`), which the step knew nothing of. */
-	#withArrived(rows: MemoryRow[]): MemoryRow[] {
+	/** A step's rows, and after them the rows that arrived since (`#arrived`), which the step knew nothing of (but not the ones it had deleted). */
+	#withArrived(rows: MemoryRow[], gone: string[] = []): MemoryRow[] {
 		if (!this.#arrived.size) return rows
-		const there = new Set(rows.map((r) => r.id))
+		const there = new Set([...rows.map((r) => r.id), ...gone])
 		const extra = untrack(() => this.#data).filter((r) => this.#arrived.has(r.id) && !there.has(r.id))
 		return extra.length ? rows.concat(extra) : rows
 	}
@@ -472,19 +500,21 @@ export class MemorySource implements DataSource {
 	}
 
 	body(row: string) {
-		return this.bodies[row] ?? null
+		// (`constructor` is an id as any other, not what every object has.)
+		return row in Object.prototype && !Object.hasOwn(this.bodies, row) ? null : (this.bodies[row] ?? null)
 	}
-	setBody(row: string, doc: unknown) {
+	/** Keeps a row's page. `outside`: it's being loaded, not typed, so the row's Last edited time stays. */
+	setBody(row: string, doc: unknown, options: { outside?: boolean } = {}) {
 		if (doc == null) delete this.bodies[row]
-		else this.bodies[row] = doc
+		else setPage(this, row, doc)
 		this.#touch(row, 'update')
 		// Typing in a row's page edits the row, as a value does.
 		const r = this.#byId().get(row)
-		if (r) this.#stampEdit(r)
+		if (r && !options.outside) this.#stampEdit(r)
 		const p = this.#pending.get(row)
 		if (p) p.body = true
 		// Inside a step, it goes out with the step's own change.
-		if (!this.#depth) this.#emit({ rows: [row] })
+		if (!this.#depth) this.#emit({ rows: [row], step: 'none', ...(options.outside ? { outside: true } : {}) })
 	}
 	/**
 	 * A picture for an image field, kept in the row as a data URL (memory holds everything; a
@@ -662,7 +692,8 @@ export class MemorySource implements DataSource {
 			if (f.type === 'text' && !f.plain && g.type === 'text' && isRich(v)) {
 				rich = true
 				parts.push(v)
-			} else parts.push(formatValue(v, g, this.kinds))
+			} else if (f.type === 'ref' && g.type === 'ref') parts.push(Array.isArray(v) ? v.join(', ') : String(v ?? ''))
+			else parts.push(formatValue(v, g, this.kinds))
 		}
 		parts.push(src.slice(at))
 		// With marks, the result goes through the text parse as the rich editor's text does (core/rich).
@@ -690,7 +721,8 @@ export class MemorySource implements DataSource {
 	#snap(kind: 'all' | 'order' = 'all'): Snapshot {
 		if (kind === 'order') return { order: this.#data.map((r) => r.id) }
 		// Raw rows never change, so the step can keep them as they are.
-		if (this.raw) return { fields: $state.snapshot(this.fields) as Field[], rows: untrack(() => this.#data).slice() }
+		const gone = this.#left.size ? { gone: [...this.#left].filter((id) => !this.#byId().has(id)) } : {}
+		if (this.raw) return { fields: $state.snapshot(this.fields) as Field[], rows: untrack(() => this.#data).slice(), ...gone }
 		const snapOf = (r: MemoryRow) => {
 			let snap = this.#snapCache.get(r.id)
 			// $state.snapshot is already a deep copy.
@@ -710,7 +742,7 @@ export class MemorySource implements DataSource {
 		} else rows = untrack(() => data.map(snapOf))
 		this.#lastSnap = { data, rows }
 		this.#snapDirty.clear()
-		return { fields: $state.snapshot(this.fields) as Field[], rows }
+		return { fields: $state.snapshot(this.fields) as Field[], rows, ...gone }
 	}
 
 	#depth = 0
@@ -718,6 +750,7 @@ export class MemorySource implements DataSource {
 	/**
 	 * Several changes as one undo step (moving a card to another group and placing it). `link` ties
 	 * the step to steps in other sources (transactAll); a linked step that changed nothing isn't kept.
+	 * A `change` that throws is taken back, whatever it had done, and the error goes on.
 	 */
 	transact(label: string, change: () => void, link?: StepLink) {
 		this.#commit(label, change, undefined, 'all', link)
@@ -732,12 +765,7 @@ export class MemorySource implements DataSource {
 	followUp(change: () => void, label = 'Edit') {
 		const last = this.past.at(-1)
 		if (!last || this.#depth || this.#orderOnly(last.before)) return this.#commit(label, change)
-		this.#depth++
-		try {
-			change()
-		} finally {
-			this.#depth--
-		}
+		this.#attempt(change)
 		if (!this.#pending.size && !this.#fieldsChanged && !this.#moved) return
 		this.#merge = null
 		this.future = []
@@ -758,13 +786,8 @@ export class MemorySource implements DataSource {
 		// Inside a transaction the outer commit keeps the one snapshot.
 		if (this.#depth) return change()
 		const joins = !!merge && merge === this.#merge && this.past.length > 0
-		this.#depth++
 		const before = joins ? null : this.#snap(kind)
-		try {
-			change()
-		} finally {
-			this.#depth--
-		}
+		this.#attempt(change, before)
 		// A linked step that changed nothing (a catch that wrote no Journal entry) leaves no step to undo.
 		if (link && !this.#pending.size && !this.#fieldsChanged && !this.#moved) return
 		if (before) this.past = [...this.past.slice(-LIMIT), { label, before, ...(link ? { link } : {}) }]
@@ -772,6 +795,28 @@ export class MemorySource implements DataSource {
 		this.future = []
 		this.lastLabel = label
 		this.#emit()
+	}
+
+	/** Runs a step's change. One that throws half way leaves nothing of what it did: no half of an import, with no step to undo it. */
+	#attempt(change: () => void, before: Snapshot | null = null) {
+		// Raw rows never change in place inside a step, so the array is enough to go back to.
+		const back = before && !this.#orderOnly(before) ? before : this.raw ? { fields: $state.snapshot(this.fields) as Field[], rows: untrack(() => this.#data) } : this.#snap()
+		this.#depth++
+		try {
+			change()
+		} catch (error) {
+			this.#copies.clear()
+			this.#restore(back)
+			// Nothing was told of the change, so nothing is of its going; what was read half way is read again.
+			this.#pending.clear()
+			this.#fieldsChanged = this.#moved = false
+			this.#columns.clear()
+			this.#colAll++
+			this.#epoch++
+			throw error
+		} finally {
+			this.#depth--
+		}
 	}
 
 	/**
@@ -792,7 +837,7 @@ export class MemorySource implements DataSource {
 			this.#fieldsChanged = true
 		}
 		const was = this.#byId()
-		const rows = this.#withArrived(s.rows)
+		const rows = this.#withArrived(s.rows, s.gone)
 		this.#noteRows(untrack(() => this.#data), rows)
 		if (this.raw) {
 			// The step's rows go back as they are (they never change); a row whose object differs redraws.
@@ -821,12 +866,38 @@ export class MemorySource implements DataSource {
 		this.#merge = null
 		const step = this.past.at(-1)
 		if (!step) return
+		this.#keepFilled(step.before)
 		this.future = [...this.future, { label: step.label, before: this.#snap(this.#orderOnly(step.before) ? 'order' : 'all'), link: step.link }]
 		this.past = this.past.slice(0, -1)
 		this.#restore(step.before)
 		this.lastLabel = step.label
 		this.#emit({ step: 'undo' })
 		step.link?.undone(this)
+	}
+
+	/**
+	 * Undoing past the step that added a row takes the row away. One with a page, or with values typed
+	 * since it was added, goes into the trash with them: redo brings it back, but the next edit ends
+	 * what redo can do. It goes as it was at its fullest, before its values were undone.
+	 */
+	#keepFilled(before: Snapshot) {
+		if ('order' in before) return
+		const stays = new Set(before.rows.map((r) => r.id))
+		const going = new Map(untrack(() => this.#data).flatMap((r, at) => (stays.has(r.id) || this.#arrived.has(r.id) ? [] : [[r.id, { r, at }] as const])))
+		if (!going.size) return
+		// The undone steps since, newest state first: the first that has the row has all that was typed in it.
+		const full = new Map<string, MemoryRow>()
+		for (const s of this.future) {
+			if ('order' in s.before) continue
+			for (const r of s.before.rows) if (going.has(r.id) && !full.has(r.id)) full.set(r.id, r)
+			if (full.size === going.size) break
+		}
+		const typed = (r: MemoryRow) => JSON.stringify(this.fields.filter((f) => !f.auto).map((f) => $state.snapshot(r.values[f.id]) ?? null))
+		const kept = [...going].flatMap(([id, { r, at }]) => {
+			const was = full.get(id) ?? r
+			return this.bodies[id] != null || (was !== r && typed(was) !== typed(r)) ? [{ row: structuredClone($state.snapshot(was)) as MemoryRow, at, deleted: Date.now() }] : []
+		})
+		if (kept.length) this.#trash = [...kept.reverse(), ...this.#trash.filter((t) => !going.has(t.row.id))]
 	}
 
 	redo() {
@@ -852,15 +923,24 @@ export class MemorySource implements DataSource {
 		}, merge)
 	}
 
-	writeText(edits: TextEdit[], label = 'Edit', merge?: string) {
-		if (!edits.length) return
+	/** Text parsed for each field's type. Returns the edits it left out: they don't fit, or can't be changed. */
+	writeText(edits: TextEdit[], label = 'Edit', merge?: string): TextEdit[] {
+		const left: TextEdit[] = []
+		const writes: { e: TextEdit; f: Field; r: MemoryRow; clear: boolean }[] = []
+		for (const e of edits) {
+			const f = this.#fieldById.get(e.field)
+			const r = this.#byId().get(e.row)
+			const clear = !e.text.trim() && f?.type !== 'checkbox'
+			const p = !f || !r || f.readOnly ? null : clear ? { value: null } : typeOf(f, this.kinds).parse(e.text, f)
+			// A new option is a change to the property, which `editFields` says whether people may make.
+			if (!p || (p.value === undefined && !(p.create && this.can.editFields))) left.push(e)
+			else writes.push({ e, f: f!, r: r!, clear })
+		}
+		if (!writes.length) return left
 		// One step, so a choice the typing made goes away with it on undo.
 		this.#commit(label, () => {
-			for (const e of edits) {
-				const f = this.#fieldById.get(e.field)
-				const r = this.#byId().get(e.row)
-				if (!f || !r || f.readOnly) continue
-				if (!e.text.trim() && f.type !== 'checkbox') {
+			for (const { e, f, r, clear } of writes) {
+				if (clear) {
 					this.#unset(r, e.field)
 					continue
 				}
@@ -874,6 +954,7 @@ export class MemorySource implements DataSource {
 				if (p.value !== undefined) this.#set(r, e.field, p.value)
 			}
 		}, merge)
+		return left
 	}
 
 	reorder(order: string[]) {
@@ -950,6 +1031,12 @@ export class MemorySource implements DataSource {
 						else if (typeof v === 'string' && !kept.has(v)) this.#unset(r, id)
 					}
 			}
+			// A relation that takes one page now keeps the first.
+			if (!retype && old.many && !f.many && f.type === 'ref')
+				for (const r of this.data) {
+					const v = r.values[id]
+					if (Array.isArray(v) && v.length > 1) this.#set(r, id, v[0])
+				}
 			if (!retype) return
 			if ((f.type === 'choice' || f.type === 'multi') && !f.options) f.options = []
 			// Two kinds stored the same way that write and read values the same way: the values stay as they are.
@@ -959,11 +1046,11 @@ export class MemorySource implements DataSource {
 			// Typed values carry over as text, read again as the new type; ones that don't fit go.
 			for (const r of this.data) {
 				if (!Object.hasOwn(r.values, id)) continue
-				const text = formatValue(r.values[id], old, this.kinds)
-				let p = typeOf(f, this.kinds).parse(text, f)
+				const v = $state.snapshot(r.values[id]) as Value
+				let p = convertValue(v, old, f, this.kinds)
 				if (p.value === undefined && p.create) {
 					for (const label of p.create) f.options = sortOptions([...(f.options ?? []), { id: newId('opt'), label, hue: HUES[(f.options?.length ?? 0) % HUES.length] }], f.optionSort)
-					p = typeOf(f, this.kinds).parse(text, f)
+					p = convertValue(v, old, f, this.kinds)
 				}
 				if (p.value === undefined) this.#unset(r, id)
 				else this.#set(r, id, p.value)
@@ -1025,7 +1112,7 @@ export class MemorySource implements DataSource {
 	removeRows(ids: string[]) {
 		const set = new Set(ids)
 		const deleted = Date.now()
-		const gone: { row: MemoryRow; at: number; deleted: number }[] = []
+		const gone: TrashItem[] = []
 		this.#commit(ids.length === 1 ? 'Delete row' : `Delete ${ids.length} rows`, () => {
 			this.#data.forEach((r, at) => {
 				if (!set.has(r.id)) return
@@ -1033,14 +1120,23 @@ export class MemorySource implements DataSource {
 				gone.push({ row: structuredClone($state.snapshot(r)) as MemoryRow, at, deleted })
 			})
 			this.#data = this.#data.filter((r) => !set.has(r.id))
+			// Into the trash, newest first (a row deleted again replaces its older copy), before the change
+			// is told, so it's saved with it. Undo puts the rows back from its own snapshot; `trashed` leaves out the rows that are back.
+			if (gone.length) this.#trash = [...gone.reverse(), ...this.#trash.filter((t) => !set.has(t.row.id))]
 		})
-		// Into the trash, newest first (a row deleted again replaces its older copy). Undo puts the
-		// rows back from its own snapshot; `trashed` leaves out the rows that are back.
-		if (gone.length) this.#trash = [...gone.reverse(), ...this.#trash.filter((t) => !set.has(t.row.id))]
+		for (const { row } of gone) if (this.#arrived.has(row.id)) this.#left.add(row.id)
 	}
 
 	/** Rows deleted with `removeRows`, newest first, with where they were. Kept apart from the undo steps. */
-	#trash = $state.raw<{ row: MemoryRow; at: number; deleted: number }[]>([])
+	#trash = $state.raw<TrashItem[]>([])
+	/** The trash whole, as persistSource saves it and puts it back. */
+	get trash(): TrashItem[] {
+		const here = new Set(this.rows)
+		return this.#trash.filter((t) => !here.has(t.row.id))
+	}
+	set trash(items: TrashItem[]) {
+		this.#trash = items
+	}
 
 	/** The trash (DataSource.trashed): rows deleted and not back, newest first. */
 	trashed(): TrashedRow[] {
@@ -1056,6 +1152,7 @@ export class MemorySource implements DataSource {
 		this.#commit(back.length === 1 ? 'Restore row' : `Restore ${back.length} rows`, () => {
 			for (const t of back) {
 				const row = structuredClone(t.row)
+				for (const f of this.fields) if (Object.hasOwn(row.values, f.id)) row.values[f.id] = valueForNow(row.values[f.id], f, this.kinds)
 				const at = Math.min(t.at, this.#data.length)
 				if (this.raw) this.#data = this.#data.toSpliced(at, 0, row)
 				else this.data.splice(at, 0, row)
@@ -1064,14 +1161,19 @@ export class MemorySource implements DataSource {
 		})
 	}
 
-	/** Deletes rows in the trash for good, pages and all. Not an undo step; the undo history goes, as its steps could bring them back. */
+	/** Deletes rows in the trash for good, pages and all. Not an undo step; the undo steps let go of them too, so none can bring them back. */
 	purgeRows(ids: string[]) {
 		const here = new Set(this.rows)
 		const set = new Set(ids.filter((id) => !here.has(id)))
 		if (!set.size) return
 		this.#trash = this.#trash.filter((t) => !set.has(t.row.id))
-		for (const id of set) delete this.bodies[id]
-		this.past = []
-		this.future = []
+		const without = (steps: Step[]) => steps.map((s): Step => ('order' in s.before ? s : { ...s, before: { ...s.before, rows: s.before.rows.filter((r) => !set.has(r.id)) } }))
+		this.past = without(this.past)
+		this.future = without(this.future)
+		for (const id of set) {
+			delete this.bodies[id]
+			this.#touch(id, 'remove')
+		}
+		this.#emit({ rows: [...set], step: 'none' })
 	}
 }

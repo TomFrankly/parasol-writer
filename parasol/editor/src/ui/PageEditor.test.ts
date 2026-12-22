@@ -6,6 +6,7 @@ import PageEditor from './PageEditor.svelte'
 import type { PageEditorHandle } from './history.svelte'
 import { readPage, schema } from '../presets/page'
 import { fromMarkdown, writeMarkdownCached } from '../markdown'
+import { typedDate } from '../extensions/mention'
 import { fillClipboard, writesMarkdown } from '../extensions/clipboard'
 
 const page = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
@@ -116,6 +117,18 @@ describe('PageEditor opening a page', () => {
 		await rerender({ doc: page('Changed elsewhere') })
 		flushSync()
 		expect(handle.view.state.doc.textContent).toBe('Changed elsewhere')
+	})
+})
+
+describe('PageEditor reading typed dates', () => {
+	// Checked by what it reads: chrono-node is in once a phrase names a day.
+	const reads = () => typedDate('next friday') !== null
+	it('loads the phrase reader once the page has the caret, not for a page only read', async () => {
+		const { handle } = open()
+		await new Promise((done) => setTimeout(done, 300))
+		expect(reads()).toBe(false)
+		handle.view.focus()
+		await vi.waitFor(() => expect(reads()).toBe(true), { timeout: 5000 })
 	})
 })
 

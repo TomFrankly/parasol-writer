@@ -50,3 +50,20 @@ describe('a document loaded from saved JSON', () => {
 		expect(frame[1].src).toBe('about:blank');
 	});
 });
+
+describe('an address a page can’t follow', () => {
+	it.each(['obsidian://open?vault=x', 'file:///Users/me/a.txt', 'page:abc'])('%s is kept on the link, with nothing to click', (href) => {
+		const attrs = linkDom(href)[1];
+		expect(attrs.href).toBeUndefined();
+		expect(attrs['data-href']).toBe(href);
+	});
+
+	it('comes back from a copy with its address and title', () => {
+		const dom = new DOMParser().parseFromString('<p><a data-href="obsidian://x" data-title="T">x</a> <a data-href="javascript:alert(1)">y</a></p>', 'text/html');
+		const marks: unknown[] = [];
+		PMDOMParser.fromSchema(schema).parse(dom.body).descendants((n) => void n.marks.forEach((m) => marks.push(m.attrs)));
+		expect(marks).toEqual([expect.objectContaining({ href: 'obsidian://x', title: 'T' })]);
+	});
+
+	it('follows a phone link', () => expect(linkDom('tel:+15551234')[1].href).toBe('tel:+15551234'));
+});

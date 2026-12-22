@@ -57,6 +57,10 @@ export function modalRoom(): Attachment<HTMLElement> {
 			const box = node.closest<HTMLElement>('[data-slot="dialog-card-box"]')
 			const anchor = box ?? node
 			const except = [...node.ownerDocument.querySelectorAll<HTMLElement>(KEEP)]
+			// A closed dialog's box is empty, and that dialog may open over this one ("Discard changes?").
+			for (const other of node.ownerDocument.querySelectorAll<HTMLElement>('[data-slot="dialog-card-box"]')) {
+				if (!other.querySelector('[data-state="open"]')) except.push(other)
+			}
 			if (!box) {
 				for (const sibling of node.parentElement?.children ?? []) {
 					if (sibling.getAttribute('data-slot') === 'dialog-overlay') except.push(sibling as HTMLElement)

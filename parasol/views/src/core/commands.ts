@@ -4,9 +4,10 @@
  */
 import type { CellRef, DataSource, Edit, Field, IconCellValue, TextEdit, Value } from './model'
 import { fieldById, isOverride } from './model'
+import { fromCell, type CopiedCells } from './cells'
 import { parseCSV, parseTSV, toCSV, toTSV } from './clipboard'
 import type { KindDefs } from './kinds'
-import { formatValue, isEmpty } from './types'
+import { exactText, formatValue, isEmpty, keepLinks } from './types'
 import { unitAt, unitSpaced } from './units'
 
 /** Whether a field's values can be changed in this source (not read-only, and the source edits). */
@@ -90,35 +91,64 @@ export function copyValueText(v: Value, f: Field, kinds?: KindDefs): string {
 	return unitAt(f) === 'before' ? `${f.unit}${gap}${s}` : `${s}${gap}${f.unit}`
 }
 
+/** What a paste did: how many values it wrote, how many had no place or didn't fit where they landed, and how many landed on values that can't be changed. */
+export type Pasted = { wrote: number; unfit: number; locked: number }
+
 /**
  * Pastes text at the selection. A block (tabs, lines) spreads from the selection's top-left over
  * the rows and fields that follow; a single value fills every selected value; a block pasted into
- * a taller selection repeats to fill it, as spreadsheets do.
+ * a taller selection repeats to fill it, as spreadsheets do. A line shorter than the rest leaves the
+ * values past its end alone. Text that doesn't fit a value leaves it as it was. `cells`: the stored
+ * values the text was copied with (./cells), used where the property holds the same kind of value.
  */
-export function pasteText(s: DataSource, text: string, at: { rows: string[]; fields: string[] }, order: { rows: string[]; fields: string[] }): number {
+export function pasteBlock(s: DataSource, text: string, at: { rows: string[]; fields: string[] }, order: { rows: string[]; fields: string[] }, cells?: CopiedCells | null): Pasted {
+	const out: Pasted = { wrote: 0, unfit: 0, locked: 0 }
 	const grid = parseTSV(text)
-	if (!at.rows.length || !at.fields.length) return 0
+	const wide = Math.max(...grid.map((l) => l.length))
 	const r0 = order.rows.indexOf(at.rows[0])
 	const c0 = order.fields.indexOf(at.fields[0])
-	if (r0 < 0 || c0 < 0) return 0
-	const height = Math.max(grid.length, at.rows.length > grid.length && at.rows.length % grid.length === 0 ? at.rows.length : grid.length)
-	const width = Math.max(grid[0].length, at.fields.length > grid[0].length && at.fields.length % grid[0].length === 0 ? at.fields.length : grid[0].length)
-	const edits: TextEdit[] = []
+	if (!at.rows.length || !at.fields.length || r0 < 0 || c0 < 0) return out
+	// The stored values go with this text, or not at all.
+	const own = cells && cells.rows.length === grid.length && cells.fields.length === wide ? cells : null
+	const height = at.rows.length > grid.length && at.rows.length % grid.length === 0 ? at.rows.length : grid.length
+	const width = at.fields.length > wide && at.fields.length % wide === 0 ? at.fields.length : wide
+	const texts: TextEdit[] = []
+	const values: Edit[] = []
 	for (let i = 0; i < height; i++) {
-		const row = order.rows[r0 + i]
-		if (!row) break
 		for (let j = 0; j < width; j++) {
-			const field = order.fields[c0 + j]
-			if (!field) break
-			const line = grid[i % grid.length]
-			const text = line[j % line.length]
-			if (text === undefined || !writable(s, field)) continue
-			edits.push({ row, field, text })
+			const [gi, gj] = [i % grid.length, j % wide]
+			const text = grid[gi][gj]
+			if (text === undefined) continue
+			const row = order.rows[r0 + i]
+			const f = order.fields[c0 + j] ? fieldById(s, order.fields[c0 + j]) : undefined
+			if (!row || !f) out.unfit += text.trim() ? 1 : 0
+			else if (!writable(s, f.id)) out.locked += text.trim() ? 1 : 0
+			else {
+				const v = own ? fromCell(own.fields[gj], own.rows[gi][gj], f) : undefined
+				if (v && 'value' in v) values.push({ row, field: f.id, value: copyOf(v.value) })
+				else if (own && f.type === 'choice' && Array.isArray(own.rows[gi][gj]) && (own.rows[gi][gj] as string[]).length > 1) out.unfit++
+				else texts.push({ row, field: f.id, text: v && 'text' in v ? v.text : keepLinks(text, s.cell(row, f.id).value, f, s.kinds) })
+			}
 		}
 	}
-	if (edits.length) s.writeText(edits, edits.length === 1 ? 'Paste' : `Paste ${edits.length} values`)
-	return edits.length
+	const label = values.length + texts.length === 1 ? 'Paste' : `Paste ${values.length + texts.length} values`
+	const write = () => {
+		if (values.length) s.write(values, label)
+		const left = texts.length ? s.writeText(texts, label) : undefined
+		const n = left ? left.length : 0
+		out.unfit += n
+		out.wrote = values.length + texts.length - n
+	}
+	if (values.length && texts.length && s.transact) s.transact(label, write)
+	else write()
+	return out
 }
+
+/** Pastes text at the selection (see `pasteBlock`). Returns how many values it wrote. */
+export const pasteText = (s: DataSource, text: string, at: { rows: string[]; fields: string[] }, order: { rows: string[]; fields: string[] }): number => pasteBlock(s, text, at, order).wrote
+
+/** A value of its own for another row. Values are JSON; a source with deep state hands out proxies, which structuredClone can't copy. */
+const copyOf = (v: Value): Value => (v && typeof v === 'object' ? (JSON.parse(JSON.stringify(v)) as Value) : v)
 
 /** Copies each column's top value down the rest of the block (⌘D). */
 export function fillDown(s: DataSource, rows: string[], fields: string[]): number {
@@ -127,7 +157,7 @@ export function fillDown(s: DataSource, rows: string[], fields: string[]): numbe
 	for (const field of fields) {
 		if (!writable(s, field)) continue
 		const top = s.cell(rows[0], field)
-		for (const row of rows.slice(1)) edits.push(top.origin === 'typed' ? { row, field, value: structuredClone(top.value) } : { row, field, revert: true })
+		for (const row of rows.slice(1)) edits.push(top.origin === 'typed' ? { row, field, value: copyOf(top.value) } : { row, field, revert: true })
 	}
 	if (edits.length) s.write(edits, 'Fill down')
 	return edits.length
@@ -147,17 +177,18 @@ export function fillSeries(s: DataSource, from: string[], into: string[], fields
 		into.forEach((row, i) => {
 			const k = up ? (n - 1 - ((into.length - 1 - i) % n)) : i % n
 			const src = s.cell(from[k], field)
-			edits.push(src.origin === 'typed' ? { row, field, value: structuredClone(src.value) } : { row, field, revert: true })
+			edits.push(src.origin === 'typed' ? { row, field, value: copyOf(src.value) } : { row, field, revert: true })
 		})
 	}
 	if (edits.length) s.write(edits, 'Fill')
 	return edits.length
 }
 
-/** Types one text into every value given (typing with several selected). */
-export function setAll(s: DataSource, cells: CellRef[], text: string) {
-	const edits = cells.filter((c) => writable(s, c.field)).map((c) => ({ ...c, text }))
-	if (edits.length) s.writeText(edits, edits.length === 1 ? 'Edit' : `Edit ${edits.length} values`)
+/** Types one text into every value given (typing with several selected). Returns how many kept what they had: the text doesn't fit them, or they can't be changed. */
+export function setAll(s: DataSource, cells: CellRef[], text: string): number {
+	const edits = cells.filter((c) => writable(s, c.field)).map((c) => ({ ...c, text: keepLinks(text, s.cell(c.row, c.field).value, fieldById(s, c.field)!, s.kinds) }))
+	const left = edits.length ? s.writeText(edits, edits.length === 1 ? 'Edit' : `Edit ${edits.length} values`) : undefined
+	return cells.length - edits.length + (left ? left.length : 0)
 }
 
 /** Puts the source's rows in the view's order ("Sort grid by this"): the rows that show first, the rest after. */
@@ -167,13 +198,13 @@ export function applyOrder(s: DataSource, shown: string[]) {
 	s.reorder([...seen, ...s.rows.filter((r) => !seen.has(r))])
 }
 
-/** The rows as a CSV file: a header of field names, then each row's values as they read. Pictures are left out. */
+/** The rows as a CSV file: a header of field names, then each row's values, exact enough to import again (`exactText`). Pictures are left out. */
 export function exportCSV(s: DataSource, rows: string[], fields: string[]): string {
 	const cols = fields.flatMap((id) => {
 		const f = fieldById(s, id)
 		return f && f.type !== 'image' ? [f] : []
 	})
-	return toCSV([cols.map((f) => f.name), ...rows.map((row) => cols.map((f) => formatValue(s.cell(row, f.id).value, f, s.kinds)))])
+	return toCSV([cols.map((f) => f.name), ...rows.map((row) => cols.map((f) => exactText(s.cell(row, f.id).value, f, s.kinds)))])
 }
 
 /** What `importCSV` did, so the view can say it (design rule 97). */
@@ -192,7 +223,8 @@ export type ImportResult = {
 /**
  * Adds a CSV file's lines as new rows, as one step. Its first line names the columns: each goes to
  * the field of that name (whatever its case); one that matches none becomes a new text field when
- * the source can add fields, else it is skipped. Returns how many rows it added, which columns
+ * the source can add fields, else it is skipped. A column with no name is "Column 3", and a second
+ * one of the same name "Notes 2", so no value is dropped or written over. Returns how many rows it added, which columns
  * were new or skipped, the options it made and the values it had to leave blank.
  */
 export function importCSV(s: DataSource, text: string): ImportResult {
@@ -203,14 +235,31 @@ export function importCSV(s: DataSource, text: string): ImportResult {
 	const edits: TextEdit[] = []
 	const optionsBefore = new Map<string, Set<string>>()
 	const run = () => {
-		const cols = head.map((h) => {
-			const name = h.trim()
-			if (!name) return null
-			const f = s.fields.find((x) => x.name.toLowerCase() === name.toLowerCase())
+		const used = new Set<string>()
+		const named = (name: string) => s.fields.find((x) => x.name.toLowerCase() === name.toLowerCase())
+		const width = Math.max(head.length, ...body.map((l) => l.length))
+		const cols = Array.from({ length: width }, (_, i) => {
+			let name = head[i]?.trim() ?? ''
+			// A column with no name still has values: it's named after its place.
+			if (!name) {
+				if (!body.some((l) => l[i]?.trim())) return null
+				name = `Column ${i + 1}`
+			}
+			let f = named(name)
+			// Two columns with one name are two properties: the second doesn't write over the first.
+			if (f && used.has(f.id)) {
+				let n = 2
+				while (named(`${name} ${n}`)) n++
+				f = undefined
+				name = `${name} ${n}`
+			}
+			if (f && !f.readOnly) used.add(f.id)
 			if (f) return f.readOnly ? (out.skipped.push(name), null) : f.id
 			if (!s.addField || !s.can.editFields) return out.skipped.push(name), null
 			out.added.push(name)
-			return s.addField('text', name)
+			const id = s.addField('text', name)
+			used.add(id)
+			return id
 		})
 		for (const id of cols) {
 			const f = id ? fieldById(s, id) : undefined

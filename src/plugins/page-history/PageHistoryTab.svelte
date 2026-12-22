@@ -18,7 +18,7 @@
 	import { blockTree, rowOf } from '../../lib/blocks/block-tree.svelte'
 	import { databaseBlocks } from '@parasolui/views/embed'
 	import { databaseHost } from '../../lib/blocks/db-host'
-	import { pageAudioShown } from '../../lib/blocks/page-editing'
+	import { pageAudioShown, rowEditors } from '../../lib/blocks/page-editing'
 	import { versionTime } from '../../lib/history/version-name'
 
 	let { app: _app }: { app: PluginApp } = $props()
@@ -54,6 +54,8 @@
 		if (!shown) return
 		const { page, version } = shown
 		shown = null
+		// What was typed a moment ago goes into the version kept of the page as it is now.
+		rowEditors.get(page)?.flush()
 		await blockTree.restoreVersion(page, version.at)
 	}
 	const nameOf = (v: PageVersion) => (v.label ? `${v.label} · ${versionTime(v.at)}` : versionTime(v.at))

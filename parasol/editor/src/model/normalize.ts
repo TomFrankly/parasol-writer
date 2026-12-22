@@ -24,12 +24,17 @@
 import { Fragment, type Node } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { childIndexAt } from './blocks';
-import { nests } from './depth';
+import { depthAbove, nests } from './depth';
 
 declare module 'prosemirror-model' {
 	interface NodeSpec {
 		/** With fewer children than this, the node is unwrapped: replaced by the blocks it holds (a column list needs two columns). */
 		minChildren?: number;
+		/**
+		 * A container this answers true for stays when its last block leaves, with one empty paragraph:
+		 * its attributes hold something the person wrote (a callout's title). Any other goes with its last block.
+		 */
+		keepsEmpty?: (node: Node) => boolean;
 		/** Inside a node of one of these types the node is unwrapped (a column list in a column). Leave it out to allow the nesting. */
 		unwrapInside?: string[];
 	}
@@ -89,10 +94,14 @@ export function normalizeDoc(doc: Node): Node {
  * each removed whole; if that's every block, the page gets one empty paragraph instead.
  */
 function removeEmptyContainers(tr: Transform, touched?: Touched) {
-	const hollow = (node: Node): boolean => node.isBlock && holdsBlocks(node) && every(node, hollow);
-	const gone: { from: number; to: number }[] = [];
+	const hollow = (node: Node): boolean => node.isBlock && holdsBlocks(node) && !keepsEmpty(node) && every(node, hollow);
+	const gone: { from: number; to: number; fill?: Node }[] = [];
 	const look = (node: Node, pos: number) => {
 		if (node.isTextblock || node.isLeaf) return false;
+		if (keepsEmpty(node) && !node.childCount) {
+			gone.push({ from: pos + 1, to: pos + 1, fill: blankBlock(tr.doc) });
+			return false;
+		}
 		if (!hollow(node)) return true;
 		gone.push({ from: pos, to: pos + node.nodeSize });
 		return false;
@@ -101,8 +110,11 @@ function removeEmptyContainers(tr: Transform, touched?: Touched) {
 	else tr.doc.descendants(look);
 	if (!gone.length) return;
 	if (every(tr.doc, hollow)) tr.replaceWith(0, tr.doc.content.size, blankBlock(tr.doc));
-	else for (const r of gone.reverse()) tr.delete(r.from, r.to);
+	else for (const r of gone.reverse()) r.fill ? tr.insert(r.from, r.fill) : tr.delete(r.from, r.to);
 }
+
+/** Whether an emptied container stays (`keepsEmpty`). */
+export const keepsEmpty = (node: Node): boolean => !!node.type.spec.keepsEmpty?.(node);
 
 const every = (parent: Node, test: (n: Node) => boolean) => {
 	for (let i = 0; i < parent.childCount; i++) if (!test(parent.child(i))) return false;
@@ -179,7 +191,7 @@ function clampLists(tr: Transform, touched?: Touched) {
 				const kind = !list || KINDS.has(child.attrs.kind) ? child.attrs.kind : 'bullet';
 				if (depth !== child.attrs.depth || kind !== child.attrs.kind) fixes.push({ pos, attrs: list ? { ...child.attrs, depth, kind } : { ...child.attrs, depth } });
 				prev = depth;
-			} else prev = 0;
+			} else prev = depthAbove(child);
 			if (holdsBlocks(child)) visit(child, pos + 1);
 		});
 	};
@@ -202,7 +214,7 @@ function clampPage(doc: Node, touched: Touched, fixes: { pos: number; attrs: Rec
 	let prev: number | null = null;
 	if (first > 0) {
 		const above = doc.child(first - 1);
-		prev = nests(above) ? Number(above.attrs.depth) : 0;
+		prev = depthAbove(above);
 	}
 	for (let i = first; i < doc.childCount; pos += doc.child(i).nodeSize, i++) {
 		const child = doc.child(i);
@@ -215,7 +227,7 @@ function clampPage(doc: Node, touched: Touched, fixes: { pos: number; attrs: Rec
 			const kind = !list || KINDS.has(child.attrs.kind) ? child.attrs.kind : 'bullet';
 			if (depth !== child.attrs.depth || kind !== child.attrs.kind) fixes.push({ pos, attrs: list ? { ...child.attrs, depth, kind } : { ...child.attrs, depth } });
 			prev = depth;
-		} else prev = 0;
+		} else prev = depthAbove(child);
 		// Past the touched blocks, a block that needed nothing leaves the rest as they were.
 		if (i > last && fixes.length === had) break;
 		if (i <= last && holdsBlocks(child)) visit(child, pos + 1);

@@ -12,6 +12,7 @@
  * Notion's column lists are the model.
  */
 import type { Extension } from '../../core/extension';
+import { keptAttributes } from '../../markdown/attributes';
 import { insertColumns } from './commands';
 import { columnsMarkdown } from './markdown';
 import { COLUMN } from './model';
@@ -44,9 +45,11 @@ export function columnsWith({ nested = false }: { nested?: boolean } = {}): Exte
 				// Its blocks are blocks as the page's are (model/blocks.ts).
 				container: true,
 				isolating: true,
-				attrs: { width: { default: 1 } },
-				parseDOM: [{ tag: 'div[data-type="column"]', getAttrs: (dom) => ({ width: Number((dom as HTMLElement).dataset.width) || 1 }) }],
-				toDOM: (node) => ['div', { class: 'pm-column', 'data-type': 'column', 'data-width': String(node.attrs.width), style: `flex-grow: ${node.attrs.width}` }, 0],
+				/** `directive`: what else its `:::column{…}` said, kept and written back, or null. */
+				attrs: { width: { default: 1 }, directive: { default: null } },
+				unsetAttrs: { directive: null },
+				parseDOM: [{ tag: 'div[data-type="column"]', getAttrs: (dom) => ({ width: Number((dom as HTMLElement).dataset.width) || 1, directive: keptAttributes((dom as HTMLElement).dataset.directive) }) }],
+				toDOM: (node) => ['div', { class: 'pm-column', 'data-type': 'column', 'data-width': String(node.attrs.width), ...(node.attrs.directive && { 'data-directive': String(node.attrs.directive) }), style: `flex-grow: ${node.attrs.width}` }, 0],
 			},
 		},
 		nodeViews: () => ({ column: (node) => new ColumnView(node) }),

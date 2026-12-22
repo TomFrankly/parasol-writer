@@ -33,4 +33,14 @@ describe('onPageLeave', () => {
 		expect(leave.mock.calls).toEqual([['closing'], ['closing'], ['hidden']])
 		stop()
 	})
+
+	it('first: hears it before a listener added earlier, so typing is handed back before what saves it looks', () => {
+		const heard: string[] = []
+		const stops = [onPageLeave(() => heard.push('saves')), onPageLeave(() => heard.push('hands back'), window, true)]
+		window.dispatchEvent(new Event('pagehide'))
+		vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+		document.dispatchEvent(new Event('visibilitychange'))
+		expect(heard).toEqual(['hands back', 'saves', 'hands back', 'saves'])
+		for (const stop of stops) stop()
+	})
 })

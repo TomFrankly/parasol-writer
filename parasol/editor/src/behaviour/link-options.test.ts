@@ -64,6 +64,16 @@ describe('a link’s options', () => {
 		expect(md(view)).toBe('[a](https://example.com/y){rel="nofollow" data-track="yes"}\n');
 	});
 
+	it('leaves a link as it is when its own address is set again, or one a link can’t have', () => {
+		for (const link of ['[a](cells.md "T")\n', '[a](obsidian://open?vault=x)\n']) {
+			const view = onLink(link);
+			setLink(view, linkAround(view.state, view.state.selection.from)!.href);
+			expect(md(view)).toBe(link);
+			setLink(view, 'javascript:alert(1)');
+			expect(md(view)).toBe(link);
+		}
+	});
+
 	it('survives the editor’s own copy and paste (its HTML)', () => {
 		const page = fromMarkdown('## Tips {#tips}\n\n[a](/x/){rel="nofollow"}\n\n![p](https://example.com/p.jpg){align=right width=300}\n', schema);
 		const holder = document.createElement('div');

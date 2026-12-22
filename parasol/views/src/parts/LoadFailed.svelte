@@ -1,8 +1,8 @@
 <!--
   What a placeholder (PageWait, PanelWait, SettingsWait) shows when the code it waits for didn't
-  load: says so, with Try again, which fetches it anew (parts/lazy). When trying again can't help
-  (the app was updated and its files are gone), it says what a reload loses and the button reloads
-  the page. Try again stays focusable while it fetches (aria-disabled, not disabled, which would drop
+  load: says so, with Try again, which fetches it anew (@parasolui/ui/lazy). When trying again can't help
+  (the app was updated and its files are gone), it says so and the button reloads the page, once
+  what the app gave `beforeReload` has saved. If that fails the page stays, and it says that. Try again stays focusable while it fetches (aria-disabled, not disabled, which would drop
   the focus), so a failure again leaves the focus on it. Focus on Try again moves into what loaded
   in its place, so the keys stay where they were, or, with nothing to take it there, onto the
   nearest focusable thing that held it (a card).
@@ -12,10 +12,13 @@
 <script lang="ts">
 	import { Button } from '@parasolui/ui/button'
 	import { tick } from 'svelte'
-	import { RELOAD_SAYS, type Lazy } from './lazy.svelte'
+	import { reloadPage, reloadSays, type Lazy } from '@parasolui/ui/lazy'
 
 	let { code, what, quiet = false }: { code: Lazy<unknown>; what: string; quiet?: boolean } = $props()
 	let root = $state<HTMLElement>()
+	/** The app's save before the reload failed, so the page stayed. */
+	let unsaved = $state(false)
+	const reload = async (): Promise<void> => void (unsaved = !(await reloadPage()))
 
 	/** What can take the focus in what loaded (its first control). */
 	const TABBABLE = 'button:enabled, input:enabled, [href], [tabindex="0"]'
@@ -46,9 +49,9 @@
 </script>
 
 <div class="dv-load-failed" role={quiet ? undefined : 'alert'} data-testid="load-failed" bind:this={root}>
-	<p>{what} didn't load.{#if code.reload} {RELOAD_SAYS}{/if}</p>
+	<p>{#if unsaved}Couldn’t save your changes. The page reloads once they’re saved.{:else}{what} didn't load.{#if code.reload} {reloadSays()}{/if}{/if}</p>
 	{#if code.reload}
-		<Button variant="outline" size="sm" onclick={() => location.reload()} data-testid="load-reload">Reload</Button>
+		<Button variant="outline" size="sm" onclick={reload} data-testid="load-reload">{unsaved ? 'Retry' : 'Reload'}</Button>
 	{:else}
 		<Button variant="outline" size="sm" class="aria-disabled:opacity-50" onclick={retry} aria-disabled={code.loading || undefined} data-testid="load-retry">Try again</Button>
 	{/if}

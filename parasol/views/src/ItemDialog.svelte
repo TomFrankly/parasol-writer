@@ -25,6 +25,7 @@
 	import { copyValueText } from './core/commands'
 	import type { ViewModel } from './view-model.svelte'
 	import CellEditor from './parts/CellEditor.svelte'
+	import { FieldEdit } from './parts/field-edit.svelte'
 	import CellValue from './parts/CellValue.svelte'
 	import { coverOf } from './parts/items'
 	import { details, type Detail } from './parts/details'
@@ -61,33 +62,9 @@
 	const dataProps = $derived(details(data, { hide: vm.source.fields.map((f) => f.id) }).map((d) => ({ key: d.key, label: d.label, testid: `dialog-data-${d.key}`, live: true, detail: d }) satisfies DetailField & { detail: Detail }))
 
 	// Editing a value, as the row's page does: written as it's typed, one undo step, Esc puts it back.
-	let editing = $state<string | null>(null)
-	let edit = 0
-	let fieldKey = ''
-	let fieldWas: { value: Value; written: boolean } | null = null
-	function startEdit(f: Field) {
-		editing = f.id
-		fieldKey = `field:${id}:${f.id}:${++edit}`
-		fieldWas = { value: $state.snapshot(vm.source.cell(id, f.id).value) as Value, written: false }
-	}
-	function live(f: Field, text: string) {
-		if (fieldWas) fieldWas.written = true
-		vm.source.writeText([{ row: id, field: f.id, text }], `Edit ${f.name}`, fieldKey)
-	}
-	function commit(f: Field, text: string) {
-		vm.source.writeText([{ row: id, field: f.id, text }], `Edit ${f.name}`, fieldKey)
-		editing = fieldWas = null
-	}
-	function cancel(f: Field) {
-		const was = fieldWas
-		if (was?.written) vm.source.write([was.value == null || was.value === '' ? { row: id, field: f.id, revert: true } : { row: id, field: f.id, value: was.value }], `Edit ${f.name}`, fieldKey)
-		editing = fieldWas = null
-	}
-	// Another row (a step) ends an edit that was open.
-	$effect(() => {
-		void id
-		editing = fieldWas = null
-	})
+	const fieldEdit = new FieldEdit(() => vm, () => id)
+	const editing = $derived(fieldEdit.field)
+
 
 	const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')
 	function key(e: KeyboardEvent) {
@@ -189,9 +166,9 @@
 			<Dialog.Title data-testid="item-dialog-title">{title || 'Untitled'}</Dialog.Title>
 		</Dialog.Header>
 		<Dialog.Body class="dv-quick-props">
-			<DetailFields fields={rowProps} {editing} onedit={(p) => startEdit(p.field)}>
+			<DetailFields fields={rowProps} {editing} onedit={(p) => fieldEdit.start(p.field)}>
 				{#snippet value(p)}<CellValue field={p.field} value={p.data.value} error={p.data.error} kinds={vm.kinds} row={id} wrap muted={p.data.origin === 'formula' && p.field.type === 'text'} ontoggle={!vm.writes(p.field) ? undefined : () => vm.setAll([{ row: id, field: p.field.id }], p.data.value === true ? 'no' : 'yes')} />{/snippet}
-				{#snippet editor(p)}<CellEditor field={p.field} value={p.data.value} kinds={vm.kinds} rows={[id]} wrap oncommit={(t) => commit(p.field, t)} oncancel={() => cancel(p.field)} onlive={(t) => live(p.field, t)} />{/snippet}
+				{#snippet editor(p)}<CellEditor field={p.field} value={p.data.value} kinds={vm.kinds} rows={[id]} wrap create={vm.canAddOption(p.field)} oncommit={(t) => fieldEdit.commit(t)} oncancel={() => fieldEdit.cancel()} onlive={(t) => fieldEdit.live(t)} />{/snippet}
 			</DetailFields>
 			{#if calcProps.length}
 				<DetailFields fields={calcProps} title="Calculated">

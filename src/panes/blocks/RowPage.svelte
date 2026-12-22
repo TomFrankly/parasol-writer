@@ -224,8 +224,8 @@
 			{#snippet actions()}<Button variant="outline" onclick={() => blockTree.go(at.db)}>Open Database</Button>{/snippet}
 		</EmptyState>
 	{:else}
-		<!-- Drawn again once the database is read, so a tab restored on a row opens its page. -->
-		{#key `${at.db}:${db.loaded}`}
+		<!-- Drawn again once the database is read, so a tab restored on a row opens its page, and when an earlier version is put back. -->
+		{#key `${at.db}:${db.loaded}:${blockTree.restored[id] ?? 0}`}
 			<ViewHost
 				bind:this={host}
 				source={db.source}

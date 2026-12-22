@@ -10,7 +10,7 @@ import type { Node } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { servicesOf } from '../../core/runtime';
-import { afterBlock } from '../../model/blocks';
+import { afterBlock, underTable } from '../../model/blocks';
 import { resolveServices, setDefault, type Uploader, type Uploads } from '../../core/services';
 
 export type { Uploader } from '../../core/services';
@@ -37,36 +37,61 @@ export async function upload(file: File, uploads?: Uploads): Promise<string> {
 	return keeper.upload(file, type);
 }
 
-type Pending = { add: { id: object; pos: number; label: string } } | { remove: { id: object } } | { after: { pos: number; end: number } };
-const pendingKey = new PluginKey<DecorationSet>('editor-uploads');
+/** A file on its way: where it will land, and its "Saving …" marker. */
+type Place = { id: object; pos: number; el: HTMLElement | null };
+type Pending = { add: { id: object; pos: number; label: string | null } } | { remove: { id: object } } | { after: { pos: number; end: number } };
+type Places = { places: Place[]; shown: DecorationSet };
+const pendingKey = new PluginKey<Places>('editor-uploads');
 
-const marker = (el: HTMLElement, pos: number, id: object) => Decoration.widget(pos, el, { id, el, side: -1 });
-
-/** The "Saving …" markers, kept in place as the document changes around them. */
+/**
+ * The "Saving …" markers, kept in place as the document changes around them. A place is a position
+ * carried through every change, so when what was around it is moved, deleted or replaced, the file
+ * still lands beside where that was.
+ */
 export function pendingPlugin(): Plugin {
-	return new Plugin<DecorationSet>({
+	return new Plugin<Places>({
 		key: pendingKey,
 		state: {
-			init: () => DecorationSet.empty,
-			apply(tr, set) {
+			init: () => ({ places: [], shown: DecorationSet.empty }),
+			apply(tr, was) {
 				const action = tr.getMeta(pendingKey) as Pending | undefined;
-				// Files still on their way to the place one just took: they go after it, not away with the line it replaced.
-				const behind = action && 'after' in action ? set.find(action.after.pos, action.after.pos) : [];
-				set = set.remove(behind).map(tr.mapping, tr.doc);
-				if (action && 'after' in action) set = set.add(tr.doc, behind.map((d) => marker(d.spec.el, action.after.end, d.spec.id)));
+				if (!action && (!tr.docChanged || !was.places.length)) return was;
+				let places = was.places.map((p) => {
+					// Files still on their way to the place one just took: they go after it, not away with the line it replaced.
+					const pos = action && 'after' in action && p.pos === action.after.pos ? action.after.end : tr.mapping.map(p.pos, -1);
+					return { ...p, pos: Math.min(pos, tr.doc.content.size) };
+				});
 				if (action && 'add' in action) {
-					const el = document.createElement('div');
-					el.className = 'ref-uploading';
-					el.textContent = action.add.label;
-					set = set.add(tr.doc, [marker(el, action.add.pos, action.add.id)]);
-				} else if (action && 'remove' in action) {
-					set = set.remove(set.find(undefined, undefined, (spec) => spec.id === action.remove.id));
-				}
-				return set;
+					const el = action.add.label === null ? null : document.createElement('div');
+					if (el) {
+						el.className = 'ref-uploading';
+						el.textContent = action.add.label;
+					}
+					places = [...places, { id: action.add.id, pos: action.add.pos, el }];
+				} else if (action && 'remove' in action) places = places.filter((p) => p.id !== action.remove.id);
+				const shown = DecorationSet.create(tr.doc, places.flatMap((p) => (p.el ? [Decoration.widget(afterBlock(tr.doc.resolve(p.pos)), p.el, { id: p.id, side: -1 })] : [])));
+				return { places, shown };
 			},
 		},
-		props: { decorations: (state) => pendingKey.getState(state) },
+		props: { decorations: (state) => pendingKey.getState(state)?.shown },
 	});
+}
+
+/**
+ * Holds a place while something is read or chosen, with nothing shown there. The function it gives
+ * says where that place is now, and lets it go; null when its page was closed or another one opened.
+ */
+export function holdPlace(view: EditorView, pos: number): () => number | null {
+	const id = {};
+	const places = () => (view.isDestroyed ? undefined : pendingKey.getState(view.state)?.places);
+	if (!places()) return () => (view.isDestroyed ? null : Math.min(pos, view.state.doc.content.size));
+	view.dispatch(view.state.tr.setMeta(pendingKey, { add: { id, pos, label: null } } satisfies Pending).setMeta('addToHistory', false));
+	return () => {
+		const found = places()?.find((p) => p.id === id);
+		if (!found) return null;
+		view.dispatch(view.state.tr.setMeta(pendingKey, { remove: { id } } satisfies Pending).setMeta('addToHistory', false));
+		return found.pos;
+	};
 }
 
 const nodeFor = (view: EditorView, file: File, src: string): Node => {
@@ -99,55 +124,74 @@ export function insertFiles(view: EditorView, files: File[], pos: number | null,
 		// A marker at the end of the caret's block (or at the drop point) holds the place.
 		const { $from } = view.state.selection;
 		const at = pos ?? afterBlock($from);
+		const inCell = pos === null && /cell$/.test($from.node(-1)?.type.spec.tableRole ?? '');
 		view.dispatch(view.state.tr.setMeta(pendingKey, { add: { id, pos: at, label: `Saving ${file.name || 'file'}…` } } satisfies Pending).setMeta('addToHistory', false));
 		const kept = upload(file, uploads);
 		kept.catch(() => {}); // it is heard below, on the file's turn
 		before = before.then(() => kept).then(
 			(src) => {
-				if (view.isDestroyed) return;
-				const found = pendingKey.getState(view.state)?.find(undefined, undefined, (spec) => spec.id === id)[0];
-				const tr = view.state.tr.setMeta(pendingKey, { remove: { id } } satisfies Pending);
-				if (!found) return view.dispatch(tr);
+				const found = view.isDestroyed ? undefined : pendingKey.getState(view.state)?.places.find((p) => p.id === id);
+				if (!found) {
+					// The page was closed, or another one opened in its place.
+					onerror(`${file.name || 'The file'} was saved after its page was closed, so it isn’t on the page.`);
+					uploads.unplaced?.(file, src);
+					return;
+				}
 				const node = nodeFor(view, file, src);
-				view.dispatch(tr);
+				view.dispatch(view.state.tr.setMeta(pendingKey, { remove: { id } } satisfies Pending));
+				const at = afterBlock(view.state.doc.resolve(found.pos));
 				// Pasted or dropped on an empty line: the picture takes the line's place.
-				const before = view.state.doc.resolve(found.from).nodeBefore;
+				const before = view.state.doc.resolve(at).nodeBefore;
 				const emptyLine = !!before && before.isTextblock && before.content.size === 0 && !before.type.spec.code;
-				insertBlocksAt(view, emptyLine ? found.from - before.nodeSize : found.from, found.from, node);
+				insertBlocksAt(view, emptyLine ? at - before.nodeSize : at, at, node, found.pos);
+				if (inCell) onerror(underTable(node.type.name === 'image'));
 			},
 			(e: Error) => {
-				if (view.isDestroyed) return;
-				view.dispatch(view.state.tr.setMeta(pendingKey, { remove: { id } } satisfies Pending).setMeta('addToHistory', false));
+				if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(pendingKey, { remove: { id } } satisfies Pending).setMeta('addToHistory', false));
 				onerror(e.message);
 			},
 		);
 	}
 }
 
-function insertBlocksAt(view: EditorView, from: number, to: number, node: Node) {
+function insertBlocksAt(view: EditorView, from: number, to: number, node: Node, place: number) {
 	const atEnd = to >= view.state.doc.content.size;
 	// Always leave a line to type on under a picture or a clip at the end.
-	const after = { pos: to, end: from + node.nodeSize };
+	const after = { pos: place, end: from + node.nodeSize };
 	view.dispatch(view.state.tr.replaceWith(from, to, atEnd ? [node, view.state.schema.nodes.paragraph.create()] : [node]).setMeta(pendingKey, { after } satisfies Pending).scrollIntoView());
 }
 
-const filesOf = (data: DataTransfer | null): File[] => [...(data?.files ?? [])].filter((f) => f.size > 0);
+/** The files in a paste or a drop; `onerror` hears about each empty one, which nothing would show. */
+function filesOf(data: DataTransfer | null, onerror: (message: string) => void): File[] {
+	const all = [...(data?.files ?? [])];
+	for (const f of all) if (!f.size) onerror(`${f.name || 'That file'} is empty, so it wasn’t added.`);
+	return all.filter((f) => f.size > 0);
+}
+
+/** Whether HTML says anything besides its pictures. */
+function htmlHasText(html: string): boolean {
+	if (!html) return false;
+	const doc = document.implementation.createHTMLDocument('');
+	doc.body.innerHTML = html;
+	for (const el of doc.body.querySelectorAll('style, script, title')) el.remove();
+	return !!doc.body.textContent?.trim();
+}
 
 /** Pasted and dropped files, taken before any other handler but the HTML cleaning and picture-only HTML sees the paste. */
 export function filesHandlers(onerror: (message: string) => void) {
 	return {
 		handlePaste(view: EditorView, event: ClipboardEvent) {
-			const files = filesOf(event.clipboardData);
+			const files = filesOf(event.clipboardData, onerror);
 			if (!files.length) return false;
 			// A copied spreadsheet or document comes with a picture of itself; its text is the better paste.
-			if (event.clipboardData?.getData('text/plain') && !files.some((f) => mediaType(f)?.startsWith('video/')) && event.clipboardData.getData('text/html') && !/<img/i.test(event.clipboardData.getData('text/html'))) return false;
+			if (!files.some((f) => mediaType(f)?.startsWith('video/')) && htmlHasText(event.clipboardData?.getData('text/html') ?? '')) return false;
 			event.preventDefault();
 			insertFiles(view, files, null, onerror);
 			return true;
 		},
 		handleDrop(view: EditorView, event: DragEvent, _slice: unknown, moved: boolean) {
 			if (moved) return false;
-			const files = filesOf(event.dataTransfer);
+			const files = filesOf(event.dataTransfer, onerror);
 			if (!files.length) return false;
 			event.preventDefault();
 			const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });

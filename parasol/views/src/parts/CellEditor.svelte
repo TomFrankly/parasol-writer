@@ -12,16 +12,16 @@
   pickers here do, and close themselves.
 -->
 <script lang="ts" module>
-	import { lazy } from './lazy.svelte'
+	import { lazy } from '@parasolui/ui/lazy'
 
 	/** The rich text field (a small ProseMirror) loads the first time a rich text value is typed into. */
 	export const richField = lazy(() => import('./RichField.svelte'), 'The rich text field', { pick: (m) => m.default })
 	/** The kit's date panel (its month grid and the typed date's reader) loads the first time a date is edited. */
-	export const datePanel = lazy(() => import('@parasolui/ui/date-picker'), 'The date panel', { pick: (m) => m.DatePanel })
+	export const datePanel = lazy(() => import('@parasolui/ui/date-picker'), 'The date panel', { pick: (m) => ({ Panel: m.DatePanel, read: m.parseTypedDate }) })
 </script>
 
 <script lang="ts">
-	import { untrack } from 'svelte'
+	import { onDestroy, untrack } from 'svelte'
 	import { TagPicker, type TagOption, type TagPickerClose } from '@parasolui/ui/tag-picker'
 	import type { Hue } from '@parasolui/tokens/hues'
 	import { Button } from '@parasolui/ui/button'
@@ -29,7 +29,7 @@
 	import { quiet } from './button-looks'
 	import { clickAway } from '@parasolui/ui/pointer'
 	import type { Field, Value } from '../core/model'
-	import { dateInputText, formatValue, optionOf } from '../core/types'
+	import { dateInputText, editText, formatValue, optionNamed, optionOf, pickedText, picksById } from '../core/types'
 	import { refEditor } from './ref-editor'
 	import { floatOver } from './fixed-place'
 	import type { FieldKinds } from '../core/kinds'
@@ -37,6 +37,7 @@
 	import { unitAt, unitSpaced } from '../core/units'
 	import type { DatePanelClose } from '@parasolui/ui/date-picker'
 	import { keepEditorKey } from './edit-keys'
+	import { onLeave } from './leave'
 
 	/** Where the edit goes after it's kept: a neighbour, a new row below the title's ('new'), or the row's page ('open'). */
 	export type Move = 'down' | 'up' | 'right' | 'left' | 'new' | 'open' | null
@@ -51,6 +52,7 @@
 		align = 'start',
 		kinds,
 		rows,
+		create = true,
 		oncommit,
 		oncancel,
 		onoptions,
@@ -70,6 +72,8 @@
 		kinds?: FieldKinds
 		/** The rows the edit goes into, for an app's editor. */
 		rows?: string[]
+		/** A name that isn't an option yet can be added as one. False where the source doesn't let properties change (vm.canAddOption). */
+		create?: boolean
 		/** Opens the field's options to rename, recolour and reorder (the choice list's last line). */
 		onoptions?: () => void
 		oncommit: (text: string, move: Move) => void
@@ -85,14 +89,15 @@
 	// A text field holds rich text unless it's plain or the title (see the markup).
 	const rich = $derived(!RefEditor && field.type === 'text' && !field.plain && !field.primary)
 	const RichField = $derived(rich ? richField.current : undefined)
-	const DatePanel = $derived(!RefEditor && field.type === 'date' ? datePanel.current : undefined)
+	const DatePanel = $derived(!RefEditor && field.type === 'date' ? datePanel.current?.Panel : undefined)
 	$effect.pre(() => {
 		if (rich && !RichField) richField.preload()
 		if (!RefEditor && field.type === 'date' && !DatePanel) datePanel.preload()
 	})
 	const isChoice = $derived(field.type === 'choice' || field.type === 'multi')
 	// The editor starts from the value it opened on; later changes to the props don't reset what's typed.
-	let text = $state(untrack(() => seed ?? (isChoice ? '' : formatValue(value, field, kinds))))
+	const opened = untrack(() => (isChoice ? '' : field.type === 'ref' ? editText(value, field, kinds) : formatValue(value, field, kinds)))
+	let text = $state(untrack(() => seed ?? opened))
 	let done = false
 
 	function commit(move: Move) {
@@ -100,6 +105,24 @@
 		done = true
 		oncommit(text, move)
 	}
+	/** Left, or only moved with its row: then the typing goes on. */
+	function onblur(e: FocusEvent & { currentTarget: HTMLInputElement | HTMLTextAreaElement }) {
+		const el = e.currentTarget
+		if (!done) onLeave(e, el, () => commit(null), () => el.focus())
+	}
+	// Taken off the page while it's typed in (the app went to another page, its row left the view,
+	// another layout): what was typed is kept, as a click away keeps it. RichField keeps its own.
+	onDestroy(() => {
+		if (done || RefEditor || rich) return
+		if (field.type === 'date') {
+			// Typed but not read yet: the panel reads its field on Enter or a click away.
+			const got = typedDate === null ? null : datePanel.current?.read(typedDate, new Date())
+			if (got) dateNow = got.time ? `${got.day}T${got.time}` : got.day
+			if ((dateNow ?? '') !== dateOpened) keepDate(null)
+		} else if (isChoice) {
+			if (multi && ids(picked) !== openedIds) keep(ids(picked), null)
+		} else if (text !== opened) commit(null)
+	})
 	function cancel() {
 		if (done) return
 		done = true
@@ -151,11 +174,23 @@
 	// --- dates: the kit's DatePanel over the value. It reads local text (`YYYY-MM-DD`, or with a time
 	// `YYYY-MM-DDTHH:mm`); a date left as it opened hands back its stored value, zone and all.
 	const dateOpened = untrack(() => (field.type === 'date' && typeof value === 'string' ? dateInputText(value) : ''))
-	let dateNow = $state<string | null>(untrack(() => dateOpened || null))
+	// Not state: as the editor is taken off the page, state still reads as it was before.
+	let dateNow: string | null = untrack(() => dateOpened || null)
+	/** What's in the panel's day field since it was last read, if anything. */
+	let typedDate = untrack(() => seed)
+	function dateTyped(e: Event) {
+		const t = e.target as HTMLInputElement
+		if (t.matches('input[type="text"]:not(.parasol-date-time)')) typedDate = t.value
+	}
+	function dateChanged(c: { value: string | null }) {
+		// The panel also reports as it's taken off the page, with the date it had: what's typed is still unread.
+		if (c.value !== dateNow) typedDate = null
+		dateNow = c.value
+	}
 	function keepDate(move: Move) {
 		if (done) return
 		done = true
-		oncommit(seed == null && (dateNow ?? '') === dateOpened && typeof value === 'string' ? value : (dateNow ?? ''), move)
+		oncommit((dateNow ?? '') === dateOpened && typeof value === 'string' ? value : (dateNow ?? ''), move)
 	}
 	function dateClosed(reason: DatePanelClose) {
 		if (reason === 'escape') cancel()
@@ -167,7 +202,10 @@
 	const multi = $derived(field.type === 'multi')
 	// A field's hue is whatever its data says; the kit's Tag takes the ones it has.
 	const choices = $derived((field.options ?? []).map((o): TagOption => ({ id: o.id, label: o.label, hue: o.hue as Hue | undefined })))
-	const labels = (ids: string[]) => ids.map((id) => optionOf(field, id)?.label ?? id)
+	/** What's picked, as the source reads it: by id, or by name for a kind that reads text its own way. */
+	const ids = (list: string[], add?: string) => (picksById(field, kinds) ? pickedText(list, add) : [...list.map((id) => optionOf(field, id)?.label ?? id), ...(add ? [add] : [])].join(multi ? ', ' : ''))
+	const openedIds = untrack(() => ids(picked))
+	let query = $state(untrack(() => seed ?? ''))
 
 	function keep(text: string, move: Move) {
 		if (done) return
@@ -175,18 +213,21 @@
 		oncommit(text, move)
 	}
 	/** One choice is kept as soon as it's picked; several wait for Enter, Esc, Tab or a click away. */
-	function onpicked(ids: string[]) {
-		if (!multi) keep(labels(ids).join(''), null)
+	function onpicked(list: string[]) {
+		if (!multi) keep(ids(list), null)
 	}
 	/** A new option goes straight in by name. */
 	function oncreate(name: string) {
-		keep(multi ? [...labels(picked), name].join(', ') : name, null)
+		keep(ids(multi ? picked : [], name), null)
 	}
 	function onclose(reason: TagPickerClose) {
 		// Already kept: the picker's focusout as the editor leaves the page comes after its state is
 		// torn down, so it reads none of it.
 		if (done) return
-		const kept = labels(picked).join(multi ? ', ' : '')
+		// A name typed in full and left is that option, picked.
+		const named = reason === 'escape' || !query.trim() ? undefined : optionNamed(field, query.trim())
+		if (named && !picked.includes(named.id)) return keep(ids(multi ? [...picked, named.id] : [named.id]), reason === 'tab' ? 'right' : reason === 'shift-tab' ? 'left' : null)
+		const kept = ids(picked)
 		if (reason === 'tab' || reason === 'shift-tab') keep(kept, reason === 'tab' ? 'right' : 'left')
 		else if (!multi) cancel()
 		else keep(kept, reason === 'enter' ? 'down' : null)
@@ -204,13 +245,13 @@
 	<div class="dv-choose" {@attach floatOver} data-testid="app-editor" data-kind-editor={kindEditor ? field.kind : undefined}><RefEditor {field} {value} {seed} {count} {rows} {oncommit} {oncancel} /></div>
 {:else if field.type === 'date'}
 	<!-- A press outside keeps what's picked (design rule 89); Esc drops it. -->
-	<div class="dv-choose" {@attach floatOver} {@attach clickAway(() => keepDate(null))} data-testid="date-editor">
-		{#if DatePanel}<DatePanel value={dateOpened || null} label={field.name} seed={seed ?? ''} autofocus={seed ? 'field' : 'grid'} onchange={(c) => (dateNow = c.value)} onclose={dateClosed} />{:else}{@render waiting()}{/if}
+	<div class="dv-choose" {@attach floatOver} {@attach clickAway(() => keepDate(null))} oninput={dateTyped} data-testid="date-editor">
+		{#if DatePanel}<DatePanel value={dateOpened || null} label={field.name} seed={seed ?? ''} autofocus={seed ? 'field' : 'grid'} onchange={dateChanged} onclose={dateClosed} />{:else}{@render waiting()}{/if}
 		{#if count > 1}<p class="dv-count dv-date-count">Sets {count} values</p>{/if}
 	</div>
 {:else if isChoice}
 	<div class="dv-choose dv-choose-tags" {@attach floatOver} {@attach clickAway(() => onclose('blur'))}>
-		<TagPicker options={choices} bind:value={picked} multiple={multi} label="{field.name} options" seed={seed ?? ''} autofocus onchange={onpicked} {oncreate} {onclose} footer={count > 1 || onoptions ? footer : undefined} data-testid="choice-editor" />
+		<TagPicker options={choices} bind:value={picked} bind:query multiple={multi} label="{field.name} options" autofocus onchange={onpicked} oncreate={create ? oncreate : undefined} {onclose} footer={count > 1 || onoptions ? footer : undefined} data-testid="choice-editor" />
 	</div>
 	{#snippet footer()}
 		{#if count > 1}<p class="dv-count">Sets {count} values</p>{/if}
@@ -222,16 +263,16 @@
 	<!-- A text field holds rich text: its own small field, handing back text like the rest. The title stays plain, as the page's title field and InlineEdit type it. -->
 	{#if RichField}<RichField {value} {seed} label={field.name} {wrap} {oncommit} {oncancel} {onlive} />{:else}{@render waiting()}{/if}
 {:else if wrap || field.type === 'text'}
-	<textarea class="dv-edit parasol-field-focus leading-snug" rows="1" bind:value={text} {@attach focus} {onkeydown} oninput={() => onlive?.(text)} onblur={() => commit(null)} {@attach clickAway(() => commit(null), { through: true })} aria-label={field.name}></textarea>
+	<textarea class="dv-edit parasol-field-focus leading-snug" rows="1" bind:value={text} {@attach focus} {onkeydown} oninput={() => onlive?.(text)} {onblur} {@attach clickAway(() => commit(null), { through: true })} aria-label={field.name}></textarea>
 {:else if unit}
 	<!-- The card is the box; the unit sits in it beside the field, muted as the value shows it. -->
 	<div class="dv-edit dv-edit-unit" class:end={align === 'end'} data-testid="unit-editor">
 		{#if unit.before}<span class="dv-edit-u" class:gap={unit.gap} data-testid="editor-unit">{unit.text}</span>{/if}
-		<input class="num" class:end={align === 'end'} type="text" inputmode="decimal" bind:value={text} {@attach focus} {onkeydown} oninput={() => onlive?.(text)} onblur={() => commit(null)} {@attach clickAway(() => commit(null), { through: true })} aria-label={field.name} />
+		<input class="num" class:end={align === 'end'} type="text" inputmode="decimal" bind:value={text} {@attach focus} {onkeydown} oninput={() => onlive?.(text)} {onblur} {@attach clickAway(() => commit(null), { through: true })} aria-label={field.name} />
 		{#if !unit.before}<span class="dv-edit-u" class:gap={unit.gap} data-testid="editor-unit">{unit.text}</span>{/if}
 	</div>
 {:else}
-	<input class="dv-edit parasol-field-focus" class:num={field.type === 'number'} class:end={align === 'end'} type="text" inputmode={field.type === 'number' ? 'decimal' : undefined} bind:value={text} {@attach focus} {onkeydown} oninput={() => onlive?.(text)} onblur={() => commit(null)} {@attach clickAway(() => commit(null), { through: true })} aria-label={field.name} />
+	<input class="dv-edit parasol-field-focus" class:num={field.type === 'number'} class:end={align === 'end'} type="text" inputmode={field.type === 'number' ? 'decimal' : undefined} bind:value={text} {@attach focus} {onkeydown} oninput={() => onlive?.(text)} {onblur} {@attach clickAway(() => commit(null), { through: true })} aria-label={field.name} />
 {/if}
 
 <style>

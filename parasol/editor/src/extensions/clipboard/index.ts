@@ -17,7 +17,7 @@ declare module '../../core/options' {
 	}
 }
 
-export { BLOCKS_TYPE, decodeBlocks, encodeBlocks } from './blocks-type';
+export { blocksInHtml, BLOCKS_TYPE, decodeBlocks, encodeBlocks, htmlWithBlocks } from './blocks-type';
 export { bareText, blocksToClipboard, buildClipboardPlugin, fillClipboard, selectedTopLevelNodes, selectionCopiesBlocks, writesMarkdown, type ClipboardPayload } from './clipboard';
 export { copiedNodes, copySelection, pasteFromClipboard } from './commands';
 export { blockHtml, blocksHtml, inlineHtml, listRunHtml, type ClipboardHTML } from './html';

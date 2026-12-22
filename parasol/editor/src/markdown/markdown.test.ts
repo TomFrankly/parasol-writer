@@ -154,22 +154,21 @@ describe('markdown for the page editor', () => {
 		expect(d.child(1).attrs.alt).toBe('');
 	});
 
-	it('keeps pasted pictures saved as data addresses, but no other data address', () => {
+	it('keeps pictures and clips saved as data addresses, but makes nothing of any other data address', () => {
 		const png = 'data:image/png;base64,iVBORw0KGgo=';
-		const d = fromMarkdown(`![shot](${png})\n\n![x](data:image/svg+xml;base64,PHN2Zz4=)\n\n![video](data:video/mp4;base64,AAAA)\n`);
-		expect(d.childCount).toBe(1);
-		expect(d.child(0).type.name).toBe('image');
+		const d = roundTrip(`![shot](${png})\n\n![x](data:image/svg+xml;base64,PHN2Zz4=)\n\n![video](data:video/mp4;base64,AAAA)\n`);
+		expect(d.content.content.map((n) => n.type.name)).toEqual(['image', 'image', 'video']);
 		expect(d.child(0).attrs.src).toBe(png);
-		roundTrip(`![shot](${png})\n`);
+		expect(fromMarkdown('![x](data:text/html;base64,PGI+)').child(0).type.name).toBe('paragraph');
 	});
 
-	it('says in development which picture it left out, and why', () => {
+	it('keeps a picture’s line as text when it can’t be one, and says so in development', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		const svg = 'data:image/svg+xml;base64,PHN2Zz4=';
-		expect(fromMarkdown(`![x](${svg})`).textContent).toBe('');
-		expect(fromMarkdown(`a ![x](${svg}) b`).textContent).toBe('a !x b');
+		expect(fromMarkdown('![x](javascript:alert(1))').textContent).toBe('![x](javascript:alert(1))');
+		expect(fromMarkdown('a ![x](javascript:alert(1)) b').textContent).toBe('a ![x](javascript:alert(1)) b');
+		expect(fromMarkdown('![x](javascript:alert(1))').firstChild!.firstChild!.marks).toEqual([]);
 		fromMarkdown('![shot](media/a.png) ![x](https://example.com/b.png)');
-		expect(warn.mock.calls.map((c) => String(c[0]))).toEqual([expect.stringContaining('data:image/svg+xml;base64'), expect.stringContaining('data:image/svg+xml;base64')]);
+		expect(warn).toHaveBeenCalledTimes(3);
 		warn.mockRestore();
 	});
 
@@ -263,14 +262,14 @@ describe('footnotes written mid-page', () => {
 
 describe('text the editor has no markup for', () => {
 	it('is written as typed, and reads back the same', () => {
-		for (const text of ['See [[Other Note]] and [[Another one]].', 'Press <kbd>Cmd</kbd>', 'mc<sup>2</sup>', 'Mail <me@example.com>', 'a<b and a < b']) {
+		for (const text of ['See [[Other Note]] and [[Another one]].', 'Press <kbd>Cmd</kbd>', 'mc<sup>2</sup>', 'Mail <me@example.com>', 'a<b and a < b', '<span style="color: #ff0000">x</span>', 'C:\\new', 'a <!-- b --> c']) {
 			const md = toMarkdown(doc(p(text)))
 			expect(md).toBe(text + '\n')
 			expect(fromMarkdown(md).textContent).toBe(text)
 		}
 	})
 	it('is escaped where it would read as markup', () => {
-		for (const text of ['[[a]](b)', '<u>not underlined</u>', '<https://example.com>', 'line<br>break', '[x](y)', '[[*x*]]', '<span style="color: #ff0000">x</span>']) {
+		for (const text of ['[[a]](b)', '<u>not underlined</u>', '<https://example.com>', 'line<br>break', '[x](y)', '[[*x*]]', '<span style="color: red">x</span>']) {
 			const md = toMarkdown(doc(p(text)))
 			expect(md).not.toBe(text + '\n')
 			expect(fromMarkdown(md).textContent).toBe(text)

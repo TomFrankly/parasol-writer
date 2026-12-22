@@ -74,7 +74,8 @@
 		if (e.key === 'Escape') picked = null
 		else if ((e.key === 'Delete' || e.key === 'Backspace') && linkable && field) {
 			const { from, to } = picked
-			vm.source.write([{ row: to, field: field.id, value: withoutLink(field, vm.cell(to, field.id).value, from) }], 'Unlink')
+			const f = field
+			vm.held([to], [f.id], () => vm.source.write([{ row: to, field: f.id, value: withoutLink(f, vm.cell(to, f.id).value, from) }], 'Unlink'))
 			picked = null
 		} else return false
 		return true
@@ -142,8 +143,11 @@
 			const to = over(m)
 			drawing = null
 			if (!to || !field) return
-			const value = withLink(field, vm.cell(to, field.id).value, from)
-			if (value !== null) vm.source.write([{ row: to, field: field.id, value }], 'Link')
+			const f = field
+			vm.held([to], [f.id], () => {
+				const value = withLink(f, vm.cell(to, f.id).value, from)
+				if (value !== null) vm.source.write([{ row: to, field: f.id, value }], 'Link')
+			})
 		}
 		window.addEventListener('pointermove', move)
 		window.addEventListener('pointerup', up)

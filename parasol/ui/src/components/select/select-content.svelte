@@ -4,7 +4,7 @@
 	import { cn, type WithoutChild } from "../../utils.js";
 	import { kitRoom } from "../../kitRoom.js";
 	import { paperMenu } from "../../paper-menus";
-	import { blockBehindMenu } from "../../openMenu.js";
+	import { blockBehindMenu, onlyOwnClicks } from "../../openMenu.js";
 	import { pointerIntent } from "../../pointer-intent";
 	import type { WithoutChildrenOrChild } from "../../utils.js";
 	import { type MenuWidthProps, menuMaxWidthClass, menuMotionClass, menuSurfaceClass, menuWideMaxWidthClass } from "../menu/menu.variants.js";
@@ -81,6 +81,7 @@
 			className
 		)}
 		{@attach blockBehindMenu}
+		{@attach onlyOwnClicks}
 		{@attach pointerIntent()}
 		{@attach kitRoom(() => ({ side, align, sideOffset, anchor: customAnchor }))}
 		{@attach paperMenu(() => customAnchor)}

@@ -12,7 +12,7 @@ import type { Component } from 'svelte'
 import type { IconName } from '@parasolui/ui/icon'
 import type { ViewKind } from './core/view'
 import type { ViewModel } from './view-model.svelte'
-import { lazy, type Lazy } from './parts/lazy.svelte'
+import { lazy, type Lazy } from '@parasolui/ui/lazy'
 import LazyLayout from './parts/LazyLayout.svelte'
 
 type LayoutComponent = Component<{ vm: ViewModel }>

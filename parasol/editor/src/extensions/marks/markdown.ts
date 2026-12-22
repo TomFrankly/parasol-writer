@@ -50,7 +50,7 @@ const emphasis: MarkdownInlineRule = {
 		while (s[i + run] === c) run++;
 		if (!isSpace(s[i + run]) && !(c === '_' && isWord(s[i - 1]))) {
 			// `***both***`: bold inside italic.
-			const end3 = run >= 3 ? s.indexOf(c.repeat(3), i + 3) : -1;
+			const end3 = run >= 3 ? md.closer(s, i, c.repeat(3)) : -1;
 			if (end3 > i + 3 && !isSpace(s[end3 - 1])) return { nodes: md.wrap(`${c}${c}${s.slice(i + 3, end3)}${c}${c}`, em.create()), length: end3 + 3 - i };
 			const end2 = run >= 2 ? md.closer(s, i, c + c) : -1;
 			if (end2 > 0) return { nodes: md.wrap(s.slice(i + 2, end2), strong.create()), length: end2 + 2 - i };

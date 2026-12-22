@@ -1,12 +1,13 @@
 /**
- * Headings in Markdown: `#`, `##`, `###`; `####` and deeper read as level 3. A line break in one is
+ * Headings in Markdown: `#`, `##`, `###`; `####` and deeper read as level 3,
+ * and are written back as deep as they were (`written`) while the heading stays level 3. A line break in one is
  * `<br>`, since a heading is one line. An attribute block at its end, `## Title {#id}`, is kept on
  * the heading as written (`attributes`: markdown/attributes.ts) and written back after its text.
  */
 import type { MarkdownRules } from '../../core/markdown';
 import { attributesAt } from '../../markdown/attributes';
 
-const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
+const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/s;
 
 /**
  * A heading's text and the attribute block at its end (with the spaces before it), if it has one.
@@ -30,9 +31,11 @@ export const headingMarkdown: MarkdownRules = {
 			parse(lines, at, md) {
 				const m = HEADING.exec(lines[at])!;
 				const { heading } = md.schema.nodes;
-				const level = Math.min(3, m[1].length);
+				const depth = m[1].length;
+				const level = Math.min(3, depth);
+				const deep = depth > 3 && 'written' in (heading.spec.attrs ?? {}) ? { written: depth } : {};
 				const read = 'attributes' in (heading.spec.attrs ?? {}) ? withBlock(m[2] ?? '') : { text: m[2] ?? '', attributes: null };
-				return { node: heading.create(read.attributes ? { level, attributes: read.attributes } : { level }, md.inline(read.text)), lines: 1 };
+				return { node: heading.create({ level, ...deep, ...(read.attributes && { attributes: read.attributes }) }, md.inline(read.text)), lines: 1 };
 			},
 		},
 	],
@@ -45,7 +48,9 @@ export const headingMarkdown: MarkdownRules = {
 			const kept = open < 0 ? text : `${text.slice(0, open)}\\${text.slice(open)}`;
 			// Its own block never sits right after a link's `)`: there it would read as the link's.
 			const own = !text ? block.trimStart() : text.endsWith(')') && block.startsWith('{') ? ` ${block}` : block;
-			return `${'#'.repeat(Number(node.attrs.level))} ${kept}${own}`.trimEnd();
+			const level = Number(node.attrs.level);
+			const depth = level === 3 && [4, 5, 6].includes(node.attrs.written) ? node.attrs.written : level;
+			return `${'#'.repeat(depth)} ${kept}${own}`.trimEnd();
 		},
 	},
 };

@@ -10,6 +10,7 @@ import { LateSource, PAGES, hrefOf, loans, withBooks } from './library.svelte'
 import CreatureGuide from './CreatureGuide.svelte'
 import { creatures, textDoc } from './creatures'
 import { openNotes } from './notes.svelte'
+import { ALL, openTable, SAVE, SAVE_LEFT, TABLE, type NotesTable } from './own-tables.svelte'
 
 beforeAll(loadAll)
 afterEach(() => {
@@ -140,5 +141,38 @@ describe('rows in your own tables', () => {
 		const store = { load: () => Promise.reject(new Error('locked')), save: vi.fn() }
 		await expect(openNotes([], { all: [], save: () => {} }, store)).rejects.toThrow('locked')
 		logged.mockRestore()
+	})
+
+	it('a table of the app’s own gets what a closed tab couldn’t save, and never an older note over a newer one', async () => {
+		const { DatabaseSync } = await import('node:sqlite')
+		const db = new DatabaseSync(':memory:')
+		db.exec(TABLE)
+		/** The app's worker; `closed`, its tab went before the message arrived. */
+		const table = () => {
+			const at: NotesTable & { closed: boolean } = {
+				closed: false,
+				all: async () => db.prepare(ALL).all().map((r) => JSON.parse(r.json as string)),
+				save: async (changes, left) => {
+					if (at.closed) return new Promise(() => {})
+					for (const c of changes) db.prepare(left ? SAVE_LEFT : SAVE).run(c.id, c.value && JSON.stringify(c.value), c.at)
+				},
+			}
+			return at
+		}
+		await table().save(['a', 'b', 'c'].map((id) => ({ id, value: { id, title: id, page: null as unknown }, at: 1 })), false)
+		const titles = async (t: Awaited<ReturnType<typeof openTable>>) => t.notes.map((n) => n.title)
+
+		const first = table()
+		const app = await openTable(first)
+		app.edit(app.notes[0], { title: 'Last words' })
+		app.edit(app.notes[1], { title: 'Older' })
+		app.remove(app.notes[2])
+		first.closed = true
+		window.dispatchEvent(new Event('pagehide'))
+		// Another tab saved the second note since.
+		await table().save([{ id: 'b', value: { id: 'b', title: 'Newer', page: null }, at: Date.now() + 1000 }], false)
+
+		expect(await titles(await openTable(table()))).toEqual(['Last words', 'Newer'])
+		expect(Object.keys(localStorage).filter((k) => k.startsWith('notes:unsaved'))).toHaveLength(0)
 	})
 })

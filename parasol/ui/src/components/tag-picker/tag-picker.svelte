@@ -24,7 +24,7 @@
 </script>
 
 <script lang="ts">
-	import { untrack, type Snippet } from 'svelte'
+	import type { Snippet } from 'svelte'
 	import type { HTMLAttributes } from 'svelte/elements'
 	import Tag from '../tag/tag.svelte'
 	import ParasolIcon from '../../icon.svelte'
@@ -40,6 +40,7 @@
 		label,
 		placeholder,
 		seed = '',
+		query = $bindable(seed),
 		autofocus = false,
 		onchange,
 		oncreate,
@@ -60,6 +61,8 @@
 		placeholder?: string
 		/** Text the find field starts with (the key that opened the picker). */
 		seed?: string
+		/** What's typed in the find field: an owner that closes the picker reads what was left there. Starts as `seed`. Bindable. */
+		query?: string
 		/** Put the focus in the find field when it appears. */
 		autofocus?: boolean
 		/** The picked ids after a pick: `[id]` when one can be picked, the toggled list when several. */
@@ -80,8 +83,6 @@
 	const listId = `${uid}-list`
 	const optionId = (i: number) => `${uid}-option-${i}`
 
-	// The find field starts from the seed it opened with; a later change to the prop doesn't retype it.
-	let query = $state(untrack(() => seed))
 	let hi = $state(0)
 	const needle = $derived(query.trim().toLowerCase())
 	const matches = $derived(options.filter((o) => o.label.toLowerCase().includes(needle)))

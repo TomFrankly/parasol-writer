@@ -36,23 +36,49 @@ describe('ref fields', () => {
 		expect(TYPES.ref.ops.find((o) => o.id === 'gone')!.test(['system:sound', 'system:gone'], null, many)).toBe(true)
 	})
 
-	it('parse ids as they are and names through search', () => {
+	it('parse ids the app knows, and whole names', () => {
 		expect(parseRef('system:sound')).toBe('system:sound')
 		expect(parseRef('Sound')).toBeUndefined()
 		withResolver()
+		expect(parseRef('system:sound')).toBe('system:sound')
 		expect(parseRef('sound')).toBe('system:sound')
 		expect(TYPES.ref.parse('Sound, thing:abc/sub', many).value).toEqual(['system:sound', 'thing:abc/sub'])
 		expect(TYPES.ref.parse('Nothing like it', one).value).toBeUndefined()
 		expect(TYPES.ref.parse('', many).value).toEqual([])
 	})
 
+	it('never take a near match, or one of several with the name', () => {
+		const names: Record<string, string> = { 'page:1': 'Plan', 'page:2': 'Planning', 'page:3': 'plan', 'page:4': 'Notes', 'page:5': 'Notes', 'page:6': 'NOTES', 'page:7': 'Trip', 'page:8': 'TRIP', 'task:1': 'Planning', 'page:9': 'https://a.test/x' }
+		setRefResolver({ resolve: (id) => (names[id] ? { name: names[id], kind: 'page' } : null), search: () => Object.entries(names).map(([id, name]) => ({ id, name, kind: 'page' })) })
+		expect(parseRef('Pla')).toBeUndefined()
+		expect(parseRef('Plan')).toBe('page:1')
+		expect(parseRef('plan')).toBe('page:3')
+		// Neither is written just so, or two are.
+		expect([parseRef('PLAN'), parseRef('trip'), parseRef('Notes')]).toEqual([undefined, undefined, undefined])
+		expect(parseRef('NOTES')).toBe('page:6')
+		// Two kinds have the name; the property's kind says which.
+		expect(parseRef('planning')).toBeUndefined()
+		expect(parseRef('planning', ['page'])).toBe('page:2')
+		// An address is a name like another, not an id.
+		expect(parseRef('https://a.test/x')).toBe('page:9')
+		expect(parseRef('https://a.test/y')).toBeUndefined()
+	})
+
+	it('keep an id whose thing is gone when its kind is known, and none of another kind', () => {
+		withResolver()
+		expect(parseRef('system:gone')).toBeUndefined()
+		expect(parseRef('system:gone', ['system'])).toBe('system:gone')
+		expect(parseRef('system:sound', ['thing'])).toBeUndefined()
+		setRefResolver({ resolve: () => null, kindInfo: (k) => (k === 'system' ? { label: 'System' } : null) })
+		expect([parseRef('system:gone'), parseRef('note:this')]).toEqual(['system:gone', undefined])
+	})
+
 	it('find names only among a field’s kinds', () => {
 		withResolver()
 		const things: Field = { ...one, refKinds: ['thing'] }
-		expect(parseRef('s', ['system'])).toBe('system:sound')
-		expect(parseRef('s', ['thing'])).toBe('thing:abc/sub')
 		expect(TYPES.ref.parse('Sound', things).value).toBeUndefined()
-		expect(TYPES.ref.parse('Sub', things).value).toBe('thing:abc/sub')
+		expect(TYPES.ref.parse('Sub', things).value).toBeUndefined()
+		expect(TYPES.ref.parse('sub thing', things).value).toBe('thing:abc/sub')
 	})
 
 	it('group by what they point at and move between groups', () => {

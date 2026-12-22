@@ -183,12 +183,46 @@ const EMPTY: Saved = { on: false, tool: null, pos: null, marks: [], sent: [], se
 /** How many sent notes the Sent list keeps. */
 export const SENT_KEEP = 200;
 
-function load(): Saved {
+/** What's stored now; null when there's nothing, or nothing that can be read. */
+function stored(): Saved | null {
 	try {
-		return { ...EMPTY, ...JSON.parse(localStorage.getItem(markupConfig.storageKey) ?? '{}') };
+		const raw = localStorage.getItem(markupConfig.storageKey);
+		return raw ? { ...EMPTY, ...JSON.parse(raw) } : null;
 	} catch {
-		return { ...EMPTY };
+		return null;
 	}
+}
+
+/** What another window can change too, as it was when this one last read or wrote it: what's different now, in either, is a change to keep. */
+type Shared = Omit<Saved, 'on' | 'tool' | 'pos'>;
+let seen: Shared = { marks: [], sent: [], settings: {} };
+const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** `mine` with what another window did to the list since both were `was`: its new ones, its changes and its removals. A mark changed here stays as it is here. */
+function mergeList<T extends Mark>(was: T[], mine: T[], theirs: T[]): T[] {
+	const before = new Map(was.map((m) => [m.id, m]));
+	const there = new Map(theirs.map((m) => [m.id, m]));
+	const here = new Set(mine.map((m) => m.id));
+	const kept = mine.flatMap((m) => {
+		const old = before.get(m.id);
+		if (!old || !same(old, m)) return [m];
+		const now = there.get(m.id);
+		return now ? [now] : [];
+	});
+	const added = theirs.filter((m) => !here.has(m.id) && !before.has(m.id));
+	return added.length ? [...kept, ...added].sort((a, b) => a.created.localeCompare(b.created)) : kept;
+}
+
+/** Takes in what another window has stored since this one last looked. */
+function takeIn(theirs: Shared) {
+	const marks = mergeList(seen.marks, markup.marks, theirs.marks);
+	const sent = mergeList(seen.sent, markup.sent, theirs.sent);
+	const settings = { ...theirs.settings, ...Object.fromEntries(Object.entries(markup.settings).filter(([id, v]) => !same(seen.settings[id], v))) };
+	if (!same(marks, markup.marks)) markup.marks = marks;
+	if (!same(sent, markup.sent)) markup.sent = sent;
+	if (!same(settings, markup.settings)) markup.settings = settings;
+	seen = copy({ marks: theirs.marks, sent: theirs.sent, settings: theirs.settings });
 }
 
 export const markup = $state({
@@ -201,6 +235,8 @@ export const markup = $state({
 	once: false,
 	/** A Send is under way. */
 	sending: false,
+	/** The browser wouldn't keep the last change (its storage is full, or refused): it's only on this page. */
+	unsaved: false,
 	/** Bumped when another window changes what's kept, so open views read it again. */
 	version: 0
 });
@@ -226,15 +262,24 @@ export function configureMarkup(options: MarkupOptions = {}) {
 	if (library !== undefined) markupConfig.library = library;
 	if (fence !== undefined) markupConfig.fence = fence;
 	if (storageKey !== undefined) markupConfig.storageKey = storageKey;
-	Object.assign(markup, load());
+	const { marks, sent, settings, ...rest } = stored() ?? EMPTY;
+	Object.assign(markup, rest, copy({ marks, sent, settings }), { unsaved: false });
+	seen = copy({ marks, sent, settings });
 }
 
+/** Stores what this window changed, with what another one has stored since. `markup.unsaved` says when the browser wouldn't keep it. */
 export function saveMarkup() {
+	const theirs = stored();
+	if (theirs) takeIn(theirs);
 	try {
-		const { on, tool, pos, marks, sent, settings } = markup;
-		localStorage.setItem(markupConfig.storageKey, JSON.stringify({ on, tool, pos, marks, sent: sent.slice(-SENT_KEEP), settings }));
+		const { on, tool, pos, marks, settings } = markup;
+		const sent = markup.sent.slice(-SENT_KEEP);
+		localStorage.setItem(markupConfig.storageKey, JSON.stringify({ on, tool, pos, marks, sent, settings }));
+		seen = copy({ marks, sent, settings });
+		markup.unsaved = false;
 	} catch {
 		// Private windows can refuse storage; markup still works until the page reloads.
+		markup.unsaved = true;
 	}
 }
 
@@ -262,10 +307,9 @@ export function followMarkup(): () => void {
 	if (typeof window === 'undefined') return () => {};
 	const changed = (e: StorageEvent) => {
 		if (e.key !== markupConfig.storageKey) return;
-		const next = load();
-		if (JSON.stringify(next.marks) !== JSON.stringify(markup.marks)) markup.marks = next.marks;
-		if (JSON.stringify(next.sent) !== JSON.stringify(markup.sent)) markup.sent = next.sent;
-		if (JSON.stringify(next.settings) !== JSON.stringify(markup.settings)) markup.settings = next.settings;
+		const next = stored();
+		if (!next) return;
+		takeIn(next);
 		markup.version++;
 	};
 	addEventListener('storage', changed);

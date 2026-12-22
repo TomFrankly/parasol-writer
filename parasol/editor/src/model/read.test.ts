@@ -31,11 +31,10 @@ describe('readDoc', () => {
 		expect(read.readOnly).toBe(false);
 		expect(read.kept).toBe(3);
 		expect(dumpDoc(read.doc)).toBe(['p "Intro {unsupported_inline} and {unsupported_inline}"', `unsupported_block ${JSON.stringify({ json: table })}`, 'toggle', '  summary "More"', '  p "hidden"', 'callout plain icon', '  p "Tip"'].join('\n'));
-		// The old toggle kept whether it was open in the page; here that's the editor's (extensions/toggle), so `open` goes.
-		const { attrs: _open, ...toggleBack } = toggle as Json & { attrs: unknown };
+		// The old toggle kept whether it was open in the page; here that's the editor's (extensions/toggle), but `open` is written back.
 		// The old page's callout had an icon and no kind: it keeps its icon (an emoji) and stays plain.
 		const calloutBack: Json = { type: 'callout', attrs: { icon: '💡', kind: null }, content: [para(text('Tip'))] };
-		expect(withoutIds(docJSON(read.doc))).toEqual(withoutIds(page(oldPage.content![0], table, toggleBack as Json, calloutBack)));
+		expect(withoutIds(docJSON(read.doc))).toEqual(withoutIds(page(oldPage.content![0], table, toggle, calloutBack)));
 	});
 
 	it('shows a kept node’s text, and an older mention as {{name}}', () => {
@@ -116,6 +115,18 @@ describe('readDoc', () => {
 		expect(read.readOnly).toBe(true);
 		expect(dumpDoc(read.doc)).toBe('p "a"');
 		expect(readDoc(schema, { type: 'paragraph' }).readOnly).toBe(true);
+	});
+});
+
+describe('attributes the schema lacks', () => {
+	it('are named, once each, and written back', () => {
+		const tone = { type: 'paragraph', attrs: { tone: 'calm' }, content: [{ type: 'text', text: 'a', marks: [{ type: 'link', attrs: { href: '/x', campaign: 'may' } }] }] };
+		const json = { type: 'doc', content: [tone, { ...tone, attrs: { tone: 'loud' } }] };
+		const read = readDoc(schema, json);
+		expect(read.unread.sort()).toEqual(['link.campaign', 'paragraph.tone']);
+		expect(read).toMatchObject({ kept: 0, readOnly: false });
+		expect(docJSON(read.doc)).toMatchObject(json);
+		expect(readDoc(schema, { type: 'doc', content: [] }).unread).toEqual([]);
 	});
 });
 

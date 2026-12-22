@@ -47,6 +47,7 @@ import { scroll } from '../extensions/scroll';
 import { section } from '../extensions/section';
 import { unsupported } from '../extensions/unsupported';
 import { table } from '../extensions/table';
+import { selectionDelete } from '../extensions/selection-delete';
 import { smartInput } from '../extensions/smart-input';
 import { softKeyboard } from '../extensions/soft-keyboard';
 import { directive } from '../extensions/directive';
@@ -91,6 +92,7 @@ export const pageExtensions: Extension[] = [
 	history,
 	caretFirst,
 	softKeyboard,
+	selectionDelete,
 	clipboard,
 	paste,
 	blockHandles,

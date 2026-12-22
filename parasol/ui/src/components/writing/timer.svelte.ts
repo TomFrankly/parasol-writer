@@ -184,7 +184,8 @@ export class WritingTimer {
 				this.#refresh()
 				if (this.state === 'running') this.#save()
 			}
-			const away = () => this.#save(true)
+			// (Nothing to note without a session here, and another tab's may be the one saved.)
+			const away = () => this.state === 'running' && this.#save(true)
 			const shown = () => (document.visibilityState === 'hidden' ? away() : wake())
 			document.addEventListener('visibilitychange', shown)
 			window.addEventListener('pageshow', wake)
@@ -223,14 +224,14 @@ export class WritingTimer {
 	/** Sets the next session's length (kept within 1 to 180 minutes). */
 	setDuration(seconds: number) {
 		this.duration = clampSeconds(seconds)
-		this.#save()
+		this.#save(false, true)
 	}
 
 	/** Turns the sounds on or off (remembered). */
 	setSound(on: boolean) {
 		this.sound = on
 		if (!on) this.#stopEnd()
-		this.#save()
+		this.#save(false, true)
 	}
 
 	/** Starts a session of `seconds` (the set length by default); a paused one resumes instead. */
@@ -368,7 +369,8 @@ export class WritingTimer {
 		this.#opts.onfinish?.(session)
 	}
 
-	#save(leaving = false) {
+	/** `setting`: only the length or the sounds changed, so with no session here, one another tab saved stays. */
+	#save(leaving = false, setting = false) {
 		const key = this.#opts.storageKey
 		if (!key) return
 		const saved: Saved = { duration: this.duration, sound: this.sound, state: this.state }
@@ -377,6 +379,10 @@ export class WritingTimer {
 		if (this.state === 'paused') saved.left = this.#left
 		if (leaving && this.state === 'running') saved.leftAt = this.#clock()
 		try {
+			if (setting && this.state === 'idle' && !this.#opts.perTab) {
+				const there = JSON.parse(localStorage.getItem(key) ?? 'null') as Saved | null
+				if (there?.state === 'running' || there?.state === 'paused') Object.assign(saved, there, { duration: saved.duration, sound: saved.sound })
+			}
 			if (this.#opts.perTab) {
 				sessionStorage.setItem(key, JSON.stringify(saved))
 				localStorage.setItem(key, JSON.stringify({ duration: this.duration, sound: this.sound, state: 'idle' } satisfies Saved))

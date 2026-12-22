@@ -480,6 +480,16 @@ Anything else in the package is private and can move.
 
 - `Media`
 
+## `@parasolui/ui/merge-values`
+
+- `type MergedDoc`
+- `mergeDoc`
+- `mergeList`
+- `mergeValue`
+- `sameText`
+- `sameValue`
+- `setOwn`
+
 ## `@parasolui/ui/meter`
 
 - `Meter`
@@ -561,6 +571,7 @@ Anything else in the package is private and can move.
 - `type NamedGradient`
 - `type Picture`
 - `type PictureBrowseSource`
+- `type PictureHost`
 - `type Source`
 - `browsePictures`
 - `clampZoom`
@@ -582,12 +593,14 @@ Anything else in the package is private and can move.
 - `openPicturePage`
 - `pageLabel`
 - `pictureFromLink`
+- `pictureHost`
 - `pictureItem`
 - `pictureOf`
 - `pictureSources`
 - `sameFrame`
 - `savingData`
 - `searchPictures`
+- `setPictureHost`
 - `srcOf`
 - `srcsetOf`
 - `stillOf`
@@ -641,6 +654,12 @@ Anything else in the package is private and can move.
 ## `@parasolui/ui/record-card`
 
 - `RecordCard`
+
+## `@parasolui/ui/save-notice`
+
+- `SaveNotice`
+- `type Saves`
+- `copyText`
 
 ## `@parasolui/ui/scroll-area`
 
@@ -1486,6 +1505,20 @@ Anything else in the package is private and can move.
 - `type IconName`
 - `ParasolIcon`
 
+## `@parasolui/ui/lazy`
+
+- `type Lazy`
+- `type LazyOptions`
+- `type OpenLaterOptions`
+- `RELOAD_SAYS`
+- `type ReloadPageOptions`
+- `beforeReload`
+- `lazy`
+- `openLater`
+- `reloadPage`
+- `reloadSays`
+- `whenIdle`
+
 ## `@parasolui/ui/list`
 
 - `type BoxSelectOptions`
@@ -1640,7 +1673,9 @@ Anything else in the package is private and can move.
 - `parasolPortalTo`
 - `setShadcnPortalTarget`
 - `toFixedFrame`
+- `touchLater`
 - `watchEscLayers`
+- `whenTouched`
 
 ## `@parasolui/ui/persisted`
 
@@ -1769,6 +1804,27 @@ Anything else in the package is private and can move.
 - `routeUndo`
 - `stepText`
 
+## `@parasolui/ui/unsaved`
+
+- `type Change`
+- `type CopyReason`
+- `KeptCopies`
+- `type KeptCopy`
+- `type KeptUnsaved`
+- `type PageLeaveReason`
+- `SaveLine`
+- `type SaveLineOptions`
+- `type SaveQueue`
+- `type SaveQueueOptions`
+- `SaveRefused`
+- `askBeforeLeaving`
+- `changeTime`
+- `isRefused`
+- `keepUnsaved`
+- `onPageLeave`
+- `saveInParts`
+- `saveQueue`
+
 ## `@parasolui/ui/utils`
 
 - `type WithElementRef`
@@ -1816,6 +1872,8 @@ Anything else in the package is private and can move.
 ## `@parasolui/ui/styles/kit.css` (file)
 
 ## `@parasolui/ui/styles/motion.css` (file)
+
+## `@parasolui/ui/styles/phone-sheet.css` (file)
 
 ## `@parasolui/ui/styles/look.css` (file)
 

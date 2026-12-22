@@ -59,7 +59,8 @@ const fenceOf = (line: string) => /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1] ?? null
 /**
  * The body cut at blank lines (never inside a fenced code block or a `$$` math block), as offsets:
  * each chunk runs from the start of its first line to the end of its last. With `eachLine`, at
- * every line break too: readNote groups lines that only read right together (a table) back into one unit.
+ * every line break too, and always above a line that may start HTML or math, which can come right
+ * under text: readNote groups lines that only read right together (a table) back into one unit.
  */
 function chunks(body: string, eachLine = false): { start: number; end: number }[] {
 	const out: { start: number; end: number }[] = []
@@ -79,8 +80,9 @@ function chunks(body: string, eachLine = false): { start: number; end: number }[
 			if (open >= 0) out.push({ start: open, end: lastEnd })
 			open = -1
 		} else {
-			if (eachLine && open >= 0) out.push({ start: open, end: lastEnd })
-			if (open < 0 || eachLine) open = pos
+			const cut = eachLine || /^ {0,3}(?:<|\$\$)/.test(line)
+			if (cut && open >= 0) out.push({ start: open, end: lastEnd })
+			if (open < 0 || cut) open = pos
 			lastEnd = lineEnd
 			const f = fenceOf(line)
 			if (f) fence = f
@@ -92,7 +94,8 @@ function chunks(body: string, eachLine = false): { start: number; end: number }[
 	return out
 }
 
-const same = (a: readonly Node[], b: readonly Node[]) => a.length === b.length && a.every((n, i) => n.eq(b[i]))
+/** Blocks read alone (`a`) are the note's own (`b`). The first one's `gap`, the blank lines above it in the note, is only known there. */
+const same = (a: readonly Node[], b: readonly Node[]) => a.length === b.length && a.every((n, i) => n.eq(b[i]) || (!i && n.type === b[i].type && n.attrs.gap !== b[i].attrs.gap && n.type.create({ ...n.attrs, gap: b[i].attrs.gap }, n.content, n.marks).eq(b[i])))
 
 /** Reads a note's file. `lineBreaks`: how a single line break between lines of text reads (see LineBreaks). */
 export function readNote(raw: string, schema: Schema, lineBreaks: LineBreaks = 'space'): NoteFile {
@@ -179,10 +182,39 @@ function blocksOf(text: string, schema: Schema, options: { lineBreaks: LineBreak
 	return out
 }
 
+/**
+ * The source a page shows as it is written, line for line (HTML, `$$` math: the kit's `verbatim`), or
+ * null for any other block. Once it's edited the kit may no longer read it as one of those, and would
+ * escape it (`\$$\`); what's written here is what the page shows.
+ */
+function sourceOf(n: Node): string | null {
+	if (!isLine(n)) return null
+	let text = ''
+	let broken = false
+	let plain = true
+	n.forEach((c) => {
+		if (c.isText && !c.marks.length) text += c.text
+		else if (c.type.name === 'hard_break' && c.attrs.lineEnd === '') ((text += '\n'), (broken = true))
+		else plain = false
+	})
+	return broken && plain ? text : null
+}
+
 /** The kit's Markdown for some blocks, with no new line at the end. */
 function kitWritten(nodes: Node[], schema: Schema): string {
-	if (!nodes.length) return ''
-	return writeMarkdown(schema.topNodeType.create(null, nodes)).replace(/\n$/, '')
+	const out: string[] = []
+	let run: Node[] = []
+	const flush = () => {
+		if (run.length) out.push(writeMarkdown(schema.topNodeType.create(null, run)).replace(/\n$/, ''))
+		run = []
+	}
+	for (const n of nodes) {
+		const source = sourceOf(n)
+		if (source === null) run.push(n)
+		else (flush(), out.push(source))
+	}
+	flush()
+	return out.join('\n\n')
 }
 
 /** A top-level paragraph (not one nested under a list row): what a line of text reads into with `lineBreaks: 'paragraph'`. */
@@ -252,7 +284,9 @@ export function writeNote(file: NoteFile, doc: Node): string {
 	const pieces: ({ unit: number } | { nodes: Node[]; first?: number; last?: number })[] = []
 	const add = (n: Node, replaced?: number) => {
 		const last = pieces[pieces.length - 1]
-		if (last && 'nodes' in last) {
+		// Two paragraphs edited where they stand are an edit each, so what's between them stays as it was.
+		const apart = last && 'nodes' in last && replaced !== undefined && last.last === replaced - 1 && isLine(n) && isLine(last.nodes.at(-1))
+		if (last && 'nodes' in last && !apart) {
 			last.nodes.push(n)
 			if (replaced !== undefined) ((last.first ??= replaced), (last.last = replaced))
 		} else pieces.push({ nodes: [n], first: replaced, last: replaced })
@@ -263,6 +297,12 @@ export function writeNote(file: NoteFile, doc: Node): string {
 		const un = file.units[unit]
 		if (!un || !un.nodes.length || node + un.nodes.length > now.length) return false
 		return un.nodes.every((n, i) => keyOf(n, schema) === nowKey[node + i])
+	}
+	/** The units from `u` to `to` are gone from the page: next to an edited one they're part of its edit (two rows joined into one). */
+	const drop = (to: number) => {
+		const last = pieces[pieces.length - 1]
+		if (last && 'nodes' in last && last.last === u - 1) last.last = to - 1
+		u = to
 	}
 	let u = 0
 	let k = 0
@@ -287,7 +327,7 @@ export function writeNote(file: NoteFile, doc: Node): string {
 					skipNodes = m - k
 					break
 				}
-		if (skipUnits > 0 && (skipNodes < 0 || skipUnits <= skipNodes)) u += skipUnits
+		if (skipUnits > 0 && (skipNodes < 0 || skipUnits <= skipNodes)) drop(u + skipUnits)
 		else if (skipNodes > 0) for (const n of now.slice(k, (k += skipNodes))) add(n)
 		else {
 			// This unit was edited: its blocks are written new.
@@ -295,6 +335,7 @@ export function writeNote(file: NoteFile, doc: Node): string {
 			if (u < file.units.length) u++
 		}
 	}
+	if (u < file.units.length) drop(file.units.length)
 	const mode = file.lineBreaks
 	/** The units a piece stands for, first and last: a kept unit's own, an edited one's. */
 	const firstOf = (p: (typeof pieces)[number]) => ('unit' in p ? p.unit : p.first)

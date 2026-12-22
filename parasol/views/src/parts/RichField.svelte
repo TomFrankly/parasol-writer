@@ -38,6 +38,7 @@
 	import type { IconName } from '@parasolui/ui/icon'
 	import { fixedAt } from './fixed-place'
 	import { keepEditorKey } from './edit-keys'
+	import { onLeave } from './leave'
 
 	type Move = 'down' | 'up' | 'right' | 'left' | null
 
@@ -110,6 +111,7 @@
 	let box = $state<HTMLDivElement>()
 	let view: EditorView | undefined
 	let done = false
+	let typed = false
 	let bar = $state<{ x: number; y: number; below: boolean } | null>(null)
 	let active = $state<Record<RichMark, boolean>>({ bold: false, italic: false, underline: false, strike: false })
 	let linked = $state(false)
@@ -306,13 +308,14 @@
 				if (!view) return
 				const next = view.state.apply(tr)
 				view.updateState(next)
+				if (tr.docChanged) typed = true
 				if (tr.docChanged && !done) onlive?.(text())
 				sync(next)
 			},
 			handleDOMEvents: {
-				blur: () => {
+				blur: (_, e) => {
 					// After this turn: focus that went to the bar (it never takes it) or stayed in the field isn't a leave.
-					queueMicrotask(() => view && !inside() && commit(null))
+					if (box) onLeave(e, box, () => queueMicrotask(() => view && !inside() && commit(null)), () => view?.focus())
 					return false
 				},
 			},
@@ -322,6 +325,8 @@
 		view.focus()
 	})
 	onDestroy(() => {
+		// Taken off the page while it's typed in: what was typed is kept, as a click away keeps it.
+		if (view && (typed || seed !== null)) commit(null)
 		const v = view
 		view = undefined
 		v?.destroy()

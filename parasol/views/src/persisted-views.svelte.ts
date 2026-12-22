@@ -19,18 +19,20 @@
  *   Reset and Save, and the view's menu offers Save as new view. Unsaved changes are kept in this
  *   browser across visits until they're saved or reset. Off by default: every change is the view's.
  * - `store`: where the views are kept besides this browser (an app's API, so every browser has the
- *   same views). `load()` is asked once; what it returns replaces the views here, keeping any
- *   unsaved changes to views it still has, and nothing (null or []) has it given the views here.
- *   After that every saved change goes to `save(all)`, a moment after the last one, with the views
- *   as saved (no unsaved changes, no current view: which view is open stays in this browser).
- *   Saves go one at a time, and only the newest views wait while one is under way, so an older save
- *   never lands after a newer one. A save that throws is tried again after 1s, 2s, 4s … (up
- *   to a minute), and at once on the next change. Until the store has the views, this browser notes
- *   that it has changes the store hasn't, so a reload before then keeps them (and sends them) rather
- *   than taking the store's older copy. `load` rejects only when the views can't be read (null when
- *   there are none yet): until this browser has had the store's views once, a visit in which it
- *   rejected sends the store nothing, so the starters never replace views it couldn't read. A store's views that match the ones here keep the view
- *   objects as they are, so a view on screen isn't drawn again.
+ *   same views). `load()` is asked at the start, and nothing (null or []) then has it given the views here.
+ *   Every saved change goes to `save(all)`, a moment after the last one, with the views as saved (no
+ *   unsaved changes, no current view: which view is open stays in this browser).
+ *   - `load()` is asked again before each save, and only what changed here is put into its answer: a view
+ *     made, changed or deleted on another device meanwhile stays so, and shows here. Where both changed one thing about
+ *     one view, the change here is kept. (An answer this visit has already had says nothing new, so
+ *     a `load` that always gives the same list is fine, but sees no other device's changes.)
+ *   - A change made before `load` answered is put into its answer too, and so are views this browser had
+ *     before the app had a `store`. The first visit's views, unchanged, give way to the store's.
+ *   - Saves go one at a time, the newest views next. One that fails (`load` or `save`) is tried again by itself for as long
+ *     as anything is unsaved, and `error` says so. This browser keeps the changes meanwhile, so a reload loses none.
+ *   - `load` rejects only when the views can't be read (null when there are none yet). Nothing is sent while it
+ *     does, so the first visit's views never replace ones it couldn't read.
+ *   - Views that match the ones here keep their objects, so a view on screen isn't drawn again.
  *
  * - `migrate` (with `version`): changes views kept before an app changed what its views should
  *   be (a new default row height, a renamed property), once, as they're read: `migrate(view)`
@@ -44,10 +46,18 @@
  *       migrate: (v) => { if (v.kind === 'table') v.density = 'roomy' },
  *     })
  *
+ * A view that can't be read (one a later version of the app kept, or one damaged) isn't listed, and is
+ * kept as it was: it's written back in its place with every save, here and in the store, so a version
+ * that can read it still has it.
+ *
  * A typed search is never kept, here or in the store (savedCopy): a view opens with no search,
  * as in Notion and Google Sheets, even one kept with a search before this.
  */
+import { untrack } from 'svelte'
+import { mergeList, mergeValue, sameText, sameValue } from '@parasolui/ui/merge-values'
 import { persisted } from '@parasolui/ui/persisted'
+import { errorText } from '@parasolui/ui/sync'
+import { askBeforeLeaving, SaveLine } from '@parasolui/ui/unsaved'
 import type { Field } from './core/model'
 import { groupBy, makeView, newId, type ViewConfig, type ViewKind } from './core/view'
 import { layoutOf } from './layouts'
@@ -57,7 +67,7 @@ import type { SavedViews } from './saved-views'
 
 /** Where an app keeps a source's saved views besides the browser. */
 export type ViewStore = {
-	/** The saved views, or null when none have been kept yet. Rejects only when they can't be read. */
+	/** The saved views as they are now, or null when none have been kept yet. Asked at the start and before each save. Rejects only when they can't be read. */
 	load(): Promise<ViewConfig[] | null | undefined>
 	/** Keeps the views as saved, in the sidebar's order. */
 	save(all: ViewConfig[]): void | Promise<void>
@@ -89,14 +99,19 @@ export type PersistedViews = SavedViews & {
 	readonly saved: ViewConfig[]
 	/** False until the store has answered (always true without one). */
 	readonly ready: boolean
+	/** What went wrong, while changes to the views aren't saved (in the store, or with none, in this browser). Reactive. */
+	readonly error?: string | null
 	/** Back to the starters. */
 	reset(): void
 }
 
 /** `unsent`: the views here have changes the store hasn't had yet. */
+/** `had`: with `unsent`, the store's views those changes were made to. */
 /** `shared`: the views here have been the store's: it answered with them, or took them. */
 /** `version`: the `migrate` the views have had (PersistedViewsOptions.version). */
-type Stored = { all: ViewConfig[]; current: string; saved?: Record<string, ViewDraft>; unsent?: boolean; shared?: boolean; version?: number }
+/** `unread`: what was kept among the views that isn't one this version reads, with its place in the list. */
+type Stored = { all: ViewConfig[]; current: string; saved?: Record<string, ViewDraft>; unsent?: boolean; had?: ViewConfig[]; shared?: boolean; version?: number; unread?: Unread[] }
+type Unread = { at: number; view: unknown }
 
 const isView = (x: unknown): x is ViewConfig => !!x && typeof x === 'object' && typeof (x as ViewConfig).id === 'string' && typeof (x as ViewConfig).kind === 'string'
 const readJSON = (key: string): unknown => {
@@ -106,7 +121,33 @@ const readJSON = (key: string): unknown => {
 		return null
 	}
 }
-const isStored = (v: unknown): v is Stored => !!v && typeof v === 'object' && Array.isArray((v as Stored).all) && (v as Stored).all.length > 0 && (v as Stored).all.every(isView)
+const isStored = (v: unknown): v is Stored => !!v && typeof v === 'object' && Array.isArray((v as Stored).all) && (v as Stored).all.length > 0
+/** The views in a list, and the rest with their places. */
+const readable = (list: unknown[]) => ({ all: list.filter(isView), unread: list.flatMap((view, at) => (isView(view) ? [] : [{ at, view }])) })
+/** The list with what couldn't be read back in its place. */
+function withUnread(all: ViewConfig[], unread: Unread[] = []): ViewConfig[] {
+	const out: unknown[] = [...all]
+	for (const u of unread) out.splice(u.at, 0, u.view)
+	return out as ViewConfig[]
+}
+
+/** The parts of a view that are one choice each: two changes to them are never mixed. */
+const WHOLE = ['sorts', 'filters', 'group', 'subgroup'] as const
+/** One view changed here and in the store. */
+function mergeView(base: ViewConfig | undefined, mine: ViewConfig, theirs: ViewConfig): ViewConfig {
+	const out = { ...(mergeValue(base, mine, theirs) as ViewConfig) }
+	for (const part of WHOLE) {
+		const from = base && sameValue(base[part], mine[part]) ? theirs : mine
+		if (from[part] === undefined) delete out[part]
+		else Object.assign(out, { [part]: from[part] })
+	}
+	return out
+}
+/** Whether a view says what a first visit's does: nobody has changed it. (Properties the source has gained or lost since don't count.) */
+function untouched(v: ViewConfig, starter: ViewConfig): boolean {
+	const bare = (x: ViewConfig, y: ViewConfig) => ({ ...x, id: '', search: '', fields: x.fields?.filter((f) => y.fields?.some((g) => g.id === f.id)) })
+	return sameValue(JSON.parse(JSON.stringify(bare(v, starter))), JSON.parse(JSON.stringify(bare(starter, v))))
+}
 
 export function persistedViews(key: string, fields: () => Field[], starters: () => ViewConfig[], options: PersistedViewsOptions = {}): PersistedViews {
 	const { drafts = false, store, saveAfter = 500, migrate, version = 1 } = options
@@ -119,10 +160,20 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 		const out: ViewConfig = migrate!(v) || v
 		return out.id === v.id ? out : { ...out, id: v.id }
 	}
-	// Whether views were kept here before (else the starters are used, made as they should be).
-	const keptBefore = !!migrate && isStored(readJSON(key))
 	const box = persisted<Stored>(key, first(), isStored)
 	const state = box.current
+	// Read again with what an earlier visit couldn't read: this version may.
+	const { all, unread } = readable(withUnread(state.all, state.unread))
+	if (unread.length || state.unread) {
+		const made = all.length ? all : first().all
+		state.all = made
+		if (!made.some((v) => v.id === state.current)) state.current = made[0]?.id ?? ''
+		if (unread.length) state.unread = unread
+		else delete state.unread
+	}
+	// Whether views were kept here before (else the starters are used, made as they should be).
+	const kept = readJSON(key)
+	const keptBefore = !!migrate && isStored(kept) && all.length > 0
 	if (migrate && !keptBefore) state.version = version
 	// Views kept with a search before searches stopped being kept open without it.
 	for (const v of state.all) if (v.search) v.search = ''
@@ -164,105 +215,136 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 		const s = state.saved?.[v.id]
 		if (s) applyDraft(v, s)
 	}
-	const savedAll = () => state.all.map((v) => savedCopy(v, drafts ? state.saved?.[v.id] : undefined))
+	const savedAll = (): ViewConfig[] => state.all.map((v) => savedCopy(v, drafts ? state.saved?.[v.id] : undefined))
+	/** What the store is sent: the views as saved, and what couldn't be read as it was. */
+	const toStore = () => withUnread(savedAll(), state.unread)
+	/** Shows views from the store, as saved there. */
+	const show = (list: ViewConfig[]) => {
+		const next = list.map((s) => {
+			const here = state.all.find((x) => x.id === s.id)
+			// A view that's the same keeps its object (the view on screen isn't drawn again).
+			if (here && sameValue(savedCopy(here, drafts ? state.saved?.[here.id] : undefined), s)) return here
+			const v: ViewConfig = { ...structuredClone(s), search: here?.search ?? '' }
+			// An unsaved change made here stays, over the store's saved view.
+			if (here && changed(here)) applyDraft(v, draftOf(here))
+			return v
+		})
+		if (next.length === state.all.length && next.every((v, i) => v === state.all[i])) return
+		if (drafts) state.saved = Object.fromEntries(list.map((s) => [s.id, draftOf(s)]))
+		state.all = next
+		if (!next.some((v) => v.id === state.current)) state.current = next[0]?.id ?? ''
+	}
 
+	/** The views as this visit began. */
+	const opened = sameText(toStore())
+
+	let line: SaveLine | undefined
 	if (store) {
-		/** What the store has (as JSON): what it last took, or what it answered with. */
-		let sent = ''
-		let timer: ReturnType<typeof setTimeout> | undefined
-		/** The newest views waiting to go while a save is under way (or waiting to retry). */
-		let waiting: string | null = null
-		let busy = false
-		let tries = 0
-		let retry: ReturnType<typeof setTimeout> | undefined
-		/** The store couldn't be read, and the views here were never its own: it's sent nothing. */
-		let unread = false
-		const send = (json: string) => {
-			waiting = json
-			clearTimeout(retry)
-			if (!busy) pump()
+		/** The store's views that the ones here were made from. */
+		let had: ViewConfig[] = state.unsent ? ($state.snapshot(state.had) as ViewConfig[] | undefined) ?? [] : savedAll()
+		/** What the store has, as text; null until it has answered. */
+		let sent: string | null = null
+		/** Every answer and save of this visit: the store saying one of them again is no news. */
+		const seen = new Set<string>()
+		/** The views changed here, or the store hasn't what's here. */
+		let dirty = !!state.unsent
+
+		const load = async () => {
+			const kept = await store.load()
+			const list = Array.isArray(kept) ? kept : []
+			const text = sameText(list)
+			const [first, news] = [sent === null, text !== sent && !seen.has(text)]
+			if (first) sent = list.length ? text : ''
+			seen.add(text)
+			if (!list.length || !news) return
+			sent = text
+			take(list)
 		}
-		const pump = () => {
-			const json = waiting
-			if (json === null) return
-			waiting = null
-			if (json === sent) return
-			busy = true
-			Promise.resolve()
-				.then(() => store.save(JSON.parse(json)))
-				.then(
-					() => {
-						busy = false
-						tries = 0
-						sent = json
-						state.shared = true
-						if (waiting !== null) pump()
-						// Everything here has reached the store (not a change still waiting its moment).
-						else if (state.unsent && json === JSON.stringify(savedAll())) delete state.unsent
-					},
-					() => {
-						busy = false
-						// The newest views go next time; these only if nothing newer came meanwhile.
-						waiting ??= json
-						retry = setTimeout(pump, Math.min(60_000, 1000 * 2 ** tries++))
-					},
-				)
+		const take = (kept: ViewConfig[]) => {
+			const { all: read, unread: rest } = readable(kept)
+			// What the store has that can't be read is kept too, and goes back to it with every save.
+			const here = state.unsent ? (state.unread ?? []).filter((u) => !rest.some((r) => sameValue(r.view, $state.snapshot(u.view)))) : []
+			const both = [...rest, ...here].sort((a, b) => a.at - b.at)
+			if (both.length) state.unread = both
+			else delete state.unread
+			// A view kept with a search (before searches stopped being kept) opens without it.
+			const theirs = read.map((v) => ({ ...(migrate ? migrated(structuredClone(v)) : v), search: '' }))
+			if (!state.shared) {
+				// These views were never the store's: its own come first, and what someone made here joins them.
+				const made = starters()
+				had = had.filter((v) => theirs.some((t) => t.id === v.id) || made.some((s) => untouched(v, s)))
+				const same = new Map(had.map((v) => [v.id, v]))
+				const mine = savedAll().map((v) => (same.has(v.id) && untouched(v, same.get(v.id)!) ? same.get(v.id)! : v))
+				if (theirs.length) show(mergeList(had, mine, theirs, mergeView))
+			} else if (theirs.length) show(mergeList(had, savedAll(), theirs, mergeView))
+			had = theirs
+			state.shared = true
 		}
+		/** Notes that everything here is in the store, or that it isn't. */
+		const settle = () => {
+			dirty = sameText(toStore()) !== sent
+			if (dirty) {
+				// Noted at once (in this browser), so a reload before the save keeps the change.
+				state.had ??= structuredClone(had)
+				state.unsent = true
+			} else {
+				delete state.unsent
+				delete state.had
+			}
+		}
+		line = new SaveLine({
+			saveAfter,
+			waiting: () => dirty,
+			send: async () => {
+				await load()
+				const all = JSON.parse(JSON.stringify(toStore())) as ViewConfig[]
+				const text = sameText(all)
+				if (text !== sent) {
+					await store.save(structuredClone(all))
+					sent = text
+					seen.add(text)
+				}
+				had = readable(all).all
+				state.shared = true
+				delete state.had
+				settle()
+			},
+		})
 		void Promise.resolve()
-			.then(() => store.load())
+			.then(load)
 			.then(
-				(kept) => {
-					const read = Array.isArray(kept) ? kept.filter(isView) : []
-					if (read.length) state.shared = true
-					const list = migrate ? read.map((v) => migrated(structuredClone(v))) : read
-					// A store's view kept with a search (before searches stopped being kept) opens without it, and the store is
-					// sent the views without it.
-					const hadSearch = list.some((s) => s.search)
-					// Nothing there, or changes made here that never reached it (a reload while a save
-					// failed or was under way): the views here go to the store.
-					if (!list.length || state.unsent) return send(JSON.stringify(savedAll()))
-					// The same views as here: nothing to take, and the view objects stay as they are.
-					const json = JSON.stringify(list)
-					// What the store has: before `migrate`, so migrated views are sent back to it.
-					const raw = migrate ? JSON.stringify(read) : json
-					if (json === JSON.stringify(savedAll())) {
-						sent = raw
-						return
-					}
-					const next = list.map((s) => {
-						if (s.search) s = { ...s, search: '' }
-						const here = state.all.find((x) => x.id === s.id)
-						// A view that's the same keeps its object (the view on screen isn't drawn again).
-						if (here && JSON.stringify(savedCopy(here, drafts ? state.saved?.[here.id] : undefined)) === JSON.stringify(s)) return here
-						const v = structuredClone(s)
-						// An unsaved change made here stays, over the store's saved view.
-						if (here && changed(here)) applyDraft(v, draftOf(here))
-						return v
-					})
-					if (drafts) state.saved = Object.fromEntries(list.map((s) => [s.id, draftOf(s)]))
-					state.all = next
-					if (!next.some((v) => v.id === state.current)) state.current = next[0].id
-					sent = hadSearch || raw !== json ? raw : JSON.stringify(savedAll())
-				},
 				() => {
-					// The views here are used. Only a change made to them goes to the store, and only if they came from it.
-					if (!state.shared) unread = true
-					else if (!state.unsent) sent = JSON.stringify(savedAll())
+					settle()
+					if (dirty) line!.now()
+				},
+				(e) => {
+					// The views here are used meanwhile, and nothing is sent.
+					if (dirty) line!.fail(e), line!.retry()
 				},
 			)
 			.finally(() => (ready = true))
 		$effect.root(() => {
 			$effect(() => {
-				if (!ready || unread) return
-				const json = JSON.stringify(savedAll())
-				clearTimeout(timer)
-				if (json === sent) return
-				// Noted at once (in this browser), so a reload before the save keeps the change.
-				state.unsent = true
-				timer = setTimeout(() => send(json), saveAfter)
+				const text = sameText(toStore())
+				untrack(() => {
+					// Before the store has answered, only a change made in this visit is one to send.
+					if (sent === null ? text === opened || dirty : text === sent) return
+					if (sent === null && !state.shared && state.all.every((v) => had.some((h) => h.id === v.id && untouched(v, h))) && state.all.length === had.length) return
+					dirty = true
+					state.had ??= structuredClone(had)
+					state.unsent = true
+					line!.changed()
+				})
 			})
 		})
 	}
+	// Changes that neither the store nor this browser would take: closing the tab asks.
+	$effect.root(() => {
+		$effect(() => {
+			if (!box.error) return
+			return askBeforeLeaving(() => !!box.error && sameText(toStore()) !== opened && (!line || line.error !== null || line.busy))
+		})
+	})
 
 	const copyOf = (v: ViewConfig): ViewConfig => ({ ...structuredClone($state.snapshot(v)), id: newId('view'), name: `${v.name} copy` })
 
@@ -284,6 +366,10 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 		},
 		get ready() {
 			return ready
+		},
+		get error() {
+			const e = line ? line.error : box.error
+			return e ? errorText(e) : null
 		},
 		select(id: string) {
 			state.current = id

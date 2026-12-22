@@ -1,9 +1,16 @@
 /**
- * Keeps one database in the vault for the kit's persistSource: opens it with how each row's text
- * starts, reads a text when it's asked for, and saves only what changed. A row is deleted from the
- * vault only when it was here and went from here, never because this window hasn't got it.
+ * Keeps one database in the vault: opens it with how each row's text starts, reads a text when it's
+ * asked for, and saves only what changed. A row is deleted from the vault only when it was here and
+ * went from here, never because this window hasn't got it.
+ *
+ * The kit's persistSource does this for a source that's whole in memory: it reads the store again
+ * before a save and compares every page, which here would read (and let go of) every text. So the
+ * saving is Writer's, on the kit's SaveLine: one save at a time, a moment after the last change and
+ * at least every 1.5 s, tried again until it's through.
  */
-import type { SourceChange } from '@parasolui/views/core'
+import { askBeforeLeaving, SaveLine } from '@parasolui/ui/unsaved'
+import type { Field, SourceChange } from '@parasolui/views/core'
+import type { MemoryRow } from '@parasolui/views'
 import type { DbSource } from './db-source.svelte'
 import type { DbChange, OpenedDb, RowText } from './page-store'
 
@@ -16,7 +23,19 @@ const same = (a: Values, b: Values): boolean => {
 	return Object.keys(a).length === keys.length && keys.every((k) => a[k] === b[k] || JSON.stringify(a[k]) === JSON.stringify(b[k]))
 }
 
-export function dbStore(id: string, source: DbSource, call: Call, trashed: (row: string) => boolean) {
+export type DbStore = {
+	/** Settles once what the vault has is in the source, or couldn't be read (`onError` has said so, and nothing is saved then). */
+	ready: Promise<void>
+	/** Saves what's waiting and settles once the vault has it. Rejects when it can't be saved. */
+	flush(): Promise<void>
+	/** Saves everything here, changed or not (a new database's first rows). */
+	saveAll(): Promise<void>
+	/** Stops saving, once what's waiting is sent; `drop` leaves that out (the database is deleted). */
+	stop(drop?: boolean): void
+}
+
+/** `onError`: the database couldn't be read, or saving it starts failing. */
+export function dbStore(id: string, source: DbSource, call: Call, trashed: (row: string) => boolean, onError: (what: 'read' | 'save', error: unknown) => void): DbStore {
 	/** What the vault has, as this window last read or wrote it. */
 	let got: OpenedDb | null = null
 	let known: Map<string, Values> | null = null
@@ -25,21 +44,51 @@ export function dbStore(id: string, source: DbSource, call: Call, trashed: (row:
 	/** Rows whose values may have changed since the last save, or every one (a property changed). */
 	let touched = new Set<string>()
 	let all = true
-	let last: Promise<void> = Promise.resolve()
+	/** Something here hasn't been sent. */
+	let waiting = false
+	/** The vault has answered; `unread` when it couldn't be read. */
+	let opened = false
+	let unread: { error: unknown } | null = null
+	/** What the vault had is being put in the source: no change to save. */
+	let filling = false
 
-	source.subscribe((c: SourceChange) => {
-		// What the vault had is in the source now: only what changes from here on is saved.
-		if (got && !known && c.outside) {
-			const here = new Set(source.rows)
-			known = new Map(got.rows.filter((r) => here.has(r.id)).map((r) => [r.id, { ...r.values }]))
-			touched.clear()
-			all = false
-			return
-		}
+	/** The rows a new database starts with: they give way to what the vault has. */
+	const seed = new Set(source.rows)
+
+	const line = new SaveLine({ waiting: () => waiting && opened && !unread, send: save, onError: (e) => onError('save', e) })
+	const unsubscribe = source.subscribe((c: SourceChange) => {
+		if (filling) return
 		if (!c.changes || c.fields) all = true
 		for (const x of c.changes ?? []) touched.add(x.row)
+		waiting = true
+		if (opened && !unread) line.changed()
 	})
+	// A change the vault didn't take: closing the window asks.
+	const unask = typeof window === 'undefined' ? () => {} : askBeforeLeaving(() => waiting && line.error !== null)
 	source.texts = (rows, most) => call<Record<string, RowText>>('texts', id, rows, ...(most ? [most] : []))
+
+	/** Puts what the vault has in the source. Rows added while it was answering stay, after its own. */
+	async function open(): Promise<void> {
+		got = await call<OpenedDb | null>('openDb', id)
+		if (!got) return
+		const have = new Set(got.rows.map((r) => r.id))
+		const added = (source.plain(source.data) as MemoryRow[]).filter((r) => !seed.has(r.id) && !have.has(r.id))
+		const texts = added.flatMap((r) => (source.textIsHere(r.id) && source.plainText(r.id) ? [[r.id, source.plainText(r.id)] as const] : []))
+		fields = JSON.stringify(got.fields)
+		order = got.rows.map((r) => r.id).join('\n')
+		known = new Map(got.rows.map((r) => [r.id, { ...r.values }]))
+		filling = true
+		try {
+			source.opened(got.openings)
+			source.load(got.rows as MemoryRow[], got.fields as Field[])
+		} finally {
+			filling = false
+		}
+		touched.clear()
+		all = waiting = false
+		if (added.length) source.put(added)
+		for (const [row, doc] of texts) source.setBody(row, doc)
+	}
 
 	async function save(): Promise<void> {
 		// Rows the vault had that never got into the source aren't known here, so they're never "gone".
@@ -72,7 +121,7 @@ export function dbStore(id: string, source: DbSource, call: Call, trashed: (row:
 		const nowOrder = ids.join('\n')
 		const before = { touched, all, texts: new Set(source.unsavedTexts) }
 		touched = new Set()
-		all = false
+		all = waiting = false
 		source.unsavedTexts.clear()
 		const change: DbChange = {
 			...((!got || fieldsText !== fields) && { v: 1, fields: nowFields }),
@@ -89,6 +138,7 @@ export function dbStore(id: string, source: DbSource, call: Call, trashed: (row:
 				for (const r of before.touched) touched.add(r)
 				for (const r of before.texts) source.unsavedTexts.add(r)
 				all ||= before.all
+				waiting = true
 				throw e
 			}
 		}
@@ -100,20 +150,37 @@ export function dbStore(id: string, source: DbSource, call: Call, trashed: (row:
 		source.trim()
 	}
 
+	const ready = open()
+		.catch((error: unknown) => {
+			unread = { error }
+			console.error(`Couldn’t read the database ${id}, so changes to it aren’t saved in this visit.`, error)
+			onError('read', error)
+		})
+		.then(() => {
+			opened = true
+			if (waiting && !unread) line.changed()
+		})
+	const flush = async (): Promise<void> => {
+		await ready
+		if (unread) {
+			if (waiting) throw unread.error
+			return
+		}
+		await line.flush()
+	}
 	return {
-		async load(): Promise<unknown> {
-			got = await call<OpenedDb | null>('openDb', id)
-			if (!got) return null
-			fields = JSON.stringify(got.fields)
-			order = got.rows.map((r) => r.id).join('\n')
-			source.opened(got.openings)
-			return { v: got.v ?? 1, fields: got.fields, rows: got.rows }
+		ready,
+		flush,
+		async saveAll() {
+			await ready
+			all = waiting = true
+			await flush()
 		},
-		/** One save at a time: each sends what changed since the one before it. */
-		save(): Promise<void> {
-			const next = last.then(save, save)
-			last = next.catch(() => {})
-			return next
+		stop(drop = false) {
+			unsubscribe()
+			unask()
+			if (drop) waiting = false
+			line.stop()
 		},
 	}
 }

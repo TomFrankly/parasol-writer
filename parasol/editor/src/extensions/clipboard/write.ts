@@ -6,9 +6,9 @@
  *
  * The editor's
  * own type goes as a "web " custom format, which only an async clipboard read sees; a paste event
- * gets the HTML, which pastes back the same apart from a run of rows that starts nested.
+ * gets the HTML, which carries the blocks too (blocks-type.ts), so ⌘V loses nothing either.
  */
-import { BLOCKS_TYPE } from './blocks-type';
+import { BLOCKS_TYPE, htmlWithBlocks } from './blocks-type';
 
 export type ClipboardWrite = { html?: string; text?: string; blocks?: string; image?: Blob };
 
@@ -27,7 +27,7 @@ async function tryItems(items: Record<string, Blob>): Promise<boolean> {
 /** The tries, richest first, each a set of clipboard types. Exported for its test. */
 export function writeAttempts(p: ClipboardWrite): Record<string, Blob>[] {
 	const text = p.text ? new Blob([p.text], { type: 'text/plain' }) : null;
-	const html = p.html ? new Blob([p.html], { type: 'text/html' }) : null;
+	const html = p.html ? new Blob([htmlWithBlocks(p.html, p.blocks)], { type: 'text/html' }) : null;
 	const own = p.blocks ? new Blob([p.blocks], { type: `web ${BLOCKS_TYPE}` }) : null;
 	const image = p.image ?? null;
 	const pick = (withOwn: boolean, withImage: boolean, withHtml = true) => {
@@ -72,8 +72,27 @@ function execCopy(p: ClipboardWrite): boolean {
 	}
 }
 
+let writes = 0;
+
+/**
+ * Whether something has been copied since this was called: here or anywhere else on the page, or (once
+ * the window has lost focus) in another app. What a write that comes late asks before it writes.
+ */
+export function watchCopies(): { copied: () => boolean; done: () => void } {
+	const at = writes;
+	let seen = false;
+	const note = (): void => void (seen = true);
+	const on: [EventTarget, string][] = typeof document === 'undefined' ? [] : [[document, 'copy'], [document, 'cut'], [window, 'blur']];
+	for (const [target, name] of on) target.addEventListener(name, note, true);
+	return {
+		copied: () => seen || writes !== at,
+		done: () => on.forEach(([target, name]) => target.removeEventListener(name, note, true)),
+	};
+}
+
 /** Puts the payload on the system clipboard by the first route that works. False when none did. */
 export async function writeClipboard(p: ClipboardWrite): Promise<boolean> {
+	writes++;
 	if (canWriteItems()) for (const items of writeAttempts(p)) if (await tryItems(items)) return true;
 	if (p.text && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
 		try {

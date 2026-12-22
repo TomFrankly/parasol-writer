@@ -7,7 +7,7 @@
   in the bar's narrowest form, where the tabs are one menu of views and the chevron beside it opens
   the view's menu. The menu has Rename, Duplicate, Duplicate as (a copy with the same filters and
   sorts in another layout, named after that layout), the app's items (SavedViews' `menu`) and
-  Delete, all in the one DropdownMenu.Content below. A view's layout is in its settings (Layout), not in this menu: it's
+  Delete (at once, with Undo in its toast), all in the one DropdownMenu.Content below. A view's layout is in its settings (Layout), not in this menu: it's
   part of how the view is set up, and changing it keeps the view's name. + adds a view, picking its
   layout.
   The menu acts on the view you're in and says so by name ("Rename “By status”"); Rename opens the
@@ -41,6 +41,7 @@
 	import type { IconName } from '@parasolui/ui/icon'
 	import { LAYOUTS, layoutOf } from '../layouts'
 	import type { SavedViews } from '../saved-views'
+	import { deleteView } from '../delete-view.svelte'
 	import type { ViewModel } from '../view-model.svelte'
 	import { quiet, quietIcon } from '../parts/button-looks'
 
@@ -309,7 +310,7 @@
 				</DropdownMenu.Sub>
 			{/if}
 			{#each views?.menu?.(vm.view) ?? [] as item (item.id)}<DropdownMenu.Item disabled={item.disabled} onSelect={item.run} data-testid="view-menu-{item.id}">{#if item.icon}<ParasolIcon name={item.icon as IconName} />{/if}<DropdownMenu.ItemText text={item.label} /></DropdownMenu.Item>{/each}
-			{#if views?.remove}<DropdownMenu.Item variant="destructive" disabled={!can.remove} onSelect={() => views.remove?.(vm.view)} data-testid="view-delete"><ParasolIcon name="lucide:trash-2" /><DropdownMenu.ItemText before="Delete “" text={nameOf(vm.view)} after="”" /></DropdownMenu.Item>{/if}
+			{#if views?.remove}<DropdownMenu.Item variant="destructive" disabled={!can.remove} onSelect={() => deleteView(views, vm.view, vm.toaster, true)} data-testid="view-delete"><ParasolIcon name="lucide:trash-2" /><DropdownMenu.ItemText before="Delete “" text={nameOf(vm.view)} after="”" /></DropdownMenu.Item>{/if}
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
 	{#if tabs && views?.add}

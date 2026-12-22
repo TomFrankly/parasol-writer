@@ -11,7 +11,7 @@ import { FIELDS as BENCH, makeRows } from './bench/fixture'
 import { loadAll } from './load-all'
 import { layoutOf } from './layouts'
 import { pageEditor } from './page/page-editor'
-import { hostDialogs } from './host-later'
+import { hostDialogs, rowPages } from './host-later'
 
 // The layouts, the page's editor and the rich text field load on first use; these tests draw them at once.
 beforeAll(loadAll)
@@ -240,6 +240,22 @@ describe('ViewHost loading', () => {
 				await vi.waitFor(() => expect(menus).toHaveBeenCalled(), { timeout: 3000 })
 			} finally {
 				menus.mockRestore()
+			}
+		})
+
+		it("fetches a row's page with the row open, and not where the app draws the page itself", () => {
+			const pages = vi.spyOn(rowPages, 'preload')
+			try {
+				const props = { view: viewOf('list'), opened: sampleRows()[0].id }
+				render(ViewHost, { ...props, source: new MemorySource(FIELDS, sampleRows()), rowIn: 'app' })
+				flushSync()
+				expect(pages).not.toHaveBeenCalled()
+				cleanup()
+				render(ViewHost, { ...props, source: new MemorySource(FIELDS, sampleRows()) })
+				flushSync()
+				expect(pages).toHaveBeenCalled()
+			} finally {
+				pages.mockRestore()
 			}
 		})
 

@@ -12,7 +12,8 @@
 
   In an app with the undo router (`installUndoRouter`, undo-router.ts) a Toaster with `undoKey` is
   one of its surfaces instead: a new toast with Undo is the last thing used, so ⌘Z runs it, and
-  after it the router goes on to whatever was used before (an editor, a view).
+  after it the router goes on to whatever was used before (an editor, a view). Once a toast has
+  closed with its Undo unused, ⌘Z doesn't go back past it (undo-router.ts).
 -->
 <script lang="ts">
 	import { cn } from '../../utils.js'
@@ -170,8 +171,18 @@
 	})
 	let surface: ReturnType<typeof registerUndo> | null = null
 	const offered = $derived(undoable?.id ?? redoable?.id)
+	/** Toasts that offered Undo, by id: what to call if one closes unused. What it said can't be undone then, unless a surface of its own can. */
+	const unused = new Map<string, () => void>()
 	$effect(() => {
-		if (offered) surface?.used()
+		if (offered && surface) unused.set(offered, surface.used())
+	})
+	$effect(() => {
+		for (const [id, lost] of unused) {
+			const item = toaster.toasts.find((t) => t.id === id)
+			if (item && !item.leaving) continue
+			unused.delete(id)
+			if (!item || (item.action?.undo && !item.acted)) lost()
+		}
 	})
 
 	function typing(target: EventTarget | null) {

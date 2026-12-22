@@ -14,6 +14,10 @@
  *   when it fails they're `failed`, the pill says "Couldn't save · Retry" and the toaster (when
  *   given) says what didn't save, with Retry and Revert (`revert` puts the old value back).
  *   A failed change keeps its value until one of those.
+ * - Closing the tab asks first while anything is unsaved: what waits here is only in memory.
+ * - A key is one value. Jobs that share one go one at a time, oldest first, so an older value never lands
+ *   on a newer one; and a job that saves settles the older ones that waited or failed and only save keys it saves too.
+ *   Give two different things (a row's name, its date) keys of their own.
  * - Offline (`connection.online` false, or `online` here): `run` queues the save; so does a save
  *   that fails while offline. The queue goes, oldest first, when the browser is back online.
  * - `editing`: set it while the person types, before anything is sent ("Editing").
@@ -25,6 +29,7 @@
  * - A data view marks its cells with `syncWrites` (@parasolui/views), which runs a save per change.
  */
 import { connection } from './connection.svelte'
+import { askBeforeLeaving } from './page-leave'
 import type { Toaster } from './components/toast/toast-store.svelte'
 
 /** What the pill shows. `idle`: nothing saved yet this visit, so it shows nothing. */
@@ -39,11 +44,17 @@ export const SAVED_MARK_MS = 1500
 export type SyncJob = {
 	/** What it saves, in a few words ("Priority", "3 values"), for the failure toast. */
 	label?: string
-	/** The values it saves (any keys the app likes; syncWrites uses row and field), for their marks. */
+	/**
+	 * The values it saves (any keys the app likes; syncWrites uses row and field), for their marks and
+	 * their order: a later job with the same keys replaces this one, so a key names one value, not a whole row.
+	 */
 	keys?: string[]
 	/** Sends the change. Throwing (or rejecting) means it didn't save. */
 	save: () => unknown
-	/** Puts the old value back, for Revert after a failure. Without it, only Retry is offered. */
+	/**
+	 * Puts the old value back, for Revert after a failure. Without it, only Retry is offered. A job of
+	 * several values leaves alone any that changed again since (syncWrites does).
+	 */
 	revert?: () => void
 	/**
 	 * Jobs that send the same thing, whatever is waiting when each runs (a document's changes): they
@@ -62,7 +73,13 @@ export type SyncOptions = {
 	now?: () => number
 }
 
-type Entry = { id: number; job: SyncJob; state: 'queued' | 'saving' | 'failed'; error?: unknown }
+/** `later`: newer jobs that saved some of its values since. They're sent again after it, so theirs stay. */
+type Entry = { id: number; job: SyncJob; state: 'queued' | 'saving' | 'failed'; error?: unknown; later?: SyncJob[] }
+
+/** Whether two jobs save some of the same: they take turns. */
+const share = (a: SyncJob, b: SyncJob) => (a.group !== undefined && a.group === b.group) || !!a.keys?.some((k) => b.keys?.includes(k))
+/** Whether `job` saves everything `older` does. */
+const covers = (job: SyncJob, older: SyncJob) => (job.group !== undefined && job.group === older.group) || (!!older.keys?.length && older.keys.every((k) => job.keys?.includes(k)))
 
 /** The failure toast's id: one toast for every failure, updated in place. */
 export const SYNC_TOAST = 'parasol-sync-failed'
@@ -82,9 +99,10 @@ export class SyncTracker {
 	#toaster: Toaster | undefined
 	#now: () => number
 	#stop: () => void
-	/** Per group, the end of its line: the next of its jobs waits for this. */
-	#lines = new Map<string, Promise<void>>()
-	/** Jobs a later save of their group settled while they waited their turn. */
+	#stopped = false
+	/** The jobs under way or waiting their turn, and when each is through: the next that shares something waits for them. */
+	#going = new Map<number, { job: SyncJob; through: Promise<void> }>()
+	/** Jobs a later save settled while they waited their turn. */
 	#settled = new Set<number>()
 
 	constructor(options: SyncOptions = {}) {
@@ -92,11 +110,16 @@ export class SyncTracker {
 		this.#toaster = options.toaster
 		this.#now = options.now ?? Date.now
 		// Back online: send what waited.
-		this.#stop = $effect.root(() => {
+		const unwatch = $effect.root(() => {
 			$effect(() => {
 				if (this.#online()) this.flush()
 			})
 		})
+		const unask = askBeforeLeaving(() => this.#entries.length > 0)
+		this.#stop = () => {
+			unwatch()
+			unask()
+		}
 	}
 
 	get online() {
@@ -162,9 +185,13 @@ export class SyncTracker {
 		for (const e of this.#entries) if (e.state === 'queued') void this.#send(e.id)
 	}
 
-	/** Stops watching the connection. */
+	/** Stops watching the connection, once what waits or is on its way has been sent. */
 	destroy() {
-		this.#stop()
+		this.#stopped = true
+		this.#end()
+	}
+	#end() {
+		if (this.#stopped && !this.#entries.some((e) => e.state !== 'failed')) this.#stop()
 	}
 
 	/** Gives the values a save just sent a tick for SAVED_MARK_MS. A later save of the same value owns its tick. */
@@ -188,20 +215,17 @@ export class SyncTracker {
 		const entry = this.#entries.find((e) => e.id === id)
 		if (!entry || entry.state === 'saving') return false
 		this.#set(id, { state: 'saving', error: undefined })
-		const group = entry.job.group
-		if (group === undefined) return this.#attempt(id)
-		// One at a time in a group: wait for the one before (none waiting: it goes at once, as a lone job does).
-		const before = this.#lines.get(group)
+		// One at a time for what shares a group or a value: wait for those before (none: it goes at once).
+		const before = [...this.#going.values()].filter((g) => share(g.job, entry.job)).map((g) => g.through)
 		let done!: () => void
-		const mine = new Promise<void>((r) => (done = r))
-		const line = before ? before.then(() => mine) : mine
-		this.#lines.set(group, line)
+		this.#going.set(id, { job: entry.job, through: new Promise<void>((r) => (done = r)) })
 		try {
-			if (before) await before
+			if (before.length) await Promise.all(before)
 			return await this.#attempt(id)
 		} finally {
+			this.#going.delete(id)
 			done()
-			if (this.#lines.get(group) === line) this.#lines.delete(group)
+			this.#end()
 		}
 	}
 
@@ -211,6 +235,7 @@ export class SyncTracker {
 		if (!entry) return this.#settled.delete(id)
 		try {
 			await entry.job.save()
+			for (const job of entry.later ?? []) await job.save()
 		} catch (error) {
 			if (!this.#entries.some((e) => e.id === id)) return false
 			// Offline: it waits for the connection rather than failing.
@@ -218,11 +243,12 @@ export class SyncTracker {
 			this.#toast()
 			return false
 		}
-		// What it sent covers its group's older jobs (each sends whatever is waiting): they're saved too.
-		const group = entry.job.group
-		const covered = group === undefined ? [] : this.#entries.filter((e) => e.id < id && e.job.group === group)
-		for (const e of covered) this.#settled.add(e.id)
-		this.#entries = this.#entries.filter((e) => e.id !== id && !covered.includes(e))
+		// What it sent covers its group's older jobs (each sends whatever is waiting), and older values of the same keys.
+		const covered = this.#entries.filter((e) => e.id < id && covers(entry.job, e.job))
+		for (const e of covered) if (e.state === 'saving') this.#settled.add(e.id)
+		this.#entries = this.#entries
+			.filter((e) => e.id !== id && !covered.includes(e))
+			.map((e) => (e.id < id && share(entry.job, e.job) ? { ...e, later: [...(e.later ?? []), entry.job] } : e))
 		this.savedAt = this.#now()
 		this.#tick(id, [...new Set([...(entry.job.keys ?? []), ...covered.flatMap((e) => e.job.keys ?? [])])])
 		this.#toast()

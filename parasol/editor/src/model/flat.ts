@@ -16,6 +16,8 @@ export type FlatRow = {
 	list: boolean;
 	depth: number;
 	kind?: FlatListKind;
+	/** The number a numbered list that begins at this row starts from (1 when not given). */
+	start?: number;
 	fixed?: boolean;
 	/** Takes no children (a plain heading): Tab never puts the row after it a level under it. */
 	childless?: boolean;
@@ -70,7 +72,7 @@ function toRoman(n: number): string {
  */
 export function listOrdinals(rows: readonly FlatRow[]): { index: number; ordinal: string; digits: number }[] {
 	const out: { index: number; ordinal: string; digits: number }[] = [];
-	const counts: number[] = [];
+	const counts: (number | undefined)[] = [];
 	rows.forEach((row, index) => {
 		const depth = row.depth;
 		if (!row.list) {
@@ -80,11 +82,12 @@ export function listOrdinals(rows: readonly FlatRow[]): { index: number; ordinal
 		}
 		counts.length = Math.min(counts.length, depth + 1);
 		if (row.kind !== 'ordered') {
-			counts[depth] = 0;
+			counts[depth] = undefined;
 			return;
 		}
-		counts[depth] = (counts[depth] ?? 0) + 1;
-		const ordinal = formatOrdinal(counts[depth], depth);
+		const count = counts[depth] === undefined ? (row.start ?? 1) : counts[depth]! + 1;
+		counts[depth] = count;
+		const ordinal = formatOrdinal(count, depth);
 		out.push({ index, ordinal, digits: markerDigits(ordinal) });
 	});
 	return out;

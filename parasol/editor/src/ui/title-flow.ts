@@ -19,6 +19,8 @@ import { offsetOnLastLine, caretPoint, onLastLine } from './textarea-caret';
 export interface TitleBody {
 	/** Can't be reached now (a section is showing): the keys stay in the title. */
 	hidden?(): boolean;
+	/** The page can't be changed: Enter in the title leaves the title's text where it is. */
+	locked?(): boolean;
 	/** Enter: a new first paragraph holding `text`, the caret at its start. */
 	enter(text: string): void;
 	/** Down: the caret on the first line nearest `x` (viewport pixels). */
@@ -69,7 +71,7 @@ export class TitleFlow {
 			if (!body) return;
 			let rest = '';
 			// The text after the caret moves down into the new paragraph (a selection goes, as typing would take it).
-			if (!field.readOnly && field.selectionStart < field.value.length) {
+			if (!field.readOnly && !body.locked?.() && field.selectionStart < field.value.length) {
 				rest = field.value.slice(field.selectionEnd);
 				field.setRangeText('', field.selectionStart, field.value.length, 'end');
 				changed(field);

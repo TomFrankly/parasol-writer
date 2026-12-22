@@ -94,7 +94,7 @@ export function calloutTitle(attrs: { kind?: unknown; marker?: unknown; summary?
  * `[!type]` on a quote's first line: the type (letters, digits, `-` and `_`), then optionally `-`
  * or `+` and, after a space, a title. `[!NOTE]` alone is GitHub's alert.
  */
-export const CALLOUT_HEAD = /^ {0,3}\[!([A-Za-z0-9_-]+)\]([+-]?)(?:[ \t]+(.*?))?[ \t]*$/;
+export const CALLOUT_HEAD = /^ {0,3}\[!([A-Za-z0-9_-]+)\]([+-]?)(?:[ \t]+(.*?))?[ \t]*$/s;
 const QUOTE = /^ {0,3}>/;
 const unquote = (line: string) => line.replace(/^ {0,3}> ?/, '');
 

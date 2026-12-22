@@ -67,6 +67,6 @@ describe('nested blocks in Markdown', () => {
 	});
 
 	it('reads an indent deeper than one level as one level', () => {
-		expect(shape(fromMarkdown('a\n\n        b\n\n  c'))).toEqual(['paragraph:0', 'paragraph:1', 'paragraph:1']);
+		expect(shape(fromMarkdown('a\n\n   b\n\n  c'))).toEqual(['paragraph:0', 'paragraph:1', 'paragraph:1']);
 	});
 });

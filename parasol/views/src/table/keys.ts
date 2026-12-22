@@ -58,7 +58,7 @@ export function tableKey(e: KeyboardEvent, vm: ViewModel): boolean {
 	if (k === 'Delete' || k === 'Backspace') {
 		// Whole rows ticked in the gutter: delete them (Notion's Delete). Values: clear them (an edit).
 		if (!sel.size && sel.rows.length) {
-			if (!vm.source.removeRows) return false
+			if (!vm.canRemove) return false
 			vm.removeRows(vm.rows.filter((r) => sel.isRow(r)))
 			return true
 		}

@@ -52,7 +52,7 @@ export function splitOrExitFlatListItem(state: EditorState, dispatch?: Dispatch)
 	const mapped = tr.mapping.map($from.pos);
 	const newPos = tr.doc.resolve(mapped).before();
 	const created = tr.doc.nodeAt(newPos);
-	if (created && isFlatListItem(created)) tr.setNodeMarkup(newPos, undefined, { ...created.attrs, checked: false });
+	if (created && isFlatListItem(created)) tr.setNodeMarkup(newPos, undefined, { ...created.attrs, checked: false, start: null });
 	dispatch(tr.scrollIntoView());
 	return true;
 }

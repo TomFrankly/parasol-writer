@@ -41,6 +41,12 @@ export type SavedViews = {
 	/** Deletes the view (offered only while there's another). */
 	remove?: (view: ViewConfig) => void
 	/**
+	 * Puts a deleted view back at place `at` in the list, with the same id: Undo on the toast Delete
+	 * shows. `persistedViews` needs none. With an app's own `remove` and no `restore`, the toast says
+	 * what was deleted and has no Undo.
+	 */
+	restore?: (view: ViewConfig, at: number) => void
+	/**
 	 * Unsaved changes (view-draft.ts, `persistedViews(…, { drafts: true })`): whether the view's
 	 * filters, sorts, grouping or layout differ from how it was saved. With it, the toolbar shows
 	 * Reset (`revert`) and Save (`save`) while they do, and the view's menu Save as new view

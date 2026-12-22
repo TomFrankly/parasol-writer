@@ -42,8 +42,10 @@ export interface RefResolver {
 	/** Opens the thing (selects it in the app, opens its panel). */
 	open?(id: string): void
 	/**
-	 * Things whose name matches `query`, best first: lets typed text become a ref. `kinds` limits it
-	 * to a field's kinds (`Field.refKinds`); an empty query may list everything, or nothing.
+	 * Things whose name matches `query`, best first, for a picker, and to find the one a typed, pasted
+	 * or imported name means (`parseRef`). However few it hands back, list every thing named exactly
+	 * `query` (in any case) first: a second one of that name, left out, would link to the wrong one.
+	 * `kinds` limits it to a field's kinds (`Field.refKinds`); an empty query may list everything, or nothing.
 	 */
 	search?(query: string, kinds?: readonly string[]): RefHit[]
 	/**
@@ -115,11 +117,20 @@ export function openRef(id: string): boolean {
 	return true
 }
 
-/** Text as a ref id: an id as it is, else the resolver's first match for a name (of `kinds`, when given). */
+/**
+ * Text as a ref id, or undefined when it doesn't say which thing: an id the app knows; else the one
+ * thing named just so; else the one thing of that name in any case. Never a near match, nor one of
+ * several with the name. An id whose thing is gone, or not loaded, is kept when its kind is one of
+ * `kinds` or one the resolver has a `kindInfo` for. `kinds` limits ids and names alike.
+ */
 export function parseRef(text: string, kinds?: readonly string[]): string | undefined {
 	const t = text.trim()
-	if (!t) return undefined
-	if (isRefId(t)) return t
-	const hits = resolver?.search?.(t, kinds) ?? []
-	return (hits.find((h) => h.name.toLowerCase() === t.toLowerCase()) ?? hits[0])?.id
+	const fits = (id: string) => !kinds?.length || kinds.includes(refKind(id))
+	const id = isRefId(t) && fits(t)
+	if (!t || (id && (!resolver || resolver.resolve(t)))) return t || undefined
+	const named = new Map((resolver?.search?.(t, kinds) ?? []).filter((h) => fits(h.id) && h.name.trim().toLowerCase() === t.toLowerCase()).map((h) => [h.id, h.name.trim()]))
+	const same = [...named].filter(([, name]) => name === t)
+	const found = same.length ? same : [...named]
+	if (found.length) return found.length === 1 ? found[0][0] : undefined
+	return id && (kinds?.length || resolver?.kindInfo?.(refKind(t))) ? t : undefined
 }

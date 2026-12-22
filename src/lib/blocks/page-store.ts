@@ -35,7 +35,7 @@ export const PAGES_SCHEMA = 3
 const BLOCKS = '2'
 /** What a workspace on this store looks like: a tree of pages (Block Tree), or folders of notes (Notes). */
 export type VaultShape = 'tree' | 'notes'
-/** A database as the kit's persistSource saves it: its properties, its rows, and each row's page. */
+/** A database whole (`keep`, a backup): its properties, its rows, and each row's page. */
 type SavedDb = { v?: number; fields?: unknown[]; rows: { id: string; values: Record<string, unknown> }[]; bodies?: Record<string, unknown> }
 type FieldLike = { id: string; auto?: string; primary?: boolean }
 /** A database as it's opened: its properties, its rows, and the opening of each row's text (a row with none has no text). The texts themselves are read one at a time (`texts`). */
