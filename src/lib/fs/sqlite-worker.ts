@@ -10,6 +10,8 @@
 import sqlite3InitModule, { type Database } from '@sqlite.org/sqlite-wasm'
 import { SCHEMA, SqliteStore } from './sqlite-store'
 import { PAGES_SCHEMA, PageStore } from '../blocks/page-store'
+import { VaultSync } from '../sync/vault-sync'
+import { forgetSync } from '../sync/tables'
 import { CHANGED, blobRows, fillInline, inlineName, inlineWanted, mediaDone, mediaWanted, putMedia, readBlob, readText, sha256, stripText, strippedCopy, textRows, type StrippedText } from '../backup/snapshot'
 
 /** One call to the vault's store: a method's name and its arguments (SqliteStore's or PageStore's). */
@@ -38,6 +40,8 @@ export type Snapshot = { db: Uint8Array; media: { hash: string; name: string }[]
 export const NOT_A_BACKUP = 'This file isn’t a Parasol Writer backup.'
 
 let store: SqliteStore | PageStore | null = null
+/** The vault's side of sync (sync/vault-sync.ts): its calls are named `sync.<method>`. */
+let sync: VaultSync | null = null
 let exportFile: ((name: string) => Uint8Array) | null = null
 let fileName = ''
 /** The open database and its engine, for a snapshot. */
@@ -142,6 +146,7 @@ async function restore(file: string, bytes: Uint8Array): Promise<{ kind: VaultKi
 		set('vault', crypto.randomUUID())
 		set('restored', String(Date.now()))
 		if (from) set('restored-from', from)
+		forgetSync(db)
 		// A snapshot from a backup folder: its files' bytes come from the folder's media, asked for one at a time.
 		let missing = 0
 		const filled = new Map<string, Uint8Array | null>()
@@ -200,6 +205,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
 			open = { db, exportSchema: (schema) => sqlite3.capi.sqlite3_js_db_export(db.pointer!, schema) }
 			db.exec('PRAGMA foreign_keys = ON')
 			store = m.kind === 'blocks' ? new PageStore(db) : new SqliteStore(db)
+			sync = store instanceof PageStore ? new VaultSync(store) : null
 			exportFile = (name) => pool.exportFile(name)
 			fileName = `/${m.file}`
 			post({ type: 'opened', vault: store.meta('vault') ?? '' })
@@ -224,9 +230,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
 			return
 		}
 		// The open store's method of that name (SqliteStore's for Notes, PageStore's for a Block Tree).
-		const fn = (store as unknown as Record<string, unknown>)[m.call.op]
-		if (typeof fn !== 'function' || m.call.op.startsWith('#')) throw new Error(`The vault has no ${m.call.op}`)
-		const value = (fn as (...a: unknown[]) => unknown).apply(store, m.call.args)
+		const of = m.call.op.startsWith('sync.') ? sync : store
+		const fn = (of as unknown as Record<string, unknown> | null)?.[m.call.op.replace(/^sync\./, '')]
+		if (typeof fn !== 'function') throw new Error(`The vault has no ${m.call.op}`)
+		const value = await (fn as (...a: unknown[]) => unknown).apply(of, m.call.args)
 		post({ type: 'result', id: m.id, ok: true, value })
 	} catch (err) {
 		post({ type: 'result', id: m.id, ok: false, message: err instanceof Error ? err.message : String(err) })

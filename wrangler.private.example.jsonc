@@ -12,6 +12,15 @@
 		"ACCESS_TEAM": "your-team.cloudflareaccess.com",
 		"ACCESS_AUD": "the application's Audience (AUD) tag"
 	},
+	// Sync (docs/sync-plan.md): one Durable Object per workspace and one per account, and an R2 bucket for pictures and files.
+	"durable_objects": {
+		"bindings": [
+			{ "name": "WORKSPACES", "class_name": "WorkspaceObject" },
+			{ "name": "ACCOUNTS", "class_name": "AccountObject" }
+		]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorkspaceObject", "AccountObject"] }],
+	"r2_buckets": [{ "binding": "MEDIA", "bucket_name": "parasol-writer-media" }],
 	"assets": {
 		"directory": "./dist",
 		"binding": "ASSETS",

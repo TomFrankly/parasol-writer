@@ -1,11 +1,15 @@
 /**
  * The private copy of Writer: the same built app, behind Cloudflare Access at an address of your own
  * (docs/private-copy.md). Every request, the app's files too, needs a token this Worker has checked.
- * Sync will live here (docs/sync-plan.md); for now it says who is signed in, and answers on a WebSocket.
+ * What it keeps is under `/api/` (server/api.ts).
  */
 import { AccessCheck } from './access'
+import { api, type ApiEnv } from './api'
+import { say } from './objects'
 
-export type Env = {
+export { AccountObject, WorkspaceObject } from './objects'
+
+export type Env = ApiEnv & {
 	ASSETS: { fetch(request: Request): Promise<Response> }
 	/** `name.cloudflareaccess.com` */
 	ACCESS_TEAM?: string
@@ -14,8 +18,6 @@ export type Env = {
 }
 type ServerSocket = WebSocket & { accept(): void }
 declare const WebSocketPair: { new (): { 0: WebSocket; 1: ServerSocket } }
-
-const say = (status: number, body: object) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 
 /** One per isolate, so Access's keys are asked for once. */
 let check: { of: string; access: AccessCheck } | null = null
@@ -33,9 +35,8 @@ export default {
 		if (!email) return say(403, { error: 'Not signed in.' })
 
 		const url = new URL(request.url)
-		if (url.pathname === '/api/me') return say(200, { email })
 		if (url.pathname === '/api/socket') return socket(request, url)
-		if (url.pathname.startsWith('/api/')) return say(404, { error: 'Nothing here.' })
+		if (url.pathname.startsWith('/api/')) return api(request, env, email)
 		return env.ASSETS.fetch(request)
 	},
 }

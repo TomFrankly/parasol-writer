@@ -80,10 +80,10 @@ const COLUMNS = new Set(['id', 'parent', 'order', 'kind', 'title', 'trashed', 'c
 
 export class PageStore {
 	/** Full-text search, over everything below. */
-	private index: SearchIndex
+	readonly index: SearchIndex
 
 	constructor(
-		private db: Database,
+		readonly db: Database,
 		private now: () => number = Date.now,
 	) {
 		this.db.exec(`
@@ -180,7 +180,7 @@ export class PageStore {
 	setSetting(key: string, json: string) {
 		this.setMeta(`setting:${key}`, json)
 	}
-	private setMeta(key: string, value: string) {
+	setMeta(key: string, value: string) {
 		this.db.exec({
 			sql: 'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
 			bind: [key, value],
@@ -376,7 +376,7 @@ export class PageStore {
 		return out
 	}
 	/** Keeps how a row's text starts, and says it's a newer text than before. */
-	private setOpening(db: string, id: string, doc: string | null): { rev: number; size: number } {
+	setOpening(db: string, id: string, doc: string | null): { rev: number; size: number } {
 		if (doc === null) {
 			this.db.exec({ sql: 'DELETE FROM openings WHERE db = ? AND id = ?', bind: [db, id] })
 			return { rev: 0, size: 0 }
@@ -506,7 +506,7 @@ export class PageStore {
 		})
 	}
 	/** A page's or row's blocks, as its text now has them. */
-	private setBlocks(page: string, blocks: BlockRow[]) {
+	setBlocks(page: string, blocks: BlockRow[]) {
 		this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [page] })
 		blocks.forEach((b, pos) => this.db.exec({ sql: 'INSERT INTO blocks (id, page, pos, type, text) VALUES (?, ?, ?, ?, ?)', bind: [b.id, page, pos, b.type, b.text] }))
 	}
@@ -586,7 +586,7 @@ export class PageStore {
 		})
 	}
 	/** A database's properties, as they were last saved. */
-	private fieldsOf(db: string): FieldLike[] {
+	fieldsOf(db: string): FieldLike[] {
 		const raw = this.db.selectValue('SELECT value FROM kept WHERE key = ?', [`db:${db}`]) as string | undefined
 		return raw ? (((JSON.parse(raw) as SavedDb).fields ?? []) as FieldLike[]) : []
 	}

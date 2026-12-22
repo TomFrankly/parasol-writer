@@ -9,12 +9,14 @@
  * - Pictures kept in a page's text as `data:` addresses, as the editor keeps them: each address
  *   keeps its start and has its bytes replaced by `parasol-media:<hash>`; `backup_inline` lists the hashes.
  *
- * The search index stays out (blocks/search-index.ts): it is made again when the backup is opened.
+ * The search index stays out (blocks/search-index.ts): it is made again when the backup is opened. So do
+ * sync's tables (sync/vault-sync.ts): what's put back is a workspace of its own.
  *
  * Runs on the vault's open database, in its worker (sqlite-worker.ts); the tests run it in Node.
  */
 import type { Database } from '@sqlite.org/sqlite-wasm'
 import { isSearchTable } from '../blocks/search-index'
+import { isSyncTable } from '../sync/tables'
 
 /** The tables that hold file bytes: the column that changes when a row's bytes do, and the row's file name. */
 const BLOB_TABLES = [
@@ -47,7 +49,7 @@ function fromBase64(b64: string): Uint8Array {
 	for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
 	return out
 }
-function toBase64(bytes: Uint8Array): string {
+export function toBase64(bytes: Uint8Array): string {
 	let bin = ''
 	for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
 	return btoa(bin)
@@ -83,7 +85,7 @@ const OURS = new Set(['backup_media', 'backup_inline'])
 export function textRows(db: Database, run: string, mark = ';base64,'): TextRow[] {
 	const rows: TextRow[] = []
 	for (const table of tablesOf(db)) {
-		if (OURS.has(table) || isSearchTable(table)) continue
+		if (OURS.has(table) || isSearchTable(table) || isSyncTable(table)) continue
 		const cols = columnsOf(db, table)
 		const stamp = cols.some((c) => c.name === 'modified') ? '"modified"' : table === 'versions' ? `"page" || '@' || "at"` : `'${run}'`
 		for (const c of cols) {
@@ -154,7 +156,7 @@ export function strippedCopy(
 	try {
 		db.exec('CREATE TABLE snap.backup_rows (t TEXT NOT NULL, c TEXT NOT NULL, r INTEGER NOT NULL, PRIMARY KEY (t, c, r))')
 		for (const s of stripped) db.exec({ sql: 'INSERT INTO snap.backup_rows (t, c, r) VALUES (?, ?, ?)', bind: [s.table, s.column, s.rowid] })
-		const objects = (db.selectObjects("SELECT type, name, sql FROM main.sqlite_master WHERE name NOT LIKE 'sqlite_%' AND sql IS NOT NULL") as { type: string; name: string; sql: string }[]).filter((o) => !isSearchTable(o.name))
+		const objects = (db.selectObjects("SELECT type, name, sql FROM main.sqlite_master WHERE name NOT LIKE 'sqlite_%' AND sql IS NOT NULL") as { type: string; name: string; sql: string }[]).filter((o) => !isSearchTable(o.name) && !isSyncTable(o.name))
 		const odd = objects.find((o) => (o.type !== 'table' && o.type !== 'index') || /^CREATE VIRTUAL/i.test(o.sql))
 		if (odd) throw new Error(`The backup can’t copy ${odd.name}`)
 		for (const o of objects.filter((x) => x.type === 'table')) {
@@ -193,6 +195,9 @@ export function mediaWanted(db: Database): { table: string; id: string; hash: st
 	if (!tablesOf(db).includes('backup_media')) return []
 	return (db.selectObjects('SELECT tbl, id, hash FROM backup_media') as { tbl: string; id: string; hash: string }[]).map((r) => ({ table: r.tbl, id: r.id, hash: r.hash }))
 }
+
+/** A text with these pictures put back, as base64 by hash. Any other `parasol-media:` in it is the text's own. */
+export const fillText = (text: string, pictures: ReadonlyMap<string, string>) => text.replace(MARKED, (whole, hash: string) => pictures.get(hash) ?? whole)
 
 /** Puts a row's bytes back. */
 export function putMedia(db: Database, table: string, id: string, bytes: Uint8Array) {

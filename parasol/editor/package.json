@@ -15,6 +15,7 @@
 		"./schema": "./src/compat/schema.ts",
 		"./markdown-paste": "./src/compat/markdown-paste.ts",
 		"./markdown": "./src/markdown/index.ts",
+		"./merge": "./src/core/merge.ts",
 		"./import": "./src/import/index.ts",
 		"./media": "./src/compat/media.ts",
 		"./mention-core": "./src/extensions/mention/core.ts",
