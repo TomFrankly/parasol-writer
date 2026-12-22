@@ -120,6 +120,7 @@
 		ontitleblur,
 		ontitlekeydown,
 		onkeydown,
+		onblank,
 		children,
 		after,
 		afterWide = false,
@@ -188,6 +189,8 @@
 		ontitlekeydown?: (e: KeyboardEvent) => void
 		/** Keys on the page as a whole (Esc to close, say). */
 		onkeydown?: (e: KeyboardEvent) => void
+		/** A click on the page's own blank room (its margins, and under its end), not on anything in it. */
+		onblank?: (e: MouseEvent) => void
 		/** What goes under the title, in the page's column. */
 		children?: Snippet
 		/** A body that doesn't flow: the column's last part, a pane tall, scrolling inside itself. */
@@ -344,7 +347,8 @@
 	{/if}
 	<!-- The text's variables go on the scroll, not the page: Focus mode's bar sets the page's own inline style.
 	     data-pm-page: Hemingway mode's room above the text goes above the cover and title, not under the title. -->
-	<div class="dv-scroll" data-pm-page data-box-select-area data-print-page bind:this={scroll} {@attach gutterVariable('--parasol-end-gutter', article)} data-parasol-paper={paperOn ? '' : undefined} data-empty={empty ? '' : undefined} style={textStyle}>
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the text takes the keys itself; this is a click beside it) -->
+	<div class="dv-scroll" onclick={(e) => (e.target as HTMLElement).matches('.dv-scroll, .dv-inner') && onblank?.(e)} data-pm-page data-box-select-area data-print-page bind:this={scroll} {@attach gutterVariable('--parasol-end-gutter', article)} data-parasol-paper={paperOn ? '' : undefined} data-empty={empty ? '' : undefined} style={textStyle}>
 		{#if empty}
 			{@render empty()}
 		{:else}

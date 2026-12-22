@@ -128,15 +128,15 @@ export class BlockDrag {
 		});
 	}
 
-	/** Lands the blocks where the line is, as one change. True if anything changed. */
-	drop(): boolean {
+	/** Lands the blocks where the line is, as one change. True if anything changed. `focus`: the page is typed in next (a finger's drag leaves the keyboard down). */
+	drop(focus = true): boolean {
 		const target = this.spot?.target;
 		// First, as it clears the highlight in a change of its own.
 		this.end();
 		const tr = target && dropBlocks(this.view.state, this.set, target, { copy: this.copy, select: this.boxed });
 		if (!tr) return false;
 		this.view.dispatch(tr);
-		this.view.focus();
+		if (focus) this.view.focus();
 		return true;
 	}
 

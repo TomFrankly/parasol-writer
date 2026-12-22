@@ -3,6 +3,7 @@
  * one of a few things, a page's menu, and the search bar (ios/App/App/PhoneCards.swift). In a browser neither is
  * there, and the page draws its own.
  */
+import type { KeyboardCardItem } from '@parasolui/editor/keyboard'
 import { cardColors, isNativeApp } from '../native'
 
 export type CardRow = { id: string; label: string; /** A Lucide icon's name, drawn as the system's nearest symbol. */ icon?: string; pressed?: boolean }
@@ -28,7 +29,7 @@ export type MenuRow = {
 }
 type SentRow = Omit<MenuRow, 'run' | 'items'> & { items?: SentRow[] }
 type Listener = { remove(): Promise<void> }
-type CardsPlugin = { menu(options: { title: string; rows: SentRow[]; colors: object }): Promise<{ id?: string }>; updateMenu(options: { rows: SentRow[] }): Promise<void>; addListener(event: 'press', heard: (row: { id: string }) => void): Promise<Listener>; pick(options: { title: string; message?: string; rows: CardRow[]; colors: object }): Promise<{ id?: string }>; raiseKeyboard(options: { on: boolean }): Promise<void> }
+type CardsPlugin = { prepare(options: { colors: object }): Promise<void>; menu(options: { title: string; rows: SentRow[]; colors: object }): Promise<{ id?: string }>; updateMenu(options: { rows: SentRow[] }): Promise<void>; addListener(event: 'press', heard: (row: { id: string }) => void): Promise<Listener>; addListener(event: 'share', heard: () => void): Promise<Listener>; pick(options: { title: string; message?: string; rows: CardRow[]; colors: object }): Promise<{ id?: string }>; raiseKeyboard(options: { on: boolean }): Promise<void>; tick(): Promise<void>; copyImage(options: { data: string }): Promise<void>; shareFile(options: { data: string; name: string }): Promise<void>; photo(options: { data: string; x: number; y: number; width: number; height: number; label: string }): Promise<void> }
 type SearchPlugin = {
 	show(options: { text: string; placeholder: string }): Promise<void>
 	hide(): Promise<void>
@@ -38,7 +39,28 @@ type SearchPlugin = {
 }
 
 let plugins: Promise<{ cards: CardsPlugin; search: SearchPlugin }> | null = null
-const shell = () => (plugins ??= import('@capacitor/core').then(({ registerPlugin }) => ({ cards: registerPlugin<CardsPlugin>('PhoneCards'), search: registerPlugin<SearchPlugin>('PhoneSearchBar') })))
+/** The open menu's rows: a press on the card is theirs. */
+let openRows: (() => MenuRow[]) | null = null
+/** Share on the open photo. */
+let sharePhoto: (() => void) | null = null
+const shell = () =>
+	(plugins ??= import('@capacitor/core').then(({ registerPlugin }) => {
+		const cards = registerPlugin<CardsPlugin>('PhoneCards')
+		void cards.addListener('press', ({ id }) => openRows && rowOf(id, openRows())?.run?.())
+		void cards.addListener('share', () => sharePhoto?.())
+		return { cards, search: registerPlugin<SearchPlugin>('PhoneSearchBar') }
+	}))
+function rowOf(id: string, list: MenuRow[]): MenuRow | undefined {
+	for (const row of list) {
+		const found = row.id === id ? row : row.items && rowOf(id, row.items)
+		if (found) return found
+	}
+}
+
+/** Has iOS make a card's views once, out of sight: the first card of a visit otherwise waits for that. */
+export async function prepareCards(): Promise<void> {
+	if (isNativeApp()) await (await shell()).cards.prepare({ colors: cardColors() }).catch(() => {})
+}
 
 /** Asks on a card: the row picked, null when it was put away, or undefined where there is no such card (a browser). */
 export async function pickOnCard(ask: { title: string; message?: string; rows: CardRow[] }): Promise<string | null | undefined> {
@@ -54,25 +76,81 @@ export async function pickOnCard(ask: { title: string; message?: string; rows: C
 export async function menuOnCard(title: string, rows: () => MenuRow[], live: (update: (rows: MenuRow[]) => void) => void): Promise<void> {
 	const { cards } = await shell()
 	const sent = (list: MenuRow[]): SentRow[] => list.map(({ run: _run, items, ...row }) => ({ ...row, ...(items && { items: sent(items) }) }))
-	const find = (id: string, list = rows()): MenuRow | undefined => {
-		for (const row of list) {
-			const found = row.id === id ? row : row.items && find(id, row.items)
-			if (found) return found
-		}
-	}
-	const heard = await cards.addListener('press', ({ id }) => find(id)?.run?.())
+	openRows = rows
 	live((now) => void cards.updateMenu({ rows: sent(now) }))
 	try {
 		const { id } = await cards.menu({ title, rows: sent(rows()), colors: cardColors() })
-		if (id) find(id)?.run?.()
+		if (id) rowOf(id, rows())?.run?.()
 	} finally {
-		void heard.remove()
+		if (openRows === rows) openRows = null
 	}
 }
 
 /** Whether the page can bring the keyboard up with no tap in the text (the phone app): on only while a new note puts its caret in place. */
 export async function mayRaiseKeyboard(on: boolean): Promise<void> {
 	if (isNativeApp()) await (await shell()).cards.raiseKeyboard({ on })
+}
+
+/** A held block's menu, from the editor's own rows. */
+export async function blockOnCard(title: string, rows: KeyboardCardItem[], press: (id: string) => void): Promise<void> {
+	const drawn = (list: KeyboardCardItem[]): MenuRow[] => list.map(({ color: _color, tint: _tint, items, ...row }) => ({ ...row, icon: row.icon?.replace('lucide:', ''), ...(items ? { items: drawn(items) } : { run: () => press(row.id) }) }))
+	// A caption, or a new line under the block, is typed next: the keyboard comes without a tap in the page.
+	await mayRaiseKeyboard(true)
+	try {
+		await menuOnCard(title, () => drawn(rows), () => {})
+	} finally {
+		setTimeout(() => void mayRaiseKeyboard(false), 1000)
+	}
+}
+
+/** A light tap of the phone's motor. */
+export async function tick(): Promise<void> {
+	await (await shell()).cards.tick()
+}
+
+const base64 = (blob: Blob) =>
+	new Promise<string>((done, fail) => {
+		const reader = new FileReader()
+		reader.onload = () => done(String(reader.result).split(',')[1] ?? '')
+		reader.onerror = () => fail(reader.error)
+		reader.readAsDataURL(blob)
+	})
+export async function copyImage(png: Blob): Promise<boolean> {
+	return (await shell()).cards.copyImage({ data: await base64(png) }).then(() => true, () => false)
+}
+/** The system's share sheet: Save Image, Messages, and the rest. */
+export async function shareFile(file: Blob, name: string): Promise<boolean> {
+	return (await shell()).cards.shareFile({ data: await base64(file), name }).then(() => true, () => false)
+}
+
+/** The longest side a photo is shown at: sharp zoomed in a few times, and quick to hand over. */
+const SHOWN_PX = 2400
+/** A photo on the whole screen, in iOS's own viewer. `share` hands on the file itself. */
+export async function viewPhoto(img: HTMLImageElement, share: () => void): Promise<void> {
+	const { naturalWidth: w, naturalHeight: h } = img
+	const scale = Math.min(1, SHOWN_PX / Math.max(w, h))
+	const copy = document.createElement('canvas')
+	copy.width = Math.round(w * scale)
+	copy.height = Math.round(h * scale)
+	copy.getContext('2d')?.drawImage(img, 0, 0, copy.width, copy.height)
+	// A look at a small copy: JPEG has no transparency, and is much quicker for a photo.
+	const small = document.createElement('canvas')
+	small.width = small.height = 32
+	const look = small.getContext('2d', { willReadFrequently: true })
+	look?.drawImage(copy, 0, 0, 32, 32)
+	const { x, y, width, height } = img.getBoundingClientRect()
+	try {
+		const pixels = look?.getImageData(0, 0, 32, 32).data
+		const png = !!pixels?.some((n, i) => i % 4 === 3 && n < 255)
+		const data = copy.toDataURL(png ? 'image/png' : 'image/jpeg', 0.9).split(',')[1]
+		sharePhoto = share
+		await (await shell()).cards.photo({ data, x, y, width, height, label: img.alt })
+	} catch {
+		// Another site's picture can't be read: the page's own viewer shows it.
+		;(await import('@parasolui/ui/lightbox')).openLightbox(img)
+	} finally {
+		if (sharePhoto === share) sharePhoto = null
+	}
 }
 
 /** The system's search bar: it rises with the keyboard and stays above it. `on` hears what is typed. */

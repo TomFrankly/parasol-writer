@@ -26,10 +26,11 @@
 	import { Textarea } from '@parasolui/ui/textarea'
 	import { Input } from '@parasolui/ui/input'
 	import { Button } from '@parasolui/ui/button'
-	import { copyPicture, downloadPicture } from '@parasolui/ui/picture'
-	import { openLightbox } from '@parasolui/ui/lightbox'
+	import { copyPicture, downloadPicture, pictureHost } from '@parasolui/ui/picture'
 	import type { PictureControl, PictureLook } from '../extensions/media'
 	import { safeHref } from '../extensions/link'
+	import type { KeyboardCardItem } from './keyboard-host.svelte'
+	import { viewPicture } from './view-picture'
 
 	let { look, control, anchor }: { look: PictureLook; control: PictureControl; anchor: HTMLElement } = $props()
 	const uid = $props.id()
@@ -97,7 +98,7 @@
 	const actions = $derived.by((): BarAction[] => {
 		const list: BarAction[] = []
 		if (!look.caption) list.push({ id: 'caption', label: 'Caption', icon: 'lucide:captions', enabled: () => look.editable, run: () => control.caption() })
-		list.push({ id: 'expand', label: 'Expand', icon: 'lucide:maximize-2', enabled: () => !!look.file, run: () => void openLightbox(control.img()) })
+		list.push({ id: 'expand', label: 'Expand', icon: 'lucide:maximize-2', enabled: () => !!look.file, run: () => viewPicture(control.img(), look.file) })
 		list.push({ id: 'link', label: look.link ? 'Edit link' : 'Add link', icon: 'lucide:link', enabled: () => look.editable, run: () => openFlyout('link') })
 		list.push({ id: 'copy', label: copied ? 'Copied' : 'Copy image', icon: copied ? 'lucide:check' : 'lucide:copy', enabled: () => !!look.file, run: () => void copy() })
 		list.push({ id: 'download', label: 'Download', icon: 'lucide:download', enabled: () => !!look.file, run: () => void downloadPicture({ src: look.file, title: look.alt }) })
@@ -108,6 +109,28 @@
 		if (look.link) list.push({ id: 'open-link', label: 'Open link', icon: 'lucide:external-link', run: openLink })
 		return list
 	})
+
+	/** The same, as rows for the menu a finger's hold opens (block-actions.ts); Duplicate and Insert are the block's. */
+	export function rows(): KeyboardCardItem[] {
+		const now = control.look()
+		const off = !now.editable
+		return [
+			{ id: 'expand', label: 'View', icon: 'lucide:maximize-2', group: 'picture', disabled: !now.file },
+			{ id: 'caption', label: now.caption ? 'Edit caption' : 'Add caption', icon: 'lucide:captions', group: 'picture', disabled: off },
+			{ id: 'alt', label: now.alt ? 'Edit alt text' : 'Add alt text', icon: 'lucide:text-quote', group: 'picture', disabled: off },
+			{ id: 'link', label: now.link ? 'Edit link' : 'Add link', icon: 'lucide:link', group: 'picture', disabled: off },
+			...(now.link ? [{ id: 'open-link', label: 'Open link', icon: 'lucide:external-link', group: 'picture' }] : []),
+			{ id: 'copy', label: 'Copy image', icon: 'lucide:copy', group: 'file', disabled: !now.file },
+			{ id: 'download', label: pictureHost() ? 'Share…' : 'Download', icon: pictureHost() ? 'lucide:share' : 'lucide:download', group: 'file', disabled: !now.file },
+		]
+	}
+	export function run(id: string): void {
+		if (id === 'card:delete') return void control.remove()
+		if (id === 'alt' || id === 'link') return openFlyout(id)
+		if (id === 'caption') return control.caption()
+		if (id === 'open-link') return openLink()
+		;[...actions, ...more].find((a) => a.id === id)?.run()
+	}
 </script>
 
 <ActionBar label="Image" {actions} {more} menuAll data-testid="picture-bar">
@@ -134,7 +157,9 @@
 		data-testid={flyout === 'link' ? 'picture-link' : 'picture-alt'}
 		onCloseAutoFocus={(e) => {
 			e.preventDefault()
-			control.select()
+			// On a phone the keyboard goes: the picture selected with it still up is one key from gone.
+			if (!matchMedia('(hover: none) and (pointer: coarse)').matches) control.select()
+			else if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 		}}
 	>
 		{#if flyout === 'link'}

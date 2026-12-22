@@ -48,3 +48,19 @@ describe('a file that is not a picture or a clip', () => {
 		expect(md).toContain('[notes.txt](attachments/Lease.pdf)');
 	});
 });
+
+describe('several pictures at once', () => {
+	const png = (name: string) => new File(['x'], name, { type: 'image/png' });
+	const upload = async (file: File) => {
+		// The first takes longest: they land in the order they were picked all the same.
+		await new Promise((r) => setTimeout(r, file.name === 'a.png' ? 20 : 0));
+		return `m/${file.name}`;
+	};
+	it.each([['an empty line', doc(p('Intro'), p('<a>'))], ['the end of a line', doc(p('Intro<a>'))]])('all land, in order, from %s', async (_, page) => {
+		const view = editorWith(page, { editor: { services: { uploads: { upload } } } });
+		insertFiles(view, [png('a.png'), png('b.png'), png('c.png')], null, () => {});
+		await new Promise((r) => setTimeout(r, 60));
+		expect(toMarkdown(view.state.doc).match(/m\/\w/g)).toEqual(['m/a', 'm/b', 'm/c']);
+		expect(view.dom.querySelector('.ref-uploading')).toBeNull();
+	});
+});

@@ -231,8 +231,11 @@ private struct MenuCardPage: View {
         "focus": "viewfinder", "feather": "pencil.line", "file-text": "doc.text", "code": "chevron.left.forwardslash.chevron.right",
         "sliders-horizontal": "slider.horizontal.3", "palette": "paintpalette", "image": "photo",
         "timer": "timer", "pause": "pause", "square": "stop", "presentation": "play.rectangle",
-        "folder-input": "folder", "folder": "folder", "corner-up-right": "arrow.turn.up.right", "copy": "plus.square.on.square",
+        "folder-input": "folder", "folder": "folder", "trash": "trash", "settings": "gearshape", "corner-up-right": "arrow.turn.up.right", "copy": "doc.on.doc",
         "download": "square.and.arrow.up", "printer": "printer", "database": "tablecells", "list": "list.bullet", "trash-2": "trash",
+        "maximize-2": "arrow.up.left.and.arrow.down.right", "captions": "captions.bubble", "text-quote": "text.quote", "link": "link",
+        "external-link": "arrow.up.forward.square", "share": "square.and.arrow.up", "copy-plus": "plus.square.on.square", "square-pen": "square.and.pencil", "mic": "mic",
+        "between-horizontal-end": "arrow.up.to.line", "between-horizontal-start": "arrow.down.to.line", "repeat-2": "arrow.triangle.2.circlepath",
     ]
 }
 
@@ -265,7 +268,7 @@ final class MenuCardController: UIHostingController<MenuCardView>, UISheetPresen
 final class PhoneCardsPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "PhoneCardsPlugin"
     let jsName = "PhoneCards"
-    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "pick", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "menu", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "updateMenu", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "raiseKeyboard", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "pick", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "menu", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "updateMenu", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "raiseKeyboard", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "prepare", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "tick", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "copyImage", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "shareFile", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "photo", returnType: CAPPluginReturnPromise)]
 
     /// `{ title, message, rows: [{ id, label, icon, pressed }], colors }`. Resolves to `{ id }`, or `{}` when it was put away.
     @objc func pick(_ call: CAPPluginCall) {
@@ -282,6 +285,89 @@ final class PhoneCardsPlugin: CAPPlugin, CAPBridgedPlugin {
             card.onClosed = { call.resolve() }
             host.present(card, animated: true)
         }
+    }
+
+    /// `{ colors }`: draws a menu card once behind the page. The first SwiftUI list of a visit takes
+    /// iOS a good part of a second to make; after this one, a card comes up at once.
+    @objc func prepare(_ call: CAPPluginCall) {
+        let colors = RecordSheetColors(call.getObject("colors"))
+        DispatchQueue.main.async {
+            call.resolve()
+            guard let window = self.bridge?.viewController?.view.window else { return }
+            let sample: [[String: Any]] = [["id": "a", "label": "A", "icon": "trash", "on": true], ["id": "b", "label": "B", "icon": "list", "value": "B", "group": "b", "items": [["id": "c", "label": "C"]]], ["id": "d", "label": "D", "icon": "trash", "group": "d"]]
+            let card = UIHostingController(rootView: MenuCardView(title: "", model: MenuCardModel(rows: sample.compactMap(MenuRow.init)), colors: colors, press: { _ in }, pick: { _ in }))
+            card.view.frame = window.bounds
+            card.view.isUserInteractionEnabled = false
+            card.view.accessibilityElementsHidden = true
+            window.insertSubview(card.view, at: 0)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { card.view.removeFromSuperview() }
+        }
+    }
+
+    /// A light tap: a block lifted under a finger.
+    @objc func tick(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            call.resolve()
+        }
+    }
+
+    /// `{ data, x, y, width, height, label }`: a photo on the whole screen, from where it sits in the
+    /// page. Its Share is told to the page (`share`), which has the file as it was taken.
+    @objc func photo(_ call: CAPPluginCall) {
+        guard let data = Data(base64Encoded: call.getString("data") ?? ""), let image = UIImage(data: data) else { return call.reject("Not a picture") }
+        let source = CGRect(x: call.getDouble("x") ?? 0, y: call.getDouble("y") ?? 0, width: call.getDouble("width") ?? 0, height: call.getDouble("height") ?? 0)
+        let label = call.getString("label") ?? ""
+        DispatchQueue.main.async { self.show(image, from: source, label: label, call, tries: 10) }
+    }
+
+    private func show(_ image: UIImage, from source: CGRect, label: String, _ call: CAPPluginCall, tries: Int) {
+        guard let host = bridge?.viewController else { return call.reject("No window") }
+        // Picked on a card (View): that is still on its way down.
+        if host.presentedViewController != nil {
+            guard tries > 0 else { return call.reject("Something else is open") }
+            return DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.show(image, from: source, label: label, call, tries: tries - 1) }
+        }
+        let viewer = PhotoViewer(image: image, source: host.view.convert(source, from: bridge?.webView), label: label)
+        viewer.onShare = { [weak self] in self?.notifyListeners("share", data: [:]) }
+        viewer.onClosed = { call.resolve() }
+        host.present(viewer, animated: false)
+    }
+
+    /// `{ data }`, a picture in base64: on the clipboard.
+    @objc func copyImage(_ call: CAPPluginCall) {
+        guard let data = Data(base64Encoded: call.getString("data") ?? ""), let image = UIImage(data: data) else { return call.reject("Not a picture") }
+        UIPasteboard.general.image = image
+        call.resolve()
+    }
+
+    /// `{ data, name }`, a file in base64: the system's share sheet.
+    @objc func shareFile(_ call: CAPPluginCall) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = folder.appendingPathComponent(URL(fileURLWithPath: call.getString("name") ?? "File").lastPathComponent)
+        do {
+            guard let data = Data(base64Encoded: call.getString("data") ?? "") else { return call.reject("Not a file") }
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: file)
+        } catch { return call.reject("The file could not be kept", nil, error) }
+        DispatchQueue.main.async { self.share(file, in: folder, call, tries: 10) }
+    }
+
+    /// The card it was picked on may still be on its way down.
+    private func share(_ file: URL, in folder: URL, _ call: CAPPluginCall, tries: Int) {
+        guard let page = bridge?.viewController else { return call.reject("No window") }
+        // From the photo's viewer, when that is what is open.
+        let host = (page.presentedViewController as? PhotoViewer) ?? page
+        if host.presentedViewController != nil {
+            guard tries > 0 else { return call.reject("Something else is open") }
+            return DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.share(file, in: folder, call, tries: tries - 1) }
+        }
+        let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: folder) }
+        // An iPad shows it as a popover, from the middle of the page.
+        sheet.popoverPresentationController?.sourceView = host.view
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
+        host.present(sheet, animated: true) { call.resolve() }
     }
 
     private weak var openMenu: MenuCardModel?

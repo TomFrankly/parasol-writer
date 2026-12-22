@@ -679,7 +679,12 @@ test.describe('a Notes workspace', () => {
 		await expect(settings.getByRole('heading', { name: 'Appearance' })).toBeVisible()
 		await expect(page.getByTestId('appearance-customize')).toHaveCount(0)
 		await page.waitForTimeout(400)
-		for (const control of await settings.locator('button:visible').all()) expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+		// Drawn smaller, some of them, with a finger's 44px round what is drawn.
+		const reach = (el: Element) => Math.max(el.getBoundingClientRect().height, parseFloat(getComputedStyle(el, '::after').height) || 0)
+		for (const control of await settings.locator('button:visible').all()) expect(await control.evaluate(reach)).toBeGreaterThanOrEqual(44)
+		// As far from one side of the screen as from the other.
+		const sides = await settings.locator('.parasol-setting').first().evaluate((el) => ((r) => [r.left, innerWidth - r.right])(el.getBoundingClientRect()))
+		expect(Math.abs(sides[0] - sides[1])).toBeLessThanOrEqual(1)
 		const swipe = () =>
 			page.evaluate(() => {
 				const on = document.elementFromPoint(5, 400)!
@@ -695,6 +700,103 @@ test.describe('a Notes workspace', () => {
 		await swipe()
 		await expect(settings).toHaveCount(0)
 		await expect(home(page)).toBeVisible()
+		expect(errors).toEqual([])
+	})
+
+	test('Settings, a page of it, and Back twice is Home again', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		await page.getByTestId('home-gear').tap()
+		await page.getByTestId('home-settings').tap()
+		const settings = page.locator('.parasol-settings-dialog')
+		await settings.locator('[data-settings-page-row="workspace"]').tap()
+		await expect(settings.getByRole('heading', { name: 'Workspace' }).first()).toBeVisible()
+		// The name's field is beside its label, not under it.
+		const row = settings.locator('.parasol-setting').filter({ has: page.locator('input') }).first()
+		const [label, field] = [(await row.getByText('Name', { exact: true }).first().boundingBox())!, (await row.locator('input').boundingBox())!]
+		expect(Math.abs(label.y + label.height / 2 - field.y - field.height / 2)).toBeLessThan(6)
+		await settings.locator('[data-phone-back]').tap()
+		await settings.locator('[data-phone-back]').tap()
+		await expect(settings).toHaveCount(0)
+		await expect(stack(page)).toHaveAttribute('data-stack', 'home')
+		await expect(home(page).getByTestId('home-all')).toBeInViewport()
+		expect(errors).toEqual([])
+	})
+
+	/** A picture big enough to press, as a file. */
+	async function picture(page: Page, name: string, color: string) {
+		const data = await page.evaluate((fill) => {
+			const canvas = Object.assign(document.createElement('canvas'), { width: 600, height: 400 })
+			const paint = canvas.getContext('2d')!
+			paint.fillStyle = fill
+			paint.fillRect(0, 0, 600, 400)
+			return canvas.toDataURL('image/png').split(',')[1]
+		}, color)
+		return { name, mimeType: 'image/png', buffer: Buffer.from(data, 'base64') }
+	}
+	/** One finger, held where it lands and then moved. */
+	async function finger(page: Page) {
+		const cdp = await page.context().newCDPSession(page)
+		const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] })
+		return { down: (x: number, y: number) => send('touchStart', { x, y }), move: (x: number, y: number) => send('touchMove', { x, y }), up: () => send('touchEnd') }
+	}
+
+	test('photos in a note: nothing on them, a tap views one, a hold has its actions, and holding and moving drags it', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		await page.getByTestId('capture-note').click()
+		await typing(page)
+		await page.keyboard.type('Before')
+		await page.keyboard.press('Enter')
+		const text = note(page).locator('.ProseMirror')
+		// Three picked at once all go in, in order.
+		await note(page).locator('input[type="file"][multiple]').setInputFiles([await picture(page, 'red.png', 'red'), await picture(page, 'green.png', 'green'), await picture(page, 'blue.png', 'blue')])
+		const names = () => text.locator('img').evaluateAll((all) => all.map((img) => (img as HTMLImageElement).alt))
+		await expect.poll(names).toEqual(['red', 'green', 'blue'])
+		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+		await note(page).locator('.dv-scroll').evaluate((el) => (el.scrollTop = 0))
+		await page.waitForTimeout(300)
+		const red = text.locator('img').first()
+		const box = (await red.boundingBox())!
+		const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+		await expect(page.locator('.pm-doc .parasol-action-bar:visible')).toHaveCount(0)
+
+		await page.touchscreen.tap(x, y)
+		const viewer = page.locator('.media-lightbox')
+		await expect(viewer).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(viewer).toBeHidden()
+
+		const touch = await finger(page)
+		await touch.down(x, y)
+		await expect(page.getByTestId('block-menu')).toBeVisible()
+		await touch.up()
+		await expect(page.getByTestId('block-menu')).toContainText('Add caption')
+		await expect(page.getByTestId('block-delete')).toBeVisible()
+		// The keyboard stays away.
+		expect(await page.evaluate(() => !!document.activeElement?.closest('.ProseMirror'))).toBe(false)
+		await page.keyboard.press('Escape')
+		await expect(page.getByTestId('block-menu')).toHaveCount(0)
+
+		// Past the middle of the next one: after it.
+		const next = (await text.locator('img').nth(1).boundingBox())!
+		await touch.down(x, y)
+		await page.waitForTimeout(400)
+		for (const step of [0.2, 0.5, 0.8, 1]) await touch.move(x, y + (next.y + next.height * 0.8 - y) * step)
+		await page.waitForTimeout(100)
+		await touch.up()
+		await expect.poll(names).toEqual(['green', 'red', 'blue'])
+		await expect(text).toHaveAttribute('contenteditable', 'true')
+		expect(errors).toEqual([])
+	})
+
+	test('a tap at the very bottom of a short note puts the caret on its last line', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		await quickNote(page, 'Short', 'Short one')
+		await recent(page).filter({ hasText: 'Short one' }).click()
+		await page.waitForTimeout(700)
+		await page.touchscreen.tap(150, page.viewportSize()!.height - 12)
+		await typing(page)
+		await page.keyboard.type('More')
+		await expect(note(page).locator('.ProseMirror > p')).toHaveText(['Short', 'More'])
 		expect(errors).toEqual([])
 	})
 
@@ -734,6 +836,9 @@ test.describe('a Notes workspace', () => {
 		await page.keyboard.press('ControlOrMeta+End')
 		for (let i = 0; i < 4; i++) await page.keyboard.press('Enter')
 		await page.keyboard.type('The end')
+		await expect.poll(room).toBeGreaterThanOrEqual(line * 2)
+		// A photo above it that has just loaded doesn't push it behind the keyboard.
+		await page.addStyleTag({ content: '.ProseMirror > :first-child { padding-top: 300px }' })
 		await expect.poll(room).toBeGreaterThanOrEqual(line * 2)
 	})
 })

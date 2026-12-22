@@ -153,8 +153,9 @@ body.animations-disabled .media-lightbox-image.is-zoom-animating {
 
 .media-lightbox-close-btn {
 	position: absolute;
-	top: 12px;
-	right: 12px;
+	/* Clear of a phone's status bar and its rounded corners, where the page runs under them. */
+	top: calc(12px + env(safe-area-inset-top, 0px));
+	right: calc(12px + env(safe-area-inset-right, 0px));
 	border: none;
 	border-radius: var(--media-lightbox-radius-8);
 	width: 36px;
@@ -187,7 +188,7 @@ body.animations-disabled .media-lightbox-image.is-zoom-animating {
 .media-lightbox-toolbar {
 	position: absolute;
 	left: 50%;
-	bottom: 12px;
+	bottom: calc(12px + env(safe-area-inset-bottom, 0px));
 	transform: translateX(-50%);
 	display: flex;
 	align-items: center;

@@ -6,10 +6,12 @@
 import { mount, unmount } from 'svelte';
 import type { EmbedControl, EmbedDress, EmbedLook } from '../extensions/media';
 import EmbedBar from './EmbedBar.svelte';
+import { setBlockActions } from './block-actions';
 
 export const embedBar: NonNullable<EmbedDress['bar']> = (el: HTMLElement, control: EmbedControl) => {
 	const props = $state<{ look: EmbedLook; control: EmbedControl }>({ look: control.look(), control });
 	const drawn = mount(EmbedBar, { target: el, props });
+	setBlockActions(el, drawn);
 	// Its events are its own, not the editor's (EmbedView.stopEvent).
 	el.querySelector(':scope > .parasol-action-bar')?.setAttribute('data-embed-bar', '');
 	return {

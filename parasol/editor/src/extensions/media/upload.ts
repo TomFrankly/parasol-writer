@@ -37,8 +37,10 @@ export async function upload(file: File, uploads?: Uploads): Promise<string> {
 	return keeper.upload(file, type);
 }
 
-type Pending = { add: { id: object; pos: number; label: string } } | { remove: { id: object } };
+type Pending = { add: { id: object; pos: number; label: string } } | { remove: { id: object } } | { after: { pos: number; end: number } };
 const pendingKey = new PluginKey<DecorationSet>('editor-uploads');
+
+const marker = (el: HTMLElement, pos: number, id: object) => Decoration.widget(pos, el, { id, el, side: -1 });
 
 /** The "Saving …" markers, kept in place as the document changes around them. */
 export function pendingPlugin(): Plugin {
@@ -47,13 +49,16 @@ export function pendingPlugin(): Plugin {
 		state: {
 			init: () => DecorationSet.empty,
 			apply(tr, set) {
-				set = set.map(tr.mapping, tr.doc);
 				const action = tr.getMeta(pendingKey) as Pending | undefined;
+				// Files still on their way to the place one just took: they go after it, not away with the line it replaced.
+				const behind = action && 'after' in action ? set.find(action.after.pos, action.after.pos) : [];
+				set = set.remove(behind).map(tr.mapping, tr.doc);
+				if (action && 'after' in action) set = set.add(tr.doc, behind.map((d) => marker(d.spec.el, action.after.end, d.spec.id)));
 				if (action && 'add' in action) {
 					const el = document.createElement('div');
 					el.className = 'ref-uploading';
 					el.textContent = action.add.label;
-					set = set.add(tr.doc, [Decoration.widget(action.add.pos, el, { id: action.add.id, side: -1 })]);
+					set = set.add(tr.doc, [marker(el, action.add.pos, action.add.id)]);
 				} else if (action && 'remove' in action) {
 					set = set.remove(set.find(undefined, undefined, (spec) => spec.id === action.remove.id));
 				}
@@ -83,6 +88,8 @@ const nodeFor = (view: EditorView, file: File, src: string): Node => {
  */
 export function insertFiles(view: EditorView, files: File[], pos: number | null, onerror: (message: string) => void): void {
 	const uploads = servicesOf(view.state).uploads;
+	// Several files land in the order they were picked, however long each takes.
+	let before: Promise<void> = Promise.resolve();
 	for (const file of files) {
 		if (!mediaType(file) && !uploads.files) {
 			onerror(`${file.name || 'That file'} isn't an image or a clip this can keep`);
@@ -93,7 +100,9 @@ export function insertFiles(view: EditorView, files: File[], pos: number | null,
 		const { $from } = view.state.selection;
 		const at = pos ?? afterBlock($from);
 		view.dispatch(view.state.tr.setMeta(pendingKey, { add: { id, pos: at, label: `Saving ${file.name || 'file'}…` } } satisfies Pending).setMeta('addToHistory', false));
-		upload(file, uploads).then(
+		const kept = upload(file, uploads);
+		kept.catch(() => {}); // it is heard below, on the file's turn
+		before = before.then(() => kept).then(
 			(src) => {
 				if (view.isDestroyed) return;
 				const found = pendingKey.getState(view.state)?.find(undefined, undefined, (spec) => spec.id === id)[0];
@@ -118,7 +127,8 @@ export function insertFiles(view: EditorView, files: File[], pos: number | null,
 function insertBlocksAt(view: EditorView, from: number, to: number, node: Node) {
 	const atEnd = to >= view.state.doc.content.size;
 	// Always leave a line to type on under a picture or a clip at the end.
-	view.dispatch(view.state.tr.replaceWith(from, to, atEnd ? [node, view.state.schema.nodes.paragraph.create()] : [node]).scrollIntoView());
+	const after = { pos: to, end: from + node.nodeSize };
+	view.dispatch(view.state.tr.replaceWith(from, to, atEnd ? [node, view.state.schema.nodes.paragraph.create()] : [node]).setMeta(pendingKey, { after } satisfies Pending).scrollIntoView());
 }
 
 const filesOf = (data: DataTransfer | null): File[] => [...(data?.files ?? [])].filter((f) => f.size > 0);

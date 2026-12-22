@@ -35,10 +35,14 @@
 	import { prefetchIntent } from '../../hover-intent'
 	import { clickAway } from '../../click-away'
 	import { stepFocus } from '../../restore-focus'
-	import type { ThemeState } from '../../theme.svelte'
+	import { themeGroups, type ThemeState } from '../../theme.svelte'
 	import type { LookState } from '../../look.svelte'
 	import { focusSettingRow, settingRowToFocus } from '../../desktop/setting-keys'
 	import { onPhoneSheet } from '../../phone-sheet'
+	import { loadThemeSheet } from '../../theme-sheets'
+
+	/** The themes whose cards are on a phone's screen as the picker opens. */
+	const FIRST_COLORS = 14
 
 	let {
 		theme,
@@ -81,6 +85,20 @@
 	}
 	// In before anyone can reach for it: once the app's first content has drawn.
 	$effect(() => whenFirstContent(themePicker.preload))
+	// On a phone the first cards' colors too: each file that arrives styles the whole page again, which
+	// would hold up the screen as it slides in. One at a time, so none of it is felt.
+	$effect(() => {
+		if (!onPhoneSheet()) return
+		let gone = false
+		const stop = whenFirstContent(async () => {
+			for (const id of themeGroups.flatMap((g) => g.themes).slice(0, FIRST_COLORS)) {
+				if (gone) return
+				await loadThemeSheet(id)
+				await new Promise((next) => setTimeout(next, 120))
+			}
+		})
+		return () => ((gone = true), stop())
+	})
 	// Opened from code (an app's Customize…) before it was in: fetched now. Opened again after it
 	// failed: fetched again (the wait then shows as a first open does, not the old failure).
 	$effect(() => {

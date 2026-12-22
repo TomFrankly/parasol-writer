@@ -369,11 +369,13 @@
 	/** A page whose text can't be changed here and that has none (nor extensions that bring their own): no editor at all, not an empty one. */
 	const noText = (row: string) => vm.textLocked && blankText(vm.source.body?.(row)) && !(vm.source.editorExtensionsFor?.(row) ?? vm.source.editorExtensions)
 	function clickBelow(e: MouseEvent) {
-		if (e.target !== e.currentTarget) return
-		const text = (e.currentTarget as HTMLElement).querySelector('.ProseMirror')
+		// A finger's tap under the page's end counts too (a mouse's press there is the box selection's).
+		const at = e.target as HTMLElement
+		if (at !== e.currentTarget && !(at.matches('.dv-scroll, .dv-inner') && matchMedia('(hover: none) and (pointer: coarse)').matches)) return
+		const text = at.querySelector('.ProseMirror')
 		if (vm.textLocked) return
 		if (text && e.clientY > text.getBoundingClientRect().bottom) page?.addLineAtEnd()
-		else page?.focus()
+		else if (at === e.currentTarget) page?.focus()
 	}
 	function key(e: KeyboardEvent) {
 		if (e.key === 'Escape' && !barOver && !editing && !(e.target as HTMLElement).closest('.pm-doc, textarea')) (e.preventDefault(), vm.close())
@@ -438,6 +440,7 @@
 		if (e.key === 'Escape') (e.preventDefault(), sectionHead ? (headTyped = null) : undoTitle(), titleEl?.blur())
 	}}
 	onkeydown={key}
+	onblank={clickBelow}
 	after={body && !bodyFlows ? hostBody : undefined}
 	afterWide={bodyWide}
 	paper={paperOn}

@@ -289,7 +289,7 @@
 						{#each groups as g (g.name ?? '')}
 							<SidebarSection label={g.name}>
 								{#each g.pages as p (p.id)}
-									<SidebarItem icon={p.icon} label={p.label} active={split && current?.id === p.id} onclick={() => go(p)} data-settings-page-row={p.id} trailing={split ? undefined : chevron} />
+									<SidebarItem icon={p.icon} label={p.label} active={split && current?.id === p.id} onclick={() => go(p)} push={false} data-settings-page-row={p.id} trailing={split ? undefined : chevron} />
 								{/each}
 							</SidebarSection>
 						{:else}
@@ -506,6 +506,13 @@
 		.parasol-settings-body {
 			scrollbar-gutter: stable;
 			padding-inline-end: calc(var(--parasol-space-4) - var(--parasol-scrollbar-gutter));
+		}
+	}
+	/* A phone's scrollbar takes no room, so there is none to give back: the same margin on both sides. */
+	@media (max-width: 559.98px) {
+		.parasol-settings-body {
+			scrollbar-gutter: auto;
+			padding-inline: var(--parasol-space-3);
 		}
 	}
 	.parasol-settings-body :global([data-search-miss]) {

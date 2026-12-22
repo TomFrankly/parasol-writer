@@ -25,6 +25,7 @@ import { blockAtPoint, boxedBlocks, firstLineMiddle, gripBlock, gutterBlock, scr
 import { showBoxes } from '../../core/block-boxes';
 import { dropRects } from '../../core/rects';
 import { blockHandlesKey, sourcesField, sourcesOf } from './sources';
+import { TouchHold, type BlockHoldOptions } from './touch-hold';
 
 export { blockHandlesKey };
 
@@ -61,7 +62,7 @@ const GRIP_SVG =
  */
 export type BlockMenuOpen = (menu: { pos: number; blocks: number[]; boxed: boolean; anchor: HTMLElement; keyboard: boolean }) => void;
 
-export interface BlockHandlesOptions {
+export interface BlockHandlesOptions extends BlockHoldOptions {
 	onmenu: BlockMenuOpen;
 	/** Dresses the grip once it is made (a tooltip); returns its clean-up. */
 	grip?: (grip: HTMLButtonElement) => (() => void) | void;
@@ -87,6 +88,8 @@ class BlockHandles implements PluginView {
 	/** The grip is pressed; `drag` once the pointer has moved far enough. */
 	private press: Press | null = null;
 	private drag: BlockDrag | null = null;
+	/** A finger's way to the same: hold the block itself. */
+	private touch: TouchHold;
 
 	constructor(
 		private view: EditorView,
@@ -118,6 +121,7 @@ class BlockHandles implements PluginView {
 		view.dom.addEventListener('focusin', this.refresh);
 		view.dom.addEventListener('focusout', this.refresh);
 		window.addEventListener('scroll', this.scrolled, { capture: true, passive: true });
+		this.touch = new TouchHold(view, this.host, this.line, options);
 		handles.set(view, this);
 	}
 
@@ -150,6 +154,7 @@ class BlockHandles implements PluginView {
 		return this.press?.pos ?? (this.held >= 0 ? this.held : this.hovered >= 0 ? this.hovered : caret);
 	}
 	destroy() {
+		this.touch.destroy();
 		this.stopDrag();
 		if (this.undress) this.undress();
 		this.grip.remove();

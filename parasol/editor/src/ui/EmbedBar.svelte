@@ -15,6 +15,7 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import type { EmbedControl, EmbedLook } from '../extensions/media'
 	import { safeHref } from '../extensions/link'
+	import type { KeyboardCardItem } from './keyboard-host.svelte'
 
 	let { look, control }: { look: EmbedLook; control: EmbedControl } = $props()
 
@@ -44,6 +45,15 @@
 		return list
 	})
 	const more = $derived<BarAction[]>([{ id: 'copy-link', label: copied ? 'Copied' : 'Copy link', icon: copied ? 'lucide:check' : 'lucide:link', run: () => void copyLink() }])
+
+	/** The same, as rows for the menu a finger's hold opens (block-actions.ts); Duplicate, Insert and Delete are the block's. */
+	export function rows(): KeyboardCardItem[] {
+		return [...actions, ...more].map((a) => ({ id: a.id, label: a.label, icon: a.icon, group: 'video', disabled: a.enabled?.() === false }))
+	}
+	export function run(id: string): void {
+		if (id === 'card:delete') return control.remove()
+		;[...actions, ...more].find((a) => a.id === id)?.run()
+	}
 </script>
 
 <ActionBar label="Video" {actions} {more} menuAll data-testid="embed-bar">

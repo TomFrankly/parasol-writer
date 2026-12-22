@@ -9,7 +9,11 @@
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { shellTooltip } from '@parasolui/ui/desktop'
 
+	import { pageMenu } from '../../lib/phone/page-card.svelte'
+
 	let { voice = true, onhome, onsearch, onnote, onvoice }: { /** Whether this device can record. */ voice?: boolean; onhome: () => void; onsearch: () => void; onnote: () => void; onvoice: () => void } = $props()
+	/** In the phone app, iOS's own card. */
+	const add = pageMenu(() => 'New', () => [{ id: 'note', label: 'New Note', icon: 'square-pen', run: onnote }, ...(voice ? [{ id: 'voice', label: 'Voice Note', icon: 'mic', run: onvoice }] : [])])
 </script>
 
 <div class="pw-phone-bar-fade" aria-hidden="true"></div>
@@ -17,7 +21,7 @@
 	<Button variant="outline" size="icon" class="pw-phone-bar-round" aria-label="Home" onclick={onhome} data-testid="bar-home" {@attach shellTooltip('Home')}><ParasolIcon name="lucide:house" class="size-5" /></Button>
 	<!-- button-ok: it looks like the search field it opens, and is as wide as the bar allows -->
 	<button type="button" class="pw-phone-bar-search" onclick={onsearch} data-testid="bar-search"><ParasolIcon name="lucide:search" class="size-4.5" /><span>Search</span></button>
-	<DropdownMenu.Root>
+	<DropdownMenu.Root bind:open={add.open}>
 		<DropdownMenu.Trigger>
 			{#snippet child({ props })}
 				<Button {...props} variant="outline" size="icon" class="pw-phone-bar-round" aria-label="New" data-testid="bar-new" {@attach shellTooltip('New')}><ParasolIcon name="lucide:square-pen" class="size-5" /></Button>

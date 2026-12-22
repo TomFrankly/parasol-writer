@@ -26,6 +26,8 @@
 	<string>Parasol Writer takes a photo into a new note when you tap Photo.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Parasol Writer records audio into your notes when you tap Record.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Parasol Writer saves a picture from a note to your photos when you choose Save Image.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Parasol Writer turns your recordings into text on this iPhone.</string>
 	<key>UIBackgroundModes</key>

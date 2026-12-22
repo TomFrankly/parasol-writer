@@ -10,6 +10,7 @@
 	import { SettingRow, SettingsDialog } from '@parasolui/ui/desktop'
 	import { SETTINGS_PAGES } from './settings-pages'
 	import { Switch } from '@parasolui/ui/switch'
+	import { viewport } from '@parasolui/ui/viewport'
 	import { Button } from '@parasolui/ui/button'
 	import * as Select from '@parasolui/ui/select'
 	import { WritingSettings, type WritingSection } from '@parasolui/ui/writing'
@@ -136,9 +137,12 @@
 			{/if}
 			<section class="pw-settings-section" aria-labelledby="pw-settings-app">
 				<h2 class="pw-settings-heading" id="pw-settings-app">App</h2>
-				<SettingRow label="Show tooltips" description="Names and shortcuts when you hover over a button.">
-					<Switch bind:checked={s.tooltips} aria-label="Show tooltips" data-testid="settings-tooltips" />
-				</SettingRow>
+				<!-- Nothing hovers on a phone. -->
+				{#if !viewport.phone}
+					<SettingRow label="Show tooltips" description="Names and shortcuts when you hover over a button.">
+						<Switch bind:checked={s.tooltips} aria-label="Show tooltips" data-testid="settings-tooltips" />
+					</SettingRow>
+				{/if}
 				<SettingRow label="Reduce motion" description="Fades instead of slides and zooms, whatever your system is set to.">
 					<Switch bind:checked={s.reduceMotion} aria-label="Reduce motion" data-testid="settings-reduce-motion" />
 				</SettingRow>

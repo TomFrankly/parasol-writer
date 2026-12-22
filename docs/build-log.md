@@ -1302,3 +1302,14 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - Theme and Settings are screens on a phone: edge to edge, solid, in from the side, with Back at the top and by a swipe from the left edge. A theme pick stays, to try another. Neither shows Look, which is a desktop window's layout. In Settings nothing pressed is under 44pt, and switches are half as big again. **kit change** `data-phone-sheet-size="page"` on a popover, SettingsDialog's own phone layout, and AppearanceSettings without `look`. Item 193.
 - A page's three-dot menu is a card iOS draws in the phone app (`PhoneCards.swift`, `src/lib/phone/page-card.svelte.ts`), as the recorder's is: real switches, a second page for a row with choices, and rows that follow the page while it is up. A browser keeps the web sheet. The rows are written twice, in the bar's menu and in the card's list, so a new row goes in both.
 - **kit bug** Going back from a note was slow to start on a phone. The screen that is away was `visibility: hidden`, so WebKit drew all of it again before it could slide; a shadow put on as the slide began redrew the page too; Home had a filter animated over it; and Back waited two frames meant for a page that is still being drawn. In the Simulator, from the finger lifting to the first movement: 335 ms to about 100 the first time, 145 to about 100 after. Item 194.
+
+### Phone: closer to native (Dec 21)
+
+- Settings, a page, Back, Back lands on Home. **kit bug**: the dialog's rows pushed the shell's stack under it (`SettingsDialog.svelte`).
+- Home's gear and a list's New are iOS's own cards, as a page's menu is. The cards' colors are read once and kept, and the first card is prepared after start. Simulator, Debug: the page's freeze on the way to a card 211 ms before, 114 ms now. Not measured on a phone.
+- Theme and Settings slide in without a freeze on the way. **kit bug**: every theme card was drawn during the slide.
+- Settings is centered; its buttons and lists are drawn 36px with wider padding and rounder corners, and take a finger's 44px; a text field stays beside its label. **kit gap**.
+- `npm run ios:phone` installs a Release build (`IOS_CONFIG=Debug` for Safari's inspector).
+- No grips or picture bars under a finger. Hold a block and move to drag it; hold a photo, embed or divider for its actions; tap a photo for a full-screen viewer drawn by iOS (`ios/App/App/PhotoViewer.swift`): pinch, double tap, drag away to close, Share. **kit change**.
+- A tap anywhere under a note's text gives a line to write on. **kit bug**: the lowest strip of the screen ignored it. The line keeps its two lines' room when a photo above it finishes loading.
+- Several photos picked at once all go in, in order. **kit bug**: only the first was kept.

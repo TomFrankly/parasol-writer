@@ -3,6 +3,7 @@
  * In a browser none of this runs.
  */
 import { setKeyboardInset, setKeyboardToolbarHost, type KeyboardCardItem, type KeyboardTool } from '@parasolui/editor/keyboard'
+import { setPictureHost } from '@parasolui/ui/picture'
 import { canRecordHere, recordHere } from './editor/audio-embeds.svelte'
 
 type Shell = { isNativePlatform?: () => boolean }
@@ -23,6 +24,20 @@ function followKeyboard() {
 		document.documentElement.toggleAttribute('data-keyboard', px > 0)
 		setKeyboardInset(px)
 	}
+	let watched: Element | null = null
+	/** The line being written is where caretUp put it: you haven't scrolled since. */
+	let inPlace = false
+	const grown = new ResizeObserver(() => {
+		if (inPlace && document.documentElement.hasAttribute('data-keyboard')) caretUp(false)
+	})
+	/** A photo that loads above the line being written pushes it down: it is brought back, unless you scrolled away. */
+	const watch = (text: Element) => {
+		inPlace = true
+		if (text === watched) return
+		grown.disconnect()
+		grown.observe((watched = text))
+	}
+	document.addEventListener('touchmove', () => (inPlace = false), { capture: true, passive: true })
 	/**
 	 * Brings the caret above the keyboard, with two one-line blocks' room under it (the note's
 	 * scroll-padding, app.css), or as much as there is with the caret still in view. A phone's note runs
@@ -42,6 +57,7 @@ function followKeyboard() {
 		const { scrollPaddingBottom, scrollPaddingTop } = getComputedStyle(scroller)
 		const under = caret.bottom - (scroller.getBoundingClientRect().bottom - (parseFloat(scrollPaddingBottom) || 0))
 		const over = caret.top - scroller.getBoundingClientRect().top - (parseFloat(scrollPaddingTop) || 0)
+		watch(el.closest('.ProseMirror')!)
 		const by = Math.min(under, over)
 		if (by > 0) scroller.scrollBy({ top: by, behavior: smooth && !reducedMotion() ? 'smooth' : 'instant' })
 	}
@@ -69,34 +85,50 @@ function followKeyboard() {
 	window.addEventListener('keyboardWillHide', () => set(0))
 }
 
-/** A CSS color (a token's `var()` too) as `#rrggbb`, as the page draws it now. */
-export function cssHex(css: string): string {
-	const probe = document.body.appendChild(document.createElement('span'))
-	probe.style.color = css
-	const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-	try {
-		if (!paint) return ''
-		paint.fillStyle = getComputedStyle(probe).color
-		paint.fillRect(0, 0, 1, 1)
-		return `#${[...paint.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((n) => n.toString(16).padStart(2, '0')).join('')}`
-	} finally {
-		probe.remove()
-	}
+let paint: CanvasRenderingContext2D | null | undefined
+/** CSS colors (a token's `var()` too) as `#rrggbb`, as the page draws them now: one look at the page and one at the canvas for all of them. */
+function cssHexes(colors: string[]): string[] {
+	paint ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+	if (!paint || !colors.length) return colors.map(() => '')
+	const probes = document.createElement('span')
+	for (const css of colors) probes.appendChild(document.createElement('span')).style.color = css
+	document.body.append(probes)
+	const context = paint
+	;[...probes.children].forEach((probe, i) => {
+		context.fillStyle = getComputedStyle(probe).color
+		context.fillRect(i, 0, 1, 1)
+	})
+	probes.remove()
+	const { data } = context.getImageData(0, 0, colors.length, 1)
+	return colors.map((_, i) => `#${[...data.slice(i * 4, i * 4 + 3)].map((n) => n.toString(16).padStart(2, '0')).join('')}`)
 }
+/** A CSS color as `#rrggbb`. */
+export const cssHex = (css: string): string => cssHexes([css])[0]
 
 export type CardColors = { background: string; foreground: string; muted: string; border: string; destructive: string; chart: string[] }
 
 /** The theme's colors as `#rrggbb`, for the shell's cards: they are drawn outside the page, so they can't read the tokens. */
 export function cardColors(): CardColors {
-	const hex = (token: string) => cssHex(`var(${token})`)
-	return {
-		background: hex('--background'),
-		foreground: hex('--foreground'),
-		muted: hex('--muted-foreground'),
-		border: hex('--border'),
-		destructive: hex('--destructive'),
-		chart: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => hex(`--parasol-chart-${n}`)),
+	if (!kept) {
+		const [background, foreground, muted, border, destructive, ...chart] = cssHexes(['--background', '--foreground', '--muted-foreground', '--border', '--destructive', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `--parasol-chart-${n}`)].map((token) => `var(${token})`))
+		kept = { background, foreground, muted, border, destructive, chart }
 	}
+	return kept
+}
+/** The colors as last read, until the theme changes: a card mustn't wait for them. */
+let kept: CardColors | null = null
+
+/** Once the app has settled: what a first card would otherwise wait for (its colors, the plugin, iOS's own views). */
+function readyCards() {
+	let timer: ReturnType<typeof setTimeout> | undefined
+	const read = (wait: number) => {
+		kept = null
+		clearTimeout(timer)
+		timer = setTimeout(cardColors, wait)
+	}
+	new MutationObserver(() => read(500)).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+	setTimeout(() => void import('./phone/native-cards').then((cards) => cards.prepareCards()), 2000)
+	read(1500)
 }
 
 type ToolbarPlugin = {
@@ -159,6 +191,8 @@ async function nativeToolbar() {
 			run = () => {}
 			void bar.hide()
 		},
+		card: (title, rows, press) => void import('./phone/native-cards').then((cards) => cards.blockOnCard(title, rows, press)),
+		lift: () => void import('./phone/native-cards').then((cards) => cards.tick()),
 	})
 }
 
@@ -166,6 +200,12 @@ async function nativeToolbar() {
 export async function startNativeApp() {
 	if (!isNativeApp()) return
 	followKeyboard()
+	readyCards()
+	setPictureHost({
+		copy: async (png) => (await import('./phone/native-cards')).copyImage(png),
+		share: async (picture, name) => (await import('./phone/native-cards')).shareFile(picture, name),
+		view: (img, share) => void import('./phone/native-cards').then((cards) => cards.viewPhoto(img, share)),
+	})
 	try {
 		await nativeToolbar()
 	} catch (e) {

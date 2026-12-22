@@ -19,6 +19,7 @@ import { MentionView } from './mention-view';
 import { PageView } from './page-view';
 import { calloutMenuHead } from './callout-head.svelte';
 import { pictureBar } from './picture-bar.svelte';
+import { viewPicture } from './view-picture';
 import { embedBar } from './embed-bar.svelte';
 
 declare module '../core/options' {
@@ -33,6 +34,32 @@ declare module '../core/options' {
 	}
 }
 
+/** A finger's tap opens a picture on the whole screen, and leaves the caret and the keyboard alone. Holding it is touch-hold.ts's. */
+function tapOpens(img: HTMLImageElement): () => void {
+	const TAP_MS = 300;
+	const SLOP = 10;
+	let from: { x: number; y: number; at: number } | null = null;
+	const down = (e: TouchEvent): void => {
+		from = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp } : null;
+	};
+	const up = (e: TouchEvent) => {
+		const { clientX, clientY } = e.changedTouches[0];
+		const tap = from && e.timeStamp - from.at < TAP_MS && Math.hypot(clientX - from.x, clientY - from.y) < SLOP;
+		from = null;
+		if (!tap || !img.naturalWidth || !e.cancelable) return;
+		// No click: it would put the caret here, and the keyboard over the picture.
+		e.preventDefault();
+		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+		viewPicture(img);
+	};
+	img.addEventListener('touchstart', down, { passive: true });
+	img.addEventListener('touchend', up);
+	return () => {
+		img.removeEventListener('touchstart', down);
+		img.removeEventListener('touchend', up);
+	};
+}
+
 /**
  * A picture (the media extension's view) that a double-click opens in the kit's lightbox, with
  * tooltips on its controls; with `bar`, the picture's bar (picture-bar.svelte.ts) in place of the
@@ -41,7 +68,14 @@ declare module '../core/options' {
 export class ImageView extends PictureView {
 	constructor(node: Node, view: EditorView, getPos: () => number | undefined, paths: MediaPaths = defaults.mediaPaths, bar = false) {
 		super(node, view, getPos, paths, {
-			picture: (img) => lightbox()(img),
+			picture: (img: HTMLImageElement): (() => void) => {
+				const double = lightbox()(img);
+				const tap = tapOpens(img);
+				return (): void => {
+					if (typeof double === 'function') double();
+					tap();
+				};
+			},
 			tip: (el, text) => shellTooltip({ text })(el),
 			...(bar && { bar: pictureBar }),
 		});

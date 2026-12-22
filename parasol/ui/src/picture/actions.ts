@@ -7,6 +7,23 @@ import { downloadName, rasterToPng, readPicture } from './files'
 import { webHref } from '../components/value/fit'
 import type { Picture } from './picture'
 
+/**
+ * A shell around the page (an iOS or Android app) that copies and shares a picture itself: in a web
+ * view a download goes nowhere, and copying asks for a tap in the page that a native menu isn't.
+ */
+export type PictureHost = {
+	/** Puts a PNG on the clipboard. */
+	copy(png: Blob): Promise<boolean>
+	/** Opens the system's share sheet (Save Image, Messages, …). */
+	share(picture: Blob, name: string): Promise<boolean>
+	/** Shows a picture on the whole screen, from where `img` sits. Without it the page's own lightbox does. */
+	view?(img: HTMLImageElement, share: () => void): void
+}
+let host: PictureHost | null = null
+/** Hands Copy image and Download to a shell (null gives them back). */
+export const setPictureHost = (next: PictureHost | null): void => void (host = next)
+export const pictureHost = (): PictureHost | null => host
+
 const webAddress = (src: string) => webHref(src) !== null
 
 /**
@@ -14,6 +31,14 @@ const webAddress = (src: string) => webHref(src) !== null
  * server won't let it be read, or its bytes aren't a picture (`readPicture`).
  */
 export async function copyPicture(p: Picture): Promise<boolean> {
+	if (host) {
+		try {
+			const { blob, picture } = await readPicture(p.src)
+			return picture && (await host.copy(blob.type === 'image/png' ? blob : await rasterToPng(blob)))
+		} catch {
+			return false
+		}
+	}
 	if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return false
 	try {
 		// The clipboard takes a promise, so Safari keeps the click's permission while it loads.
@@ -37,6 +62,7 @@ export async function copyPicture(p: Picture): Promise<boolean> {
 export async function downloadPicture(p: Picture): Promise<boolean> {
 	try {
 		const { blob } = await readPicture(p.src)
+		if (host) return await host.share(blob, downloadName(p.src, p.title ?? '', blob.type))
 		const url = URL.createObjectURL(blob)
 		const a = document.createElement('a')
 		a.href = url

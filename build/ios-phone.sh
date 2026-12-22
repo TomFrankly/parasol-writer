@@ -11,13 +11,16 @@ set -a; [ -f .env.local ] && . ./.env.local; set +a
 : "${CAPACITOR_APP_ID:?Set CAPACITOR_APP_ID in .env.local}"
 export CAPACITOR_APP_ID
 
+# Release is what a person would have: a debug build's own code runs several times slower. IOS_CONFIG=Debug lets Safari inspect the page.
+config="${IOS_CONFIG:-Release}"
+
 npm run build
 npx cap sync ios
-xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration "$config" \
 	-destination 'generic/platform=iOS' -derivedDataPath ios/build \
 	-allowProvisioningUpdates DEVELOPMENT_TEAM="$IOS_TEAM_ID" APP_BUNDLE_ID="$CAPACITOR_APP_ID" build \
 	| grep -E "error:|warning: .*[Pp]rovision|BUILD (SUCCEEDED|FAILED)" || true
-app=ios/build/Build/Products/Debug-iphoneos/App.app
+app=ios/build/Build/Products/$config-iphoneos/App.app
 [ -d "$app" ] || { echo "The build failed: run the xcodebuild line above without the grep to see why."; exit 1; }
 
 # The first paired iPhone that is reachable, or the one named in IOS_DEVICE.

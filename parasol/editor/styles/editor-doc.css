@@ -1537,6 +1537,29 @@
 		inset: -11px -14px;
 	}
 }
+/* No grip and no bar over a picture where there is no pointer: a finger holds the block (touch-hold.ts).
+   The grip is still where a block menu opens from. */
+@media (hover: none) and (pointer: coarse) {
+	.pm-grip {
+		opacity: 0;
+		pointer-events: none;
+	}
+	.pm-doc .parasol-action-bar:is([data-picture-bar], [data-embed-bar]) {
+		display: none;
+	}
+	/* The hold is the page's: not the browser's menu, its picture drag or a selection. */
+	.pm-doc [contenteditable='false'] {
+		-webkit-touch-callout: none;
+		-webkit-user-drag: none;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+}
+.pm-held .pm-doc {
+	-webkit-touch-callout: none;
+	-webkit-user-select: none;
+	user-select: none;
+}
 .pm-grip.is-open {
 	background: var(--parasol-tint-hover);
 	color: var(--foreground);

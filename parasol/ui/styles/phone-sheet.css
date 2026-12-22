@@ -62,7 +62,8 @@
 	max-width: none;
 	max-height: 100%;
 	overscroll-behavior: contain;
-	border-radius: calc(var(--parasol-radius-12) * 2);
+	/* The screen's own corner less the gap, where the screen has round corners (a Home indicator comes with them). */
+	border-radius: max(calc(var(--parasol-radius-12) * 2), min(calc(env(safe-area-inset-bottom, 0px) * 1.4), var(--parasol-space-12)));
 	padding-top: 0;
 	padding-bottom: var(--phone-sheet-clear);
 	scale: none;
@@ -90,12 +91,30 @@
 }
 [data-phone-sheet='page'] .parasol-gallery-field {
 	min-height: var(--parasol-touch-target);
+	border-radius: var(--parasol-radius-12);
 }
 [data-phone-sheet='page'] > [data-slot='phone-sheet-head']::before {
 	display: none;
 }
 [data-phone-sheet='page'] > [data-slot='phone-sheet-head'][data-titled] {
 	padding-top: 0;
+}
+[data-phone-sheet='page'] [data-slot='phone-sheet-back'] {
+	inset-inline-start: var(--parasol-space-1);
+	bottom: calc((var(--parasol-space-12) - var(--parasol-touch-target)) / 2);
+}
+/* A popover's few fields and buttons stand clear of the sheet's round corners, at a finger's size. */
+[data-phone-sheet=''][data-phone-sheet][data-slot='popover-content'].p-2\.5 {
+	padding-inline: var(--parasol-space-5);
+	padding-bottom: max(var(--phone-sheet-clear), var(--parasol-space-5));
+}
+[data-phone-sheet=''][data-phone-sheet][data-slot='popover-content'].p-2\.5 :is([data-slot='input'], [data-slot='button']:not([data-size^='icon'])) {
+	min-height: var(--parasol-touch-target);
+	border-radius: var(--parasol-radius-12);
+}
+[data-phone-sheet=''][data-phone-sheet][data-slot='popover-content'].p-2\.5 [data-slot='button']:not([data-size^='icon']) {
+	padding-inline: var(--parasol-space-5);
+	font-size: var(--parasol-type-body);
 }
 /* A picker made for a popover's width fills the sheet, and what is left under the head. */
 [data-phone-sheet][data-phone-sheet] > :is(.parasol-theme-picker, .parasol-theme-wait, .parasol-gallery-picker),
@@ -211,12 +230,56 @@
 	.parasol-settings-dialog > .parasol-settings {
 		padding-top: env(safe-area-inset-top, 0px);
 	}
-	.parasol-settings-dialog :is([data-slot='select-trigger'], [data-slot='button'], [data-slot='input'], [data-slot='combobox-trigger']) {
+	/* A control is drawn 36px tall, as iOS draws one in a row, with the padding, corner and text that go
+	   with that height, and takes a finger's 44px round it. A field and Back are 44px as drawn. */
+	.parasol-settings-dialog :is([data-slot='input'], [data-phone-back]) {
 		min-width: var(--parasol-touch-target);
-		min-height: var(--parasol-touch-target);
+		height: var(--parasol-touch-target);
+		border-radius: var(--parasol-radius-12);
+	}
+	.parasol-settings-dialog :is([data-slot='select-trigger'], [data-slot='combobox-trigger'], [data-slot='button']:not([data-phone-back], [data-size^='icon'])) {
+		position: relative;
+		min-width: var(--parasol-touch-target);
+		height: var(--parasol-space-9);
+		padding-inline: calc(var(--parasol-space-1) * 3.5);
+		border-radius: var(--parasol-radius-12);
+		font-size: var(--parasol-type-body);
+	}
+	.parasol-settings-dialog :is([data-slot='select-trigger'], [data-slot='combobox-trigger'], [data-slot='button'], [data-slot='switch'])::after {
+		content: '';
+		position: absolute;
+		inset: min(0px, calc((100% - var(--parasol-touch-target)) / 2));
+	}
+	/* Every row the same height, whatever its control, so the names keep an even beat. */
+	.parasol-settings-dialog .parasol-setting {
+		min-height: calc(var(--parasol-space-9) + var(--parasol-space-4));
 	}
 	.parasol-settings-dialog [data-slot='switch'] {
 		/* The track and thumb are drawn in spacing steps: half as big again, 48 by 27. */
 		--spacing: calc(var(--parasol-space-1) * 1.5);
+	}
+}
+/* The slide moves the screen and nothing else: the dialog's own keyframes fade and grow a shadow too,
+   which has to be painted again at every step. */
+@media (max-width: 559.98px) and (prefers-reduced-motion: no-preference) {
+	:root:not([data-parasol-motion='reduced']) [data-slot='dialog-content'][data-parasol-surface].parasol-settings-dialog {
+		--parasol-modal-duration: var(--parasol-duration-page);
+		will-change: transform;
+		&[data-state='open'] {
+			animation-name: parasol-screen-in;
+		}
+		&[data-state='closed'] {
+			animation-name: parasol-screen-out;
+		}
+	}
+}
+@keyframes parasol-screen-in {
+	from {
+		transform: translateX(100%);
+	}
+}
+@keyframes parasol-screen-out {
+	to {
+		transform: translateX(100%);
 	}
 }

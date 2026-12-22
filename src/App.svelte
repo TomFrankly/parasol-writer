@@ -1085,6 +1085,16 @@
 		plainText.current = on
 	}
 
+	/** Home's gear on a phone's card: the same rows as its menu (homeTools). */
+	const gearMenu = pageMenu(
+		() => workspaces.info.name,
+		() => [
+			{ id: 'theme', label: 'Theme', icon: 'palette', run: () => (themeOpen = true) },
+			{ id: 'settings', label: 'Settings', icon: 'settings', run: () => commands.run('app.settings') },
+			{ id: 'trash', label: 'Trash', icon: 'trash', group: 'trash', run: () => (pageTrashOpen = true) },
+		],
+	)
+
 	// The writing modes, the kit's: Focus for the window (the sidebar and the panes step away, and
 	// come back as they were), Paper and Hemingway for each note.
 	let paneWas: { notes: boolean | undefined; side: boolean; list: boolean } | null = null
@@ -2285,8 +2295,8 @@
 {/snippet}
 
 {#snippet homeTools()}
-	<!-- Home's gear: what a wide window keeps at the foot of its sidebar. -->
-	<DropdownMenu.Root>
+	<!-- Home's gear: what a wide window keeps at the foot of its sidebar. In the phone app it is iOS's own card (gearMenu). -->
+	<DropdownMenu.Root bind:open={gearMenu.open}>
 		<DropdownMenu.Trigger>
 			{#snippet child({ props })}
 				<Button {...props} variant="ghost" size="icon-sm" aria-label="Settings and more" data-testid="home-gear" {@attach shellTooltip('Settings and more')}><ParasolIcon name="lucide:settings" class="size-5" /></Button>

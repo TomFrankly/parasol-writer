@@ -239,6 +239,16 @@
 		.parasol-setting-label {
 			flex: 1 1 8em;
 		}
+		/* A field takes the room its name leaves, so it stays on the name's line however wide the phone is. */
+		.parasol-setting:has(> .parasol-setting-control > :global([data-slot='input'])) {
+			.parasol-setting-label {
+				flex: 0 1 auto;
+			}
+			.parasol-setting-control {
+				flex: 1 1 0;
+				min-width: 0;
+			}
+		}
 		.parasol-setting-description {
 			order: 1;
 			flex: 1 0 100%;

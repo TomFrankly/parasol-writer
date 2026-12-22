@@ -59,6 +59,10 @@ export type KeyboardCardItem = {
 export type KeyboardToolbarHost = {
 	show(tools: KeyboardTool[], run: (id: string) => void): void;
 	hide(): void;
+	/** Draws a held block's menu (a picture's, a divider's) as a sheet titled `title`, `run` doing the row pressed. Without it the page draws its own. */
+	card?(title: string, rows: KeyboardCardItem[], run: (id: string) => void): void;
+	/** A block lifted under a finger: a tap of the phone's motor. */
+	lift?(): void;
 };
 
 let host = $state.raw<KeyboardToolbarHost | null>(null);
