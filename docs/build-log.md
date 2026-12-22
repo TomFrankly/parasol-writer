@@ -1277,3 +1277,15 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
   - **setup problem** WebKit won't open the keyboard for a caret a page places by itself. Capacitor has a switch (`setKeyboardShouldRequireUserInteraction`); it is on only while a new note opens, so closing a menu doesn't bring the keyboard up.
   - **kit gap** Settings' Close shows an "esc" hint on a touch screen. Item 186.
 
+
+### The kit at e8215e09, and its offline support
+
+- `parasol/` is a copy of kit main `e8215e09` (18 changes since `01762ffd`: rounds 10 to 13, selected blocks as one box, the offline setting). Most of Writer's patches are the kit's own now and are gone from the copy. Still patched: the nested MasterDetail (183), short dates in a phone's list rows (178), the Writing settings' names in a file of their own (179), System as an app's own pair of themes (180), `rowPages` and `sidebarLink` exported (181, 184), the edge room of Full Width, and no shortcut on a menu row with a check (177).
+- **kit bug** The kit's MasterDetail still matches panes inside a nested one (183 isn't in it).
+- Offline is the kit's: `offline: { skip, saveOnUse }` in `vite.config.ts` and `offline.start({ toaster, beforeReload })` in `App.svelte`. `build/service-worker.ts` and `src/lib/pwa.svelte.ts` are gone. The timer's sounds are saved too now (100 KB). The iPhone app doesn't start it: its files are in the app.
+- The change of worker, tested with the build before and this one at the same address, in Chromium and WebKit, in a Markdown and a Notes workspace: the update is offered, Reload keeps the text, the old saved files go (`src/lib/installed-app.ts`), a dictionary that was used stays, and the app opens with the server gone.
+- Found on the way: in a Notes workspace the last 0.7 s of typing wasn't in the vault when something said "save now" (Reload, closing the window, switching workspace, Download Backup). In Safari's engine Reload lost it. `flush()` in `block-tree.svelte.ts` now sends what is waiting and waits for the vault's answer. The first update from the old version still runs the old version's Reload, which doesn't.
+- Also gone with the old code: "effect_update_depth_exceeded" errors from its update toast.
+- **kit gap** `persistSource`'s `save()` says nothing about when the store has it, so an app has to track its own store's answers. Item 188.
+- **docs gap** The offline guide doesn't say what to do about an app's own earlier service worker and its caches. Item 189.
+- Found by the full test run: with both side panes open, Edit History's Restore button slid under "Current Version" and couldn't be pressed. The compare bar now keeps to one line, and Preview and Restore are icons when a side is narrow.

@@ -503,8 +503,11 @@ class BlockTree {
 		return this.writing
 	}
 
-	/** Every write so far is in the vault. */
-	flush = () => this.writing
+	/** Every change so far is in the vault: pages, and databases' rows with their pages. */
+	flush = async () => {
+		await this.dbs.saveNow()
+		await this.writing
+	}
 
 	children = (id: string | null) => this.tree.children(id)
 	hasChildren = (id: string) => this.tree.hasChildren(id)

@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
 	import { warmUp } from './lib/warm-up'
-	import { themeFollowsSystem } from './lib/native'
+	import { isNativeApp, themeFollowsSystem } from './lib/native'
 	import { firstScreenDrawn, holdPictureRoom, noteScroller, pictureSizes, picturesIn, whenNoteDrawn } from './lib/launch'
 	import { packNote, readFirstScreen, sameNote, writeFirstScreen, type FirstNote } from './lib/first-screen'
 	import StartNote from './panes/blocks/StartNote.svelte'
@@ -73,7 +73,8 @@
 	import { paletteHue } from './lib/palette-hues'
 	import { DEV, devActions } from './dev/dev-actions'
 	import { MarkupMode } from '@parasolui/markup'
-	import { pwa } from './lib/pwa.svelte'
+	import { offline } from '@parasolui/ui/offline'
+	import { clearOldOfflineCopy, onLaunchFiles } from './lib/installed-app'
 	import { idOf, splitId } from './lib/workspace/workspace.svelte'
 	import { appSettings } from './lib/app-settings.svelte'
 	import { applySyntaxTheme } from './lib/code/syntax-themes.palette'
@@ -171,9 +172,10 @@
 		void restored.then(() => backups.start())
 		// iPhone and iPad: how to install, once, a moment after the app opens.
 		void restored.then(() => setTimeout(showInstallHint, 1500))
-		// The installed app: its service worker, the install prompt, and notes opened from Finder.
-		pwa.start()
-		pwa.onFiles((files) => void restored.then(() => openFiles(files)))
+		// The offline copy, "A new version is ready" with Reload, and the browser's install offer. The phone app has its files with it.
+		const stopOffline = isNativeApp() ? () => {} : offline.start({ toaster, beforeReload: saveEverything })
+		void clearOldOfflineCopy()
+		onLaunchFiles((files) => void restored.then(() => openFiles(files)))
 		// Changes made in other apps show when the window comes back. Coming back fires both focus and
 		// visibilitychange: one rescan at a time, and one more after it if asked for meanwhile.
 		let rescanning = false
@@ -197,6 +199,7 @@
 		return () => {
 			document.removeEventListener('visibilitychange', leaving)
 			window.removeEventListener('pagehide', keepFirstScreen)
+			stopOffline()
 			window.removeEventListener('focus', back)
 			document.removeEventListener('visibilitychange', back)
 		}
@@ -930,7 +933,13 @@
 	/** Saves the open notes now (⌘S, the window losing focus). */
 	async function saveNow() {
 		views.flush()
-		await Promise.all(views.sessions.map((s) => s.save()))
+		for (const editor of rowEditors.values()) editor.flush()
+		await Promise.all([...views.sessions.map((s) => s.save()), blocks ? blockTree.flush() : undefined])
+	}
+	/** Saves whatever is open, of any kind, before a new version of the app loads. Throws if a note couldn't be saved. */
+	async function saveEverything() {
+		await Promise.all([saveNow(), saveCodeFiles()])
+		if (views.sessions.some((s) => s.dirty)) throw new Error('A note isn’t saved')
 	}
 	/** Rename from the notes list: through the note's session when it's open, so typing there keeps its file. */
 	async function renameFromList(id: string, title: string) {
@@ -983,7 +992,8 @@
 		}
 	}
 	onMount(() => {
-		const away = (): void => void saveNow()
+		// A failed save is said where it failed.
+		const away = (): void => void saveNow().catch(() => {})
 		const leave = (e: BeforeUnloadEvent) => {
 			views.flush()
 			for (const s of views.sessions) void s.save()
@@ -1000,7 +1010,7 @@
 				})
 		}, 2000)
 		// A phone puts the app away (and may close it) without blur or beforeunload: save as it goes.
-		const hidden = () => document.visibilityState === 'hidden' && saveNow()
+		const hidden = () => document.visibilityState === 'hidden' && away()
 		window.addEventListener('blur', away)
 		window.addEventListener('beforeunload', leave)
 		window.addEventListener('pagehide', away)
@@ -1261,7 +1271,7 @@
 	/** Download Backup: the database workspace as one `.parasol` file. */
 	async function downloadBackup() {
 		try {
-			await (blocks ? blockTree.flush() : saveNow())
+			await saveNow()
 			const file = await backupVault()
 			const sent = await deliver(file, file.name)
 			if (sent === 'downloaded') toaster.success('Backup downloaded', { description: file.name })
@@ -1418,10 +1428,6 @@
 				})
 		}
 	}
-	$effect(() => {
-		if (!pwa.updateReady) return
-		toaster.show({ id: 'app-update', status: 'info', title: 'A new version is ready', duration: Infinity, action: { label: 'Reload', onClick: () => pwa.update() } })
-	})
 
 	/** A note as a palette row, with its preview: where it is, the matched line, its facts and opening lines. */
 	function noteItem(n: Note, excerpt?: string): Item {
@@ -1635,8 +1641,8 @@
 			pageSearched: false,
 			run: () => ((paletteAt = 'note.move'), (paletteOpen = true)),
 		},
-		{ id: 'app.install', label: 'Install App', group: 'App', icon: 'lucide:download', enabled: () => pwa.installable || canAddToHomeScreen(), run: () => (pwa.installable ? void pwa.install() : showInstallHint({ again: true })) },
-		{ id: 'app.update', label: 'Reload to Update', group: 'App', icon: 'lucide:refresh-cw', enabled: () => pwa.updateReady, run: () => pwa.update() },
+		{ id: 'app.install', label: 'Install App', group: 'App', icon: 'lucide:download', enabled: () => offline.installable || canAddToHomeScreen(), run: () => (offline.installable ? void offline.install() : showInstallHint({ again: true })) },
+		{ id: 'app.update', label: 'Reload to Update', group: 'App', icon: 'lucide:refresh-cw', enabled: () => offline.updateReady, run: () => void offline.update() },
 		{ id: 'edit.undo', label: 'Undo', labelNow: () => history.undoLabel, group: 'Edit', icon: 'lucide:undo-2', keys: ['Mod+Z'], enabled: () => history.canUndo, run: () => history.undo() },
 		{ id: 'edit.redo', label: 'Redo', labelNow: () => history.redoLabel, group: 'Edit', icon: 'lucide:redo-2', keys: ['Mod+Shift+Z'], enabled: () => history.canRedo, run: () => history.redo() },
 		{ id: 'note.back', label: 'Back', group: 'Notes', icon: 'lucide:arrow-left', aliases: ['Previous note', 'History'], keys: ['Mod+['], inFields: true, enabled: () => nav.canBack(noteExists), run: () => walk('back') },
@@ -2414,8 +2420,8 @@
 {/snippet}
 {#snippet foot()}
 	<SidebarSection>
-		{#if pwa.installable}
-			<SidebarItem icon="lucide:download" label="Install App" push={false} onclick={() => void pwa.install()} data-testid="install" />
+		{#if offline.installable}
+			<SidebarItem icon="lucide:download" label="Install App" push={false} onclick={() => void offline.install()} data-testid="install" />
 		{/if}
 		<SidebarItem icon="lucide:trash" label="Trash" push={false} onclick={() => (blocks ? (pageTrashOpen = true) : (trashOpen = true))} data-testid="trash" />
 		<ThemeMenu {theme} {look} bind:open={themeOpen} bind:page={themePage} side="right" align="end">

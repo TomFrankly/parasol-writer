@@ -96,7 +96,7 @@ and fixed what lagged. The test setup is in `perf/README.md`.
    Settings went from 264 to 96 ms on the slow machine, Edit History from 117 to 66 ms and Note
    Info from 136 to 82 ms. Not from the Welcome screen (running a part takes the main thread for a
    moment, and the first click there shouldn't wait), not in dev, and not with Data Saver on.
-3. **The service worker installs after the first note has drawn** (`src/lib/pwa.svelte.ts`).
+3. **The service worker installs after the first note has drawn** (the kit's `offline.start()`).
    Installing caches the whole app (about 8.8 MB), which shouldn't share the network with the first
    visit.
 

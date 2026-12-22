@@ -115,7 +115,7 @@ test('Import brings in Markdown files and a zip, folders and all', async ({ page
 	chooser = page.waitForEvent('filechooser')
 	await page.getByTestId('settings-import').click()
 	await (await chooser).setFiles([{ name: 'Notes.zip', mimeType: 'application/zip', buffer: Buffer.from(await blob.arrayBuffer()) }])
-	await expect(page.getByText(/Imported 2 notes into/)).toBeVisible()
+	await expect(page.getByText(/Imported 2 notes into/).first()).toBeVisible()
 	await page.keyboard.press('Escape')
 	await expect(page.getByTestId('folder').filter({ hasText: 'Recipes' })).toBeVisible()
 	await expect(page.getByTestId('note')).toContainText(['Ideas'])

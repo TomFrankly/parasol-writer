@@ -40,19 +40,32 @@ test('once opened, the app opens with no network', async ({ page, context }) => 
 test('a new version waits, then Reload switches to it', async ({ page }) => {
 	await start(page)
 	await controlled(page)
-	// A new build: the same worker with another cache name, as a deploy would make.
+	// A new build: the same worker with another version, as a deploy would make.
 	const file = 'dist-e2e/sw.js'
 	const original = readFileSync(file, 'utf8')
-	writeFileSync(file, original.replace(/const CACHE = "([^"]+)"/, 'const CACHE = "$1-next"'))
+	const version = /"version":"([0-9a-f]+)"/.exec(original)![1]
+	writeFileSync(file, original.replace(`"version":"${version}"`, `"version":"${version}-next"`))
 	try {
 		await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r!.update()))
 		await expect(page.getByText('A new version is ready', { exact: true })).toBeVisible({ timeout: 10_000 })
-		await page.getByRole('button', { name: 'Reload' }).click()
-		await expect.poll(() => page.evaluate(() => caches.keys().then((k) => k.filter((n) => !n.endsWith('-dictionaries')))), { timeout: 10_000 }).toEqual([expect.stringMatching(/-next$/)])
+		await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Reload' }).click()])
+		await expect.poll(() => page.evaluate(() => caches.keys().then((k) => k.filter((n) => !n.endsWith(':used')))), { timeout: 10_000 }).toEqual([expect.stringMatching(/-next$/)])
 		await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
 	} finally {
 		writeFileSync(file, original)
 	}
+})
+
+test('what Writer’s own older service worker saved goes once this one runs the app', async ({ page }) => {
+	await start(page)
+	await controlled(page)
+	await page.evaluate(async () => {
+		await (await caches.open('parasol-writer-0123456789ab')).put('/', new Response('old'))
+		await (await caches.open('parasol-writer-dictionaries')).put('/dictionaries/en_US/en_US-large.aff', new Response('old'))
+	})
+	await page.reload()
+	// The dictionary that was used is saved again before the old copy goes.
+	await expect.poll(() => page.evaluate(() => caches.keys().then((k) => k.map((n) => n.replace(/:[0-9a-f]+$/, ':version')).sort())), { timeout: 10_000 }).toEqual(['parasol-offline:/:used', 'parasol-offline:/:version'])
 })
 
 test('the Install App button shows when the browser offers it', async ({ page }) => {
@@ -100,11 +113,13 @@ test('a note opened from Finder shows when it’s in an open folder, and says wh
 test('installing caches the app and its later chunks, not the share images in brand/', async ({ page }) => {
 	await page.goto('/')
 	const sw = await (await page.request.get('/sw.js')).text()
-	const files: string[] = JSON.parse(/const FILES = (\[.*\])/.exec(sw)![1])
-	expect(files.filter((f) => f.startsWith('/brand/'))).toEqual([])
-	expect(files.some((f) => f.startsWith('/dictionaries/'))).toBe(false)
+	const saved: { files: Record<string, string>; onUse: Record<string, string> } = JSON.parse(/\((\{"version".*\})\)\s*$/.exec(sw)![1])
+	const files = Object.keys(saved.files)
+	expect(files.filter((f) => f.startsWith('brand/'))).toEqual([])
+	expect(files.some((f) => f.startsWith('dictionaries/'))).toBe(false)
+	expect(Object.keys(saved.onUse).filter((f) => f.endsWith('.dic')).length).toBe(4)
 	// Settings, the Teleprompter, Gallery and Table load later, but open offline too.
-	for (const chunk of ['Settings', 'teleprompter', 'NotesGallery', 'NotesTable']) expect(files.some((f) => f.startsWith(`/assets/${chunk}-`) && f.endsWith('.js'))).toBe(true)
+	for (const chunk of ['Settings', 'teleprompter', 'NotesGallery', 'NotesTable']) expect(files.some((f) => f.startsWith(`assets/${chunk}-`) && f.endsWith('.js'))).toBe(true)
 	// The share images are still there for link previews, just not cached.
 	expect((await page.request.get('/brand/og.png')).ok()).toBe(true)
 })

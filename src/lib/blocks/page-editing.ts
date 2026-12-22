@@ -16,7 +16,7 @@ export function textItems(text: string): EditorMenuItem[] {
 	return [{ id: 'add-to-dictionary', label: `Add “${word}” to Dictionary`, icon: 'lucide:book-plus', run: () => speller.add(word) }]
 }
 
-/** The editors of the row pages that are open, by row key: a command (Zoom Into Heading) reads the caret from the one in front. */
+/** The editors of the pages that are open, by row key (a row's page) or page id: a command (Zoom Into Heading) reads the caret from the one in front, and "save now" asks each for typing still in its pause. */
 export const rowEditors = new Map<string, PageEditorHandle>()
 
 /** Audio in a page: the block, its player, and recording into the page; the file is kept in the workspace. */

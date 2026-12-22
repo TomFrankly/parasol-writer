@@ -10,7 +10,6 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
 import { parasol } from '@parasolui/ui/vite'
 import { THEME } from './src/theme-options'
-import { serviceWorker } from './build/service-worker'
 import { siteUrl } from './build/site-url'
 import { markup } from '@parasolui/markup/vite'
 import { hoverMedia } from './build/hover-media'
@@ -29,9 +28,11 @@ export default defineConfig({
 			// `pageColors` also paints <html> in the saved theme's background there, before the stylesheet is in,
 			// so the phone app (and a slow connection) never shows a white page under a dark theme.
 			theme: { ...THEME, pageColors: true },
+			// sw.js, which saves the build so the app opens with no network (App.svelte starts it). The share
+			// images and logos in brand/ (1.6 MB) are only for link previews; a spelling dictionary (0.9 MB
+			// each) is saved the first time it's used.
+			offline: { skip: ['brand/**'], saveOnUse: ['dictionaries/**'] },
 		}),
-		// sw.js, which caches the build so the installed app opens offline (build/service-worker.ts).
-		serviceWorker(),
 		// The site's address in index.html's share cards (build/site-url.ts; set SITE_URL to change it).
 		siteUrl(),
 		// Dev builds: Markup mode's source tags and search (the Dev menu). A build carries none of it.

@@ -123,8 +123,8 @@
 			</Button>
 			<span class="pw-cmp-grow"></span>
 			{@render switcher('old')}
-			<Button size="sm" disabled={!counts || (!counts.added && !counts.removed)} onclick={() => onrestore(name)} data-testid="compare-restore" {@attach shellTooltip('Make this version the current one. The current text is kept as a snapshot.')}>
-				<ParasolIcon name="lucide:rotate-ccw" />Restore
+			<Button size="sm" disabled={!counts || (!counts.added && !counts.removed)} onclick={() => onrestore(name)} aria-label="Restore" data-testid="compare-restore" {@attach shellTooltip('Make this version the current one. The current text is kept as a snapshot.')}>
+				<ParasolIcon name="lucide:rotate-ccw" /><span class="pw-cmp-word">Restore</span>
 			</Button>
 			{#if mode === 'old'}{@render close()}{/if}
 		</div>
@@ -169,8 +169,8 @@
 
 {#snippet switcher(side: 'old' | 'now')}
 	{#if mode === 'diff'}
-		<Button variant="ghost" size="sm" onclick={() => (mode = side)} data-testid="compare-preview-{side}" {@attach shellTooltip(side === 'old' ? 'See this version in the editor' : 'See the current version in the editor')}>
-			<ParasolIcon name="lucide:eye" />Preview
+		<Button variant="ghost" size="sm" onclick={() => (mode = side)} aria-label="Preview" data-testid="compare-preview-{side}" {@attach shellTooltip(side === 'old' ? 'See this version in the editor' : 'See the current version in the editor')}>
+			<ParasolIcon name="lucide:eye" /><span class="pw-cmp-word pw-cmp-word-preview">Preview</span>
 		</Button>
 	{:else}
 		<Button variant="ghost" size="sm" onclick={() => (mode = 'diff')} data-testid="compare-diff" {@attach shellTooltip('Back to the two versions side by side')}>
@@ -211,6 +211,7 @@
 		min-width: 0;
 		min-height: var(--parasol-space-12);
 		padding: var(--parasol-space-2) var(--parasol-space-3);
+		container: cmp-side / inline-size;
 		border-top: var(--parasol-space-1) solid;
 	}
 	.pw-cmp-old {
@@ -227,11 +228,37 @@
 	.pw-cmp-now > :global(.parasol-icon) {
 		margin-inline-start: var(--parasol-space-2);
 	}
+	/* One line, always: with little room Preview, then Restore are their icons, and the names end in "…". */
+	.pw-cmp-side > :global(*) {
+		flex-shrink: 0;
+	}
+	.pw-cmp-label,
+	.pw-cmp-counts {
+		white-space: nowrap;
+	}
+	.pw-cmp-side > .pw-cmp-label {
+		flex-shrink: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	@container cmp-side (max-width: 27rem) {
+		.pw-cmp-word-preview,
+		.pw-cmp-kind {
+			display: none;
+		}
+	}
+	@container cmp-side (max-width: 21rem) {
+		.pw-cmp-word {
+			display: none;
+		}
+	}
 	.pw-cmp-label {
 		font-weight: var(--parasol-font-weight-semibold);
 		color: var(--foreground-strong);
 	}
-	.pw-cmp-old :global(.pw-cmp-pick) {
+	.pw-cmp-old > :global(.pw-cmp-pick) {
+		flex-shrink: 1;
 		min-width: 0;
 		font-weight: var(--parasol-font-weight-semibold);
 		color: var(--foreground-strong);

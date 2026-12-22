@@ -96,7 +96,7 @@ test('a Notes workspace backs up to the chosen folder: a snapshot, its image onc
 	// Back Up Now writes another snapshot, marked manual; the image isn't written again.
 	await page.waitForTimeout(1100)
 	await page.getByTestId('backups-now').click()
-	await expect(page.getByText('Backup saved')).toBeVisible()
+	await expect(page.getByText('Backup saved', { exact: true })).toBeVisible()
 	held = await folder(page)
 	expect(held[0].snapshots.filter((n) => n.endsWith('(manual).parasol'))).toHaveLength(1)
 	expect(held[0].snapshots.filter((n) => n.endsWith('.parasol'))).toHaveLength(2)

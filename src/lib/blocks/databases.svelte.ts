@@ -42,6 +42,10 @@ type Call = <T = unknown>(op: string, ...args: unknown[]) => Promise<T>
 
 export class Databases {
 	#open = new Map<string, Db>()
+	/** The databases changed since they were last sent to the vault (the kit sends one a moment after a change). */
+	#unsaved = new Set<string>()
+	/** What was sent to the vault and hasn't been answered. */
+	#sending = new Set<Promise<unknown>>()
 	/** Goes up as databases open or are forgotten, so what reads `get` reads again. */
 	#rev = $state(0)
 	/** The databases as each source sees them: which there are, and one's source once it's read. */
@@ -159,7 +163,7 @@ export class Databases {
 		const have = this.#open.get(id)
 		if (have) return have
 		const call = this.call()
-		const store = call ? { load: (key: string) => call('kept', key), save: (key: string, saved: unknown) => call<void>('keep', key, saved) } : undefined
+		const store = call ? { load: (key: string) => call('kept', key), save: (key: string, saved: unknown) => (this.#unsaved.delete(id), this.#keep(call, key, saved)) } : undefined
 		const kept = persistSource(new DbSource(id, seed?.fields ?? NEW_FIELDS(), seed?.rows ?? [], this.world), {
 			key: `db:${id}`,
 			...(store ? { store } : { storage: null }),
@@ -176,7 +180,7 @@ export class Databases {
 			workspaceKey(`parasol-writer:db-views:${id}`),
 			() => source.fields,
 			() => seed?.views?.(source.fields) ?? [makeView(source.fields, { name: VIEW_NAMES[kind], kind })],
-			call ? { store: { load: () => call<ViewConfig[] | null>('kept', `views:${id}`), save: (all) => call<void>('keep', `views:${id}`, all) } } : {},
+			call ? { store: { load: () => call<ViewConfig[] | null>('kept', `views:${id}`), save: (all) => this.#keep(call, `views:${id}`, all) } } : {},
 		)
 		const db = new Db(id, source, views, ready, () => kept.save())
 		const gone = this.#goneOf(id)
@@ -188,6 +192,7 @@ export class Databases {
 		}
 		source.subscribe((c) => {
 			if (!db.loaded) return
+			this.#unsaved.add(id)
 			this.changed()
 			// A trashed row that's back (Undo): it leaves the Trash before the database is saved with it.
 			const back = gone.size ? source.rows.filter((r) => gone.has(r)) : []
@@ -205,16 +210,27 @@ export class Databases {
 		this.#open.set(id, db)
 		return db
 	}
+	/** Sends `value` to the vault under `key`, and remembers it until the vault answers. */
+	#keep(call: Call, key: string, value: unknown) {
+		const sent = call<void>('keep', key, value)
+		const done = () => this.#sending.delete(sent)
+		this.#sending.add(sent)
+		sent.then(done, done)
+		return sent
+	}
+	/** Every change so far is in the vault: those still waiting for their pause are sent now. Throws if one couldn't be kept. */
+	async saveNow() {
+		for (const id of this.#unsaved) void this.#open.get(id)?.save()
+		// The kit hands a save over in the next microtask.
+		await Promise.resolve()
+		await Promise.all(this.#sending)
+	}
 	/** Copies a database's rows, properties, row pages and views to another id (Duplicate). */
 	async copy(from: string, to: string) {
 		const call = this.call()
 		if (!call) return
 		const open = this.#open.get(from)
-		if (open?.loaded) {
-			open.save()
-			// The save is handed to the vault a moment later; the vault answers in the order it was asked.
-			await new Promise((r) => setTimeout(r, 30))
-		}
+		if (open?.loaded) await this.saveNow()
 		await call('keep', `db:${to}`, await call('kept', `db:${from}`))
 		await call('keep', `views:${to}`, open?.loaded ? $state.snapshot(open.views.saved) : await call('kept', `views:${from}`))
 	}
@@ -227,11 +243,13 @@ export class Databases {
 	/** Forgets what's open (the vault changed in another tab). */
 	clear() {
 		this.#open.clear()
+		this.#unsaved.clear()
 		this.#rev++
 	}
 	/** Deletes a database's rows and views from the vault (Delete Forever). */
 	drop(id: string) {
 		this.#open.delete(id)
+		this.#unsaved.delete(id)
 		const call = this.call()
 		void call?.('keep', `db:${id}`, null)
 		void call?.('keep', `views:${id}`, null)

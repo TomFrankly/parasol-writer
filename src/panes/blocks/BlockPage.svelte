@@ -19,7 +19,7 @@
 	import { databaseBlocks } from '@parasolui/views/embed'
 	import { databaseHost } from '../../lib/blocks/db-host'
 	import { pageDeskUi } from '../../lib/blocks/desk.svelte'
-	import { pageAudio, spellCheck, textItems } from '../../lib/blocks/page-editing'
+	import { pageAudio, rowEditors, spellCheck, textItems } from '../../lib/blocks/page-editing'
 
 	let {
 		onadd,
@@ -92,6 +92,10 @@
 			blockTree.closePeek()
 		}
 	}
+	$effect(() => {
+		const id = node?.id
+		return () => void (id && rowEditors.delete(id))
+	})
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (the desk's right-click menu: the page's own menus are its blocks') -->
@@ -180,6 +184,7 @@
 							menuItems={textItems}
 							extensions={[databaseBlocks(databaseHost), spellCheck(), ...pageAudio]}
 							hemingway={!peeked && writingModes.on(node.id, 'hemingway') ? writingSetting.hemingway : null}
+							onready={(e) => rowEditors.set(node.id, e)}
 							onchange={(d, page) => blockTree.setDoc(page, d, me)}
 							onexit={(d, page) => blockTree.setDoc(page, d, me)}
 						/>

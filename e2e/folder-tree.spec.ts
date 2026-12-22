@@ -216,8 +216,9 @@ test('a folder of thousands of files draws only the rows near the screen, and ke
 	await expect(treeNote(page, 'Zebra')).toBeFocused()
 
 	// A note opened from elsewhere is revealed in the tree, though its row wasn't drawn.
-	await body.evaluate((el) => (el.scrollTop = 0))
 	await treeNote(page, 'Welcome').click()
+	// The click scrolled to Welcome, the last row, with Zebra beside it: back to the top.
+	await body.evaluate((el) => (el.scrollTop = 0))
 	await expect(treeNote(page, 'Zebra')).toHaveCount(0)
 	await page.getByTestId('folders-menu').click()
 	await expect(page.getByTestId('folders-reveal')).toBeVisible()

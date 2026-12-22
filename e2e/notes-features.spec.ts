@@ -29,6 +29,8 @@ async function start(page: Page, size = { width: 1440, height: 900 }) {
 async function newNote(page: Page, name: string) {
 	await page.getByTestId('new-note').click()
 	await expect(page.getByTestId('row-page').getByTestId('page-title')).toHaveValue('')
+	// Its name is typed in the list, once the row is drawn.
+	await expect(page.getByTestId('notes-list').locator('.parasol-inline-edit')).toBeFocused()
 	await page.keyboard.type(name)
 	await page.keyboard.press('Enter')
 	await expect(listed(page).filter({ hasText: name })).toHaveCount(1)
@@ -293,6 +295,27 @@ test('a backup keeps the Trash: a trashed note is still in the Trash of the work
 	await trash.getByTestId('trash-restore').click()
 	await page.keyboard.press('Escape')
 	await expect(listed(page).filter({ hasText: 'Old plan' })).toHaveCount(1)
+	expect(errors).toEqual([])
+})
+
+test('Download Backup right after typing has the last words: they are saved first, not a moment later', async ({ page }) => {
+	const { errors } = await start(page)
+	await newNote(page, 'Last minute')
+	await write(page, 'First words.')
+	await page.waitForTimeout(1500)
+	const button = page.getByTestId('workspace-switcher')
+	await button.click()
+	await expect(page.getByTestId('workspace-backup')).toBeVisible()
+	await page.keyboard.press('Escape')
+	await openNote(page).click()
+	await page.keyboard.press('ControlOrMeta+End')
+	const saving = page.waitForEvent('download')
+	await page.keyboard.type(' Zanzibar')
+	await page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="workspace-switcher"]')!.focus())
+	await page.keyboard.press('Enter')
+	await page.getByTestId('workspace-backup').dispatchEvent('click')
+	const path = await (await saving).path()
+	expect(readFileSync(path).includes('Zanzibar')).toBe(true)
 	expect(errors).toEqual([])
 })
 
