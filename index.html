@@ -24,8 +24,8 @@
 		<meta name="twitter:description" content="A beautiful Markdown editor for Chrome-based browsers." />
 		<meta name="twitter:image" content="%SITE_URL%brand/x-card.png" />
 		<meta name="twitter:image:alt" content="Parasol Writer: A beautiful Markdown editor for Chrome-based browsers. The app, with folders, notes and an open note, fades out below." />
-		<!-- The installable app: its manifest (public/manifest.webmanifest) and the window bar's color. -->
-		<link rel="manifest" href="/manifest.webmanifest" />
+		<!-- The installable app: its manifest (public/manifest.webmanifest; asked for with the sign-in cookie, which a private copy needs) and the window bar's color. -->
+		<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
 		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
 		<meta name="theme-color" content="#1c1c1c" media="(prefers-color-scheme: dark)" />
 		<!-- A visit in the seconds after a deploy can get the page from before it, whose files are gone

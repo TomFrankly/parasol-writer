@@ -39,9 +39,12 @@ It's a static app, served by a Cloudflare Worker with no code of its own (`wrang
 npm run deploy   # builds, then `wrangler deploy` (needs Wrangler, signed in to the account)
 ```
 
+For a copy only you can open, behind Cloudflare Access: [Your own private copy](docs/private-copy.md).
+
 ## How it's put together
 
 - `src/`: the app.
+- `server/`: the Worker behind a private copy.
 - `parasol/`: a copy of the Parasol UI packages it uses, from the kit commit in `parasol/kit-commit.txt`.
   See the kit's Quick start, "Make your app".
 - `docs/build-log.md`: how the app was built, step by step, with every snag.

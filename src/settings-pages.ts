@@ -4,12 +4,16 @@
  */
 import type { SettingsPage } from '@parasolui/ui/desktop'
 import { WRITING_SECTION_PAGES } from '@parasolui/ui/writing'
+import { isNativeApp } from './lib/native'
 
 const MODES = 'Writing Modes'
+/** The phone app only: in a browser, a private copy has signed you in before the app opens. */
+const ACCOUNT: SettingsPage = { id: 'account', label: 'Account', icon: 'lucide:circle-user', keywords: ['Sign In', 'Sign Out', 'Log in', 'Private copy', 'Cloudflare', 'Passkey', 'Sync'] }
 export const SETTINGS_PAGES: SettingsPage[] = [
 	{ id: 'general', label: 'General', icon: 'lucide:settings', keywords: ['Default folder', 'New notes', 'Subfolders', 'Show notes in sidebar', 'Folder tree', 'File tree', 'Files', 'Tooltips', 'Reduce motion', 'Animation', 'Import', 'Export', 'Download', 'Backup', 'Zip', 'Storage', 'Kept on this device'] },
 	{ id: 'workspace', label: 'Workspace', icon: 'lucide:layers', keywords: ['Workspace type', 'Vault', 'Markdown Files', 'Notes', 'Block Tree', 'Icon', 'Avatar', 'Emoji', 'Name', 'Rename'] },
 	{ id: 'backups', label: 'Backups', icon: 'lucide:hard-drive', keywords: ['Automatic backups', 'Backup folder', 'Back Up Now', 'Restore', 'Snapshots', 'Download Backup', 'Time Machine'] },
+	...(isNativeApp() ? [ACCOUNT] : []),
 	{ id: 'sources', label: 'Sources', icon: 'lucide:images', keywords: ['Icons', 'Icon sets', 'Tabler', 'Iconify', 'Emoji', 'Lucide', 'Covers', 'Images', 'Photos', 'Custom set', 'Cleveland Museum of Art', 'Unsplash', 'Wikimedia Commons'] },
 	{ id: 'appearance', label: 'Appearance', icon: 'lucide:palette', keywords: ['Theme', 'Dark mode', 'Light mode', 'Look', 'Layout'] },
 	{ id: 'editor', label: 'Editor', icon: 'lucide:pen-line', keywords: ['Text width', 'Full width', 'Text size', 'Font size', 'Font', 'Typeface', 'Line spacing', 'Line height', 'Weight', 'Toolbar', 'Status bar', 'Indent guides', 'Paper Mode on new notes'] },

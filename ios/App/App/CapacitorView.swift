@@ -40,6 +40,7 @@ final class WriterViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(PhoneCardsPlugin())
         bridge?.registerPluginInstance(PhoneSearchBarPlugin())
         bridge?.registerPluginInstance(PhoneListBarPlugin())
+        bridge?.registerPluginInstance(AccountPlugin())
         startOnSystemTheme()
         paintBehindPage()
         followLaunch()

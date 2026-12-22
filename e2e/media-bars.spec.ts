@@ -72,7 +72,7 @@ test("a picture's bar: Expand, Add link (kept as a link around it), Copy image, 
 	await page.getByTestId('picture-bar-more').click()
 	await expect(page.getByTestId('picture-bar-menu')).toContainText('Open link')
 	await page.getByTestId('picture-bar-delete').click()
-	await expect(page.getByText('Moved dot.png to the Trash')).toBeVisible()
+	await expect(page.getByText('Moved dot.png to the Trash', { exact: true })).toBeVisible()
 	await expect(editor(page).locator('img')).toHaveCount(0)
 	await expect.poll(() => exists(page, 'dot.png')).toBe(false)
 	await expect.poll(() => read(page, 'Pics.md'), { timeout: 5000 }).toBe('Above\n\nBelow\n')

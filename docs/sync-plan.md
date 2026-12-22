@@ -1,6 +1,6 @@
 # Sync and sign-in for database workspaces: the plan
 
-Status: a plan, nothing built. Sign-in changed on Dec 22: Cloudflare Access, not a sign-in of our own (see Sign-in). Markdown workspaces never sync through Writer: their folders are files that other apps (Obsidian, iCloud Drive, Dropbox, git) already sync.
+Status: the sign-in is built and tried against a stand-in ([how to set it up](private-copy.md)), not yet against Cloudflare. Sync isn't built. Sign-in changed on Dec 22: Cloudflare Access, not a sign-in of our own (see Sign-in). Markdown workspaces never sync through Writer: their folders are files that other apps (Obsidian, iCloud Drive, Dropbox, git) already sync.
 
 ## What a person sees
 
@@ -69,10 +69,10 @@ Attachments go to R2 as bytes, never as rows. When a limit is hit the app keeps 
 
 **Cloudflare Access, in front of a second copy of the app** (decided Dec 22; the details are the recommendation). Each person runs Writer in their own Cloudflare account, so the sign-in only has to know its owner. Access does that with nothing for us to build or keep safe: no passwords, no codes to email, no accounts table.
 
-- **Two Workers from one repository.** The public demo stays as it is: files only, no sign-in, no sync. A Wrangler environment (`[env.private]`) deploys the same app as a second Worker at its own address, with the Durable Object and the R2 bucket. Bindings and routes belong to one environment, so the demo has no way to reach anyone's notes.
-- **An Access application on that address**, with one rule: these email addresses. Signing in is a Cloudflare account or a code by email; Google and GitHub can be added. A session lasts up to a month. It has to be an application on the hostname: the one-click Access on a Worker refuses WebSockets, which sync needs.
+- **Two Workers from one repository.** The public demo stays as it is: files only, no sign-in, no sync. A second Wrangler file (`wrangler.private.jsonc`, yours and not in the repository) deploys the same app as a second Worker at its own address, and will have the Durable Object and the R2 bucket. The demo's file has neither, so it has no way to reach anyone's notes.
+- **An Access application on that address**, with one rule: these email addresses. Signing in is a passkey, or a code by email; Google and GitHub can be added. A session lasts up to a month. It has to be an application on the hostname: the one-click Access on a Worker refuses WebSockets, which sync needs.
 - **The Worker checks too.** It verifies the signed token Access adds to each request (`Cf-Access-Jwt-Assertion`: signature, issuer, audience, expiry) before it touches a Durable Object, and answers nothing without one. A mistake in the dashboard then can't open the notes.
-- **The phone app can't use the browser's sign-in cookie**, because its page isn't on that address. It uses Access's OAuth for apps: the sign-in page opens in iOS's own sheet, and the app gets short-lived tokens that it renews and keeps in the Keychain. **To try first**, with an empty Worker: this sign-in from the app, and a WebSocket through Access, on Wi-Fi and after the session ends.
+- **The phone app can't use the browser's sign-in cookie**, because its page isn't on that address. It uses Access's OAuth for apps: the sign-in page opens in iOS's own sheet, and the app gets short-lived tokens that it renews and keeps in the Keychain. iOS makes the requests and holds the WebSocket: a page can't put a token on a WebSocket, and never needs to see one. **Still to try** on the real thing: a WebSocket through Access, on Wi-Fi and after the session ends.
 - **Cost:** Zero Trust is free up to 50 people, though signing up for it asks for a payment method. R2 also asks for one.
 - **Before:** an email code and passkeys built on the Worker. Still the way if Writer ever has accounts for other people.
 
@@ -105,4 +105,4 @@ Steps 1–5 are about four to five weeks of focused work.
 | Conflicts | A · Last write wins, other version kept; CRDT trial beside it | B · CRDT from the start |
 | Sign-in | Cloudflare Access on a second, private address (chosen Dec 22) | Email code plus passkeys, on our Worker |
 | Encryption | In transit and at rest; end-to-end later, per vault | End-to-end from the start |
-| Where it runs | The same Cloudflare account as the app; sync on `sync.parasol-writer.thomasjfrank.com` | A separate domain or account |
+| Where it runs | The same Cloudflare account as the app; sync at its own address | A separate domain or account |

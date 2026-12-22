@@ -228,6 +228,7 @@ test("a block's grip stays beside its first line when the block is indented, out
 })
 
 test('a Block Tree has databases: an inline one in a page and one of its own, their rows pages, kept through a reload', async ({ page }) => {
+	test.slow()
 	const errors: string[] = []
 	page.on('pageerror', (e) => errors.push(e.message))
 	await page.setViewportSize({ width: 1440, height: 900 })
@@ -239,7 +240,8 @@ test('a Block Tree has databases: an inline one in a page and one of its own, th
 	await dialog.getByTestId('workspace-name').fill('Wiki')
 	await dialog.getByTestId('workspace-kind-blocks').click()
 	await dialog.getByTestId('workspace-done').click()
-	await expect(row(page, 'Welcome')).toBeVisible()
+	// A new workspace loads the page again, which takes the dev server a while with other tests beside it.
+	await expect(row(page, 'Welcome')).toBeVisible({ timeout: 15_000 })
 
 	// Add Sample Databases: a page with an inline Tasks database and a linked view of Pokémon.
 	await page.keyboard.press('ControlOrMeta+k')
@@ -277,6 +279,7 @@ test('a Block Tree has databases: an inline one in a page and one of its own, th
 })
 
 test('a Block Tree opens database rows in tabs, links databases with relations, rollups and formulas, keeps page history, and duplicates a page with its databases', async ({ page }) => {
+	test.slow()
 	test.setTimeout(60_000)
 	const errors: string[] = []
 	page.on('pageerror', (e) => errors.push(e.message))
@@ -289,7 +292,8 @@ test('a Block Tree opens database rows in tabs, links databases with relations, 
 	await dialog.getByTestId('workspace-name').fill('Wiki')
 	await dialog.getByTestId('workspace-kind-blocks').click()
 	await dialog.getByTestId('workspace-done').click()
-	await expect(row(page, 'Welcome')).toBeVisible()
+	// A new workspace loads the page again, which takes the dev server a while with other tests beside it.
+	await expect(row(page, 'Welcome')).toBeVisible({ timeout: 15_000 })
 	await page.keyboard.press('ControlOrMeta+k')
 	await page.keyboard.type('Add Sample Databases')
 	await page.keyboard.press('Enter')

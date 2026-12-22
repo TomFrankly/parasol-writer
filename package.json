@@ -16,6 +16,7 @@
 		"test:e2e": "playwright test",
 		"notices": "node build/notices.mjs",
 		"deploy": "vite build && wrangler deploy",
+		"deploy:private": "vite build && wrangler deploy -c wrangler.private.jsonc",
 		"ios:phone": "build/ios-phone.sh"
 	},
 	"dependencies": {

@@ -1388,3 +1388,12 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - The card's rows can now have a level, a second button, a swipe to delete and a line of text to ask for (`MenuRow` in `native-cards.ts`).
 - An earlier version's text had no margin at its sides, and left the bottom of a phone's screen empty: it uses the kit's `Dialog.Body` now.
 - In a phone's browser the side pane is still a web sheet, with round tabs a finger's size.
+
+### A private copy, and signing in to it (Dec 22)
+
+- **The Worker** (`server/worker.ts`) serves the same app behind Cloudflare Access. It checks Access's signed token itself on every request, files included, and answers nothing until it's set up. It says who is signed in, and echoes on a WebSocket.
+- **The phone** signs in with Access's OAuth for apps (`Account.swift`): the page opens in iOS's sheet, and the tokens stay in the Keychain and in Swift. Settings › Account, in the phone app only.
+- **Tried against a stand-in** for Access (`server/dev-access.mjs`): signing in, renewing after the token ran out, a WebSocket, and strangers turned away. Not yet against Cloudflare.
+- The manifest is asked for with the sign-in cookie (`crossorigin="use-credentials"`): without it, Access would turn the browser away and the private copy couldn't be installed.
+- **setup problem** `wrangler dev` stops when its runtime is older than the config's `compatibility_date`, and when a build replaces `dist/` under it.
+- Settings on a phone no longer has a Focus Mode page.

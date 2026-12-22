@@ -23,5 +23,5 @@
 		"maxNodeModuleJsDepth": 2,
 		"types": ["vite/client", "node"]
 	},
-	"include": ["build/**/*.ts", "src/**/*.ts", "src/**/*.svelte", "vite.config.ts", "vitest.config.ts", "playwright.config.ts", "e2e/**/*.ts"]
+	"include": ["build/**/*.ts", "src/**/*.ts", "server/**/*.ts", "src/**/*.svelte", "vite.config.ts", "vitest.config.ts", "playwright.config.ts", "e2e/**/*.ts"]
 }

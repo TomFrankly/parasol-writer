@@ -27,6 +27,7 @@
 	import WorkspaceSettings from './panes/WorkspaceSettings.svelte'
 	import SourcesSettings from './panes/SourcesSettings.svelte'
 	import BackupSettings from './panes/BackupSettings.svelte'
+	import AccountSettings from './panes/AccountSettings.svelte'
 	import { blockTree } from './lib/blocks/block-tree.svelte'
 	import { phoneHome } from './lib/phone/capture.svelte'
 	import { keptHere, onDevice, thisPlace } from './lib/place'
@@ -70,6 +71,8 @@
 	} = $props()
 
 	const s = appSettings.current
+	// A phone has no Focus Mode, so no page for it.
+	const pages = $derived(viewport.phone ? SETTINGS_PAGES.filter((p) => p.id !== 'focus') : SETTINGS_PAGES)
 	/** A Notes or Block Tree workspace: its notes aren't files, so the folder settings and Import don't apply. */
 	const inDatabase = $derived(blockTree.status === 'ready')
 	const SECTIONS: Record<string, WritingSection[]> = { editor: ['text', 'view', 'new'], focus: ['focus'], hemingway: ['hemingway'], paper: ['paper'], teleprompter: ['teleprompter'] }
@@ -99,7 +102,7 @@
 	)
 </script>
 
-<SettingsDialog bind:open bind:page pages={SETTINGS_PAGES}>
+<SettingsDialog bind:open bind:page {pages}>
 	{#snippet content(p)}
 		{#if p.id === 'general'}
 			{#if inDatabase && blockTree.notes}
@@ -188,6 +191,8 @@
 			<WorkspaceSettings />
 		{:else if p.id === 'backups'}
 			<BackupSettings ondownload={onbackup} {onrestored} />
+		{:else if p.id === 'account'}
+			<AccountSettings />
 		{:else if p.id === 'sources'}
 			<SourcesSettings />
 		{:else if p.id === 'appearance'}

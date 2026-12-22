@@ -1874,7 +1874,7 @@
 		{ id: 'tab.splitRight', label: 'Split Right', group: 'Tabs', icon: 'lucide:columns-2', aliases: ['side by side', 'open to the side'], enabled: () => T.has, run: () => void T.split('right') },
 		{ id: 'tab.splitDown', label: 'Split Down', group: 'Tabs', icon: 'lucide:rows-2', enabled: () => T.has, run: () => void T.split('down') },
 		{ id: 'app.settings', label: 'Settings', group: 'App', icon: 'lucide:settings', keys: ['Mod+,'], inFields: true, run: () => openSettings() },
-		...settingsActions(SETTINGS_PAGES, (id) => openSettings(id)),
+		...settingsActions(SETTINGS_PAGES, (id) => openSettings(id)).map((action) => (action.id === 'settings.focus' ? { ...action, enabled: () => !narrow } : action)),
 		themeAction(theme, () => ((paletteAt = 'theme.set'), (paletteOpen = true))),
 		...devActions(() => (plainOn ? null : editor)),
 	)

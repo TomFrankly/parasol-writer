@@ -30,6 +30,7 @@
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		CB4788697FBC5B47649A1322 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 299215B8E145671FDBA8DFE0 /* Foundation.framework */; };
 		E32375348FF5A2C98163E383 /* RecordSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A03CDDB7F869C92F0A6AA9F6 /* RecordSheet.swift */; };
+		AA11C0DE00000000000000C1 /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11C0DE00000000000000C2 /* Account.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -72,6 +73,7 @@
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958EBDC1F7254CD82A37F150 /* RecordingActivityAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingActivityAttributes.swift; sourceTree = "<group>"; };
 		A03CDDB7F869C92F0A6AA9F6 /* RecordSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordSheet.swift; sourceTree = "<group>"; };
+		AA11C0DE00000000000000C2 /* Account.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
 		A2B0F23CEBF385170B2133F4 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A90E15CE433AA771FF914AF2 /* RecordingLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingLiveActivity.swift; sourceTree = "<group>"; };
 		B19422D11372570DAEE9B809 /* RecordingIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingIntents.swift; sourceTree = "<group>"; };
@@ -153,6 +155,7 @@
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
 				A03CDDB7F869C92F0A6AA9F6 /* RecordSheet.swift */,
+				AA11C0DE00000000000000C2 /* Account.swift */,
 				D0A444EE801929ED487FC9D2 /* BlockCard.swift */,
 				AA11C0DE00000000000000A2 /* Launch.swift */,
 				AA11C0DE00000000000000B2 /* PhoneCards.swift */,
@@ -296,6 +299,7 @@
 				3E33DC03CC6B49DF86C7CBD6 /* RecordingActivityAttributes.swift in Sources */,
 				191103AA80DA86D7A259E902 /* RecordingIntents.swift in Sources */,
 				E32375348FF5A2C98163E383 /* RecordSheet.swift in Sources */,
+				AA11C0DE00000000000000C1 /* Account.swift in Sources */,
 				903C67C4E49CC5AD8C69B736 /* BlockCard.swift in Sources */,
 				AA11C0DE00000000000000A1 /* Launch.swift in Sources */,
 				AA11C0DE00000000000000B1 /* PhoneCards.swift in Sources */,
