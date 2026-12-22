@@ -30,6 +30,8 @@ export type EngineParts = {
 	call: Call
 	/** Saves what's typed and not in the vault yet, so what comes in is put together with it. */
 	flush: () => Promise<void>
+	/** Runs this with nothing saved to the vault meanwhile: what comes in and what's open are joined first. */
+	hold?: <T>(go: () => Promise<T>) => Promise<T>
 	/** These items changed in the vault: what's open shows them, in every tab. */
 	took: (keys: string[]) => Promise<void> | void
 	changed: (s: SyncStatus) => void
@@ -229,6 +231,10 @@ export class SyncEngine {
 			// Again: a picture can take a while, and someone may have typed.
 			if (need.length) await this.parts.flush()
 		}
+		return this.parts.hold ? this.parts.hold(() => this.takeIn(items, seq, answer)) : this.takeIn(items, seq, answer)
+	}
+	private async takeIn(items: Item[], seq?: number, answer?: Pushed): Promise<Taken> {
+		const { call } = this.parts
 		const t = answer ? await call<Taken>('sync.pushed', answer) : await call<Taken>('sync.take', items, seq)
 		const changed = new Set(t.changed)
 		for (const queue = [...t.conflicts]; queue.length; ) {

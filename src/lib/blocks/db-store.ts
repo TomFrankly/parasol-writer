@@ -41,6 +41,21 @@ export type DbStore = {
 	stop(drop?: boolean): void
 }
 
+/** Another device's changes are going into the vault: saves wait for it, or one could put back what it replaces. */
+let held: Promise<void> | null = null
+/** Runs `go` with every save here waiting until it's done. Nothing in it may wait for a save. */
+export async function holdSaves<T>(go: () => Promise<T>): Promise<T> {
+	while (held) await held
+	let done!: () => void
+	held = new Promise((r) => (done = r))
+	try {
+		return await go()
+	} finally {
+		held = null
+		done()
+	}
+}
+
 /** `onError`: the database couldn't be read, or saving it starts failing. */
 export function dbStore(id: string, source: DbSource, call: Call, trashed: (row: string) => boolean, onError: (what: 'read' | 'save', error: unknown) => void): DbStore {
 	/** What the vault has, as this window last read or wrote it. */
@@ -58,6 +73,9 @@ export function dbStore(id: string, source: DbSource, call: Call, trashed: (row:
 	let unread: { error: unknown } | null = null
 	/** What the vault had is being put in the source: no change to save. */
 	let filling = false
+	/** A save on its way to the vault, and another device's changes on their way in: one waits for the other. */
+	let sending: Promise<void> | null = null
+	let taking: Promise<unknown> | null = null
 
 	/** The rows a new database starts with: they give way to what the vault has. */
 	const seed = new Set(source.rows)
@@ -98,6 +116,16 @@ export function dbStore(id: string, source: DbSource, call: Call, trashed: (row:
 	}
 
 	async function save(): Promise<void> {
+		for (let wait = held ?? taking; wait; wait = held ?? taking) await wait.catch(() => {})
+		const now = saveNow()
+		sending = now.catch(() => {})
+		try {
+			await now
+		} finally {
+			sending = null
+		}
+	}
+	async function saveNow(): Promise<void> {
 		// Rows the vault had that never got into the source aren't known here, so they're never "gone".
 		const had = (known ??= new Map())
 		const gone = () => {
@@ -177,6 +205,16 @@ export function dbStore(id: string, source: DbSource, call: Call, trashed: (row:
 		await line.flush()
 	}
 	async function take(ids: string[], trash: (row: string, on: boolean) => void): Promise<boolean> {
+		while (taking ?? sending) await (taking ?? sending)?.catch(() => {})
+		const now = takeNow(ids, trash)
+		taking = now
+		try {
+			return await now
+		} finally {
+			taking = null
+		}
+	}
+	async function takeNow(ids: string[], trash: (row: string, on: boolean) => void): Promise<boolean> {
 		await ready
 		if (unread) return true
 		if (!known || !got) return false

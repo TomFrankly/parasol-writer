@@ -117,6 +117,32 @@ test('a workspace syncs to another browser, and what’s typed shows there in an
 	expect([a.errors, b.errors]).toEqual([[], []])
 })
 
+test('a pasted picture reaches the other browser', async ({ browser, baseURL }) => {
+	const { a, b } = await pair(browser, baseURL, `Files ${crypto.randomUUID().slice(0, 8)}`)
+	await note(a.page).locator('p').last().click()
+	await a.page.keyboard.press('End')
+	await a.page.keyboard.press('Enter')
+	await a.page.evaluate(async () => {
+		const c = document.createElement('canvas')
+		;[c.width, c.height] = [600, 300]
+		const g = c.getContext('2d')!
+		g.fillStyle = '#c0392b'
+		g.fillRect(0, 0, 600, 300)
+		const picture = await new Promise<Blob>((r) => c.toBlob((x) => r(x!), 'image/png'))
+		const data = new DataTransfer()
+		data.items.add(new File([picture], 'red.png', { type: 'image/png' }))
+		document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+	})
+	await expect(note(a.page).locator('img').first()).toBeVisible()
+	const shown = note(b.page).locator('img').first()
+	await expect(shown).toBeVisible({ timeout: 20_000 })
+	await expect.poll(() => shown.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+	await b.page.reload()
+	await expect.poll(() => shown.evaluate((i: HTMLImageElement) => i.naturalWidth), { timeout: 15_000 }).toBeGreaterThan(0)
+	if (!REAL) expect(cloud.files.size).toBe(1)
+	expect([a.errors, b.errors]).toEqual([[], []])
+})
+
 test('both type in the same note at once, and neither loses a word or the caret', async ({ browser, baseURL }) => {
 	const { a, b } = await pair(browser, baseURL, `Both ${crypto.randomUUID().slice(0, 8)}`)
 	await note(a.page).locator('p').first().click()

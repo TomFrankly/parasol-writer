@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import { Databases } from './databases.svelte'
+import { holdSaves } from './db-store'
 import { openingOf } from './opening'
 import { PageStore } from './page-store'
 
@@ -288,6 +289,22 @@ describe('what another device changed', () => {
 		// Made from what the vault had, so it isn't a clash.
 		expect(v.store.versions(`${DB}/n0`)).toEqual([])
 		expect(there.rows).toHaveLength(3)
+	})
+	it('and a save at the same moment waits, so neither text is lost', async () => {
+		const { v, db, s, came } = await pair()
+		await s.loadBody('n0')
+		s.setBody('n0', two('one', 'two'))
+		await db.save()
+		const again = v.window().get(DB)
+		await again.ready
+		await again.source.loadBody('n0')
+		again.source.setBody('n0', two('one, there', 'two'))
+		await again.save()
+		s.setBody('n0', two('one', 'two, here'))
+		await Promise.all([holdSaves(() => came('n0')), db.save(), db.save()])
+		expect(s.body('n0')).toEqual(two('one, there', 'two, here'))
+		expect(v.store.texts(DB, ['n0']).n0!.doc).toEqual(two('one, there', 'two, here'))
+		expect(v.store.versions(`${DB}/n0`)).toEqual([])
 	})
 	it('to the Trash leaves the list, and comes back when it’s restored there', async () => {
 		const { v, dbs, db, s } = await pair()

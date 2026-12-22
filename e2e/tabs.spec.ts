@@ -160,6 +160,8 @@ test('a renamed note keeps its tab; a trashed one closes it', async ({ page }) =
 	await expect(tabs(page)).toHaveText(['Welcome', 'Renamed'])
 	await page.reload()
 	await expect(tabs(page)).toHaveText(['Welcome', 'Renamed'])
+	// The tabs are drawn before the note opens, and the command is for the open note.
+	await expect(activePage(page)).toContainText('The second note.')
 	await page.keyboard.press(`${mod}+k`)
 	await page.keyboard.type('Move Note to Trash')
 	await page.keyboard.press('Enter')

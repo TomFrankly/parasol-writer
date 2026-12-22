@@ -46,14 +46,17 @@
 			await go()
 		} catch (e) {
 			problem = (e as Error).message
-			// The sign-in has ended: back to the button that fixes it, with the address still there.
-			if ((e as { code?: string }).code === 'over') {
-				address = host
-				account = null
-			}
+			if ((e as { code?: string }).code === 'over') ended((e as Error).message)
 		} finally {
 			busy = null
 		}
+	}
+	/** The sign-in has ended: back to the button that fixes it, with the address still there. In a browser, reloading asks for the sign-in. */
+	function ended(message: string) {
+		problem = message
+		if (!phone) return
+		address = host
+		account = null
 	}
 	const enter = () =>
 		run('in', async () => {
@@ -96,7 +99,7 @@
 		{/if}
 		{#if problem}<p class="pw-account-problem" role="alert">{problem}</p>{/if}
 	</section>
-	{#if account}<SyncSettings {onopen} />{/if}
+	{#if account}<SyncSettings {onopen} onsignedout={ended} />{/if}
 {/if}
 
 <style>

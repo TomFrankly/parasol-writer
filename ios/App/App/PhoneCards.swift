@@ -375,7 +375,7 @@ private struct MenuCardPage: View {
         "focus": "viewfinder", "feather": "pencil.line", "file-text": "doc.text", "code": "chevron.left.forwardslash.chevron.right",
         "sliders-horizontal": "slider.horizontal.3", "palette": "paintpalette", "image": "photo",
         "timer": "timer", "pause": "pause", "square": "stop", "presentation": "play.rectangle",
-        "folder-input": "folder", "folder": "folder", "trash": "trash", "settings": "gearshape", "corner-up-right": "arrow.turn.up.right", "copy": "doc.on.doc",
+        "folder-input": "folder", "folder": "folder", "trash": "trash", "settings": "gearshape", "cloud": "cloud", "corner-up-right": "arrow.turn.up.right", "copy": "doc.on.doc",
         "download": "square.and.arrow.up", "printer": "printer", "database": "tablecells", "list": "list.bullet", "trash-2": "trash",
         "maximize-2": "arrow.up.left.and.arrow.down.right", "captions": "captions.bubble", "text-quote": "text.quote", "link": "link",
         "external-link": "arrow.up.forward.square", "share": "square.and.arrow.up", "copy-plus": "plus.square.on.square", "square-pen": "square.and.pencil", "mic": "mic",

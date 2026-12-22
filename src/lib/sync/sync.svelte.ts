@@ -8,6 +8,7 @@
  */
 import { untrack } from 'svelte'
 import type { Vault } from '../fs/sqlite-vault'
+import { holdSaves } from '../blocks/db-store'
 import { isNativeApp } from '../native'
 import { vaultFile } from '../workspace/roots'
 import { workspaces, type WorkspaceInfo } from '../workspace/workspaces.svelte'
@@ -91,6 +92,7 @@ class Sync {
 			api,
 			call: open.vault.call,
 			flush: () => open.flush().catch(() => {}),
+			hold: holdSaves,
 			took: async (keys) => {
 				open.vault.tell(keys)
 				await open.took(keys)
@@ -192,7 +194,8 @@ class Sync {
 		await vault.call('shape', 'notes')
 		await vault.call('sync.turnOn', w.id, true)
 		await new SyncEngine({ api, call: vault.call, flush: async () => {}, took: () => {}, changed: () => {} }).bring(part)
-		workspaces.bring({ id: local, name: workspaces.freeName(w.name), kind: 'database', sync: { id: w.id, name: w.name } })
+		// Its name as it is, though another here may have the same one: a new name would go back to the account.
+		workspaces.bring({ id: local, name: w.name, kind: 'database', sync: { id: w.id, name: w.name } })
 		return local
 	}
 

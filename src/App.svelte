@@ -1112,6 +1112,7 @@
 		() => [
 			{ id: 'theme', label: 'Theme', icon: 'palette', run: () => (themeOpen = true) },
 			{ id: 'settings', label: 'Settings', icon: 'settings', run: () => commands.run('app.settings') },
+			...(sync.on ? [{ id: 'sync', label: 'Sync', value: syncText(sync.status).title, icon: 'cloud', run: () => openSettings('account') }] : []),
 			{ id: 'trash', label: 'Trash', icon: 'trash', group: 'trash', run: () => (pageTrashOpen = true) },
 		],
 	)
@@ -2338,6 +2339,10 @@
 			<DropdownMenu.Item onSelect={() => (pageTrashOpen = true)} data-testid="home-trash"><ParasolIcon name="lucide:trash" />Trash</DropdownMenu.Item>
 			<DropdownMenu.Item onSelect={() => setTimeout(() => (themeOpen = true), 150)} data-testid="home-theme"><ParasolIcon name="lucide:palette" />Theme</DropdownMenu.Item>
 			<DropdownMenu.Item onSelect={() => commands.run('app.settings')} data-testid="home-settings"><ParasolIcon name="lucide:settings" />Settings</DropdownMenu.Item>
+			{#if sync.on}
+				{@const now = syncText(sync.status)}
+				<DropdownMenu.Item onSelect={() => openSettings('account')} data-testid="home-sync"><ParasolIcon name={now.icon} />Sync: {now.title}</DropdownMenu.Item>
+			{/if}
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
 	<!-- The theme picker opens from the menu's Theme, under the gear. -->

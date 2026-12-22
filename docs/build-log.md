@@ -1410,3 +1410,5 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **kit gap** `mergeDocs` isn't exported from the editor (item 226), and `persistedViews` can't be told that its store changed (item 227). Both added in Writer's copy.
 - **kit bug** A click in the gap between two blocks does nothing: the caret and the focus stay where they were (item 228). Not patched.
 - A service worker blocked by Playwright makes the kit's offline check throw (`reading 'waiting'`); only the tests do that.
+- **Saves and incoming changes take turns** (`holdSaves` in `db-store.ts`). A save at the moment another device's text was being joined could leave the open note without what was just typed. A busy Mac made the test for it fail, which is how it was found.
+- The phone was tried in the Simulator with a browser as the second device: both directions while a note is open, leaving the app right after typing, and changes made while it was away. A workspace of 110 notes (53 MB, most of it books) uploaded in a few seconds and downloaded in 24, on one Mac.

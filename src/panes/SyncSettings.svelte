@@ -12,15 +12,19 @@
 	import { isNotes } from '../lib/workspace/roots'
 	import { workspaces } from '../lib/workspace/workspaces.svelte'
 	import { sync } from '../lib/sync/sync.svelte'
+	import { SyncProblem } from '../lib/sync/transport'
 	import { syncText } from '../lib/sync/words'
 	import type { AccountWorkspace, WorkspaceInfo } from '../lib/sync/protocol'
 	import { toaster } from '../toaster'
 
 	let {
 		onopen,
+		onsignedout,
 	}: {
 		/** Switches the window to a workspace here. */
 		onopen: (id: string) => void
+		/** The sign-in has ended, with what to say about it. */
+		onsignedout: (message: string) => void
 	} = $props()
 
 	const space = $derived(workspaces.info)
@@ -37,8 +41,11 @@
 		const api = await sync.reach()
 		list = await api.workspaces()
 	}
-	const again = () => read().catch((e: Error) => (problem = e.message))
-	$effect(() => void again())
+	function failed(e: unknown) {
+		if (e instanceof SyncProblem && e.why === 'signin') onsignedout(e.message)
+		else problem = (e as Error).message
+	}
+	$effect(() => void read().catch(failed))
 	// Its size, read again each time it has caught up.
 	const id = $derived(sync.on ? space.sync?.id : undefined)
 	$effect(() => {
@@ -54,7 +61,7 @@
 			await go()
 			await read()
 		} catch (e) {
-			problem = (e as Error).message
+			failed(e)
 		} finally {
 			busy = false
 		}

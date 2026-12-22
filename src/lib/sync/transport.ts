@@ -35,7 +35,7 @@ export const browserTransport: Transport = {
 		try {
 			// A redirect is Access asking for a sign-in: never followed.
 			r = await fetch(`/api/${path}`, { method, redirect: 'manual', cache: 'no-store', ...(body !== undefined && { body: body as BodyInit, headers: { 'Content-Type': typeof body === 'string' ? 'application/json' : 'application/octet-stream' } }) })
-			if (r.type === 'opaqueredirect') throw new SyncProblem('signin', SIGN_IN)
+			if (r.type === 'opaqueredirect') throw new SyncProblem('signin', `${SIGN_IN} Reload the page to sign in.`)
 			return file && r.ok ? { status: r.status, bytes: new Uint8Array(await r.arrayBuffer()) } : { status: r.status, text: await r.text() }
 		} catch (e) {
 			throw e instanceof SyncProblem ? e : new SyncProblem('offline', 'Your private copy can’t be reached.')
