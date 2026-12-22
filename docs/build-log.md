@@ -1412,3 +1412,7 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - A service worker blocked by Playwright makes the kit's offline check throw (`reading 'waiting'`); only the tests do that.
 - **Saves and incoming changes take turns** (`holdSaves` in `db-store.ts`). A save at the moment another device's text was being joined could leave the open note without what was just typed. A busy Mac made the test for it fail, which is how it was found.
 - The phone was tried in the Simulator with a browser as the second device: both directions while a note is open, leaving the app right after typing, and changes made while it was away. A workspace of 110 notes (53 MB, most of it books) uploaded in a few seconds and downloaded in 24, on one Mac.
+
+### The find bar in a short note (Dec 22)
+
+- **kit bug** ⌘F's bar covered the first line of a note too short to scroll: it was placed by the nearest box that scrolls right now, and with none it fell back to the text's own top. Writer's copy has `paneOf` (`extensions/scroll/scroll.ts`), which also takes a pane that isn't full yet; `scrollerOf` is as it was for everything else. Item 229.

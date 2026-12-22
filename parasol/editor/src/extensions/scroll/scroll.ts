@@ -34,6 +34,21 @@ export function scrollerOf(el: Element | null): Element {
 	return document.scrollingElement ?? document.documentElement;
 }
 
+/**
+ * The pane `el` is in: as `scrollerOf`, but also one whose content is still too short to scroll, so
+ * what is placed by it doesn't move once there is more. A box as tall as its content (one that only
+ * scrolls sideways) isn't the pane when it's taller than what it scrolls in.
+ */
+export function paneOf(el: Element | null): Element {
+	const scroller = scrollerOf(el);
+	for (let node = el; node && node !== scroller && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+		const { overflowY } = getComputedStyle(node);
+		if (overflowY !== 'auto' && overflowY !== 'scroll') continue;
+		if (node.clientHeight <= scroller.clientHeight) return node;
+	}
+	return scroller;
+}
+
 /** The part of the scroller that shows, in viewport pixels. */
 function areaOf(scroller: Element): Span {
 	if (scroller === document.scrollingElement || scroller === document.documentElement) return { top: 0, bottom: window.innerHeight };

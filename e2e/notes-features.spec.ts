@@ -208,6 +208,34 @@ test('Headings zooms a note into one heading’s section, with Zoom In and Zoom 
 	expect(errors).toEqual([])
 })
 
+test('the find bar sits at the top right of the pane, in a note too short to scroll and in a long one', async ({ page }) => {
+	const { errors } = await start(page)
+	await newNote(page, 'Short')
+	await write(page, 'One line')
+	const find = page.locator('.pm-find-bar')
+	const pane = () => openNote(page).evaluate((el) => {
+		let n: HTMLElement | null = el as HTMLElement
+		while (n && !/auto|scroll/.test(getComputedStyle(n).overflowY)) n = n.parentElement
+		return { top: n!.getBoundingClientRect().top, scrolls: n!.scrollHeight > n!.clientHeight }
+	})
+	const under = async () => (await find.boundingBox())!.y - (await pane()).top
+	await page.keyboard.press('ControlOrMeta+f')
+	await expect(find).toBeVisible()
+	expect((await pane()).scrolls).toBe(false)
+	await expect.poll(under).toBeCloseTo(8, 0)
+	const [bar, line] = [(await find.boundingBox())!, (await openNote(page).locator('p').first().boundingBox())!]
+	expect(bar.y + bar.height).toBeLessThanOrEqual(line.y)
+
+	await page.keyboard.press('Escape')
+	await openNote(page).locator('p').first().click()
+	for (let i = 0; i < 40; i++) await page.keyboard.press('Enter')
+	await page.keyboard.press('ControlOrMeta+f')
+	await expect(find).toBeVisible()
+	expect((await pane()).scrolls).toBe(true)
+	await expect.poll(under).toBeCloseTo(8, 0)
+	expect(errors).toEqual([])
+})
+
 test('deleting a note moves it to the Trash: Undo and Restore bring it back with its text, Delete Forever ends it, and it stays trashed through a reload', async ({ page }) => {
 	test.setTimeout(60_000)
 	const { errors } = await start(page)
