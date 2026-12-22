@@ -1393,7 +1393,8 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 
 - **The Worker** (`server/worker.ts`) serves the same app behind Cloudflare Access. It checks Access's signed token itself on every request, files included, and answers nothing until it's set up. It says who is signed in, and echoes on a WebSocket.
 - **The phone** signs in with Access's OAuth for apps (`Account.swift`): the page opens in iOS's sheet, and the tokens stay in the Keychain and in Swift. Settings › Account, in the phone app only.
-- **Tried against a stand-in** for Access (`server/dev-access.mjs`): signing in, renewing after the token ran out, a WebSocket, and strangers turned away. Not yet against Cloudflare.
+- **Tried against a stand-in** for Access (`server/dev-access.mjs`): signing in, renewing after the token ran out, a WebSocket, and strangers turned away. Deployed behind the real Access: strangers get nothing, and only the app's own redirect address can register. Signing in there is still to try.
+- **docs gap** Access's own metadata names the path that was asked for (`/api/me`) as the resource, so a token asked for with it may be for that path only. The app asks for the whole address.
 - The manifest is asked for with the sign-in cookie (`crossorigin="use-credentials"`): without it, Access would turn the browser away and the private copy couldn't be installed.
 - **setup problem** `wrangler dev` stops when its runtime is older than the config's `compatibility_date`, and when a build replaces `dist/` under it.
 - Settings on a phone no longer has a Focus Mode page.

@@ -13,7 +13,7 @@ Do this first, so the address is never open. In the Zero Trust dashboard:
 3. Add an **Allow** policy that includes **Emails**: yours.
 4. Turn off **Accept all available identity providers** and pick **Passkeys** and **One-time PIN** (a code by email).
 5. Set the session duration to a month, and create it.
-6. For the phone app: edit the application, and under **Advanced settings** turn on **Managed OAuth**. Allow the redirect URI `<your app id>:/oauth/callback`, where the app id is your `CAPACITOR_APP_ID`. Set the grant session to a month too: it's how long the phone stays signed in.
+6. For the phone app: edit the application, and under **Advanced settings** turn on **Managed OAuth**. Turn off **Allow localhost clients** and **Allow loopback clients**, which it doesn't use. Allow the redirect URI `<your app id>:/oauth/callback`, where the app id is your `CAPACITOR_APP_ID`. Set the grant session to a month too: it's how long the phone stays signed in.
 7. Copy the application's **Audience (AUD) tag**, and your team's domain (`your-team.cloudflareaccess.com`).
 
 ## 2. Deploy

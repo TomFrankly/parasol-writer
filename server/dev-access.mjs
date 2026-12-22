@@ -39,13 +39,14 @@ function tokens(client) {
 	refresh.set(pair.refresh_token, client)
 	return { ...pair, token_type: 'bearer', expires_in: LASTS, scope: '', resource: `${HERE}/` }
 }
-const refuse = { 'WWW-Authenticate': `Bearer realm="OAuth", error="invalid_token", resource_metadata="${HERE}/.well-known/cloudflare-access-protected-resource/"` }
+const ABOUT = '/.well-known/cloudflare-access-protected-resource'
+const refuse = (url) => ({ 'WWW-Authenticate': `Bearer realm="OAuth", error="invalid_token", resource_metadata="${HERE}${ABOUT}${url.pathname}"` })
 
 const server = createServer(async (req, res) => {
 	const url = new URL(req.url, HERE)
 	console.log(req.method, url.pathname)
 	const at = `${HERE}/cdn-cgi/access`
-	if (url.pathname === '/.well-known/cloudflare-access-protected-resource/') return json(res, 200, { resource: HERE, authorization_servers: [HERE] })
+	if (url.pathname.startsWith(ABOUT)) return json(res, 200, { resource: HERE + url.pathname.slice(ABOUT.length).replace(/\/$/, ''), authorization_servers: [HERE] })
 	if (url.pathname === '/.well-known/oauth-authorization-server') return json(res, 200, { issuer: HERE, authorization_endpoint: `${at}/oauth/authorization`, token_endpoint: `${at}/oauth/token`, registration_endpoint: `${at}/oauth/registration`, revocation_endpoint: `${at}/oauth/revoke`, code_challenge_methods_supported: ['S256'] })
 	if (url.pathname === '/cdn-cgi/access/certs') return json(res, 200, { keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'dev', alg: 'RS256', use: 'sig' }] })
 	if (url.pathname === '/cdn-cgi/access/oauth/registration') {
@@ -56,7 +57,7 @@ const server = createServer(async (req, res) => {
 	}
 	if (url.pathname === '/cdn-cgi/access/oauth/authorization') {
 		const q = Object.fromEntries(url.searchParams)
-		if (!clients.get(q.client_id)?.includes(q.redirect_uri) || q.code_challenge_method !== 'S256') return json(res, 400, { error: 'invalid_request' })
+		if (!clients.get(q.client_id)?.includes(q.redirect_uri) || q.code_challenge_method !== 'S256' || q.resource !== HERE) return json(res, 400, { error: 'invalid_request' })
 		const code = randomUUID()
 		codes.set(code, q)
 		return res.writeHead(200, { 'Content-Type': 'text/html' }).end(`<meta name="viewport" content="width=device-width"><h1>Stand-in for Access</h1><p><a style="font-size:2rem" href="${q.redirect_uri}?code=${code}&state=${encodeURIComponent(q.state ?? '')}">Sign in as ${EMAIL}</a>`)
@@ -77,7 +78,7 @@ const server = createServer(async (req, res) => {
 		refresh.delete(new URLSearchParams(await read(req)).get('token'))
 		return json(res, 200, {})
 	}
-	if (!signedIn(req)) return json(res, 401, { error: 'invalid_token' }, refuse)
+	if (!signedIn(req)) return json(res, 401, { error: 'invalid_token' }, refuse(url))
 	req.pipe(
 		ask({ port: BEHIND, path: req.url, method: req.method, headers: { ...req.headers, 'cf-access-jwt-assertion': assertion() } }, (from) => {
 			res.writeHead(from.statusCode, from.headers)

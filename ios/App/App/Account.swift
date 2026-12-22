@@ -128,13 +128,13 @@ private actor AccountTokens {
         case 200: throw AccountProblem("This address isn’t behind Cloudflare Access, so there is nothing to sign in to.")
         default: throw AccountProblem("There’s no private copy of Writer at this address (it answered \(answer.statusCode)).")
         }
-        var resource = address.absoluteString
+        // The whole address. Access's own answer names only the path that was asked for.
+        let resource = address.absoluteString
         var places = [address]
         let asked = answer.value(forHTTPHeaderField: "WWW-Authenticate") ?? ""
         if let found = asked.range(of: #"resource_metadata="[^"]+""#, options: .regularExpression),
            let about = URL(string: String(asked[found].dropFirst(19).dropLast())), about.host == address.host,
            let said = await object(at: about) {
-            resource = said["resource"] as? String ?? resource
             places = ((said["authorization_servers"] as? [String]) ?? []).compactMap(URL.init(string:)) + places
         }
         for place in places {
