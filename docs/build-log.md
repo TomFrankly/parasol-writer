@@ -1347,3 +1347,10 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **Backups leave the index out** (`isSearchTable` in `snapshot.ts`). They refused a database with a virtual table in it, and everything in the index comes from the notes.
 - 150 whole books (85 MB of text) in Node on a Mac: 5 to 178 ms a search, a 69 MB index in a 311 MB database, 2.8 s to make it from nothing.
 - Known: a folder still loads all its notes' text when it opens and is saved whole, which thousands of long notes would strain.
+
+### Text no editor has opened, notes a build brings, and dates (Dec 22)
+
+- **Search missed text whose note had never been opened in the editor**: a voice note's transcript, a capture, an imported note. A block gets its id when an editor first opens the page, and only blocks with one were kept in `blocks`. Those at the top of a page are kept now with an empty id (`blocksOf`), and a vault from before is read again once on opening.
+- **Notes a build of the phone app comes with**: `IOS_BRING_IN=notes.json npm run ios:phone` puts them on the phone as a folder of their own, once (`BlockTree.bringPack`). The web app never asks for them.
+- **kit bug** The kit's `MemorySource.setBody` stamps Last edited itself since PR 449, also while notes are being filled in, so notes brought in and restored lost their date. `quiet` is on `MemorySource` now (`parasol/views/src/sources/memory.svelte.ts`). Item 218.
+- 100 whole books in one folder (45 MB of text) took 1.6 GB of memory in the Simulator: the folder reads every note's text.

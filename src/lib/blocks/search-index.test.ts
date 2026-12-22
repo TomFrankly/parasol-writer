@@ -137,6 +137,15 @@ describe('the index follows the vault', () => {
 		expect(new PageStore(raw).search('ferry').total).toBe(7)
 	})
 
+	it('has text no editor has opened yet (captured, brought in, transcribed), in vaults from before that too', () => {
+		const bare = { type: 'doc', content: [{ type: 'audio', attrs: { src: 'x' } }, { type: 'paragraph', content: [{ type: 'text', text: 'The ferry leaves' }] }, { type: 'quote', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'at nine' }] }] }] }
+		const { s, raw } = vault([])
+		s.keep(`db:${WORK}`, { v: 1, fields: fields(), rows: [{ id: 'a', values: { name: 'Trip' } }], bodies: { a: bare } })
+		expect(s.search('ferry nine').hits[0]!.snippet).toBe('The ferry leaves')
+		raw.exec("DELETE FROM blocks; DELETE FROM meta WHERE key = 'blocks'; UPDATE meta SET value = '1' WHERE key = 'search'")
+		expect(new PageStore(raw).search('ferry nine').total).toBe(1)
+	})
+
 	it('takes in what a version without an index changed, added and deleted', () => {
 		const { raw } = vault([{ id: 'a', name: 'One' }, { id: 'b', name: 'Two' }])
 		raw.exec(`UPDATE records SET vals = '{"name":"Uno"}', modified = 99999 WHERE id = 'a'; DELETE FROM records WHERE id = 'b'`)

@@ -30,6 +30,8 @@ import { SearchIndex, type SearchOptions, type SearchResult } from './search-ind
 
 /** The schema's version, kept in `meta`. */
 export const PAGES_SCHEMA = 3
+/** What `blocks` was last filled by (blocksOf), kept in `meta`. */
+const BLOCKS = '2'
 /** What a workspace on this store looks like: a tree of pages (Block Tree), or folders of notes (Notes). */
 export type VaultShape = 'tree' | 'notes'
 /** A database as the kit's persistSource saves it: its properties, its rows, and each row's page. */
@@ -130,6 +132,17 @@ export class PageStore {
 		if (!this.meta('vault')) {
 			this.setMeta('vault', crypto.randomUUID())
 			this.setMeta('created', String(this.now()))
+		}
+		// Blocks with no id yet weren't kept: pages that had any are read again, once.
+		if (this.meta('blocks') !== BLOCKS) {
+			this.db.transaction(() => {
+				const read = (sql: string) => this.db.selectObjects(sql) as { key: string; doc: string }[]
+				for (const r of [...read('SELECT id AS key, doc FROM pages WHERE doc IS NOT NULL'), ...read("SELECT db || '/' || id AS key, doc FROM records WHERE doc IS NOT NULL")]) {
+					const blocks = blocksOf(JSON.parse(r.doc))
+					if (blocks.some((b) => !b.id)) this.setBlocks(r.key, blocks)
+				}
+				this.setMeta('blocks', BLOCKS)
+			})
 		}
 		this.setMeta('kind', 'blocks')
 		this.setMeta('schema', String(PAGES_SCHEMA))
@@ -473,8 +486,9 @@ export class PageStore {
 
 /**
  * The blocks of an editor document (ProseMirror JSON), outermost first, each with its id (the
- * kit's block-ids) and its text. Blocks without an id (inline content, a page's own wrapper) are
- * walked through, not listed.
+ * kit's block-ids) and its text. A block gets its id when an editor first opens the page, so one
+ * brought in, captured or transcribed since has none: at the top of the page it's listed with ''.
+ * Others without an id (inline content, a page's own wrapper) are walked through, not listed.
  */
 export function blocksOf(doc: unknown): BlockRow[] {
 	type J = {
@@ -485,11 +499,12 @@ export function blocksOf(doc: unknown): BlockRow[] {
 	}
 	const out: BlockRow[] = []
 	const text = (n: J): string => (n.text ?? '') + (n.content ?? []).map((c) => (c.type === 'text' || !c.attrs?.id ? text(c) : '')).join('')
-	const walk = (n: J) => {
+	const walk = (n: J, top = false) => {
 		const id = n.attrs?.id
 		if (typeof id === 'string' && id) out.push({ id, type: n.type ?? '', text: text(n) })
+		else if (top && text(n)) out.push({ id: '', type: n.type ?? '', text: text(n) })
 		for (const c of n.content ?? []) if (c.type !== 'text') walk(c)
 	}
-	if (doc && typeof doc === 'object') walk(doc as J)
+	if (doc && typeof doc === 'object') for (const c of (doc as J).content ?? []) walk(c, true)
 	return out
 }

@@ -10,6 +10,7 @@
  * This follows the kit's wiki demo (the catalog's Pages), on a database instead of localStorage.
  */
 import { persisted } from '@parasolui/ui/persisted'
+import { isNativeApp } from '../native'
 import type { SectionStep } from '@parasolui/editor'
 import type { Picture } from '@parasolui/ui/picture'
 import type { CoverHeight } from '@parasolui/ui/cover'
@@ -225,6 +226,7 @@ class BlockTree {
 			this.status = 'ready'
 			linkPages(this, altClick)
 			this.readAll()
+			if (this.notes && isNativeApp()) void this.bringPack().catch((e) => console.error('The notes this build came with couldn’t be added', e))
 		} catch (e) {
 			this.error = e instanceof Error ? e.message : String(e)
 			this.status = 'failed'
@@ -845,6 +847,31 @@ class BlockTree {
 			await db.save()
 		}
 		toaster.success(old.length === 1 ? 'Brought in 1 note from this workspace’s Markdown files' : `Brought in ${old.length} notes from this workspace’s Markdown files`)
+	}
+
+	/**
+	 * Notes a build of the phone app came with (`IOS_BRING_IN` in build/ios-phone.sh): a folder of
+	 * them, added once to the Notes workspace that is open, and not again when it's deleted.
+	 */
+	private async bringPack(): Promise<void> {
+		const res = await fetch('/bring-in.json').catch((): null => null)
+		if (!res?.ok || !res.headers.get('content-type')?.includes('json')) return
+		const pack = (await res.json()) as { id: string; folder: string; notes: { id: string; title: string; at: string; body: unknown }[] }
+		const done = persisted<string[]>('parasol-writer:brought-in', [])
+		if (done.current.includes(pack.id)) return
+		const { NOTE_FIELDS, folderViews } = await import('./notes')
+		if (!this.tree.has(pack.id)) this.tree.create({ id: pack.id, title: pack.folder, kind: 'database', folder: true }, { parent: null })
+		const db = this.dbs.get(pack.id, {
+			fields: NOTE_FIELDS(),
+			rows: pack.notes.map((n) => ({ id: n.id, values: { name: n.title, tags: [] as string[], created: n.at, edited: n.at } })),
+			bodies: Object.fromEntries(pack.notes.map((n) => [n.id, n.body])),
+			views: folderViews,
+		}, 'list')
+		await db.ready
+		db.views.all
+		await db.save()
+		await this.flush()
+		done.current = [...done.current, pack.id]
 	}
 
 	/** Opens a page, showing it in the sidebar (its parents' rows open). */

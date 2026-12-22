@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
+import { DbSource } from './db-source.svelte'
 import { PageStore } from './page-store'
 
 let sqlite3: Awaited<ReturnType<typeof sqlite3InitModule>>
@@ -119,6 +120,19 @@ describe('a database’s records', () => {
 		const s = new PageStore(new sqlite3.oo1.DB(':memory:', 'c'))
 		expect(s.shape('notes')).toBe('notes')
 		expect(s.shape('tree')).toBe('notes')
+	})
+})
+
+describe('notes brought in', () => {
+	it('keep the day they say they were last edited, their text included', () => {
+		const at = '2001-07-01T00:00:00.000Z'
+		const s = new DbSource(DB, [{ id: 'name', name: 'Name', type: 'text', primary: true }, { id: 'edited', name: 'Last edited', type: 'date', auto: 'edited', readOnly: true }], [{ id: 'a', values: { name: 'Moby Dick', edited: at } }], { list: () => [], source: () => null })
+		s.quiet = true
+		s.setBody('a', doc('b1', 'Call me Ishmael.'))
+		expect(s.cell('a', 'edited').value).toBe(at)
+		s.quiet = false
+		s.setBody('a', doc('b1', 'Call me Ahab.'))
+		expect(s.cell('a', 'edited').value).not.toBe(at)
 	})
 })
 

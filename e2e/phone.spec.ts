@@ -909,6 +909,26 @@ test.describe('a Notes workspace', () => {
 		expect(errors).toEqual([])
 	})
 
+	test('the phone app: notes the build came with are a folder of their own, once, and are found by their text', async ({ page }) => {
+		// Capacitor's own code sets this when it loads, to a browser's answer: it stays as it is here.
+		await page.addInitScript(() => ((window as unknown as { Capacitor: object }).Capacitor = Object.defineProperty({}, 'isNativePlatform', { get: () => () => true, set: () => {} })))
+		const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Call me Ishmael.' }] }] }
+		await page.route('**/bring-in.json', (r) => r.fulfill({ json: { id: '33333333-3333-4333-8333-333333333333', folder: 'Books', notes: [{ id: 'moby', title: 'Moby Dick', at: '2001-07-01T12:00:00.000Z', body }] } }))
+		const { errors } = await startNotes(page)
+		const folders = home(page).getByTestId('home-folders')
+		await expect(folders).toContainText('2')
+		await page.waitForTimeout(1500)
+		await page.reload()
+		await expect(folders).toContainText('2')
+		await folders.click()
+		await page.getByTestId('phone-browse').getByTestId('browse-row').filter({ hasText: 'Books' }).click()
+		await expect(shown(page, 'list-title')).toContainText('Books')
+		await expect(page.getByText('Moby Dick').first()).toBeVisible()
+		// It keeps its own day, so it doesn't push the person's notes out of Recent.
+		await expect(listed(page).filter({ hasText: 'Moby Dick' })).toContainText('/01')
+		expect(errors.filter((e) => !e.includes('not implemented on web'))).toEqual([])
+	})
+
 	test('the phone app: the keyboard leaves the line you tapped with two lines’ room under it, and typing keeps it', async ({ page }) => {
 		await page.addInitScript(() => ((window as unknown as { Capacitor: object }).Capacitor = { isNativePlatform: () => true }))
 		await startNotes(page)

@@ -15,7 +15,7 @@ import type { Database } from '@sqlite.org/sqlite-wasm'
 import { around, queryWords } from '../workspace/note-search'
 
 /** What the index is made with: a change to it makes every vault's again. */
-const VERSION = '1'
+const VERSION = '2'
 /** The tables of the index, FTS5's own among them: a backup leaves them out. */
 export const isSearchTable = (name: string) => name === 'search_notes' || name === 'search_words' || /^search_index(_|$)/.test(name)
 

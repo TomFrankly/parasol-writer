@@ -226,9 +226,6 @@ export class DbSource extends MemorySource {
 		const at = new Date().toISOString()
 		this.write(stamps.map((f) => ({ row, field: f.id, value: at })), 'Edit', `page:${row}`)
 	}
-	/** True while pages are being filled in, not edited (a new database's first rows, notes brought in): nothing is stamped. */
-	quiet = false
-
 	/** Draws worked-out values again (a rollup reads another database, which has changed). */
 	recalculate() {
 		// eslint-disable-next-line no-self-assign

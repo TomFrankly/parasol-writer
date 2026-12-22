@@ -16,6 +16,8 @@ config="${IOS_CONFIG:-Release}"
 
 npm run build
 npx cap sync ios
+# Notes to put on the phone, once, as a folder (BlockTree.bringPack): {id, folder, notes: [{id, title, at, body}]}.
+[ -z "${IOS_BRING_IN:-}" ] || cp "$IOS_BRING_IN" ios/App/App/public/bring-in.json
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration "$config" \
 	-destination 'generic/platform=iOS' -derivedDataPath ios/build \
 	-allowProvisioningUpdates DEVELOPMENT_TEAM="$IOS_TEAM_ID" APP_BUNDLE_ID="$CAPACITOR_APP_ID" build \

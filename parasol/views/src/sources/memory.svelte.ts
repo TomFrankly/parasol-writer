@@ -206,6 +206,8 @@ export class MemorySource implements DataSource {
 
 	/** Fills auto properties (DataSource.stamps): numbers new rows and stamps when and by whom rows were added and changed. */
 	readonly stamps = true
+	/** True while rows and pages are being filled in, not edited (notes brought in, one restored): Last edited stays as given. */
+	quiet = false
 	/** Who is making changes, for Created by and Last edited by (MemorySourceOptions.user). */
 	user = $state<string | undefined>()
 	/** The highest number each ID property has given, so an undone add doesn't give its number again. */
@@ -270,7 +272,7 @@ export class MemorySource implements DataSource {
 	}
 	/** Stamps a row's Last edited time and by: one of its values, or its page, changed. */
 	#stampEdit(r: MemoryRow) {
-		if (!this.#editStamps.length) return
+		if (this.quiet || !this.#editStamps.length) return
 		const own = this.#own(r)
 		const at = new Date().toISOString()
 		for (const f of this.#editStamps) {
