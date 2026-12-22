@@ -14,6 +14,20 @@
 			"runtimeArgs": ["-c", "npx vite build --outDir dist-preview --emptyOutDir && npx vite preview --outDir dist-preview --port 5423 --strictPort"],
 			"port": 5423,
 			"autoPort": false
+		},
+		{
+			"name": "notion-block-test",
+			"runtimeExecutable": "npx",
+			"runtimeArgs": ["vite", "--config", "spikes/notion-block/block/vite.config.ts"],
+			"port": 5425,
+			"autoPort": false
+		},
+		{
+			"name": "notion-block-shell",
+			"runtimeExecutable": "node",
+			"runtimeArgs": ["spikes/notion-block/node_modules/@notionhq/custom-blocks-dev-shell/bin/cli.js", "--worker", "spikes/notion-block", "--port", "9873"],
+			"port": 9873,
+			"autoPort": false
 		}
 	]
 }

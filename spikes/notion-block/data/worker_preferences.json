@@ -1,0 +1,9 @@
+{
+	"type": "worker",
+	"name": "Preferences",
+	"schema": {
+		"name": { "name": "Name", "type": "title" },
+		"value": { "name": "Value", "type": "rich_text" }
+	},
+	"rows": [{ "id": "pref-1", "name": "Theme", "value": "{\"choice\":\"system\"}" }]
+}
