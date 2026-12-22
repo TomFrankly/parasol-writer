@@ -286,7 +286,7 @@
 	function noteNow(key: string | null) {
 		const at = rowOf(key)
 		const db = at && blockTree.dbs.get(at.db)
-		if (!at || !db || !db.loaded || !hasRow(db.source, at.row)) return null
+		if (!at || !db || !db.loaded || !hasRow(db.source, at.row) || !db.source.bodyLoaded(at.row)) return null
 		const fields = db.source.fields.filter((f) => f.primary || f.pageIcon || f.pageCover)
 		return { at, fields, values: Object.fromEntries(fields.map((f) => [f.id, db.source.cell(at.row, f.id).value])), body: db.source.body(at.row) }
 	}
@@ -659,7 +659,7 @@
 			const at = rowOf(was.key)
 			if (!at || (noteShown && blockTree.current === was.key) || blockTree.title(was.key) !== was.title) return
 			const source = blockTree.dbs.get(at.db).source
-			if (source.rows.includes(at.row) && !blockTexts(source.body(at.row), 1).length) void blockTree.discardRow(at.db, at.row)
+			if (source.rows.includes(at.row) && source.textIsHere(at.row) && !blockTexts(source.body(at.row), 1).length) void blockTree.discardRow(at.db, at.row)
 		}, 600)
 	}
 	/** The dock's buttons this device has: Voice where it can record. (Scan needs the phone's document scanner, which the shell doesn't offer yet.) */

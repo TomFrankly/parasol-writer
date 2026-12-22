@@ -14,9 +14,11 @@
  */
 import '@parasolui/formula'
 import { formulaRunner } from '@parasolui/formula/views'
-import type { Component } from 'svelte'
+import { untrack, type Component } from 'svelte'
+import { SvelteMap, SvelteSet } from 'svelte/reactivity'
 import { MemorySource, fieldKinds, type FieldCellProps, type FieldEditorProps, type MemoryRow } from '@parasolui/views'
-import type { RecordCopy } from './page-store'
+import { isCut, openingOf } from './opening'
+import type { RecordCopy, RowText } from './page-store'
 import { formatValue, hasRow, primaryField, refKind, type Edit, type Field, type FieldType, type FormulaRunner, type RelationTarget, type Value } from '@parasolui/views/core'
 
 /** What a source needs to know of the other databases. */
@@ -143,6 +145,18 @@ export const dbKinds = () =>
 
 // ── The source ───────────────────────────────────────────────────────────────
 
+/** How many texts stay read, and how many characters of them; past either, the ones not looked at for longest go. */
+const KEEP = 20
+let keepChars = 10_000_000
+/** A phone keeps less. */
+export function setKeepChars(n: number): void {
+	keepChars = n
+}
+/** A text longer than this isn't read before it's asked for. */
+const AHEAD_CHARS = 1_000_000
+/** The rows opened last whose text always stays: their pages may be on screen. */
+const OPEN = 3
+
 export class DbSource extends MemorySource {
 	/** True while this source is being written to match the other side of a relation: that write isn't mirrored back. */
 	mirroring = false
@@ -206,7 +220,7 @@ export class DbSource extends MemorySource {
 	/** Deleting a row moves it to the Trash: the row leaves the database, and the vault keeps it with its page. Undo brings it back. */
 	override removeRows(ids: string[]) {
 		const set = new Set(ids)
-		const rows = this.trash ? ($state.snapshot(this.data.filter((r) => set.has(r.id))) as MemoryRow[]).map((r) => ({ id: r.id, values: r.values as Record<string, unknown>, body: $state.snapshot(this.bodies[r.id]) })) : []
+		const rows = this.trash ? ($state.snapshot(this.data.filter((r) => set.has(r.id))) as MemoryRow[]).map((r) => ({ id: r.id, values: r.values as Record<string, unknown>, ...(this.#waiting.has(r.id) ? {} : { body: $state.snapshot(this.bodies[r.id]) ?? null }) })) : []
 		super.removeRows(ids)
 		if (rows.length) this.trash?.(rows)
 	}
@@ -218,7 +232,11 @@ export class DbSource extends MemorySource {
 	/** A row's page changed: its Last edited follows at once, as it does for a value (the kit stamps values only). */
 	override setBody(row: string, doc: unknown) {
 		const before = this.quiet ? null : this.bodies[row]
+		this.unsavedTexts.add(row)
+		this.#pictured.delete(row)
+		this.#use(row, this.#used.get(row)?.size ?? 0, true)
 		super.setBody(row, doc)
+		this.#waiting.delete(row)
 		if (this.quiet) return
 		this.edited?.(row, before)
 		const stamps = this.fields.filter((f) => f.auto === 'edited')
@@ -226,6 +244,147 @@ export class DbSource extends MemorySource {
 		const at = new Date().toISOString()
 		this.write(stamps.map((f) => ({ row, field: f.id, value: at })), 'Edit', `page:${row}`)
 	}
+	// ── Texts ──
+	// A folder opens with how each note starts (`openings`); a note's text is read when it's first asked for.
+
+	/** Set by the workspace's store: reads rows' texts from the vault, those up to `most` characters when given. */
+	texts?: (rows: string[], most?: number) => Promise<Record<string, RowText>>
+	/** Set by the workspace: whether a row is open in a tab (its text stays). */
+	held?: (row: string) => boolean
+	/** Set by the workspace: a row's text couldn't be read. */
+	unread?: (row: string) => void
+	/** Rows whose text changed here since the last save. */
+	readonly unsavedTexts = new Set<string>()
+	/** Which of its saves each text was read or last written as. */
+	readonly revs = new Map<string, number>()
+	/** Rows that have a text, not read yet. */
+	#waiting = new SvelteSet<string>()
+	#openings = new SvelteMap<string, unknown>()
+	/** Openings with their pictures, for cards that show one kept inside a note. */
+	#pictured = new SvelteMap<string, unknown>()
+	#asking = new Map<string, Promise<void>>()
+	/** The texts read, the one used last at the end, and whether its page was opened (not only read ahead). */
+	#used = new Map<string, { size: number; opened: boolean }>()
+	#pinned = new Set<string>()
+
+	/** What the vault says of the rows' texts, before the rows themselves are put in. */
+	opened(openings: Record<string, unknown>) {
+		this.bodies = {}
+		this.unsavedTexts.clear()
+		for (const [row, o] of Object.entries(openings)) {
+			this.#openings.set(row, o)
+			this.#waiting.add(row)
+		}
+	}
+	#use(row: string, size: number, opened: boolean) {
+		const was = this.#used.get(row)
+		this.#used.delete(row)
+		this.#used.set(row, { size, opened: opened || !!was?.opened })
+	}
+	/** A row's text: null while it's being read (`bodyLoaded` says when it has come). Asking starts it. */
+	override body(row: string): unknown {
+		if (this.bodyLoaded(row)) return super.body(row)
+		return null
+	}
+	bodyLoaded(row: string): boolean {
+		if (this.#waiting.has(row)) {
+			untrack((): void => {
+				this.loadBody(row).catch(() => this.unread?.(row))
+			})
+			return false
+		}
+		const was = this.#used.get(row)
+		if (was) this.#use(row, was.size, true)
+		return true
+	}
+	/** Reads a row's text from the vault, unless it's here. Rejects when it can't be read. */
+	loadBody(row: string): Promise<void> {
+		return untrack(() => {
+			if (!this.#waiting.has(row) || !this.texts) return Promise.resolve()
+			const have = this.#asking.get(row)
+			// Being read ahead: one that was too long for that is read now.
+			if (have) return have.then(() => (this.#waiting.has(row) ? this.loadBody(row) : undefined))
+			const asked = this.texts([row])
+				.then((got) => this.#arrive(row, got[row] ?? { doc: null, rev: 0, size: 0 }, true))
+				.finally(() => this.#asking.delete(row))
+			this.#asking.set(row, asked)
+			return asked
+		})
+	}
+	#arrive(row: string, text: RowText, opened: boolean) {
+		if (!this.#waiting.has(row)) return
+		if (text.doc) this.bodies[row] = text.doc
+		this.revs.set(row, text.rev)
+		this.#use(row, text.size, opened)
+		this.#waiting.delete(row)
+		this.trim()
+	}
+	/** Reads the texts likely to be opened next, so opening them doesn't wait. Long ones aren't. */
+	readAhead(rows: string[]) {
+		const want = rows.filter((r) => this.#waiting.has(r) && !this.#asking.has(r))
+		if (!want.length || !this.texts) return
+		const all = this.texts(want, AHEAD_CHARS).then((got) => {
+			for (const [row, text] of Object.entries(got)) this.#arrive(row, text, false)
+		})
+		const done = all.catch(() => {}).then(() => want.forEach((row) => this.#asking.delete(row)))
+		for (const row of want) this.#asking.set(row, done)
+	}
+	/** A row's text without keeping it here: for a copy, an export or a version. */
+	async readText(row: string): Promise<unknown> {
+		if (!this.#waiting.has(row)) return this.plainText(row)
+		return (await this.texts!([row]))[row]?.doc ?? null
+	}
+	/** How a row's text starts: from the text when it's here. */
+	opening(row: string): unknown {
+		return (this.#waiting.has(row) ? this.#openings.get(row) : super.body(row)) ?? null
+	}
+	/** As `opening`, for a card or a list row; a picture kept inside a note is read for it. */
+	previewBody(row: string): unknown {
+		const start = this.opening(row)
+		if (!this.#waiting.has(row) || !isCut(start)) return start
+		if (this.#pictured.has(row)) return this.#pictured.get(row)
+		untrack((): void => {
+			this.readText(row).then(
+				(doc) => this.#pictured.set(row, openingOf(doc, true)),
+				(): void => {},
+			)
+		})
+		return start
+	}
+	textIsHere = (row: string): boolean => !this.#waiting.has(row)
+	plainText = (row: string): unknown => $state.snapshot(this.bodies[row]) ?? null
+	plain = <T>(v: T): T => $state.snapshot(v) as T
+	/** These rows' texts stay here from now on. */
+	pin(rows: string[]) {
+		for (const r of rows) this.#pinned.add(r)
+	}
+	/** The vault has a row's text as it was sent. */
+	saved(row: string, at: { rev: number; size: number }) {
+		this.revs.set(row, at.rev)
+		const was = this.#used.get(row)
+		if (was) was.size = at.size
+	}
+	/** Lets go of the texts not looked at for longest, past what's kept. Never one that is open or not saved. */
+	trim() {
+		let chars = 0
+		for (const u of this.#used.values()) chars += u.size
+		let count = this.#used.size
+		const open = new Set([...this.#used].filter(([, u]) => u.opened).slice(-OPEN).map(([row]) => row))
+		const oldest = [...this.#used].sort((a, b) => Number(a[1].opened) - Number(b[1].opened))
+		for (const [row, u] of oldest) {
+			if (count <= KEEP && chars <= keepChars) return
+			if (open.has(row) || this.unsavedTexts.has(row) || this.#pinned.has(row) || this.held?.(row)) continue
+			count--
+			chars -= u.size
+			this.#used.delete(row)
+			const doc = this.plainText(row)
+			if (!doc) continue
+			this.#openings.set(row, openingOf(doc))
+			this.#waiting.add(row)
+			delete this.bodies[row]
+		}
+	}
+
 	/** Draws worked-out values again (a rollup reads another database, which has changed). */
 	recalculate() {
 		// eslint-disable-next-line no-self-assign

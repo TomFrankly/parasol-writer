@@ -352,7 +352,7 @@ test('a folder that can’t be read says so, and nothing is written over what it
 	await page.addInitScript(() => {
 		const post = Worker.prototype.postMessage
 		Worker.prototype.postMessage = function (this: Worker, m: { type?: string; id?: number; call?: { op: string; args: unknown[] } }, ...rest: unknown[]) {
-			if (sessionStorage.getItem('fail-reads') && m?.type === 'call' && m.call?.op === 'kept' && String(m.call.args[0]).startsWith('db:'))
+			if (sessionStorage.getItem('fail-reads') && m?.type === 'call' && m.call?.op === 'openDb')
 				return void queueMicrotask(() => this.onmessage?.(new MessageEvent('message', { data: { type: 'result', id: m.id, ok: false, message: 'Can’t be read' } })))
 			return (post as (...all: unknown[]) => void).call(this, m, ...rest)
 		} as typeof post

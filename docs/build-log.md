@@ -1354,3 +1354,12 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **Notes a build of the phone app comes with**: `IOS_BRING_IN=notes.json npm run ios:phone` puts them on the phone as a folder of their own, once (`BlockTree.bringPack`). The web app never asks for them.
 - **kit bug** The kit's `MemorySource.setBody` stamps Last edited itself since PR 449, also while notes are being filled in, so notes brought in and restored lost their date. `quiet` is on `MemorySource` now (`parasol/views/src/sources/memory.svelte.ts`). Item 218.
 - 100 whole books in one folder (45 MB of text) took 1.6 GB of memory in the Simulator: the folder reads every note's text.
+
+### A folder reads each note's text when it's needed, and saves one note at a time (Dec 22)
+
+- **Saving.** The kit's `persistSource` hands over the whole source on each save, and the vault then deleted any record that wasn't in it, so an out-of-date window could delete or undo another's work. `dbStore` (`src/lib/blocks/db-store.ts`) sends only what changed (`PageStore.change`): the rows with new values or text, the properties and order if they changed, and the rows taken away here, by name. A text saved over one that another window changed keeps that one in Page History.
+- **Loading.** A folder opens with its rows and how each note starts (`openings`: 8 blocks, 600 characters, the first picture's place). The kit's `bodyLoaded`, `loadBody` and `previewBody` do the rest: the page waits for its text, and cards and lists draw the opening. One way at every folder size.
+- **Read ahead:** the note under the pointer or finger, and the ones before and after a note that has been open 150 ms, up to a million characters each. **Kept:** 20 texts or 10 MB (5 MB in the phone app), never letting go of one that is open or not saved.
+- **SQLite detail:** `records.doc` comes before `modified` and `trashed` in a record, so listing rows read past every text. The `records_list` index has those columns.
+- A note that moves to another folder is saved there before it leaves the old one.
+- **kit gap** `persistSource` has no save of only what changed, and still copies all of a source's rows for each save.

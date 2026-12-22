@@ -26,6 +26,7 @@
  * holds (`shape`: a tree of pages, or notes in folders).
  */
 import type { Database } from '@sqlite.org/sqlite-wasm'
+import { openingOf } from './opening'
 import { SearchIndex, type SearchOptions, type SearchResult } from './search-index'
 
 /** The schema's version, kept in `meta`. */
@@ -37,7 +38,17 @@ export type VaultShape = 'tree' | 'notes'
 /** A database as the kit's persistSource saves it: its properties, its rows, and each row's page. */
 type SavedDb = { v?: number; fields?: unknown[]; rows: { id: string; values: Record<string, unknown> }[]; bodies?: Record<string, unknown> }
 type FieldLike = { id: string; auto?: string; primary?: boolean }
-/** A database's row as it goes to the Trash and comes back: its values and its page's text. */
+/** A database as it's opened: its properties, its rows, and the opening of each row's text (a row with none has no text). The texts themselves are read one at a time (`texts`). */
+export type OpenedDb = { v?: number; fields?: unknown[]; rows: { id: string; values: Record<string, unknown> }[]; openings: Record<string, unknown> }
+/** A row's text as it's read: `rev` goes up each time it's saved. */
+export type RowText = { doc: unknown; rev: number; size: number }
+/**
+ * What changed in a database: only this is written. A row left out is as it was; one is deleted only
+ * when `removed` names it. A row's `body` left out leaves its text as it is (null takes it away);
+ * `base` is the text's `rev` it was changed from.
+ */
+export type DbChange = { v?: number; fields?: unknown[]; rows?: { id: string; values: Record<string, unknown>; body?: unknown; base?: number }[]; order?: string[]; removed?: string[] }
+/** A database's row as it goes to the Trash and comes back: its values and its page's text (left out: the text it has in the vault). */
 export type RecordCopy = { id: string; values: Record<string, unknown>; body?: unknown }
 /** A row in the Trash, for the Trash's list. */
 export type TrashedRecord = { db: string; id: string; title: string; trashed: number }
@@ -110,6 +121,14 @@ export class PageStore {
 				modified INTEGER NOT NULL,
 				PRIMARY KEY (db, id)
 			);
+			CREATE TABLE IF NOT EXISTS openings (
+				db TEXT NOT NULL,
+				id TEXT NOT NULL,
+				doc TEXT NOT NULL,
+				rev INTEGER NOT NULL,
+				size INTEGER NOT NULL,
+				PRIMARY KEY (db, id)
+			);
 			CREATE TABLE IF NOT EXISTS versions (
 				page TEXT NOT NULL,
 				at INTEGER NOT NULL,
@@ -129,6 +148,8 @@ export class PageStore {
 		`)
 		// A vault made before records had a Trash.
 		if (!(this.db.selectValues("SELECT name FROM pragma_table_info('records')") as string[]).includes('trashed')) this.db.exec('ALTER TABLE records ADD COLUMN trashed INTEGER')
+		// What a list needs of a record comes after its text, and reading past a long text reads all of it: the index has those instead.
+		this.db.exec('CREATE INDEX IF NOT EXISTS records_list ON records (db, trashed, pos, id, created, modified)')
 		if (!this.meta('vault')) {
 			this.setMeta('vault', crypto.randomUUID())
 			this.setMeta('created', String(this.now()))
@@ -315,13 +336,129 @@ export class PageStore {
 			bodies,
 		}
 	}
-	/** Saves a database: only the records that changed are written (and their blocks, for search); null deletes it. */
+	/** A database to show: its rows, and how each one's text starts. */
+	openDb(db: string): OpenedDb | null {
+		const raw = this.db.selectValue('SELECT value FROM kept WHERE key = ?', [`db:${db}`]) as string | undefined
+		if (!raw) return null
+		const head = JSON.parse(raw) as SavedDb
+		// Saved whole before there were records: its rows become records now.
+		if (Array.isArray(head.rows)) this.saveDb(db, head)
+		// Texts saved before openings were kept: read once, now.
+		const missing = this.db.selectValues('SELECT r.id FROM records r LEFT JOIN openings o ON o.db = r.db AND o.id = r.id WHERE r.db = ? AND o.id IS NULL AND r.doc IS NOT NULL', [db]) as string[]
+		if (missing.length)
+			this.db.transaction(() => {
+				for (const id of missing) this.setOpening(db, id, this.db.selectValue('SELECT doc FROM records WHERE db = ? AND id = ?', [db, id]) as string)
+			})
+		const edited = ((head.fields ?? []) as FieldLike[]).filter((f) => f.auto === 'edited')
+		const rows = this.db.selectObjects('SELECT id, vals, modified FROM records WHERE db = ? AND trashed IS NULL ORDER BY pos', [db]) as { id: string; vals: string; modified: number }[]
+		const openings = this.db.selectObjects('SELECT id, doc FROM openings WHERE db = ?', [db]) as { id: string; doc: string }[]
+		return {
+			v: head.v,
+			fields: head.fields,
+			rows: rows.map((r) => {
+				const values = JSON.parse(r.vals) as Record<string, unknown>
+				// Last edited follows the record: typing in a note's page changes it too.
+				for (const f of edited) values[f.id] = new Date(r.modified).toISOString()
+				return { id: r.id, values }
+			}),
+			openings: Object.fromEntries(openings.map((o) => [o.id, JSON.parse(o.doc)])),
+		}
+	}
+	/** Rows' texts, by row. One that has none, or is longer than `most` characters, is left out. */
+	texts(db: string, ids: string[], most = Infinity): Record<string, RowText> {
+		const out: Record<string, RowText> = {}
+		for (const id of ids) {
+			const head = this.db.selectObject('SELECT rev, size FROM openings WHERE db = ? AND id = ?', [db, id]) as { rev: number; size: number } | undefined
+			if (head && head.size > most) continue
+			const doc = this.db.selectValue('SELECT doc FROM records WHERE db = ? AND id = ?', [db, id]) as string | null | undefined
+			if (doc) out[id] = { doc: JSON.parse(doc), rev: head?.rev ?? 0, size: doc.length }
+		}
+		return out
+	}
+	/** Keeps how a row's text starts, and says it's a newer text than before. */
+	private setOpening(db: string, id: string, doc: string | null): { rev: number; size: number } {
+		if (doc === null) {
+			this.db.exec({ sql: 'DELETE FROM openings WHERE db = ? AND id = ?', bind: [db, id] })
+			return { rev: 0, size: 0 }
+		}
+		const rev = this.db.selectValue(
+			'INSERT INTO openings (db, id, doc, rev, size) VALUES (?1, ?2, ?3, 1, ?4) ON CONFLICT (db, id) DO UPDATE SET doc = ?3, rev = rev + 1, size = ?4 RETURNING rev',
+			[db, id, JSON.stringify(openingOf(JSON.parse(doc))), doc.length],
+		) as number
+		return { rev, size: doc.length }
+	}
+	/**
+	 * Saves what changed in a database. Returns the texts it was given with their new `rev`. A text
+	 * changed from an older one than the vault has (another window's) is saved, and the one it
+	 * replaces is kept in the row's Page History.
+	 */
+	change(db: string, c: DbChange): Record<string, { rev: number; size: number }> {
+		const now = this.now()
+		const out: Record<string, { rev: number; size: number }> = {}
+		this.db.transaction(() => {
+			const before = this.fieldsOf(db)
+			if (c.fields) {
+				this.db.exec({ sql: 'INSERT INTO kept (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', bind: [`db:${db}`, JSON.stringify({ v: c.v, fields: c.fields })] })
+				this.index.relabel(db, before, c.fields as FieldLike[])
+			}
+			const fields = (c.fields as FieldLike[] | undefined) ?? before
+			const edited = fields.filter((f) => f.auto === 'edited').map((f) => f.id)
+			const made = fields.filter((f) => f.auto === 'created').map((f) => f.id)
+			const name = fields.find((f) => f.primary)?.id
+			const at = new Map(c.order?.map((id, i) => [id, i]))
+			const readers = new Map()
+			for (const row of c.rows ?? []) {
+				const was = this.db.selectObject('SELECT vals, doc, trashed FROM records WHERE db = ? AND id = ?', [db, row.id]) as { vals: string; doc: string | null; trashed: number | null } | undefined
+				// A row in the Trash stays there whatever a save says (one sent just before it was trashed): only Restore brings it back.
+				if (was && was.trashed !== null) continue
+				const vals = JSON.stringify(Object.fromEntries(Object.entries(row.values).filter(([k]) => !edited.includes(k))))
+				const doc = row.body === undefined ? (was?.doc ?? null) : row.body === null ? null : JSON.stringify(row.body)
+				const rev = was?.doc ? (this.db.selectValue('SELECT rev FROM openings WHERE db = ? AND id = ?', [db, row.id]) as number | undefined) : undefined
+				const text = !was || was.doc !== doc
+				if (was && was.vals === vals && !text) {
+					if (row.body !== undefined) out[row.id] = { rev: rev ?? 0, size: doc?.length ?? 0 }
+					continue
+				}
+				if (was?.doc && text && row.base !== rev) this.saveVersion(`${db}/${row.id}`, now, JSON.parse(was.doc), String((name && (JSON.parse(was.vals) as Record<string, unknown>)[name]) || 'Untitled'))
+				// A new record that says when it was made and last edited (a note brought in from somewhere else) keeps those times.
+				const said = (ids: string[]) => ids.map((id) => Date.parse(String(row.values[id] ?? ''))).find((t) => Number.isFinite(t) && t <= now) ?? now
+				if (was) this.db.exec({ sql: 'UPDATE records SET vals = ?, doc = ?, modified = ? WHERE db = ? AND id = ?', bind: [vals, doc, now, db, row.id] })
+				else this.db.exec({ sql: 'INSERT INTO records (db, id, pos, vals, doc, created, modified) VALUES (?1, ?2, coalesce(?3, (SELECT max(pos) + 1 FROM records WHERE db = ?1), 0), ?4, ?5, ?6, ?7)', bind: [db, row.id, at.get(row.id) ?? null, vals, doc, said(made), said(edited)] })
+				if (text) {
+					this.setBlocks(`${db}/${row.id}`, doc === null ? [] : blocksOf(row.body))
+					out[row.id] = this.setOpening(db, row.id, doc)
+				}
+				this.index.index(db, row.id, readers)
+			}
+			if (at.size) {
+				const pos = this.db.selectObjects('SELECT id, pos FROM records WHERE db = ? AND trashed IS NULL', [db]) as { id: string; pos: number }[]
+				for (const r of pos) if (at.has(r.id) && at.get(r.id) !== r.pos) this.db.exec({ sql: 'UPDATE records SET pos = ? WHERE db = ? AND id = ?', bind: [at.get(r.id)!, db, r.id] })
+			}
+			for (const id of c.removed ?? []) this.forget(db, id)
+		})
+		return out
+	}
+	/** Deletes a row that isn't in the Trash, with its text (its versions stay: a note that moved took them along). */
+	private forget(db: string, id: string) {
+		if (!this.db.selectValue('SELECT 1 FROM records WHERE db = ? AND id = ? AND trashed IS NULL', [db, id])) return
+		this.db.exec({ sql: 'DELETE FROM records WHERE db = ? AND id = ?', bind: [db, id] })
+		this.db.exec({ sql: 'DELETE FROM openings WHERE db = ? AND id = ?', bind: [db, id] })
+		this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [`${db}/${id}`] })
+		this.index.index(db, id)
+	}
+	/** Copies a database, its rows and their texts, to a new id (Duplicate). */
+	copyDb(from: string, to: string) {
+		const saved = this.loadDb(from)
+		if (saved) this.saveDb(to, saved)
+	}
+	/** Saves a database whole: a row that isn't in `saved` is deleted. For a new one (a copy, one from before there were records); the app's own saves are `change`. null deletes it. */
 	private saveDb(db: string, saved: SavedDb | null) {
 		const now = this.now()
 		this.db.transaction(() => {
 			if (!saved) {
 				this.db.exec({ sql: 'DELETE FROM kept WHERE key = ?', bind: [`db:${db}`] })
 				this.db.exec({ sql: 'DELETE FROM records WHERE db = ?', bind: [db] })
+				this.db.exec({ sql: 'DELETE FROM openings WHERE db = ?', bind: [db] })
 				this.db.exec({ sql: "DELETE FROM blocks WHERE page LIKE ? || '/%'", bind: [db] })
 				this.db.exec({ sql: "DELETE FROM versions WHERE page LIKE ? || '/%'", bind: [db] })
 				this.index.dropDatabase(db)
@@ -359,14 +496,13 @@ export class PageStore {
 						ON CONFLICT (db, id) DO UPDATE SET pos = ?3, vals = ?4, doc = ?5, modified = ?6`,
 					bind: [db, row.id, pos, vals, doc, said([...edited]), said(made)],
 				})
-				if (was?.doc !== doc) this.setBlocks(`${db}/${row.id}`, blocksOf(body))
+				if (was?.doc !== doc) {
+					this.setBlocks(`${db}/${row.id}`, blocksOf(body))
+					this.setOpening(db, row.id, doc)
+				}
 				this.index.index(db, row.id, readers)
 			})
-			for (const id of had.keys()) {
-				this.db.exec({ sql: 'DELETE FROM records WHERE db = ? AND id = ?', bind: [db, id] })
-				this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [`${db}/${id}`] })
-				this.index.index(db, id)
-			}
+			for (const id of had.keys()) this.forget(db, id)
 		})
 	}
 	/** A page's or row's blocks, as its text now has them. */
@@ -394,14 +530,18 @@ export class PageStore {
 		this.db.transaction(() => {
 			for (const row of rows) {
 				const vals = JSON.stringify(Object.fromEntries(Object.entries(row.values).filter(([k]) => !edited.has(k))))
-				const doc = row.body == null ? null : JSON.stringify(row.body)
+				// A text that wasn't read in the window that trashed it is as the vault has it.
+				const doc = row.body === undefined ? ((this.db.selectValue('SELECT doc FROM records WHERE db = ? AND id = ?', [db, row.id]) as string | null | undefined) ?? null) : row.body === null ? null : JSON.stringify(row.body)
 				this.db.exec({
 					sql: `INSERT INTO records (db, id, pos, vals, doc, created, modified, trashed) VALUES (?1, ?2, 0, ?3, ?4, ?5, ?5, ?5)
 						ON CONFLICT (db, id) DO UPDATE SET vals = ?3, doc = ?4, trashed = ?5`,
 					bind: [db, row.id, vals, doc, at],
 				})
 				// What it holds now may not have been saved before: Restore finds it by this.
-				this.setBlocks(`${db}/${row.id}`, blocksOf(row.body))
+				if (row.body !== undefined) {
+					this.setBlocks(`${db}/${row.id}`, blocksOf(row.body))
+					this.setOpening(db, row.id, doc)
+				}
 				this.index.index(db, row.id)
 			}
 		})
@@ -427,6 +567,7 @@ export class PageStore {
 		this.db.transaction(() => {
 			for (const id of ids) {
 				this.db.exec({ sql: 'DELETE FROM records WHERE db = ? AND id = ? AND trashed IS NOT NULL', bind: [db, id] })
+				this.db.exec({ sql: 'DELETE FROM openings WHERE db = ? AND id = ?', bind: [db, id] })
 				this.db.exec({ sql: 'DELETE FROM blocks WHERE page = ?', bind: [`${db}/${id}`] })
 				this.db.exec({ sql: 'DELETE FROM versions WHERE page = ?', bind: [`${db}/${id}`] })
 				this.index.index(db, id)

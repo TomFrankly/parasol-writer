@@ -18,7 +18,7 @@ export type HomeCounts = { all: number; bookmarks: number; folders: number; tags
 
 const folderList = () => blockTree.folders().map((f) => ({ id: f.id, title: f.title || 'Untitled' }))
 
-type NoteRow = { key: string; folder: string; title: string; when: string | null; tags: string[]; body: () => unknown }
+type NoteRow = { key: string; folder: string; title: string; when: string | null; tags: string[]; opening: () => unknown }
 
 /** Every note of every folder read so far. */
 function rows(): NoteRow[] {
@@ -38,7 +38,7 @@ function rows(): NoteRow[] {
 				title: (name ? String(s.cell(row, name.id).value ?? '') : '') || 'Untitled',
 				when: ((has('edited') ? s.cell(row, 'edited').value : null) ?? (has('created') ? s.cell(row, 'created').value : null)) as string | null,
 				tags: Array.isArray(tags) ? tags.map((t) => label.get(String(t)) ?? String(t)) : [],
-				body: () => s.body(row),
+				opening: () => s.opening(row),
 			})
 		}
 	}
@@ -66,7 +66,7 @@ export const phoneHome = {
 			.sort((a, b) => (b.when ?? '').localeCompare(a.when ?? ''))
 			.slice(0, n)
 			.map((r) => {
-				const body = r.body()
+				const body = r.opening()
 				return { key: r.key, title: r.title, line: firstLine(body), when: r.when, audio: blockTexts(body, 1)[0] === 'Recording' }
 			})
 	},
@@ -138,10 +138,11 @@ export function voiceNote(where: { folder?: string | null; tag?: string | null }
 			})
 		},
 		transcript(src, parts) {
-			const write = () => {
+			const write = async () => {
 				const at = rowOf(key)
 				if (!at || !parts.length) return
 				const s = blockTree.dbs.get(at.db).source
+				await s.loadBody(at.row)
 				if (!hasRow(s, at.row)) return
 				// After its audio block, in the note as it is now (it may have been opened and typed in since).
 				const doc = (JSON.parse(JSON.stringify(s.body(at.row) ?? { type: 'doc', content: [] })) as Doc)
@@ -151,8 +152,8 @@ export function voiceNote(where: { folder?: string | null; tag?: string | null }
 				s.setBody(at.row, { ...doc, content })
 			}
 			// The note is made a moment after `insert` (its folder may still be opening).
-			if (key) write()
-			else setTimeout(write, 500)
+			if (key) void write()
+			else setTimeout(() => void write(), 500)
 		},
 	}
 }

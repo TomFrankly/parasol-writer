@@ -110,6 +110,12 @@
 			},
 		})
 	}
+	/** A note under the pointer or a finger is likely the next one opened: its text is read now. */
+	function readAhead(e: PointerEvent) {
+		const row = (e.target as Element).closest<HTMLElement>('[data-row-id]')?.dataset.rowId
+		const at = row ? rowOf(keyOf(row)) : null
+		if (at) blockTree.dbs.get(at.db).source.readAhead([at.row])
+	}
 	/** A phone: a tap on the note that's already open shows its screen again (the view only says when another row opens). */
 	function tapOpen(e: MouseEvent) {
 		const t = e.target as Element
@@ -180,7 +186,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (a press on a note here may drag it to the sidebar, and a phone's tap on the open note shows it: the rows' own presses and keys are the view's) -->
-<section class="pw-notes-list flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={custom ? head.title : 'Notes'} data-testid="notes-list" data-pw-db={everything ? undefined : (shown ?? undefined)} data-phone={phone || undefined} data-one-bar={oneBar || undefined} data-row-date={phone ? rowDate : undefined} onpointerdowncapture={dragOut} onclick={tapOpen}>
+<section class="pw-notes-list flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={custom ? head.title : 'Notes'} data-testid="notes-list" data-pw-db={everything ? undefined : (shown ?? undefined)} data-phone={phone || undefined} data-one-bar={oneBar || undefined} data-row-date={phone ? rowDate : undefined} onpointerover={readAhead} onpointerdowncapture={(e) => (readAhead(e), dragOut(e))} onclick={tapOpen}>
 	{#if oneBar}
 		<!-- A phone's list of notes: Back, then its name, which is a menu of Sort and View Options. Search and New are on the bar under the list. -->
 		<header class="pw-notes-list-top">{#if back}<PhoneBack to={back.to} onclick={back.go} testid="list-back" />{/if}</header>

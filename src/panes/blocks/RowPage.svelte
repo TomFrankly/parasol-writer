@@ -14,7 +14,7 @@
 	import { TableOfContentsMenu } from '@parasolui/ui/table-of-contents'
 	import { Breadcrumbs, EmptyState, PrevNext, SidebarToggle, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
 	import { formatOf } from '@parasolui/ui/text'
-	import { hasRow } from '@parasolui/views/core'
+	import { hasRow, orderAt } from '@parasolui/views/core'
 	import TimerMenu from '../TimerMenu.svelte'
 	import { statusTimer } from '../../lib/blocks/status-timer.svelte'
 	import { FocusExitButton, TextMenu, WritingStatus, pageDesk, writingModes, writingSetting } from '@parasolui/ui/writing'
@@ -60,6 +60,16 @@
 	])
 	let host = $state<ViewHost | null>(null)
 	const here = $derived(host && !gone ? host.openedRow(at.row, 'page') : null)
+	/** Once this page's text is in and it has been open a moment, the texts of the ones before and after it are read too. */
+	$effect(() => {
+		const [source, row, vm] = [db.source, at.row, host?.model()]
+		if (!active || !vm || gone || !source.bodyLoaded(row)) return
+		const later = setTimeout(() => {
+			const i = vm.order.indexOf(row)
+			if (i >= 0) source.readAhead([i - 1, i + 1].map((n) => orderAt(vm.order, n)).filter((r) => r !== undefined))
+		}, 150)
+		return () => clearTimeout(later)
+	})
 
 	/** The view opened another row (Previous, Next) or closed this one (it was deleted): the tab follows. */
 	function opened(row: string | null) {

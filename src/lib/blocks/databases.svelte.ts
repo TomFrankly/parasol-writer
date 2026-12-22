@@ -11,6 +11,7 @@ import { persistSource, persistedViews, type MemoryRow, type PersistedViews } fr
 import { hasRow, makeView, primaryField, setRefResolver, type Field, type ViewConfig, type ViewKind } from '@parasolui/views/core'
 import { DbSource, dbKind, dbOfKind, mirror, refParts, refTo, rollupOf, type DbWorld } from './db-source.svelte'
 import { workspaceKey } from '../workspace/workspaces.svelte'
+import { dbStore } from './db-store'
 import type { RecordCopy, TrashedRecord } from './page-store'
 
 /** One open database. `loaded` turns true once what the vault kept is in the source. */
@@ -66,7 +67,9 @@ export class Databases {
 		/** A row's page was edited: its text as it was before. */
 		private edited: (db: string, row: string, before: unknown) => void = () => {},
 		/** A database couldn't be read (nothing in it is saved then, so nothing is written over what's there), or a save of it failed. */
-		private failed: (db: string, what: 'read' | 'save') => void = () => {},
+		private failed: (db: string, what: 'read' | 'save' | 'text', row?: string) => void = () => {},
+		/** Whether a row's page is open in a tab. */
+		private open: (db: string, row: string) => boolean = () => false,
 	) {
 		// Relations: the kit asks one resolver what a ref is called, opens it and finds rows to link.
 		const title = (s: DbSource, row: string) => {
@@ -165,17 +168,25 @@ export class Databases {
 		const have = this.#open.get(id)
 		if (have) return have
 		const call = this.call()
-		const store = call ? { load: (key: string) => call('kept', key), save: (key: string, saved: unknown) => {
-			this.#unsaved.delete(id)
-			// One that couldn't be kept is still to be saved.
-			return this.#keep(call, key, saved).catch((e) => {
-				this.#unsaved.add(id)
-				throw e
-			})
-		} } : undefined
+		const made = new DbSource(id, seed?.fields ?? NEW_FIELDS(), seed?.rows ?? [], this.world)
+		const gone = this.#goneOf(id)
+		const kit = call && dbStore(id, made, (op, ...args) => (op === 'change' ? this.#send(call, op, ...args) : call(op, ...args)), (row) => gone.has(row))
+		const store = kit
+			? {
+					load: () => kit.load(),
+					save: () => {
+						this.#unsaved.delete(id)
+						// One that couldn't be kept is still to be saved.
+						return kit.save().catch((e) => {
+							this.#unsaved.add(id)
+							throw e
+						})
+					},
+				}
+			: undefined
 		/** What the vault kept has come, or is known not to be there: an error before that is a failed read. */
 		let read = false
-		const kept = persistSource(new DbSource(id, seed?.fields ?? NEW_FIELDS(), seed?.rows ?? [], this.world), {
+		const kept = persistSource(made, {
 			key: `db:${id}`,
 			...(store ? { store } : { storage: null }),
 			onError: (e) => {
@@ -198,7 +209,8 @@ export class Databases {
 			call ? { store: { load: () => call<ViewConfig[] | null>('kept', `views:${id}`), save: (all) => this.#keep(call, `views:${id}`, all) } } : {},
 		)
 		const db = new Db(id, source, views, ready, () => kept.flush())
-		const gone = this.#goneOf(id)
+		source.held = (row) => this.open(id, row)
+		source.unread = (row) => this.failed(id, 'text', row)
 		source.edited = (row, before) => this.edited(id, row, before)
 		// A deleted row goes to the vault's Trash as it is now (its last edits may not be saved yet).
 		source.trash = (rows) => {
@@ -226,8 +238,9 @@ export class Databases {
 		return db
 	}
 	/** Sends `value` to the vault under `key`, and remembers it until the vault answers. */
-	#keep(call: Call, key: string, value: unknown) {
-		const sent = call<void>('keep', key, value)
+	#keep = (call: Call, key: string, value: unknown) => this.#send<void>(call, 'keep', key, value)
+	#send<T>(call: Call, op: string, ...args: unknown[]): Promise<T> {
+		const sent = call<T>(op, ...args)
 		const done = () => this.#sending.delete(sent)
 		this.#sending.add(sent)
 		sent.then(done, done)
@@ -244,7 +257,7 @@ export class Databases {
 		if (!call) return
 		const open = this.#open.get(from)
 		if (open?.loaded) await this.saveNow()
-		await call('keep', `db:${to}`, await call('kept', `db:${from}`))
+		await call('copyDb', from, to)
 		await call('keep', `views:${to}`, open?.loaded ? $state.snapshot(open.views.saved) : await call('kept', `views:${from}`))
 	}
 	/** The open database a property belongs to (the property as the views hand it over). */

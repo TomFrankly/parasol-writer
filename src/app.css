@@ -66,6 +66,10 @@
 	padding-bottom: var(--pw-keyboard, 0px);
 	scroll-padding-bottom: calc(var(--pw-keyboard, 0px) + var(--parasol-space-4));
 }
+/* A note's side margins on a phone: the kit's are a tenth of the page, and nothing is drawn in them here (a block is moved by holding it). */
+:root[data-phone-screen] .pw-phone-row .dv-page:not(.bare) .dv-scroll {
+	--dv-column-pad: var(--parasol-space-6) !important;
+}
 /* The line being written has two one-line blocks' room under it, over the keyboard (native.ts keeps it there). */
 :root[data-phone-screen][data-keyboard] .pw-phone-row .dv-page .dv-scroll {
 	--pw-caret-room: calc(2 * (var(--parasol-leading-page-body) * var(--parasol-editor-scale, 1) + var(--parasol-space-2-5)));

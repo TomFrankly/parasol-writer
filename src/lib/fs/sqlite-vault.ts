@@ -46,7 +46,7 @@ type Message =
 	| { t: 'changed'; by: string }
 
 /** The store's calls that change the vault: after one, the other tabs read it again. */
-const CHANGES = new Set<string>(['write', 'writeBytes', 'mkdir', 'rename', 'remove', 'put', 'drop', 'setDoc', 'keep', 'shape', 'saveVersion', 'nameVersion', 'dropVersion', 'moveVersions', 'trashRecords', 'restoreRecords', 'purgeRecords', 'setSetting', 'putFile', 'dropFile'])
+const CHANGES = new Set<string>(['write', 'writeBytes', 'mkdir', 'rename', 'remove', 'put', 'drop', 'setDoc', 'keep', 'change', 'copyDb', 'shape', 'saveVersion', 'nameVersion', 'dropVersion', 'moveVersions', 'trashRecords', 'restoreRecords', 'purgeRecords', 'setSetting', 'putFile', 'dropFile'])
 /** How long a tab waits to hear from a main tab before giving up. */
 const WAIT = 15_000
 

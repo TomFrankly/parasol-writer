@@ -24,7 +24,7 @@ import { blocksOf, type PageVersion, type StoredFile, type StoredPage } from './
 import { firstPages } from './first-pages'
 import { firstFolder, folderSeed } from './notes'
 import { Databases, type DbSeed } from './databases.svelte'
-import { setFormulaCell, setRelationEditor } from './db-source.svelte'
+import { setFormulaCell, setKeepChars, setRelationEditor } from './db-source.svelte'
 import FormulaCell from '../../panes/blocks/FormulaCell.svelte'
 import RelationPicker from '../../panes/blocks/RelationPicker.svelte'
 import { hasRow, primaryField, type ViewKind } from '@parasolui/views/core'
@@ -384,6 +384,7 @@ class BlockTree {
 		const [a, b] = [this.dbs.get(at.db), this.dbs.get(to)]
 		await Promise.all([a.ready, b.ready])
 		if (!hasRow(a.source, at.row)) return null
+		const body = await a.source.readText(at.row)
 		const row = b.source.addRow()
 		if (!row) return null
 		const edits: { row: string; field: string; value: unknown }[] = []
@@ -409,8 +410,14 @@ class BlockTree {
 			edits.push({ row, field: g.id, value })
 		}
 		b.source.write(edits as Parameters<typeof b.source.write>[0], 'Move note')
-		const body = a.source.body(at.row)
-		if (body) b.source.setBody(row, $state.snapshot(body))
+		if (body) b.source.setBody(row, body)
+		// In its new folder before it leaves the old one: closing the app in between can't lose it.
+		try {
+			await b.save()
+		} catch {
+			b.source.removeForGood([row])
+			return null
+		}
 		const next = rowKey(to, row)
 		if (this.isBookmarked(key)) this.marks.current = this.marks.current.map((k) => (k === key ? next : k))
 		const open = this.tabs.keys.includes(key)
@@ -571,7 +578,8 @@ class BlockTree {
 		if (!r) return this.doc(id)
 		const db = this.dbs.get(r.db)
 		await db.ready
-		return $state.snapshot(db.source.body(r.row)) ?? null
+		await db.source.loadBody(r.row)
+		return db.source.plainText(r.row)
 	}
 	/** Save Snapshot: the page (or the row's page) as it is now, kept until it's deleted, with a name if given. True when one was kept (a page with no text has nothing to keep). */
 	async snapshot(id: string, label = ''): Promise<boolean> {
@@ -762,7 +770,7 @@ class BlockTree {
 				},
 				doc: async (id: string): Promise<unknown> => {
 					const r = rowOf(id)
-					return r ? $state.snapshot(this.dbs.get(r.db).source.body(r.row)) : null
+					return r ? this.dbs.get(r.db).source.readText(r.row) : null
 				},
 				folder: isFolder,
 				front: (id: string) => {
@@ -968,11 +976,13 @@ class BlockTree {
 				: [],
 		redrawLinks,
 		(db, row, before) => this.rowEdited(db, row, before),
-		(db, what) => {
+		(db, what, row) => {
 			const name = this.tree.get(db)?.title || 'Untitled'
-			if (what === 'read') toaster.error(`Couldn’t open “${name}”`, { description: 'What’s in it hasn’t been changed. Until you reload, it looks empty, and changes to it aren’t saved.', action: { label: 'Reload', onClick: () => location.reload() }, duration: Infinity })
+			if (what === 'text') toaster.error(`Couldn’t open “${row ? this.title(rowKey(db, row)) : name}”`, { description: 'Its text couldn’t be read. Nothing in it has changed.', action: { label: 'Try Again', onClick: () => void (row && this.dbs.get(db).source.bodyLoaded(row)) } })
+			else if (what === 'read') toaster.error(`Couldn’t open “${name}”`, { description: 'What’s in it hasn’t been changed. Until you reload, it looks empty, and changes to it aren’t saved.', action: { label: 'Reload', onClick: () => location.reload() }, duration: Infinity })
 			else toaster.error(`Couldn’t save “${name}”`, { description: 'Your changes are here while this window is open, and are saved with the next one.' })
 		},
+		(db, row) => this.current === rowKey(db, row) || this.tabs.keys.includes(rowKey(db, row)),
 	)
 	isDatabase = (id: string) => this.tree.get(id)?.kind === 'database'
 	/** A new database: a page of its own (inside `parent`, or at the top level), or an inline one of `parent`. */
@@ -1138,5 +1148,6 @@ class BlockTree {
 
 setRelationEditor(RelationPicker)
 setFormulaCell(FormulaCell)
+if (isNativeApp()) setKeepChars(5_000_000)
 
 export const blockTree = new BlockTree()
