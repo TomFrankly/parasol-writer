@@ -42,6 +42,8 @@
 	import { shellTooltip } from './shellTooltip.svelte'
 	import { listFade } from '../list-fade'
 	import { tick } from 'svelte'
+	import { quartOut } from 'svelte/easing'
+	import { tokenMs } from '../motion/flip'
 	import { focusSettingRow, settingRowToFocus, settingRows } from './setting-keys'
 	import { searchSettings } from './setting-search'
 	import { focusOnEntry } from '../initial-focus'
@@ -91,6 +93,12 @@
 		return chosen ?? (split ? pages[0] : undefined)
 	})
 	const onList = $derived(!split && !current)
+	/** A phone: the list stays under the page, which slides over it and away again. */
+	const stacked = $derived(viewport.phone && !split)
+	/** The page's slide, by transform alone, so it runs apart from what the page is doing. No time at all with reduced motion, as the token has it. */
+	function over(node: HTMLElement) {
+		return { duration: stacked ? tokenMs(node, '--parasol-duration-page') : 0, easing: quartOut, css: (_t: number, u: number) => `transform: translateX(${u * 100}%)` }
+	}
 	/** Came to the page from the list, so Esc goes back to it before closing. */
 	let fromList = $state(false)
 
@@ -277,8 +285,8 @@
 			}
 		}}>
 		<div class="parasol-settings" class:split bind:clientWidth={width} bind:this={rootEl} onfocusin={rememberRow} data-settings-split={split || undefined}>
-			{#if split || onList}
-				<div class="parasol-settings-list">
+			{#if split || onList || stacked}
+				<div class="parasol-settings-list" inert={(stacked && !!current) || undefined} data-under={(stacked && !!current) || undefined}>
 					{#if viewport.phone}{@render phoneHead(title, `Close ${title}`, close)}{/if}
 					<div class="parasol-settings-bar on-list">
 						<div class="parasol-settings-search" bind:this={searchEl} onkeydown={searchKeys} role="none"><SearchField bind:value={query} placeholder="Search settings" /></div>
@@ -299,7 +307,7 @@
 				</div>
 			{/if}
 			{#if current}
-				<div class="parasol-settings-page" data-settings-page={current.id}>
+				<div class="parasol-settings-page" data-settings-page={current.id} transition:over>
 					{#if viewport.phone}{@render phoneHead(current.label, `Back to ${title}`, back)}{:else}
 					<div class="parasol-settings-bar">
 						<div class="parasol-settings-title">
@@ -396,16 +404,24 @@
 		min-height: var(--parasol-space-12);
 		padding-inline: var(--parasol-space-1);
 	}
-	/* A page comes in a little from the side it was opened toward. */
+	/* A phone: the page is a screen over the list's, which gives way a little as it comes, as the
+	   app's own screens do. */
 	@media (max-width: 559.98px) {
-		.parasol-settings-page {
-			animation: parasol-settings-page-in var(--parasol-duration-base) var(--parasol-ease-enter);
+		.parasol-settings:not(.split) {
+			position: relative;
 		}
-	}
-	@keyframes parasol-settings-page-in {
-		from {
-			opacity: 0;
-			transform: translateX(var(--parasol-space-8));
+		.parasol-settings:not(.split) > .parasol-settings-list {
+			transition: transform var(--parasol-duration-page) var(--parasol-ease-sheet);
+			will-change: transform;
+		}
+		.parasol-settings-list[data-under] {
+			transform: translateX(-25%);
+		}
+		.parasol-settings:not(.split) > .parasol-settings-page {
+			position: absolute;
+			inset: 0;
+			background: var(--background);
+			will-change: transform;
 		}
 	}
 	/* A standalone field at the top of the list, not a bar control: a little rounder than the rows

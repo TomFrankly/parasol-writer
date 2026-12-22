@@ -66,7 +66,8 @@ export async function prepareCards(): Promise<void> {
 export async function pickOnCard(ask: { title: string; message?: string; rows: CardRow[] }): Promise<string | null | undefined> {
 	if (!isNativeApp()) return undefined
 	try {
-		return (await (await shell()).cards.pick({ ...ask, colors: cardColors() })).id ?? null
+		const picked: { id?: string } | undefined = await (await shell()).cards.pick({ ...ask, colors: cardColors() })
+		return picked?.id ?? null
 	} catch {
 		return undefined
 	}
@@ -79,8 +80,8 @@ export async function menuOnCard(title: string, rows: () => MenuRow[], live: (up
 	openRows = rows
 	live((now) => void cards.updateMenu({ rows: sent(now) }))
 	try {
-		const { id } = await cards.menu({ title, rows: sent(rows()), colors: cardColors() })
-		if (id) rowOf(id, rows())?.run?.()
+		const picked: { id?: string } | undefined = await cards.menu({ title, rows: sent(rows()), colors: cardColors() })
+		if (picked?.id) rowOf(picked.id, rows())?.run?.()
 	} finally {
 		if (openRows === rows) openRows = null
 	}

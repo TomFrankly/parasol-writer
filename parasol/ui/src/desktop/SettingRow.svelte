@@ -233,6 +233,9 @@
 	/* On a phone the name and its control share a line and the description runs under both, as iOS's
 	   settings do: beside a wide control it had room for three words a line. */
 	@media (max-width: 559.98px) {
+		.parasol-setting {
+			row-gap: var(--parasol-space-2-5);
+		}
 		.parasol-setting-text {
 			display: contents;
 		}

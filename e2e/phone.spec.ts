@@ -681,7 +681,7 @@ test.describe('a Notes workspace', () => {
 		await page.waitForTimeout(400)
 		// Drawn smaller, some of them, with a finger's 44px round what is drawn.
 		const reach = (el: Element) => Math.max(el.getBoundingClientRect().height, parseFloat(getComputedStyle(el, '::after').height) || 0)
-		for (const control of await settings.locator('button:visible').all()) expect(await control.evaluate(reach)).toBeGreaterThanOrEqual(44)
+		for (const control of await settings.locator('.parasol-settings-page button:visible').all()) expect(await control.evaluate(reach)).toBeGreaterThanOrEqual(44)
 		// As far from one side of the screen as from the other.
 		const sides = await settings.locator('.parasol-setting').first().evaluate((el) => ((r) => [r.left, innerWidth - r.right])(el.getBoundingClientRect()))
 		expect(Math.abs(sides[0] - sides[1])).toBeLessThanOrEqual(1)
@@ -714,11 +714,67 @@ test.describe('a Notes workspace', () => {
 		const row = settings.locator('.parasol-setting').filter({ has: page.locator('input') }).first()
 		const [label, field] = [(await row.getByText('Name', { exact: true }).first().boundingBox())!, (await row.locator('input').boundingBox())!]
 		expect(Math.abs(label.y + label.height / 2 - field.y - field.height / 2)).toBeLessThan(6)
-		await settings.locator('[data-phone-back]').tap()
+		// A phone's Settings has no note open to export.
+		await expect(page.getByTestId('settings-export')).toHaveCount(0)
+		await settings.locator('[data-phone-back]').last().tap()
+		await expect(settings.locator('[data-phone-back]')).toHaveCount(1)
 		await settings.locator('[data-phone-back]').tap()
 		await expect(settings).toHaveCount(0)
 		await expect(stack(page)).toHaveAttribute('data-stack', 'home')
 		await expect(home(page).getByTestId('home-all')).toBeInViewport()
+		expect(errors).toEqual([])
+	})
+
+	test('Settings’ screens and sheets slide: a page over the list and off again, a dropdown up from the bottom, and Theme is the Theme page', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		await page.getByTestId('home-gear').tap()
+		await page.getByTestId('home-settings').tap()
+		const settings = page.locator('.parasol-settings-dialog')
+		await page.waitForTimeout(500)
+		/** Every place `what` was in, a frame at a time, from a tap on `on`. */
+		async function places(what: string, side: 'left' | 'top', on: import('@playwright/test').Locator) {
+			await page.evaluate(
+				([what, side]) => {
+					const seen: number[] = ((window as unknown as { seen: number[] }).seen = [])
+					const until = performance.now() + 1500
+					const look = () => {
+						const el = document.querySelector(what)
+						if (el) seen.push(Math.round(el.getBoundingClientRect()[side as 'left']))
+						if (performance.now() < until) requestAnimationFrame(look)
+					}
+					look()
+				},
+				[what, side],
+			)
+			await on.tap()
+			await page.waitForTimeout(1600)
+			return page.evaluate(() => [...new Set((window as unknown as { seen: number[] }).seen)])
+		}
+		const row = (id: string) => settings.locator(`[data-settings-page-row="${id}"]`)
+		const come = await places('.parasol-settings-page', 'left', row('general'))
+		expect(come.length).toBeGreaterThan(4)
+		expect(come.at(-1)).toBe(0)
+		const sheet = await places('[data-phone-sheet]', 'top', page.getByTestId('settings-capture-folder'))
+		expect(sheet.length).toBeGreaterThan(4)
+		expect(sheet[0]).toBeGreaterThan(sheet.at(-1)!)
+		await page.keyboard.press('Escape')
+		await expect(page.locator('[data-phone-sheet]')).toHaveCount(0)
+		const go = await places('.parasol-settings-page', 'left', settings.locator('[data-phone-back]').last())
+		expect(go.length).toBeGreaterThan(4)
+		await expect(settings.locator('.parasol-settings-page')).toHaveCount(0)
+
+		await row('appearance').tap()
+		// Drawn as the dropdowns under it are.
+		const tall = (id: string) => page.getByTestId(id).evaluate((el) => (el as HTMLElement).offsetHeight)
+		expect(await tall('appearance-theme')).toBe(await tall('settings-covers'))
+		await page.getByTestId('appearance-theme').tap()
+		const themes = page.getByTestId('theme-menu')
+		await expect(themes).toHaveAttribute('data-phone-sheet', 'page')
+		await themes.getByRole('option', { name: 'Sepia' }).first().tap()
+		await themes.locator('[data-phone-back]').tap()
+		await expect(themes).toHaveCount(0)
+		await expect(page.getByTestId('appearance-theme')).toHaveText('Sepia')
+		await expect(settings.getByRole('heading', { name: 'Appearance' })).toBeVisible()
 		expect(errors).toEqual([])
 	})
 
@@ -776,6 +832,8 @@ test.describe('a Notes workspace', () => {
 		await page.keyboard.press('Escape')
 		await expect(page.getByTestId('block-menu')).toHaveCount(0)
 
+		// The page takes touches again a moment after the sheet has gone.
+		await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).pointerEvents), { timeout: 500 }).toBe('auto')
 		// Past the middle of the next one: after it.
 		const next = (await text.locator('img').nth(1).boundingBox())!
 		await touch.down(x, y)

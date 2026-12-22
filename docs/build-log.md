@@ -1313,3 +1313,7 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - No grips or picture bars under a finger. Hold a block and move to drag it; hold a photo, embed or divider for its actions; tap a photo for a full-screen viewer drawn by iOS (`ios/App/App/PhotoViewer.swift`): pinch, double tap, drag away to close, Share. **kit change**.
 - A tap anywhere under a note's text gives a line to write on. **kit bug**: the lowest strip of the screen ignored it. The line keeps its two lines' room when a photo above it finishes loading.
 - Several photos picked at once all go in, in order. **kit bug**: only the first was kept.
+- The Default Folder card closes once. A card put away without a pick answered nothing, which read as "no native card here" and opened the web one after it (`PhoneCards.swift`, `native-cards.ts`).
+- Settings' pages slide over its list and off again (**kit gap**, item 203), and a dropdown's sheet slides up instead of being there at once (**kit bug**, item 202).
+- Appearance's Theme opens the Theme page (**kit gap**, item 204). Descriptions have more room under a control (**kit change**, item 205).
+- Settings on a phone has no Export Note: no note is open there. A note's three-dot menu has it.

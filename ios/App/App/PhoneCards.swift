@@ -277,12 +277,12 @@ final class PhoneCardsPlugin: CAPPlugin, CAPBridgedPlugin {
         let message = call.getString("message") ?? ""
         let colors = RecordSheetColors(call.getObject("colors"))
         DispatchQueue.main.async {
-            guard let host = self.bridge?.viewController, host.presentedViewController == nil else { return call.resolve() }
+            guard let host = self.bridge?.viewController, host.presentedViewController == nil else { return call.resolve([:]) }
             let card = PickCardController(view: PickCardView(title: title, message: message, rows: rows, colors: colors) { [weak host] id in
                 host?.dismiss(animated: true)
                 call.resolve(["id": id])
             })
-            card.onClosed = { call.resolve() }
+            card.onClosed = { call.resolve([:]) }
             host.present(card, animated: true)
         }
     }
@@ -379,7 +379,7 @@ final class PhoneCardsPlugin: CAPPlugin, CAPBridgedPlugin {
         let title = call.getString("title") ?? ""
         let colors = RecordSheetColors(call.getObject("colors"))
         DispatchQueue.main.async {
-            guard let host = self.bridge?.viewController, host.presentedViewController == nil else { return call.resolve() }
+            guard let host = self.bridge?.viewController, host.presentedViewController == nil else { return call.resolve([:]) }
             self.openMenu = model
             let card = MenuCardController(view: MenuCardView(title: title, model: model, colors: colors, press: { [weak self] id in
                 self?.notifyListeners("press", data: ["id": id])
@@ -387,7 +387,7 @@ final class PhoneCardsPlugin: CAPPlugin, CAPBridgedPlugin {
                 host?.dismiss(animated: true)
                 call.resolve(["id": id])
             }))
-            card.onClosed = { call.resolve() }
+            card.onClosed = { call.resolve([:]) }
             host.present(card, animated: true)
         }
     }

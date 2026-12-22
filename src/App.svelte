@@ -497,7 +497,8 @@
 		if (!notesShape) return
 		let from: { x: number; y: number } | null = null
 		// Settings or Theme over the screen: the swipe is its Back.
-		const pageBack = () => [...document.querySelectorAll<HTMLElement>('[data-state="open"] [data-phone-back]')].at(-1)
+		// A screen on its way out is inert: its Back has been pressed.
+		const pageBack = () => [...document.querySelectorAll<HTMLElement>('[data-state="open"] [data-phone-back]')].filter((back) => !back.closest('[inert]')).at(-1)
 		const down = (e: TouchEvent) => {
 			const t = e.touches[0]
 			from = ((phoneNotes && pushed) || pageBack()) && e.touches.length === 1 && t.clientX < EDGE_SWIPE.edge ? { x: t.clientX, y: t.clientY } : null

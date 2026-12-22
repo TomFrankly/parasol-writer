@@ -34,6 +34,8 @@
 	import * as Select from '../select'
 	import { Button } from '../button'
 	import { Switch } from '../switch'
+	import ThemeMenu from '../theme-picker/theme-menu.svelte'
+	import ParasolIcon from '../../icon.svelte'
 	import SettingRow from '../../desktop/SettingRow.svelte'
 	import { viewport } from '../../viewport.svelte'
 	import type { SidebarCollapse } from '../../desktop/sidebar'
@@ -107,6 +109,12 @@
 <!-- A section of one row named like the row has no heading: "Theme" over "Theme" said it twice. -->
 <section class="parasol-appearance" aria-label="Theme">
 	<SettingRow label="Theme" description={say(`System follows your ${viewport.phone ? "phone" : "computer"}’s light or dark mode.`)}>
+		{#if viewport.phone}
+			<!-- The Theme page itself, over Settings: Back comes back here. -->
+			<ThemeMenu {theme}>
+				{#snippet trigger(props)}<Button {...props} variant="outline" size="sm" aria-label="Theme: {themeLabel(theme.choice)}" data-testid="appearance-theme">{themeLabel(theme.choice)}<ParasolIcon name="lucide:chevron-right" class="size-4 text-muted-foreground" /></Button>{/snippet}
+			</ThemeMenu>
+		{:else}
 		<Select.Root type="single" value={theme.choice} onValueChange={setTheme}>
 			<Select.Trigger size="sm" aria-label="Theme" bind:ref={trigger}>{themeLabel(theme.choice)}</Select.Trigger>
 			<Select.Content align="end">
@@ -118,6 +126,7 @@
 				{/each}
 			</Select.Content>
 		</Select.Root>
+		{/if}
 	</SettingRow>
 </section>
 

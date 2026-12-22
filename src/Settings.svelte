@@ -174,9 +174,12 @@
 						<Button variant="outline" size="sm" disabled={!ws.roots.some((r) => r.fs)} onclick={onimport} data-testid="settings-import">Import…</Button>
 					</SettingRow>
 				{/if}
+				<!-- A phone's Settings opens from Home, where no note is open: a note's own menu has Export. -->
+				{#if !viewport.phone}
 				<SettingRow label="Export note" description="The open note, as a Markdown file.">
 					<Button variant="outline" size="sm" disabled={inDatabase ? !(blockTree.notes ? blockTree.isNote(blockTree.current) : blockTree.currentPage) : !ws.note} onclick={onexport} data-testid="settings-export">Export</Button>
 				</SettingRow>
+				{/if}
 				<SettingRow label="Export all notes" description="Every note and image, in their folders, as one zip file.">
 					<Button variant="outline" size="sm" disabled={!inDatabase && !ws.roots.some((r) => r.fs)} onclick={onexportall} data-testid="settings-export-all">Export All</Button>
 				</SettingRow>
