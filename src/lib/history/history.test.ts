@@ -4,7 +4,7 @@ import { Workspace, idOf } from '../workspace/workspace.svelte'
 import type { NoteSession } from '../editor/note-session.svelte'
 import { diffCounts, diffLines } from './diff'
 import { REVISION_LIMIT, listRevisions, pruneRevisions, readRevision, RevisionClock, REVISION_EVERY, saveRevision } from './revisions'
-import { AppHistory } from './app-history.svelte'
+import { AppHistory, type AppHistoryHost } from './app-history.svelte'
 
 async function make(files: Record<string, string>) {
 	const fs = new MemoryFS(files)
@@ -118,6 +118,26 @@ describe('AppHistory', () => {
 		history.close()
 		history.written(s, 'one!', 'one!!', 'edit')
 		expect(history.stack.past).toHaveLength(2)
+	})
+	it('undoes typing that isn’t saved yet before the rename under it', async () => {
+		const { fs, ws, history } = await make({ 'a.md': 'one' })
+		const r = await ws.renameNote(idOf('r', 'a.md'), 'b')
+		const undone: string[] = []
+		const session = { id: 'r:b.md', ahead: true, hold: (work: () => Promise<void>) => work() }
+		const editor = { flush: () => {}, history: { depth: 2, steps: [1, 2], undo: () => undone.push('typing') } }
+		const h = new AppHistory({ ws, session: session as unknown as NoteSession, editor: editor as unknown as AppHistoryHost['editor'], error: () => {} })
+		h.file('Renamed to b', r!.step)
+		h.undo()
+		await h.settled()
+		expect(undone).toEqual(['typing'])
+		expect(fs.files.has('b.md')).toBe(true)
+		// The typing is undone: the rename is next.
+		session.ahead = false
+		h.undo()
+		await h.settled()
+		expect(fs.files.has('a.md')).toBe(true)
+		history.dispose()
+		h.dispose()
 	})
 	it('won’t undo over a change made since', async () => {
 		const { fs, history, errors } = await make({ 'a.md': 'one' })

@@ -73,6 +73,8 @@ test('Plain Text Mode’s settings: full width, line numbers and a minimap that 
 	await scroller.evaluate((n: HTMLElement) => (n.scrollTop = 3000))
 	const map = src.locator('.pw-minimap')
 	await expect.poll(async () => (await map.boundingBox())!.y).toBeLessThan(200)
+	// Drawn for the long note: a frame after the text went in, two px a line.
+	await expect.poll(async () => (await map.boundingBox())!.height).toBeGreaterThan(500)
 	const box = (await map.boundingBox())!
 	await page.mouse.click(box.x + 40, box.y + box.height - 4)
 	await expect.poll(() => scroller.evaluate((n: HTMLElement) => n.scrollTop)).toBeGreaterThan(6000)

@@ -22,6 +22,8 @@ export type SaveState = 'saved' | 'unsaved' | 'saving' | 'conflict' | 'error'
 
 /** How long after the last change a save starts, ms. */
 const SAVE_AFTER = 700
+/** How long after a failed save it is tried again by itself, ms. */
+export const RETRY_AFTER = 5000
 
 let uids = 0
 
@@ -117,6 +119,8 @@ export class NoteSession {
 		const p = this.pending
 		// A rich edit not saved yet (`page` is that edit: read so a change to it counts).
 		if (p && 'doc' in p && this.file && this.page === p.doc) return writeNote(this.file, p.doc)
+		// A failed save's text: the page shows it, though the file hasn't it.
+		if (!p && this.state === 'error' && this.pendingText !== null) return this.pendingText
 		return this.text
 	}
 
@@ -129,6 +133,11 @@ export class NoteSession {
 	/** Typing not on disk yet: waiting, saving, or held by a conflict or a failed save. */
 	get dirty() {
 		return !!this.pending || this.pendingText !== null || this.state === 'unsaved' || this.state === 'saving' || this.state === 'conflict'
+	}
+
+	/** Typing the edit history hasn't been told of: a stretch joins it as it is saved. False once an undo has taken the text back to the file's. */
+	get ahead(): boolean {
+		return this.pending ? this.markdown !== this.text : this.state === 'saving' || this.state === 'error'
 	}
 
 	/** The newest text not on disk: what was typed last, else what a conflict or failed save held. */
@@ -201,6 +210,8 @@ export class NoteSession {
 		if (this.timer) clearTimeout(this.timer)
 		this.timer = null
 		while (this.saving) await this.saving
+		// A failed save goes again, with what it held.
+		if (!this.pending && this.state === 'error' && this.pendingText !== null) this.pending = { text: this.pendingText }
 		if (!this.pending || this.state === 'conflict' || !this.file) {
 			if (!this.pending && this.state === 'unsaved') this.state = 'saved'
 			return
@@ -209,6 +220,7 @@ export class NoteSession {
 		const next = 'doc' in p ? writeNote(this.file, p.doc) : p.text
 		this.pending = null
 		if (next === this.text) {
+			this.pendingText = null
 			this.state = 'saved'
 			return
 		}
@@ -221,7 +233,8 @@ export class NoteSession {
 	}
 
 	private async write(next: string) {
-		this.state = 'saving'
+		// A failed save tried again says so only if it works.
+		if (this.state !== 'error') this.state = 'saving'
 		try {
 			const disk = await this.fs.stat(this.path)
 			// The file went (trashed or moved while this save waited): writing would bring it back
@@ -229,7 +242,7 @@ export class NoteSession {
 			if (!disk && this.modified > 0) {
 				this.pendingText = next
 				this.error = 'This note was moved or moved to the Trash, so this change wasn’t saved'
-				this.state = 'error'
+				this.failed()
 				return
 			}
 			if (disk && disk.modified !== this.modified) {
@@ -247,13 +260,19 @@ export class NoteSession {
 			this.modified = modified
 			this.file = readNote(next, this.schema, this.lineBreaks)
 			this.error = null
+			this.pendingText = null
 			this.state = this.pending ? 'unsaved' : 'saved'
 			this.onwrite(this, before, next, 'edit')
 		} catch (e) {
 			this.error = (e as Error).message ?? String(e)
-			this.state = 'error'
 			this.pendingText = next
+			this.failed()
 		}
+	}
+	/** A save that failed is tried again in a while, whether or not anything more is typed. */
+	private failed() {
+		this.state = 'error'
+		if (!this.timer) this.timer = setTimeout(() => void this.save(), RETRY_AFTER)
 	}
 	/** What was to be saved when a conflict or an error stopped it. */
 	private pendingText: string | null = null

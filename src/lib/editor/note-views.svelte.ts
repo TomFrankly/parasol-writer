@@ -12,7 +12,7 @@
  */
 import { SvelteMap } from 'svelte/reactivity'
 import type { Extension, PageEditorHandle, SectionStep, WordCount } from '@parasolui/editor'
-import type { NoteSession } from './note-session.svelte'
+import { RETRY_AFTER, type NoteSession } from './note-session.svelte'
 
 export class NoteView {
 	/** The note this pane has open. */
@@ -182,7 +182,8 @@ export class NoteViews {
 	}
 
 	/** Saves a released session; typing a save couldn't place goes to a copy beside the note. */
-	private async close(s: NoteSession) {
+	private async close(s: NoteSession, again = false) {
+		let kept = false
 		try {
 			await s.save()
 			// Opened again while saving: it's in use, nothing to rescue.
@@ -190,9 +191,13 @@ export class NoteViews {
 			const to = await s.rescue()
 			if (to) this.host.rescued?.(s, to)
 		} catch (e) {
-			this.host.error(`Couldn’t keep the unsaved changes to ${s.path}: ${(e as Error).message}`)
+			// Nowhere to write it: the session stays, its typing with it, so opening the note shows it.
+			// Saving is tried again till it works, and the window asks before it closes.
+			kept = true
+			if (!again) this.host.error(`${s.path} isn’t saved: ${(e as Error).message}. Its text is kept while this window is open, and saving is tried again.`)
+			setTimeout(() => this.closing.get(s.id) === s && void this.close(s, true), RETRY_AFTER)
 		} finally {
-			if (this.closing.get(s.id) === s) this.closing.delete(s.id)
+			if (!kept && this.closing.get(s.id) === s) this.closing.delete(s.id)
 		}
 	}
 

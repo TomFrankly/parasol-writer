@@ -59,10 +59,11 @@ export class AppHistory {
 		this.stack.dispose()
 	}
 
-	/** The editor's own steps, while the open note's typing is the newest entry (or none is). */
+	/** The editor's own steps, while the open note's typing is the newest entry (or none is), or is newer than it and not saved yet. */
 	private get editorUndoes(): boolean {
 		const { editor, session } = this.host
 		if (!editor || !session || editor.history.depth === 0) return false
+		if (session.ahead) return true
 		const top = this.top
 		return !top || (top.work.kind === 'text' && top.work.id === session.id)
 	}
@@ -92,6 +93,8 @@ export class AppHistory {
 	}
 
 	undo() {
+		// What the editor still holds counts too: it's the newest thing done.
+		this.host.editor?.flush()
 		if (this.editorUndoes) this.host.editor!.history.undo()
 		else this.stack.undo()
 	}

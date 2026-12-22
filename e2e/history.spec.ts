@@ -71,6 +71,30 @@ test('⌘Z in the page undoes typing, then the file action before it', async ({ 
 	await expect(page.getByTestId('note')).toHaveCount(1)
 })
 
+test('⌘Z right after moving blocks undoes the move, not the title typed before them', async ({ page }) => {
+	const errors = await start(page)
+	await page.getByTestId('new-note').click()
+	const title = page.getByTestId('page-title')
+	await expect(title).toBeFocused()
+	await page.keyboard.type('Plans')
+	await page.keyboard.press('Enter')
+	await expect(editor(page)).toBeFocused()
+	// Quick enough that none of it is saved when ⌘Z comes.
+	for (const word of ['one', 'two', 'three', 'four', 'five']) {
+		await page.keyboard.type(word)
+		if (word !== 'five') await page.keyboard.press('Enter')
+	}
+	const blocks = editor(page).locator('> p')
+	await editor(page).getByText('three').click()
+	for (const key of ['Escape', 'Shift+ArrowUp', 'Meta+Shift+ArrowDown']) await page.keyboard.press(key)
+	await expect(blocks).toHaveText(['one', 'four', 'two', 'three', 'five'])
+	await page.keyboard.press('Meta+Z')
+	await expect(blocks).toHaveText(['one', 'two', 'three', 'four', 'five'])
+	await expect(title).toHaveValue('Plans')
+	await expect.poll(() => fileText(page, 'Plans.md')).toContain('five')
+	expect(errors).toEqual([])
+})
+
 test('Edit History lists what was done and goes back to the start', async ({ page }) => {
 	await start(page)
 	await page.getByTestId('new-note').click()

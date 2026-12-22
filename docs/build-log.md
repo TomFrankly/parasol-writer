@@ -1317,3 +1317,9 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - Settings' pages slide over its list and off again (**kit gap**, item 203), and a dropdown's sheet slides up instead of being there at once (**kit bug**, item 202).
 - Appearance's Theme opens the Theme page (**kit gap**, item 204). Descriptions have more room under a control (**kit change**, item 205).
 - Settings on a phone has no Export Note: no note is open there. A note's three-dot menu has it.
+
+### Two bugs found by grading (Dec 21)
+
+- ⌘Z just after a new note's title and text took the title back to Untitled. Typing joins the app's history when it is saved, 0.7 s after a pause, so until then the rename was the newest entry. Typing not saved yet now counts as newest (`ahead` in `note-session.svelte.ts`).
+- Text whose save failed was dropped when another note opened: its copy went to the same storage and failed too. The session now stays, so opening the note shows the text, saving is tried again every 5 s, and the window asks before it closes (`note-views.svelte.ts`). The open note's failed save is tried again by itself too.
+- Still open: closing the tab can lose the last words typed. A save that survives closing is coming in the kit.
