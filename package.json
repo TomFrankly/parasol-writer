@@ -16,6 +16,10 @@
 		"test:e2e": "playwright test",
 		"notices": "node build/notices.mjs",
 		"deploy": "vite build && wrangler deploy",
+		"notion:install": "npm ci --prefix notion --ignore-scripts",
+		"notion:dev": "vite --config notion/block/vite.config.ts",
+		"notion:check": "svelte-check --tsconfig notion/tsconfig.json --threshold error",
+		"notion:deploy": "node notion/deploy.mjs",
 		"deploy:private": "vite build && wrangler deploy -c wrangler.private.jsonc",
 		"ios:phone": "build/ios-phone.sh"
 	},

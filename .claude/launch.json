@@ -16,16 +16,16 @@
 			"autoPort": false
 		},
 		{
-			"name": "notion-block-test",
+			"name": "writer-notion",
 			"runtimeExecutable": "npx",
-			"runtimeArgs": ["vite", "--config", "spikes/notion-block/block/vite.config.ts"],
+			"runtimeArgs": ["vite", "--config", "notion/block/vite.config.ts"],
 			"port": 5425,
 			"autoPort": false
 		},
 		{
-			"name": "notion-block-shell",
+			"name": "writer-notion-shell",
 			"runtimeExecutable": "node",
-			"runtimeArgs": ["spikes/notion-block/node_modules/@notionhq/custom-blocks-dev-shell/bin/cli.js", "--worker", "spikes/notion-block", "--port", "9873"],
+			"runtimeArgs": ["notion/node_modules/@notionhq/custom-blocks-dev-shell/bin/cli.js", "--worker", "notion", "--port", "9873"],
 			"port": 9873,
 			"autoPort": false
 		}

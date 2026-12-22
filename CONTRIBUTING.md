@@ -12,7 +12,9 @@ so changes should keep it a clear example of building on the kit.
    npm run build
    ```
 3. Keep UI text in US English and use the names other apps use for things.
-4. The kit's packages are copied into `parasol/`. Change them only to fix a kit bug, and note the change
+4. `npm test` also checks the Notion version (`notion/`). If one of its tests fails after a change to Writer,
+   [notion/README.md](notion/README.md) says what to do.
+5. The kit's packages are copied into `parasol/`. Change them only to fix a kit bug, and note the change
    in `docs/build-log.md` so it can go back into the kit.
 
 By contributing you agree that your contribution is licensed under the MIT license.

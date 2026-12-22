@@ -1,0 +1,8 @@
+node_modules/
+dist/
+deploy/
+.dev-shell/
+# Which pages and databases in your Notion this copy uses (deploy.mjs).
+.notion.json
+workers.json
+.env*

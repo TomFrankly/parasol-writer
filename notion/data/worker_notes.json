@@ -1,0 +1,15 @@
+{
+	"type": "worker",
+	"name": "Notes",
+	"schema": {
+		"title": { "name": "Name", "type": "title" },
+		"folder": { "name": "Folder", "type": "select", "options": [{ "id": "notes", "name": "Notes" }, { "id": "projects", "name": "Projects" }] },
+		"tags": { "name": "Tags", "type": "multi_select", "options": [{ "id": "test", "name": "test" }, { "id": "travel", "name": "travel" }] },
+		"settings": { "name": "Writer Settings", "type": "rich_text" }
+	},
+	"rows": [
+		{ "id": "note-1", "title": "Everyday formatting", "folder": "Notes", "tags": ["test"] },
+		{ "id": "note-2", "title": "Trip plan", "folder": "Projects", "tags": ["travel"] },
+		{ "id": "note-3", "title": "Loose thought", "tags": [] }
+	]
+}

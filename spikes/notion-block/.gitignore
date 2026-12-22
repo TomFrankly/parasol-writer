@@ -1,6 +1,0 @@
-node_modules/
-dist/
-deploy/
-.dev-shell/
-workers.json
-.env*

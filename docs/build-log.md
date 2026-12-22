@@ -1422,3 +1422,11 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **kit bug** A picture had an empty line under it. The page keeps its spaces (`white-space: break-spaces`), and the action bar mounted in the picture's frame has some between its elements. `.ref-picture-frame` is `white-space: normal` in Writer's copy. Item 230.
 - **The last line could sit behind the phone's bar of tools.** When a Mac's or a Bluetooth keyboard takes over in the middle of a note (iPhone Mirroring), iOS says the keyboard was hidden, but the bar stays. The bar now says what it covers (`keyboardBarCovers`, `CapacitorView.swift`), and the note ends above it.
 - Two spaces for a period works in the Simulator (iOS 26.3) with the screen's keyboard, slow and fast, after a corrected word, and with a hardware keyboard. It was reported not working on an iPhone with iOS 26.7.1; not reproduced.
+
+### Writer in Notion (Dec 22)
+
+- **A Notion custom block** in `notion/`: the same app over a Notion database, set up with one command ([notion.md](notion.md)). The build swaps eleven of Writer's modules and one of the kit's, and Writer's own code doesn't know about it.
+- **`npm test` runs its tests too**, and two of them fail when Writer changes something it relies on (`notion/block/src/keeps-up.test.ts`).
+- **A note's own settings** (Paper Mode and the like) are kept by note in the browser. In Notion they go in a property on the note, and stay when it moves to another folder.
+- **setup problem** Notion takes no `.md` or audio files with a block, so the Writing Timer's sounds are in the code there.
+- **setup problem** Notion's Markdown can't name an uploaded file: a picture goes in with a placeholder address, and its block is then given the file.

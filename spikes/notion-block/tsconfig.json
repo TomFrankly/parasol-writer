@@ -1,4 +1,0 @@
-{
-	"extends": "../../tsconfig.json",
-	"include": ["../../src/vite-env.d.ts", "../../src/lib/fs/dom.d.ts", "block/**/*.ts", "block/**/*.svelte", "src/**/*.ts"]
-}

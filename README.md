@@ -41,10 +41,16 @@ npm run deploy   # builds, then `wrangler deploy` (needs Wrangler, signed in to 
 
 For a copy only you can open, behind Cloudflare Access: [Your own private copy](docs/private-copy.md).
 
+## Put it in Notion
+
+Writer also runs inside Notion, as a full page over a Notion database of notes. You can ask your coding agent to
+set it up: see [Writer in your Notion](docs/notion.md).
+
 ## How it's put together
 
 - `src/`: the app.
 - `server/`: the Worker behind a private copy.
+- `notion/`: what makes it a Notion custom block ([how](notion/README.md)).
 - `parasol/`: a copy of the Parasol UI packages it uses, from the kit commit in `parasol/kit-commit.txt`.
   See the kit's Quick start, "Make your app".
 - `docs/build-log.md`: how the app was built, step by step, with every snag.
