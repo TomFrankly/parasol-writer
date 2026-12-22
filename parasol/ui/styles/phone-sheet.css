@@ -7,7 +7,7 @@
  *            Its padding is what the sheet keeps clear of: the status bar, a small gap at the sides
  *            and under it, and the keyboard.
  *   Sheet    as tall as its content up to the room, then it scrolls inside; data-phone-sheet-size="full"
- *            is always as tall as the room.
+ *            is always as tall as the room, and "page" is a whole screen that slides in from the side.
  *   Motion   slides up and down. Reduced motion keeps .parasol-pop's crossfade.
  */
 [data-phone-sheet-room] {
@@ -72,6 +72,31 @@
 	height: 100%;
 	gap: 0;
 }
+/* A screen of its own: edge to edge, on the page's own background, with nothing dimmed behind it. */
+[data-phone-sheet-room='page'] {
+	padding: 0;
+	background: transparent;
+}
+[data-phone-sheet='page'][data-phone-sheet] {
+	height: 100%;
+	gap: 0;
+	border-radius: 0;
+	padding-top: env(safe-area-inset-top, 0px);
+	padding-bottom: var(--phone-sheet-keyboard);
+	/* A screen is solid, whatever the look's glass: there is nothing to see through to. */
+	background: var(--background) !important;
+	box-shadow: none !important;
+	backdrop-filter: none !important;
+}
+[data-phone-sheet='page'] .parasol-gallery-field {
+	min-height: var(--parasol-touch-target);
+}
+[data-phone-sheet='page'] > [data-slot='phone-sheet-head']::before {
+	display: none;
+}
+[data-phone-sheet='page'] > [data-slot='phone-sheet-head'][data-titled] {
+	padding-top: 0;
+}
 /* A picker made for a popover's width fills the sheet, and what is left under the head. */
 [data-phone-sheet][data-phone-sheet] > :is(.parasol-theme-picker, .parasol-theme-wait, .parasol-gallery-picker),
 [data-phone-sheet][data-phone-sheet] > .parasol-theme-picker > .parasol-gallery-picker {
@@ -88,7 +113,7 @@
 		translate: 0 calc(100% + var(--phone-sheet-gap) + var(--phone-sheet-keyboard));
 	}
 	/* A submenu comes in from the side, over its menu, as a page of the same sheet. */
-	:root:not([data-parasol-motion='reduced']) [data-phone-sheet='sub'][data-state='closed'] {
+	:root:not([data-parasol-motion='reduced']) :is([data-phone-sheet='sub'], [data-phone-sheet='page'])[data-state='closed'] {
 		translate: calc(100% + var(--phone-sheet-gap)) 0;
 	}
 	@starting-style {
@@ -96,7 +121,7 @@
 			opacity: 1;
 			translate: 0 calc(100% + var(--phone-sheet-gap));
 		}
-		:root:not([data-parasol-motion='reduced']) [data-phone-sheet='sub'] {
+		:root:not([data-parasol-motion='reduced']) :is([data-phone-sheet='sub'], [data-phone-sheet='page']) {
 			translate: calc(100% + var(--phone-sheet-gap)) 0;
 		}
 	}
@@ -164,4 +189,34 @@
 /* No keyboard, no shortcuts. */
 [data-phone-sheet] [data-slot='dropdown-menu-shortcut'] {
 	display: none;
+}
+
+/*
+ * Settings on a phone: a screen that slides in from the side, as the Theme page does, with Back and
+ * its name across the top, and nothing a finger presses under 44px.
+ */
+@media (max-width: 559.98px) {
+	:root [data-slot='dialog-content'][data-parasol-surface].parasol-settings-dialog {
+		--parasol-modal-from-x: 100%;
+		--parasol-modal-from-y: 0px;
+		border-radius: 0;
+		background: var(--background) !important;
+		box-shadow: none !important;
+		backdrop-filter: none !important;
+	}
+	/* The status bar's strip is the screen's too: the page runs up under it. */
+	:root [data-slot='dialog-layout'][data-parasol-surface]:has(> .parasol-settings-dialog) {
+		padding-top: 0;
+	}
+	.parasol-settings-dialog > .parasol-settings {
+		padding-top: env(safe-area-inset-top, 0px);
+	}
+	.parasol-settings-dialog :is([data-slot='select-trigger'], [data-slot='button'], [data-slot='input'], [data-slot='combobox-trigger']) {
+		min-width: var(--parasol-touch-target);
+		min-height: var(--parasol-touch-target);
+	}
+	.parasol-settings-dialog [data-slot='switch'] {
+		/* The track and thumb are drawn in spacing steps: half as big again, 48 by 27. */
+		--spacing: calc(var(--parasol-space-1) * 1.5);
+	}
 }

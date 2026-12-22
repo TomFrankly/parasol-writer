@@ -12,7 +12,8 @@
  * its top, puts it away; so does a tap outside. Above the breakpoint it does nothing.
  *
  * `data-phone-sheet-size="full"` on the content makes it as tall as the screen allows: for a list
- * that is browsed (the themes).
+ * that is browsed (icons). `"page"` makes it a screen of its own, edge to edge, that slides in from
+ * the side with Back in its head: for a place people go to, look round and leave (the themes).
  */
 import type { Attachment } from 'svelte/attachments'
 import { viewport } from './viewport.svelte'
@@ -76,28 +77,32 @@ export function phoneSheet(options: PhoneSheetOptions | false): Attachment<HTMLE
 		if (!options || !onPhoneSheet()) return
 		const room = content.closest<HTMLElement>('[data-bits-floating-content-wrapper]')
 		if (!room) return
-		content.setAttribute('data-phone-sheet', options.back ? 'sub' : '')
-		room.setAttribute('data-phone-sheet-room', options.back ? 'sub' : '')
+		const page = !options.back && content.dataset.phoneSheetSize === 'page'
+		const kind = options.back ? 'sub' : page ? 'page' : ''
+		content.setAttribute('data-phone-sheet', kind)
+		room.setAttribute('data-phone-sheet-room', kind)
 
 		const head = document.createElement('div')
 		head.dataset.slot = 'phone-sheet-head'
 		const title = document.createElement('span')
 		title.dataset.slot = 'phone-sheet-title'
 		title.setAttribute('aria-hidden', 'true')
-		if (options.back) {
+		if (options.back || page) {
 			const back = document.createElement('button')
 			back.type = 'button'
-			back.tabIndex = -1
+			back.tabIndex = page ? 0 : -1
+			if (page) back.dataset.phoneBack = ''
 			back.dataset.slot = 'phone-sheet-back'
 			back.setAttribute('aria-label', 'Back')
 			back.innerHTML = svg
 			back.addEventListener('click', (event) => {
 				event.stopPropagation()
-				options.back?.()
+				if (options.back) options.back()
+				else options.close()
 			})
 			head.append(back)
-			// As tall as the menu it slides over, so none of that shows above it.
-			const under = [...document.querySelectorAll<HTMLElement>('[data-phone-sheet][data-state="open"]')].filter((el) => el !== content).at(-1)
+			// A submenu is as tall as the menu it slides over, so none of that shows above it.
+			const under = page ? undefined : [...document.querySelectorAll<HTMLElement>('[data-phone-sheet][data-state="open"]')].filter((el) => el !== content).at(-1)
 			if (under) content.style.minHeight = `${under.offsetHeight}px`
 		}
 		head.append(title)
@@ -142,7 +147,7 @@ export function phoneSheet(options: PhoneSheetOptions | false): Attachment<HTMLE
 		let dragging = false
 		/** Whether a drag that starts here moves the sheet: nothing under the finger has room to scroll up, and it isn't a slider or a field. */
 		const movable = (target: EventTarget | null) => {
-			if (!(target instanceof Element)) return false
+			if (page || !(target instanceof Element)) return false
 			if (target.closest('input, textarea, [role="slider"], [contenteditable="true"], [data-no-sheet-drag]')) return false
 			for (let el: Element | null = target; el && content.contains(el); el = el.parentElement) if (el.scrollTop > 0) return false
 			return true

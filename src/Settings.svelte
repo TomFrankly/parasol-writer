@@ -49,7 +49,8 @@
 		/** The page shown, by id; null opens on the first. */
 		page?: string | null
 		theme: ThemeState
-		look: LookState
+		/** Left out on a phone: a look is the desktop window's layout. */
+		look?: LookState
 		/** Customize the look beside the app (the sidebar's Theme menu); left out, its rows show here. */
 		oncustomize?: () => void
 		host: PluginHost

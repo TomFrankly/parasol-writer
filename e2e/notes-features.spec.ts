@@ -422,7 +422,7 @@ test.describe('on a phone', () => {
 	const PHONE = { width: 390, height: 844 }
 	const shell = (page: Page) => page.locator('[data-parasol-desktop-shell]')
 	const phoneNote = (page: Page) => page.getByTestId('phone-note')
-	const shown = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:visible`).last()
+	const shown = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:visible:not([inert] *)`).last()
 	/** A first visit starts on Home (the dashboard), once the workspace is open. */
 	async function home(page: Page) {
 		await expect(page.getByTestId('home-recent-note').first()).toContainText('Welcome', { timeout: 15000 })
@@ -458,7 +458,7 @@ test.describe('on a phone', () => {
 		await page.getByTestId('home-folders').click()
 		await page.getByTestId('phone-browse').getByTestId('browse-row').filter({ hasText: 'Notes' }).click()
 		await expect(shown(page, 'list-back')).toHaveText('Folders')
-		await expect(phoneNote(page)).toBeHidden()
+		await expect(phoneNote(page)).not.toBeInViewport()
 		await expect(listed(page)).toHaveCount(1)
 		await expect(shown(page, 'bar-new')).toBeInViewport({ ratio: 1 })
 		await fits(page)
@@ -482,15 +482,15 @@ test.describe('on a phone', () => {
 		await page.screenshot({ path: `${SHOTS}/8-sheet.png` })
 		await sheet.locator('[data-slot="dialog-close"]').click()
 		await expect(sheet).toHaveCount(0)
-		await expect(note).toBeVisible()
+		await expect(note).toBeInViewport()
 		// Back: to the list, to Folders, then Home. The same note opens again from the list.
 		await shown(page, 'note-back').click()
-		await expect(note).toBeHidden()
+		await expect(note).not.toBeInViewport()
 		await expect(shell(page)).toHaveAttribute('data-stack', 'page')
 		await listed(page).first().click()
-		await expect(note).toBeVisible()
+		await expect(note).toBeInViewport()
 		await page.goBack()
-		await expect(note).toBeHidden()
+		await expect(note).not.toBeInViewport()
 		await shown(page, 'list-back').click()
 		await page.getByTestId('phone-browse').getByTestId('phone-back').click()
 		await expect(shell(page)).toHaveAttribute('data-stack', 'home')

@@ -5,6 +5,7 @@
   pages service). `@` and `[[` find other pages, notes and rows (page-links.ts); a chip opens its page.
 -->
 <script lang="ts">
+	import { contentsRow, modeRows, pageMenu, textRows } from '../../lib/phone/page-card.svelte'
 	import { untrack, type Snippet } from 'svelte'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
@@ -73,6 +74,23 @@
 		e.preventDefault()
 		pageDeskUi.menu = { id: node.id, x: e.clientX, y: e.clientY }
 	}
+	/** The ⋯ menu; on a phone, a card with the same rows. */
+	const menu = pageMenu(
+		() => node?.title || 'Untitled',
+		() => {
+			const id = node?.id
+			if (!id) return []
+			return [
+				...textRows(id, blockTree.text),
+				...(peeked ? [] : modeRows.of(id)),
+				{ id: 'duplicate', label: 'Duplicate', icon: 'copy', group: 'page', run: () => void blockTree.duplicate(id) },
+				{ id: 'move', label: 'Move to…', icon: 'corner-up-right', group: 'page', run: () => blockTree.askMove(id) },
+				{ id: 'export', label: 'Export as Markdown', icon: 'download', group: 'page', run: () => void blockTree.exportMarkdown(id) },
+				contentsRow('page'),
+				{ id: 'trash', label: 'Move to Trash', icon: 'trash-2', group: 'trash', destructive: true, run: () => void blockTree.trash(id) },
+			]
+		},
+	)
 	const icons = iconSources()
 	const crumbs = $derived(node ? blockTree.path(node.id).map((n) => ({ id: n.id, label: n.title || 'Untitled', icon: n.icon ?? 'lucide:file-text' })) : [])
 
@@ -142,7 +160,7 @@
 				{@const fav = blockTree.isFavorite(node.id)}
 				{#if writingModes.focus && !peeked}<FocusExitButton shortcut="Mod+Shift+M" />{/if}
 				<Button variant="ghost" size="icon-sm" class={fav ? 'pw-bp-fav' : 'text-muted-foreground'} aria-label={fav ? 'Remove from Favorites' : 'Add to Favorites'} aria-pressed={fav} onclick={() => blockTree.setFavorite(node.id, !fav)} data-testid="page-favorite" {@attach shellTooltip(fav ? 'Remove from Favorites' : 'Add to Favorites')}><ParasolIcon name="lucide:star" /></Button>
-				<DropdownMenu.Root>
+				<DropdownMenu.Root bind:open={menu.open}>
 					<DropdownMenu.Trigger>
 						{#snippet child({ props })}
 							<Button {...props} variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Page menu" data-testid="block-page-menu" {@attach shellTooltip('Page menu')}><ParasolIcon name="lucide:ellipsis" /></Button>

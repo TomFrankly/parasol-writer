@@ -107,7 +107,7 @@
 
 <div class="parasol-master-detail" bind:clientWidth={width} data-stacked={stacked || undefined}>
 	{#if stacked}
-		<div class="parasol-stack" data-open={slid.current || undefined}>
+		<div class="parasol-stack" data-open={(open && slid.current) || undefined}>
 			<div class="parasol-stack-pane parasol-stack-list" inert={open}>{@render list()}</div>
 			<div class="parasol-stack-pane parasol-stack-detail" inert={!open}>{@render detail()}</div>
 		</div>
@@ -139,28 +139,23 @@
 		flex-direction: column;
 		/* It covers the other pane while it slides, so it stays opaque. */
 		background: var(--parasol-cover-fill, var(--background));
-		transition:
-			transform var(--parasol-duration-page) var(--parasol-ease-sheet),
-			visibility 0s linear var(--parasol-duration-page);
+		/* The pane that is away stays drawn (it is inert, and off the side or covered): hidden, it would
+		   be drawn all over again before it could slide back in. */
+		will-change: transform;
+		transition: transform var(--parasol-duration-page) var(--parasol-ease-sheet);
 	}
-	/* The detail slides in from the end; the list moves a little the other way under it. */
+	/* The detail slides in from the end; the list moves a little the other way under it. Away, it is
+	   past the edge by the room its shadow needs. */
 	.parasol-stack-detail {
-		transform: translateX(100%);
-		visibility: hidden;
+		transform: translateX(calc(100% + var(--parasol-space-12)));
 		box-shadow: var(--parasol-elevation-popover);
 	}
 	/* Its own panes only (>): a MasterDetail inside this one's detail keeps its own state. */
 	.parasol-stack[data-open] > .parasol-stack-detail {
 		transform: none;
-		visibility: visible;
-		transition-delay: 0s;
 	}
 	.parasol-stack[data-open] > .parasol-stack-list {
 		transform: translateX(-25%);
-		visibility: hidden;
-	}
-	.parasol-stack:not([data-open]) > .parasol-stack-list {
-		transition-delay: 0s;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.parasol-stack-pane {

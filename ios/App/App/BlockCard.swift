@@ -92,7 +92,7 @@ private struct BlockCardPage: View {
 }
 
 /// Less air between the groups and above the first, so a short card shows whole at half height.
-private struct CompactList: ViewModifier {
+struct CompactList: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
             content.listSectionSpacing(.compact).contentMargins(.top, 8, for: .scrollContent)

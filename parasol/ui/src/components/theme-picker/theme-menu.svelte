@@ -5,6 +5,7 @@
   for the picker's Customize look page. `page` is the page it opens on; it goes back to the themes
   each time the popover closes. A pick closes it, as a pick-one menu does on macOS and in Notion,
   and focus goes back to the trigger, so ⌘Z right after is the app's, not the search field's.
+  On a phone it is a screen of its own (phone-sheet.ts): a pick stays, to try another, and Back leaves.
 
   The picker's code loads apart from the button (picker-code): once the app's first content has
   drawn and the browser is idle (whenFirstContent), or sooner as the pointer rests on the button,
@@ -37,6 +38,7 @@
 	import type { ThemeState } from '../../theme.svelte'
 	import type { LookState } from '../../look.svelte'
 	import { focusSettingRow, settingRowToFocus } from '../../desktop/setting-keys'
+	import { onPhoneSheet } from '../../phone-sheet'
 
 	let {
 		theme,
@@ -221,9 +223,9 @@
 			{/if}
 		{/snippet}
 	</Popover.Trigger>
-	<Popover.Content bind:ref={content} {onOpenAutoFocus} {onEscapeKeydown} {side} {align} sideOffset={6} collisionPadding={8} aria-label="Theme" data-phone-sheet-size="full" class="flex h-[min(34rem,var(--bits-popover-content-available-height))] w-auto flex-col p-0" data-testid="theme-menu">
+	<Popover.Content bind:ref={content} {onOpenAutoFocus} {onEscapeKeydown} {side} {align} sideOffset={6} collisionPadding={8} aria-label="Theme" data-phone-sheet-size="page" class="flex h-[min(34rem,var(--bits-popover-content-available-height))] w-auto flex-col p-0" data-testid="theme-menu">
 		{#if Drawn}
-			<Drawn {theme} {look} bind:page class="h-full" onpick={() => (open = false)} />
+			<Drawn {theme} {look} bind:page class="h-full" onpick={() => onPhoneSheet() || (open = false)} />
 		{:else}
 			<div class="parasol-theme-wait">
 				<BrowserWait code={themePicker} bind:typed bind:caret bind:composing delay={0} label="Theme" search={page !== 'look'} data-testid="theme-picker-wait" />

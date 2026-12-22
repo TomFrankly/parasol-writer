@@ -215,7 +215,7 @@ test.describe('a Notes workspace', () => {
 	const home = (page: Page) => page.getByTestId('phone-home')
 	const note = (page: Page) => page.getByTestId('phone-note')
 	/** The one in front: each list screen has its own bar and Back, and the ones under it stay in the page. */
-	const shown = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:visible`).last()
+	const shown = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:visible:not([inert] *)`).last()
 	const recent = (page: Page) => home(page).getByTestId('home-recent-note')
 	/** The New menu of a list's bar, once that list is the screen in front (until then the bar in front is the one of the screen under it). */
 	async function newMenu(page: Page) {
@@ -295,9 +295,9 @@ test.describe('a Notes workspace', () => {
 		await expect(note(page)).toBeVisible()
 		await expect(shown(page, 'note-back')).toHaveText('Notes')
 		// A note has no bar.
-		await expect(page.locator('[data-testid="bar-home"]:visible')).toHaveCount(0)
+		await expect(page.locator('[data-testid="bar-home"]:visible:not([inert] *)')).toHaveCount(0)
 		await page.goBack()
-		await expect(note(page)).toBeHidden()
+		await expect(note(page)).not.toBeInViewport()
 		await expect(shown(page, 'list-back')).toHaveText('Folders')
 		await page.goBack()
 		await expect(lists.getByRole('heading', { name: 'Folders' })).toBeVisible()
@@ -660,7 +660,41 @@ test.describe('a Notes workspace', () => {
 		const box = (await last.boundingBox())!
 		expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height - covered)
 		await last.tap()
+		await expect(last).toHaveAttribute('aria-selected', 'true')
+		// A screen of its own: a pick stays, to try another, and Back leaves. The look is a desktop window's.
+		const size = page.viewportSize()!
+		expect(await sheet(page).boundingBox()).toEqual({ x: 0, y: 0, width: size.width, height: size.height })
+		await expect(page.getByTestId('theme-customize')).toHaveCount(0)
+		await page.getByRole('button', { name: 'Back', exact: true }).tap()
 		await expect(sheet(page)).toHaveCount(0)
+		expect(errors).toEqual([])
+	})
+
+	test('Settings is a screen with Back: a finger’s targets, no Look, and a swipe from the edge goes back one step', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		await page.getByTestId('home-gear').tap()
+		await page.getByTestId('home-settings').tap()
+		const settings = page.locator('.parasol-settings-dialog')
+		await settings.locator('[data-settings-page-row="appearance"]').tap()
+		await expect(settings.getByRole('heading', { name: 'Appearance' })).toBeVisible()
+		await expect(page.getByTestId('appearance-customize')).toHaveCount(0)
+		await page.waitForTimeout(400)
+		for (const control of await settings.locator('button:visible').all()) expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+		const swipe = () =>
+			page.evaluate(() => {
+				const on = document.elementFromPoint(5, 400)!
+				const send = (type: string, x: number) => {
+					const touch = new Touch({ identifier: 1, target: on, clientX: x, clientY: 400 })
+					on.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [touch], changedTouches: [touch] }))
+				}
+				send('touchstart', 5)
+				send('touchend', 200)
+			})
+		await swipe()
+		await expect(settings.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+		await swipe()
+		await expect(settings).toHaveCount(0)
+		await expect(home(page)).toBeVisible()
 		expect(errors).toEqual([])
 	})
 

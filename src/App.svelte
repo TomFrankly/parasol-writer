@@ -94,6 +94,7 @@
 	import { rowClicks } from './lib/blocks/row-clicks'
 	import { pageDeskUi } from './lib/blocks/desk.svelte'
 	import { statusTimer } from './lib/blocks/status-timer.svelte'
+	import { modeRows, pageMenu, paperRows, textRows, timerRows } from './lib/phone/page-card.svelte'
 	import { NOTES_DATABASES } from './lib/blocks/features'
 	import TimerMenu from './panes/TimerMenu.svelte'
 	import { useWorkspaceStore } from './lib/sources/settings.svelte'
@@ -495,15 +496,19 @@
 	onMount(() => {
 		if (!notesShape) return
 		let from: { x: number; y: number } | null = null
+		// Settings or Theme over the screen: the swipe is its Back.
+		const pageBack = () => [...document.querySelectorAll<HTMLElement>('[data-state="open"] [data-phone-back]')].at(-1)
 		const down = (e: TouchEvent) => {
 			const t = e.touches[0]
-			from = phoneNotes && pushed && e.touches.length === 1 && t.clientX < EDGE_SWIPE.edge ? { x: t.clientX, y: t.clientY } : null
+			from = ((phoneNotes && pushed) || pageBack()) && e.touches.length === 1 && t.clientX < EDGE_SWIPE.edge ? { x: t.clientX, y: t.clientY } : null
 		}
 		const up = (e: TouchEvent) => {
 			const t = e.changedTouches[0]
 			const went = from && t.clientX - from.x > EDGE_SWIPE.far && Math.abs(t.clientY - from.y) < EDGE_SWIPE.far
 			from = null
-			if (went) window.history.back()
+			const over = went && pageBack()
+			if (over) over.click()
+			else if (went) window.history.back()
 		}
 		window.addEventListener('touchstart', down, { passive: true })
 		window.addEventListener('touchend', up, { passive: true })
@@ -1139,6 +1144,40 @@
 		else if (mode === 'paper') void setPaper(s.id, on)
 		else writingModes.set(s.id, mode, on)
 	}
+	/** The modes in a page's menu card on a phone (pageModes, below, is the web menu's). */
+	const cardModes = (id: string, background: () => void) => {
+		const paper = writingModes.on(id, 'paper')
+		return [
+			{ id: 'hemingway', label: 'Hemingway Mode', icon: 'feather', group: 'modes', on: writingModes.on(id, 'hemingway'), run: () => setMode('hemingway', !writingModes.on(id, 'hemingway'), { id }) },
+			{ id: 'paper', label: 'Paper Mode', icon: 'file-text', group: 'modes', on: paper, run: () => setMode('paper', !writingModes.on(id, 'paper'), { id }) },
+			...(paper ? [{ id: 'paper-options', label: 'Paper Mode Options', icon: 'sliders-horizontal', group: 'modes', items: paperRows(id, background) }] : []),
+		]
+	}
+	modeRows.of = (id) => [
+		{ id: 'focus', label: 'Focus Mode', icon: 'focus', group: 'modes', on: writingModes.focus, run: () => setMode('focus', !writingModes.focus) },
+		...cardModes(id, () => ((deskFor = id), (deskOpen = true))),
+	]
+	/** The pane whose note menu is open. */
+	let noteMenuFor = $state<string | null>(null)
+	/** The open note's menu as a card. */
+	const noteMenu = pageMenu(
+		() => note?.title || 'Untitled',
+		() => {
+			const id = session?.id
+			if (!id) return []
+			return [
+				...textRows(id, undefined, true),
+				...cardModes(id, () => (deskOpen = true)).map((row) => (row.id === 'hemingway' && plainOn ? { ...row, on: false, disabled: true } : row)),
+				{ id: 'plain', label: 'Plain Text Mode', icon: 'code', group: 'modes', on: plainOn, run: () => setPlain(!plainOn) },
+				{ id: 'teleprompter', label: 'Teleprompter', icon: 'presentation', group: 'timer', run: () => openPrompter() },
+				...timerRows(),
+				{ id: 'export', label: 'Export Note', icon: 'download', group: 'note', run: () => void exportNote() },
+				{ id: 'print', label: 'Print…', icon: 'printer', group: 'note', run: () => void printNote() },
+				{ id: 'move', label: 'Move to…', icon: 'folder-input', group: 'note', run: () => commands.run('note.move') },
+				{ id: 'trash', label: 'Move to Trash', icon: 'trash-2', group: 'trash', destructive: true, run: () => commands.run('note.delete') },
+			]
+		},
+	)
 	/** The open note's word count, from the editor. */
 	const words = $derived<WordCount | null>(view?.words ?? null)
 	// A phone has no status bar: the counts are in Note Info and the timer in the three-dot menu.
@@ -2040,7 +2079,7 @@
 			{#if blocks && formulaAsk.field}{@const field = formulaAsk.field}{#await import('./panes/blocks/DbFormula.svelte') then { default: DbFormula }}<DbFormula {field} close={() => (formulaAsk.field = null)} />{/await}{/if}
 			{#if trashSeen}{#if blocks}{#await import('./panes/blocks/PageTrash.svelte') then { default: PageTrash }}<PageTrash bind:open={pageTrashOpen} />{/await}{:else}{#await import('./panes/TrashDialog.svelte') then { default: TrashDialog }}<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />{/await}{/if}{/if}
 			<SpellMenu {speller} onsettings={() => openSettings('spelling')} />
-			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} {look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void (blocks ? (notesShape ? blockTree.exportNotes(blockTree.current) : blockTree.exportMarkdown(blockTree.currentPage)) : exportNote())} onexportall={() => void (blocks ? (notesShape ? blockTree.exportNotes(null) : blockTree.exportMarkdown(null)) : exportAllNotes())} onimport={() => void importNow(ws)} onbackup={() => void downloadBackup()} onrestored={(id) => void switchWorkspace(id)} />{/await}{/if}
+			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} look={narrow ? undefined : look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void (blocks ? (notesShape ? blockTree.exportNotes(blockTree.current) : blockTree.exportMarkdown(blockTree.currentPage)) : exportNote())} onexportall={() => void (blocks ? (notesShape ? blockTree.exportNotes(null) : blockTree.exportMarkdown(null)) : exportAllNotes())} onimport={() => void importNow(ws)} onbackup={() => void downloadBackup()} onrestored={(id) => void switchWorkspace(id)} />{/await}{/if}
 			{#if DEV}<MarkupMode app="Parasol Writer" />{/if}
 			{#if timerOn}<FloatingTimer {timer} paper={paperOn} />{/if}
 			{#if narrow}
@@ -2260,7 +2299,7 @@
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
 	<!-- The theme picker opens from the menu's Theme, under the gear. -->
-	<ThemeMenu {theme} {look} bind:open={themeOpen} bind:page={themePage} side="bottom" align="end">
+	<ThemeMenu {theme} bind:open={themeOpen} side="bottom" align="end">
 		{#snippet trigger(props)}<span {...props} class="pw-home-anchor" role="presentation" tabindex="-1"></span>{/snippet}
 	</ThemeMenu>
 {/snippet}
@@ -2403,7 +2442,7 @@
 				<ParasolIcon name="lucide:focus" class="size-4" />
 			</Button>
 		{/if}
-		<DropdownMenu.Root>
+		<DropdownMenu.Root bind:open={() => noteMenuFor === v.group, (on) => (on && narrow && isNativeApp() ? (noteMenu.open = true) : (noteMenuFor = on ? v.group : null))}>
 			<DropdownMenu.Trigger>
 				{#snippet child({ props })}
 					<Button {...props} variant="ghost" size="icon-sm" aria-label="Note menu" data-testid="note-menu-button" {@attach shellTooltip('Note menu')}>

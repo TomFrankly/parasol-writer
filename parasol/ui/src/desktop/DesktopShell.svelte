@@ -392,7 +392,7 @@
 	data-fill={fill}
 	data-title-bar={titleBar && !stacking ? titleBarOver : undefined}
 	data-inactive={inactive || undefined}
-	data-stack={stacking ? (front.current ? 'page' : 'home') : undefined}
+	data-stack={stacking ? (pushed && front.current ? 'page' : 'home') : undefined}
 	data-moving={(stacking && moving) || undefined}
 	data-parasol-density={density === 'large' ? 'large' : undefined}
 	bind:this={shell}
@@ -509,11 +509,12 @@
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: minmax(0, 1fr) auto;
 		--parasol-stack-shift: -30%;
-		--parasol-stack-in: 100%;
+		/* Past the edge by the room its shadow needs, so the shadow can stay on: put on as the slide starts, it draws the whole page again. */
+		--parasol-stack-in: calc(100% + var(--parasol-space-12));
 	}
 	.parasol-desktop-shell[data-stack]:dir(rtl) {
 		--parasol-stack-shift: 30%;
-		--parasol-stack-in: -100%;
+		--parasol-stack-in: calc(-100% - var(--parasol-space-12));
 	}
 	.parasol-desktop-shell[data-stack] > :global(.parasol-sidebar) {
 		grid-area: 1 / 1;
@@ -530,32 +531,41 @@
 		z-index: 1;
 		background: var(--background);
 		transform: translateX(var(--parasol-stack-in));
-		visibility: hidden;
+		box-shadow: var(--shadow-parasol-lg);
 	}
 	.parasol-desktop-shell[data-stack='page'] > .parasol-desktop-main {
 		transform: none;
-		visibility: visible;
 	}
 	.parasol-desktop-shell[data-stack='page'] > :global(.parasol-sidebar),
 	.parasol-desktop-shell[data-stack='page'] > .parasol-stack-tabs {
 		transform: translateX(var(--parasol-stack-shift));
-		visibility: hidden;
+	}
+	/* The screen that is away is off the side or under the page, inert, and stays drawn: hidden, it
+	   would be drawn all over again before it could slide back in, a tenth of a second on a phone. */
+	.parasol-desktop-shell[data-stack] > :global(.parasol-sidebar),
+	.parasol-desktop-shell[data-stack] > .parasol-stack-tabs,
+	.parasol-desktop-shell[data-stack] > .parasol-desktop-main {
+		will-change: transform;
 	}
 	.parasol-desktop-shell[data-moving] > :global(.parasol-sidebar),
 	.parasol-desktop-shell[data-moving] > .parasol-stack-tabs,
 	.parasol-desktop-shell[data-moving] > .parasol-desktop-main {
-		visibility: visible;
-		transition:
-			transform var(--parasol-duration-page) var(--parasol-ease-sheet),
-			filter var(--parasol-duration-page) var(--parasol-ease-sheet);
+		transition: transform var(--parasol-duration-page) var(--parasol-ease-sheet);
 	}
-	.parasol-desktop-shell[data-moving] > .parasol-desktop-main {
-		box-shadow: var(--shadow-parasol-lg);
+	/* Home dims a little as the page covers it: a scrim over it, since a filter would draw all of it again each frame. */
+	.parasol-desktop-shell[data-stack]::before {
+		content: '';
+		grid-area: 1 / 1 / -1 / -1;
+		z-index: 1;
+		background: var(--color-parasol-dialog-scrim);
+		opacity: 0;
+		pointer-events: none;
 	}
-	/* Home dims a little as the page covers it. */
-	.parasol-desktop-shell[data-moving][data-stack='page'] > :global(.parasol-sidebar),
-	.parasol-desktop-shell[data-moving][data-stack='page'] > .parasol-stack-tabs {
-		filter: brightness(0.94);
+	.parasol-desktop-shell[data-stack='page']::before {
+		opacity: 0.2;
+	}
+	.parasol-desktop-shell[data-moving]::before {
+		transition: opacity var(--parasol-duration-page) var(--parasol-ease-sheet);
 	}
 	/* The title bar: a row across the top; the sidebar runs up behind it, the main area starts under it. */
 	.parasol-desktop-shell[data-title-bar] {

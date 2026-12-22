@@ -23,6 +23,8 @@
 	import { blockTree, rowKey, rowOf } from '../../lib/blocks/block-tree.svelte'
 	import { toaster } from '../../toaster'
 	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
+	import type { MenuRow } from '../../lib/phone/native-cards'
+	import { contentsRow, modeRows, pageMenu, textRows, timerRows } from '../../lib/phone/page-card.svelte'
 	import { pageAudio, rowEditors, spellCheck, textItems } from '../../lib/blocks/page-editing'
 
 	let {
@@ -98,6 +100,24 @@
 		desk: (row) => pageDesk.desk(key(row)),
 		deskRepositioning: { on: (row) => pageDeskUi.edit === key(row), set: (row, on) => (pageDeskUi.edit = on ? key(row) : null) },
 	}
+	/** The ⋯ menu; on a phone, a card with the same rows. */
+	const menu = pageMenu(
+		() => blockTree.title(id),
+		(): MenuRow[] => {
+			const to = note ? blockTree.folders().filter((f) => f.id !== at.db) : []
+			return [
+				...textRows(id, blockTree.text),
+				...modeRows.of(id),
+				...timerRows(),
+				...(to.length ? [{ id: 'move', label: 'Move to', icon: 'folder-input', group: 'page', items: to.map((f) => ({ id: `move:${f.id}`, label: blockTree.folderPath(f.id), icon: 'folder', run: (): void => void blockTree.moveNote(id, f.id) })) }] : []),
+				note
+					? { id: 'export', label: 'Export as Markdown', icon: 'download', group: 'page', run: () => void blockTree.exportNotes(id) }
+					: { id: 'database', label: 'Open Database', icon: 'database', group: 'page', run: () => void blockTree.go(at.db) },
+				contentsRow('page'),
+				{ id: 'trash', label: 'Move to Trash', icon: 'trash-2', group: 'trash', destructive: true, run: () => void blockTree.removeRow(at.db, at.row) },
+			]
+		},
+	)
 	/** A right-click on Paper Mode's desk, outside the sheet, opens the desk's menu (the app's). */
 	function deskMenu(e: MouseEvent) {
 		const t = e.target as HTMLElement | null
@@ -149,7 +169,7 @@
 		{#if here}<PrevNext position={here.index >= 0 ? formatOf(here.index + 1, here.count) : undefined} onprev={here.prev} onnext={here.next} testid="row" />{/if}
 		{#if writingModes.focus}<FocusExitButton shortcut="Mod+Shift+M" />{/if}
 	{/if}
-	<DropdownMenu.Root>
+	<DropdownMenu.Root bind:open={menu.open}>
 		<DropdownMenu.Trigger>
 			{#snippet child({ props })}
 				<Button {...props} variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Page menu" data-testid="block-page-menu" {@attach shellTooltip('Page menu')}><ParasolIcon name="lucide:ellipsis" /></Button>

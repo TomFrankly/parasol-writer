@@ -279,9 +279,10 @@
 		<div class="parasol-settings" class:split bind:clientWidth={width} bind:this={rootEl} onfocusin={rememberRow} data-settings-split={split || undefined}>
 			{#if split || onList}
 				<div class="parasol-settings-list">
+					{#if viewport.phone}{@render phoneHead(title, `Close ${title}`, close)}{/if}
 					<div class="parasol-settings-bar on-list">
 						<div class="parasol-settings-search" bind:this={searchEl} onkeydown={searchKeys} role="none"><SearchField bind:value={query} placeholder="Search settings" /></div>
-						{#if onList}{@render closeButton()}{/if}
+						{#if onList && !viewport.phone}{@render closeButton()}{/if}
 					</div>
 					<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 					<nav class="parasol-settings-pages" aria-label="{title} pages" bind:this={listEl} onkeydown={listKeys} {@attach listFade()}>
@@ -299,6 +300,7 @@
 			{/if}
 			{#if current}
 				<div class="parasol-settings-page" data-settings-page={current.id}>
+					{#if viewport.phone}{@render phoneHead(current.label, `Back to ${title}`, back)}{:else}
 					<div class="parasol-settings-bar">
 						<div class="parasol-settings-title">
 							{#if !split}
@@ -316,6 +318,7 @@
 						</div>
 						{@render closeButton()}
 					</div>
+					{/if}
 					<div class="parasol-settings-body" bind:this={bodyEl} {@attach listFade()}>
 						<div class="parasol-settings-column" {@attach settingRows(() => ({ onleave: leave }))}>{@render content(current)}</div>
 					</div>
@@ -326,6 +329,14 @@
 </Dialog.Root>
 
 {#snippet chevron()}<ParasolIcon name="lucide:chevron-right" class="size-4 text-muted-foreground" />{/snippet}
+
+{#snippet phoneHead(name: string, label: string, onback: () => void)}
+	<!-- A phone's screen: Back at the start, the screen's name across the middle. -->
+	<div class="parasol-settings-phone-head">
+		<Button variant="ghost" size="icon-sm" aria-label={label} onclick={onback} data-phone-back><ParasolIcon name="lucide:chevron-left" class="size-5" /></Button>
+		<span class="parasol-settings-here" role="heading" aria-level="1">{name}</span>
+	</div>
+{/snippet}
 
 {#snippet closeButton()}
 	<!-- Close only closes; the search field has its own × for clearing. -->
@@ -375,6 +386,27 @@
 		flex: none;
 		height: var(--parasol-bar-h-chrome);
 		padding-inline: var(--parasol-space-2);
+	}
+	.parasol-settings-phone-head {
+		display: grid;
+		flex: none;
+		grid-template-columns: var(--parasol-touch-target) minmax(0, 1fr) var(--parasol-touch-target);
+		align-items: center;
+		justify-items: center;
+		min-height: var(--parasol-space-12);
+		padding-inline: var(--parasol-space-1);
+	}
+	/* A page comes in a little from the side it was opened toward. */
+	@media (max-width: 559.98px) {
+		.parasol-settings-page {
+			animation: parasol-settings-page-in var(--parasol-duration-base) var(--parasol-ease-enter);
+		}
+	}
+	@keyframes parasol-settings-page-in {
+		from {
+			opacity: 0;
+			transform: translateX(var(--parasol-space-8));
+		}
 	}
 	/* A standalone field at the top of the list, not a bar control: a little rounder than the rows
 	   under it, as Notion's is. */
