@@ -109,5 +109,8 @@ export function timerRows(): MenuRow[] {
 	]
 }
 
+/** Bookmark, first in a note's card: a phone's bar has no button for it. */
+export const bookmarkRow = (marked: boolean, run: () => void): MenuRow => ({ id: 'bookmark', label: marked ? 'Remove Bookmark' : 'Bookmark', icon: marked ? 'bookmark-x' : 'bookmark', group: 'bookmark', run })
+
 export const contentsRow = (group: string): MenuRow =>
 	choices({ id: 'toc', label: 'Table of contents', icon: 'list', value: TOC_PLACEMENTS.find((p) => p.value === tocSetting.placement)?.label, group }, TOC_PLACEMENTS.map((p) => ({ id: p.value, label: p.label })), tocSetting.placement, (v) => (tocSetting.placement = v as typeof tocSetting.placement))

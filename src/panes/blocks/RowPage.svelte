@@ -24,7 +24,7 @@
 	import { toaster } from '../../toaster'
 	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
 	import type { MenuRow } from '../../lib/phone/native-cards'
-	import { contentsRow, modeRows, pageMenu, textRows, timerRows } from '../../lib/phone/page-card.svelte'
+	import { bookmarkRow, contentsRow, modeRows, pageMenu, textRows, timerRows } from '../../lib/phone/page-card.svelte'
 	import { pageAudio, rowEditors, spellCheck, textItems } from '../../lib/blocks/page-editing'
 
 	let {
@@ -116,6 +116,7 @@
 		(): MenuRow[] => {
 			const to = note ? blockTree.folders().filter((f) => f.id !== at.db) : []
 			return [
+				...(note ? [bookmarkRow(blockTree.isBookmarked(id), () => blockTree.toggleBookmark(id))] : []),
 				...textRows(id, blockTree.text),
 				...modeRows.of(id),
 				...timerRows(),
@@ -154,9 +155,12 @@
 	<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Back" disabled={!active || !blockTree.canGo(-1)} onclick={() => blockTree.travel(-1)} data-testid="page-back" {@attach shellTooltip(tip?.('page.back') ?? 'Back')}><ParasolIcon name="lucide:arrow-left" /></Button>
 	<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Forward" disabled={!active || !blockTree.canGo(1)} onclick={() => blockTree.travel(1)} data-testid="page-forward" {@attach shellTooltip(tip?.('page.forward') ?? 'Forward')}><ParasolIcon name="lucide:arrow-right" /></Button>
 	{/if}
-	<Breadcrumbs items={lead ? crumbs.slice(-1) : crumbs} onnavigate={(to) => to !== id && blockTree.go(to)} testid="page-path" />
+	<!-- A phone's lead has the title too (App's phoneLead), which shows the path. -->
+	{#if !lead}<Breadcrumbs items={crumbs} onnavigate={(to) => to !== id && blockTree.go(to)} testid="page-path" />{/if}
 	<span class="flex-1"></span>
-	{#if blockTree.notes}
+	{#if lead}
+		<!-- A phone: Bookmark is in the ⋯ menu, and there is no Focus Mode. -->
+	{:else if blockTree.notes}
 		<!-- A Notes workspace's bar, as a Markdown workspace's: Bookmark and Focus Mode, no Previous and Next. -->
 		{#if note}
 			{@const marked = blockTree.isBookmarked(id)}
@@ -186,6 +190,11 @@
 			{/snippet}
 		</DropdownMenu.Trigger>
 		<DropdownMenu.Content align="end" class="min-w-56">
+			{#if lead && note}
+				{@const marked = blockTree.isBookmarked(id)}
+				<DropdownMenu.Item onSelect={() => blockTree.toggleBookmark(id)} data-testid="row-bookmark"><ParasolIcon name={marked ? 'lucide:bookmark-x' : 'lucide:bookmark'} />{marked ? 'Remove Bookmark' : 'Bookmark'}</DropdownMenu.Item>
+				<DropdownMenu.Separator />
+			{/if}
 			<TextMenu {id} store={blockTree.text} />
 			{#if modes}{@render modes(id)}{/if}
 			<DropdownMenu.Separator />

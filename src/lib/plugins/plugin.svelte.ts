@@ -24,6 +24,7 @@ import { persisted } from '@parasolui/ui/persisted'
 import type { Note, Workspace } from '../workspace/workspace.svelte'
 import type { NoteSession } from '../editor/note-session.svelte'
 import type { AppHistory } from '../history/app-history.svelte'
+import type { MenuRow } from '../phone/native-cards'
 import type { NoteTags } from '../workspace/note-tags.svelte'
 
 /** What a plugin can read and do: the app's state, live. */
@@ -57,10 +58,20 @@ export type PluginTab = {
 	/** Unique across plugins. */
 	id: string
 	label: string
+	/** A shorter name for the phone's card, whose tabs share one line. */
+	short?: string
 	icon: IconName
 	/** The tab's panel; or `load` it the first time the tab opens (its own chunk). */
 	component?: Component<{ app: PluginApp }>
 	load?: () => Promise<{ default: Component<{ app: PluginApp }> }>
+	/**
+	 * What the tab has on the phone app's card, which iOS draws: its rows, read again as they change.
+	 * It's called where an effect can be made. `panel` opens the tab's own panel, for what a row
+	 * can't do. Without one, the card has a row that opens the panel.
+	 */
+	card?: () => Promise<{ default: (app: PluginApp, panel: () => void) => () => MenuRow[] }>
+	/** Said on the card when there are no rows. */
+	empty?: string
 }
 
 export type Plugin = {

@@ -10,15 +10,11 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { EmptyState, shellTooltip } from '@parasolui/ui/desktop'
 	import * as Popover from '@parasolui/ui/popover'
-	import * as Dialog from '@parasolui/ui/dialog'
 	import { Input } from '@parasolui/ui/input'
-	import PageEditor from '@parasolui/editor/page-editor'
 	import type { PluginApp } from '../../lib/plugins/plugin.svelte'
 	import type { PageVersion } from '../../lib/blocks/page-store'
 	import { blockTree, rowOf } from '../../lib/blocks/block-tree.svelte'
-	import { databaseBlocks } from '@parasolui/views/embed'
-	import { databaseHost } from '../../lib/blocks/db-host'
-	import { pageAudioShown, rowEditors } from '../../lib/blocks/page-editing'
+	import { showVersion } from '../../lib/blocks/shown-version.svelte'
 	import { versionTime } from '../../lib/history/version-name'
 
 	let { app: _app }: { app: PluginApp } = $props()
@@ -42,22 +38,6 @@
 		name = ''
 	}
 
-	/** The version being looked at, with its text. */
-	let shown = $state<{ page: string; version: PageVersion; doc: unknown } | null>(null)
-	async function show(v: PageVersion) {
-		const page = id
-		if (!page) return
-		const doc = await blockTree.version(page, v.at)
-		if (doc) shown = { page, version: v, doc }
-	}
-	async function restore() {
-		if (!shown) return
-		const { page, version } = shown
-		shown = null
-		// What was typed a moment ago goes into the version kept of the page as it is now.
-		rowEditors.get(page)?.flush()
-		await blockTree.restoreVersion(page, version.at)
-	}
 	const nameOf = (v: PageVersion) => (v.label ? `${v.label} · ${versionTime(v.at)}` : versionTime(v.at))
 </script>
 
@@ -83,7 +63,7 @@
 			<ul>
 				{#each versions as v (v.at)}
 					<li>
-						<Button variant="ghost" size="sm" class="pw-ph-version" onclick={() => void show(v)} data-testid="page-version">
+						<Button variant="ghost" size="sm" class="pw-ph-version" onclick={() => void showVersion(id, v)} data-testid="page-version">
 							<ParasolIcon name={v.label !== undefined ? 'lucide:camera' : 'lucide:clock'} />
 							{#if v.label}<span class="pw-ph-name">{v.label}</span>{/if}
 							<span class="pw-ph-time">{versionTime(v.at)}</span>
@@ -100,26 +80,6 @@
 	</section>
 {:else}
 	<EmptyState icon="lucide:history" title="No page open" />
-{/if}
-
-{#if shown}
-	<Dialog.Root open onOpenChange={(o) => !o && (shown = null)}>
-		<Dialog.Content look="surface" size="lg" class="pw-ph-dialog" data-testid="page-version-dialog">
-			<Dialog.Header>
-				<Dialog.Title>{shown.version.title || 'Untitled'}</Dialog.Title>
-				<Dialog.Description>As it was: {nameOf(shown.version)}</Dialog.Description>
-			</Dialog.Header>
-			<div class="pw-ph-doc">
-				{#key shown.version.at}
-					<PageEditor id="version:{shown.page}:{shown.version.at}" initialDoc={shown.doc} label="Version from {nameOf(shown.version)}" readOnly footnotes toggleHeadings extensions={[databaseBlocks(databaseHost), ...pageAudioShown]} onchange={() => {}} />
-				{/key}
-			</div>
-			<Dialog.Footer>
-				<Button variant="outline" onclick={() => (shown = null)}>Close</Button>
-				<Button onclick={() => void restore()} data-testid="page-version-restore">Restore</Button>
-			</Dialog.Footer>
-		</Dialog.Content>
-	</Dialog.Root>
 {/if}
 
 <style>
@@ -179,11 +139,5 @@
 		margin: 0;
 		font-size: var(--parasol-type-caption);
 		color: var(--muted-foreground);
-	}
-	/* The version's text scrolls inside the dialog, between its heading and its buttons. */
-	.pw-ph-doc {
-		min-height: 0;
-		max-height: 60vh;
-		overflow-y: auto;
 	}
 </style>

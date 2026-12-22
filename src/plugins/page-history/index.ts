@@ -6,5 +6,5 @@ export const pageHistory: Plugin = {
 	name: 'Page History',
 	description: 'Earlier versions of the open page, to look at and restore, and snapshots you save yourself.',
 	icon: 'lucide:history',
-	tabs: [{ id: 'page-history', label: 'Page History', icon: 'lucide:history', load: () => import('./PageHistoryTab.svelte') }],
+	tabs: [{ id: 'page-history', label: 'Page History', icon: 'lucide:history', load: () => import('./PageHistoryTab.svelte'), short: 'History', card: () => import('./card.svelte'), empty: 'No page open' }],
 }

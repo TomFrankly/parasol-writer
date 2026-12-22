@@ -24,12 +24,25 @@ export type MenuRow = {
 	/** A CSS font stack its name is drawn in. */
 	font?: string
 	stays?: boolean
+	/** How deep it sits in a tree. */
+	level?: number
+	/** A second thing to do with it, as a button at its end. The card goes. */
+	more?: { label: string; icon: string; run: () => void }
+	/** Taken away with a swipe. */
+	remove?: { label: string; run: () => void }
+	/** Asks for a line of text, and runs with it. */
+	ask?: { title: string; placeholder?: string; text?: string; button: string; run: (text: string) => void }
 	items?: MenuRow[]
+	/** A row with nothing to run, open or switch is a fact, only read. */
 	run?: () => void
 }
-type SentRow = Omit<MenuRow, 'run' | 'items'> & { items?: SentRow[] }
+/** A tab of a card, with its own rows. */
+export type CardTab = { id: string; label: string; icon: string; /** Said when it has no rows. */ empty: string; rows: MenuRow[] }
+type SentRow = Omit<MenuRow, 'run' | 'items' | 'more' | 'remove' | 'ask'> & { items?: SentRow[]; fact?: boolean; more?: object; remove?: object; ask?: object }
+type SentTab = Omit<CardTab, 'rows'> & { rows: SentRow[] }
+type Pressed = { id: string; act?: 'more' | 'remove' | 'tab'; text?: string }
 type Listener = { remove(): Promise<void> }
-type CardsPlugin = { prepare(options: { colors: object }): Promise<void>; menu(options: { title: string; rows: SentRow[]; colors: object }): Promise<{ id?: string }>; updateMenu(options: { rows: SentRow[] }): Promise<void>; addListener(event: 'press', heard: (row: { id: string }) => void): Promise<Listener>; addListener(event: 'share', heard: () => void): Promise<Listener>; pick(options: { title: string; message?: string; rows: CardRow[]; colors: object }): Promise<{ id?: string }>; raiseKeyboard(options: { on: boolean }): Promise<void>; tick(): Promise<void>; copyImage(options: { data: string }): Promise<void>; shareFile(options: { data: string; name: string }): Promise<void>; photo(options: { data: string; x: number; y: number; width: number; height: number; label: string }): Promise<void> }
+type CardsPlugin = { prepare(options: { colors: object }): Promise<void>; menu(options: { title: string; rows?: SentRow[]; tabs?: SentTab[]; tab?: string; colors: object }): Promise<Partial<Pressed>>; updateMenu(options: { rows?: SentRow[]; tabs?: SentTab[] }): Promise<void>; addListener(event: 'press', heard: (pressed: Pressed) => void): Promise<Listener>; addListener(event: 'share', heard: () => void): Promise<Listener>; pick(options: { title: string; message?: string; rows: CardRow[]; colors: object }): Promise<{ id?: string }>; raiseKeyboard(options: { on: boolean }): Promise<void>; tick(): Promise<void>; copyImage(options: { data: string }): Promise<void>; shareFile(options: { data: string; name: string }): Promise<void>; photo(options: { data: string; x: number; y: number; width: number; height: number; label: string }): Promise<void> }
 type SearchPlugin = {
 	show(options: { text: string; placeholder: string }): Promise<void>
 	hide(): Promise<void>
@@ -43,15 +56,23 @@ type ListBarPlugin = { show(): Promise<void>; hide(): Promise<void>; addListener
 let plugins: Promise<{ cards: CardsPlugin; search: SearchPlugin; list: ListBarPlugin }> | null = null
 /** The open menu's rows: a press on the card is theirs. */
 let openRows: (() => MenuRow[]) | null = null
+/** A tab of the open card was picked. */
+let openTab: ((id: string) => void) | null = null
 /** Share on the open photo. */
 let sharePhoto: (() => void) | null = null
 const shell = () =>
 	(plugins ??= import('@capacitor/core').then(({ registerPlugin }) => {
 		const cards = registerPlugin<CardsPlugin>('PhoneCards')
-		void cards.addListener('press', ({ id }) => openRows && rowOf(id, openRows())?.run?.())
+		void cards.addListener('press', (pressed) => (pressed.act === 'tab' ? openTab?.(pressed.id) : openRows && runPressed(pressed, openRows())))
 		void cards.addListener('share', () => sharePhoto?.())
 		return { cards, search: registerPlugin<SearchPlugin>('PhoneSearchBar'), list: registerPlugin<ListBarPlugin>('PhoneListBar') }
 	}))
+function runPressed({ id, act, text }: Pressed, list: MenuRow[]) {
+	const row = rowOf(id, list)
+	if (text !== undefined) row?.ask?.run(text)
+	else if (act === 'more' || act === 'remove') row?.[act]?.run()
+	else row?.run?.()
+}
 function rowOf(id: string, list: MenuRow[]): MenuRow | undefined {
 	for (const row of list) {
 		const found = row.id === id ? row : row.items && rowOf(id, row.items)
@@ -78,14 +99,38 @@ export async function pickOnCard(ask: { title: string; message?: string; rows: C
 /** A page's menu on a card, until it is put away. `live` is handed what sends the rows again after they change. */
 export async function menuOnCard(title: string, rows: () => MenuRow[], live: (update: (rows: MenuRow[]) => void) => void): Promise<void> {
 	const { cards } = await shell()
-	const sent = (list: MenuRow[]): SentRow[] => list.map(({ run: _run, items, ...row }) => ({ ...row, ...(items && { items: sent(items) }) }))
 	openRows = rows
 	live((now) => void cards.updateMenu({ rows: sent(now) }))
 	try {
-		const picked: { id?: string } | undefined = await cards.menu({ title, rows: sent(rows()), colors: cardColors() })
-		if (picked?.id) rowOf(picked.id, rows())?.run?.()
+		const picked: Partial<Pressed> | undefined = await cards.menu({ title, rows: sent(rows()), colors: cardColors() })
+		if (picked?.id) runPressed({ ...picked, id: picked.id }, rows())
 	} finally {
 		if (openRows === rows) openRows = null
+	}
+}
+const sent = (list: MenuRow[]): SentRow[] =>
+	list.map(({ run, items, more, remove, ask, ...row }) => ({
+		...row,
+		...(items && { items: sent(items) }),
+		...(more && { more: { label: more.label, icon: more.icon } }),
+		...(remove && { remove: { label: remove.label } }),
+		...(ask && { ask: { title: ask.title, placeholder: ask.placeholder, text: ask.text, button: ask.button } }),
+		...(!run && !items && !ask && row.on === undefined && { fact: true }),
+	}))
+
+/** A card with tabs, until it is put away: `tabs` is read again for what was pressed, and `tab` says which one is open. */
+export async function tabsOnCard(title: string, tabs: () => CardTab[], tab: { open: string; pick: (id: string) => void }, live: (update: (tabs: CardTab[]) => void) => void): Promise<void> {
+	const { cards } = await shell()
+	const all = (list: CardTab[]): SentTab[] => list.map((t) => ({ ...t, rows: sent(t.rows) }))
+	const rows = () => tabs().flatMap((t) => t.rows)
+	openRows = rows
+	openTab = tab.pick
+	live((now) => void cards.updateMenu({ tabs: all(now) }))
+	try {
+		const picked: Partial<Pressed> | undefined = await cards.menu({ title, tabs: all(tabs()), tab: tab.open, colors: cardColors() })
+		if (picked?.id) runPressed({ ...picked, id: picked.id }, rows())
+	} finally {
+		if (openRows === rows) (openRows = null), (openTab = null)
 	}
 }
 

@@ -12,7 +12,7 @@
 	import { makeView, type Field, type Value } from '@parasolui/views/core'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
-	import { Breadcrumbs } from '@parasolui/ui/desktop'
+	import PhoneTitle from '../phone/PhoneTitle.svelte'
 	import { pageDesk, pageText, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import type { FirstNote } from '../../lib/first-screen'
 	import { audioEmbeds, audioViews } from '../../lib/editor/audio-embeds.svelte'
@@ -78,10 +78,8 @@
 	<!-- The bar of the note's own page, as it will be: its buttons do nothing until that page is here. -->
 	<div class="contents" inert>
 		{@render lead?.()}
-		<Breadcrumbs items={[{ id: note.key, label: title, icon: 'lucide:file-text' }]} onnavigate={() => {}} />
+		<PhoneTitle path={[{ id: note.key, label: title }]} inert />
 		<span class="flex-1"></span>
-		<Button variant="ghost" size="icon-sm" class="pw-bookmark" aria-label="Bookmark"><ParasolIcon name={note.bookmarked ? 'lucide:bookmark-check' : 'lucide:bookmark'} class="size-4" /></Button>
-		<Button variant="ghost" size="icon-sm" aria-label="Focus Mode"><ParasolIcon name="lucide:focus" class="size-4" /></Button>
 		<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Page menu"><ParasolIcon name="lucide:ellipsis" /></Button>
 		<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Show Side Pane"><ParasolIcon name="lucide:panel-right" /></Button>
 	</div>

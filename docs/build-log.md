@@ -1379,3 +1379,12 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **Markdown:** the kit keeps raw HTML and `$$` math as they were written, and reads underlined headings as headings. **kit gap** Such a paragraph is escaped line by line once it is edited; Writer writes its own lines (`sourceOf` in `note-file.ts`). Item 225.
 - `can.editFields: false` now also stops new options being typed in a picker, which stopped new tags. `NoteTags` takes the field commands away instead.
 - An export no longer comes out empty when a page has a block from a newer version.
+
+### A phone's note bar, and the side pane as iOS's own card (Dec 22)
+
+- **The bar** is Back (an arrow), the note's title, ⋯ and the side pane. Bookmark is in the ⋯ card. A phone has no Focus Mode, by button, key or command: a note already has the whole screen.
+- **The title** opens a card with where the note is: Home, its folders and the note, as a tree. A folder goes to its notes.
+- **The side pane** is the same card as ⋯, with iOS's own segmented control for its tabs. A plugin's tab says what it has there with `card` (rows); one without it has a row that opens its panel in the web sheet. Headings are a tree, each with a button that zooms into its section. Info edits tags, tick boxes and typed properties in place; dates and relations open the panel. History saves a snapshot, shows a version, and a swipe deletes a snapshot.
+- The card's rows can now have a level, a second button, a swipe to delete and a line of text to ask for (`MenuRow` in `native-cards.ts`).
+- An earlier version's text had no margin at its sides, and left the bottom of a phone's screen empty: it uses the kit's `Dialog.Body` now.
+- In a phone's browser the side pane is still a web sheet, with round tabs a finger's size.

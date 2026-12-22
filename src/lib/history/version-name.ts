@@ -7,4 +7,4 @@ export function versionTime(at: number): string {
 	return new Date(at).toDateString() === new Date().toDateString() ? time : `${shortDate(at)}, ${time}`
 }
 /** A version's name: a named snapshot's name and its time, else its time. */
-export const versionName = (v: Revision) => (v.label ? `${v.label} · ${versionTime(v.at)}` : versionTime(v.at))
+export const versionName = (v: Pick<Revision, 'at' | 'label'>) => (v.label ? `${v.label} · ${versionTime(v.at)}` : versionTime(v.at))

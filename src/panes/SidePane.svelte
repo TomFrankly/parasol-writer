@@ -8,9 +8,9 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { EmptyState, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
 	import { PaneTabs, TabPanel, type PaneTab } from '@parasolui/ui/tab-strip'
-	import { persisted } from '@parasolui/ui/persisted'
 	import type { PluginApp, PluginHost } from '../lib/plugins/plugin.svelte'
 	import type { Attachments } from '../lib/workspace/attachments.svelte'
+	import { sideTab } from '../lib/side-tab'
 	import AttachmentInfo from './AttachmentInfo.svelte'
 
 	let {
@@ -28,10 +28,9 @@
 		onclose?: () => void
 	} = $props()
 
-	const picked = persisted<string>('parasol-writer:side-tab', 'headings', { valid: (v) => typeof v === 'string' })
 	const tabs = $derived(host.tabs)
 	const items = $derived<PaneTab[]>(tabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon })))
-	const open = $derived(tabs.find((t) => t.id === picked.current) ?? tabs[0] ?? null)
+	const open = $derived(tabs.find((t) => t.id === sideTab.current) ?? tabs[0] ?? null)
 	/** An attachment's one tab, drawn as the notes' tabs are: its Info. */
 	const fileTabs: PaneTab[] = [{ id: 'file-info', label: 'File Info', icon: 'lucide:info' }]
 </script>
@@ -41,7 +40,7 @@
 		{#if files?.current}
 			<PaneTabs id="pw-side-file" items={fileTabs} value="file-info" label="Side pane" icons="only" testid="side-tabs" />
 		{:else if open}
-			<PaneTabs id="pw-side" {items} bind:value={() => open.id, (id) => (picked.current = id)} label="Side pane" icons="only" testid="side-tabs" />
+			<PaneTabs id="pw-side" {items} bind:value={() => open.id, (id) => (sideTab.current = id)} label="Side pane" icons="only" testid="side-tabs" />
 		{/if}
 		<span class="flex-1"></span>
 		{#if onclose && closeTip}

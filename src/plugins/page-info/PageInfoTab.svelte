@@ -12,6 +12,7 @@
 	import type { PluginApp } from '../../lib/plugins/plugin.svelte'
 	import { PageProperties, ViewModel } from '@parasolui/views'
 	import { blockTree, rowOf } from '../../lib/blocks/block-tree.svelte'
+	import { factsOfRow } from './facts'
 
 	// The app's state for plugins is the notes'; a Block Tree's pages come from its own tree.
 	let { app: _app }: { app: PluginApp } = $props()
@@ -23,28 +24,7 @@
 	const rowDb = $derived(row && blockTree.notes ? blockTree.dbs.get(row.db) : null)
 	const vm = $derived(rowDb?.loaded ? new ViewModel(rowDb.source, rowDb.views.view) : null)
 	const listed = $derived(vm ? vm.source.fields.filter((f) => !f.primary && !f.pageIcon && !f.pageCover) : [])
-	const rowCounts = $derived.by(() => {
-		if (!row) return null
-		const db = blockTree.dbs.get(row.db)
-		void db.source.cell(row.row, db.source.fields[0]?.id ?? '') // read again after an edit
-		try {
-			const doc = db.loaded ? db.source.body(row.row) : null
-			const page = doc ? schema.nodeFromJSON(doc) : null
-			return { words: page ? countWords(page) : 0, characters: page ? page.textBetween(0, page.content.size, '\n', ' ').length : 0 }
-		} catch {
-			return { words: 0, characters: 0 }
-		}
-	})
-	const rowFacts = $derived.by<DetailField[]>(() => {
-		if (!row || !rowCounts) return []
-		const n = (v: number) => v.toLocaleString('en-US')
-		return [
-			blockTree.isNote(blockTree.current) ? { key: 'in', label: 'Folder', icon: 'lucide:folder', value: blockTree.path(row.db).map((p) => p.title || 'Untitled').join(' › ') } : { key: 'in', label: 'Database', icon: 'lucide:database', value: blockTree.path(row.db).map((p) => p.title || 'Untitled').join(' › ') },
-			{ key: 'words', label: 'Words', icon: 'lucide:hash', value: n(rowCounts.words), copy: '' },
-			{ key: 'characters', label: 'Characters', icon: 'lucide:type', value: n(rowCounts.characters), copy: '' },
-			{ key: 'reading', label: 'Reading time', icon: 'lucide:book-open', value: readingText(rowCounts.words, reading.current), copy: '' },
-		]
-	})
+	const rowFacts = $derived(row ? factsOfRow(blockTree.current) : [])
 	/** The page's text and word count, read again after each edit. */
 	let counts = $state<{ words: number; characters: number } | null>(null)
 	$effect(() => {

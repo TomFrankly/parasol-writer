@@ -61,7 +61,7 @@ test('home, a folder, its notes and a note, one screen at a time; Back goes up a
 	await shot(page, 'list')
 	await page.getByTestId('note').first().click()
 	await expect(noteOpen(page)).toHaveCount(1)
-	await expect(page.getByTestId('phone-note').getByTestId('crumbs')).toContainText('Welcome')
+	await expect(page.getByTestId('phone-note').getByTestId('phone-title')).toContainText('Welcome')
 	// One note at a time: no tabs, no notes pane or side pane beside it.
 	await expect(page.getByTestId('note-tabs')).toHaveCount(0)
 	await expect(page.getByTestId('note-back')).toBeInViewport({ ratio: 1 })
@@ -80,11 +80,11 @@ test('a note’s row is two lines: its title, then one date and its opening word
 	const { errors } = await start(page)
 	await page.getByTestId('sidebar-new-note').click()
 	await expect(noteOpen(page)).toHaveCount(1)
-	await expect(page.getByTestId('phone-note').getByTestId('crumbs')).toContainText('Untitled')
+	await expect(page.getByTestId('phone-note').getByTestId('phone-title')).toContainText('Untitled')
 	await page.locator('[data-testid="phone-note"] [data-testid="page"] textarea').first().fill('A title long enough that it can’t fit on one line of a phone’s screen')
 	await page.keyboard.press('Enter')
 	await page.keyboard.type('Opening words that run on well past the end of the row, so the line under the title has to be cut short too.')
-	await expect(page.getByTestId('phone-note').getByTestId('crumbs')).toContainText('A title long enough')
+	await expect(page.getByTestId('phone-note').getByTestId('phone-title')).toContainText('A title long enough')
 	await page.getByTestId('note-back').click()
 	const row = page.getByTestId('note').filter({ hasText: 'A title long enough' })
 	await expect(row).toHaveCount(1)
@@ -135,7 +135,7 @@ test('New Note, from home or the list, lands on the new note’s screen', async 
 	const { errors } = await start(page)
 	await page.getByTestId('sidebar-new-note').click()
 	await expect(noteOpen(page)).toHaveCount(1)
-	await expect(page.getByTestId('phone-note').getByTestId('crumbs')).toContainText('Untitled')
+	await expect(page.getByTestId('phone-note').getByTestId('phone-title')).toContainText('Untitled')
 	// Its title has the caret, once the screen has turned to it.
 	await expect(page.locator('[data-testid="phone-note"] [data-testid="page"] textarea').first()).toBeFocused()
 	await fits(page)
@@ -143,7 +143,7 @@ test('New Note, from home or the list, lands on the new note’s screen', async 
 	await expect(page.getByTestId('note')).toHaveCount(2)
 	await page.getByTestId('new-note').click()
 	await expect(noteOpen(page)).toHaveCount(1)
-	await expect(page.getByTestId('phone-note').getByTestId('crumbs')).toContainText('Untitled 2')
+	await expect(page.getByTestId('phone-note').getByTestId('phone-title')).toContainText('Untitled 2')
 	expect(errors).toEqual([])
 })
 
@@ -181,15 +181,14 @@ test('a wide window keeps the open note, and a phone width shows it again', asyn
 	expect(errors).toEqual([])
 })
 
-test('Focus Mode, Plain Text Mode and the Teleprompter work on the note screen', async ({ page }) => {
+test('a note has no Focus Mode on a phone, and Plain Text Mode and the Teleprompter work', async ({ page }) => {
 	const { errors } = await start(page)
 	await page.getByTestId('all-notes').click()
 	await page.getByTestId('note').first().click()
-	await page.getByTestId('focus-button').click()
-	await expect(page.locator('[data-testid="phone-note"] [data-testid="page"]')).toBeVisible()
-	await fits(page)
-	await page.getByTestId('focus-exit').click()
-	await expect(page.getByTestId('focus-button')).toBeVisible()
+	// A note already has the phone's whole screen: no Focus Mode, by button or by key.
+	await expect(page.getByTestId('focus-button')).toHaveCount(0)
+	await page.keyboard.press('ControlOrMeta+Shift+M')
+	await expect(page.locator('html')).not.toHaveAttribute('data-focus-mode')
 	await page.getByTestId('note-menu-button').click()
 	// No Enter Full Screen: the app already has the phone's whole screen.
 	await expect(page.getByTestId('writing-teleprompter')).toBeVisible()
@@ -327,7 +326,7 @@ test.describe('a Notes workspace', () => {
 		await expect(shown(page, 'list-title')).toContainText('Notes')
 		await listed(page).filter({ hasText: 'Welcome' }).click()
 		await expect(note(page)).toBeVisible()
-		await expect(shown(page, 'note-back')).toHaveText('Notes')
+		await expect(shown(page, 'note-back')).toHaveAttribute('aria-label', 'Back to Notes')
 		// A note has no bar.
 		await expect(page.locator('[data-testid="bar-home"]:visible:not([inert] *)')).toHaveCount(0)
 		await page.goBack()
@@ -377,7 +376,7 @@ test.describe('a Notes workspace', () => {
 		await page.getByTestId('bar-new-note').click()
 		await expect(note(page)).toBeVisible()
 		await expect(note(page).getByTestId('page-title')).toHaveValue(/^New Note, /)
-		await expect(shown(page, 'note-back')).toHaveText('All Notes')
+		await expect(shown(page, 'note-back')).toHaveAttribute('aria-label', 'Back to All Notes')
 		expect(errors).toEqual([])
 	})
 
@@ -386,7 +385,7 @@ test.describe('a Notes workspace', () => {
 		await page.getByTestId('capture-note').click()
 		await expect(note(page).getByTestId('page-title')).toHaveValue(/^New Note, [A-Z][a-z]{2} \d{1,2}$/)
 		await typing(page)
-		await expect(shown(page, 'note-back')).toHaveText('Home')
+		await expect(shown(page, 'note-back')).toHaveAttribute('aria-label', 'Back to Home')
 		await shot(page, 'notes-new')
 		// Nothing typed: nothing kept, and nothing in the Trash.
 		await shown(page, 'note-back').click()
@@ -495,7 +494,7 @@ test.describe('a Notes workspace', () => {
 		await shot(page, 'notes-search')
 		await search.getByTestId('search-hit').filter({ hasText: 'Trip' }).click()
 		await expect(note(page).getByTestId('page-title')).toHaveValue('Trip')
-		await expect(shown(page, 'note-back')).toHaveText('Search')
+		await expect(shown(page, 'note-back')).toHaveAttribute('aria-label', 'Back to Search')
 		await shown(page, 'note-back').click()
 		await expect(field).toHaveValue('ferry')
 		await expect(search.getByTestId('search-hit')).toHaveCount(1)
@@ -570,7 +569,7 @@ test.describe('a Notes workspace', () => {
 		await expect(copy.locator('.ProseMirror')).toContainText('Your notes are kept', { timeout: 1500 })
 		expect(held).toBeGreaterThan(0)
 		// Its Back says where it goes.
-		await expect(copy.getByTestId('phone-back')).toHaveText('Home')
+		await expect(copy.getByTestId('phone-back')).toHaveAttribute('aria-label', 'Back to Home')
 		// The note's screen is in front, with no slide from home, and the workspace isn't open yet.
 		await expect(stack(page)).toHaveAttribute('data-stack', 'page')
 		await expect(note).toHaveCount(0)
@@ -640,13 +639,45 @@ test.describe('a Notes workspace', () => {
 		const { errors } = await startNotes(page)
 		await openWelcome(page)
 		await page.getByTestId('phone-note').getByTestId('block-page-menu').click()
-		await expect(page.getByTestId('writing-focus')).toBeVisible()
+		await expect(page.getByTestId('writing-paper')).toBeVisible()
+		await expect(page.getByTestId('writing-focus')).toHaveCount(0)
 		await expect(page.getByTestId('full-screen')).toHaveCount(0)
 		expect(errors).toEqual([])
 	})
 
 	const sheet = (page: Page) => page.locator('[data-phone-sheet][data-state="open"]')
 	const typingIn = (page: Page) => page.evaluate(() => document.activeElement?.matches('input, textarea, [contenteditable="true"]') ?? false)
+
+	test('a note’s bar is Back, its title and two buttons; the title shows its path, and Bookmark is in the menu', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		const note = page.getByTestId('phone-note')
+		await recent(page).first().click()
+		await expect(note.getByTestId('note-back')).toHaveAttribute('aria-label', 'Back to Home')
+		await expect(note.getByTestId('note-back')).toHaveText('')
+		await expect(note.getByTestId('bookmark')).toHaveCount(0)
+		await expect(note.getByTestId('focus-button')).toHaveCount(0)
+		await expect(note.getByTestId('page-path')).toHaveCount(0)
+		await note.getByTestId('block-page-menu').click()
+		await page.getByTestId('row-bookmark').click()
+		await expect(page.getByTestId('row-bookmark')).toHaveCount(0)
+		await note.getByTestId('block-page-menu').click()
+		await expect(page.getByTestId('row-bookmark')).toHaveText('Remove Bookmark')
+		await page.keyboard.press('Escape')
+		// Home, the folder, the note. The folder goes to its notes; Back from there is Home, where the note was opened.
+		await note.getByTestId('phone-title').click()
+		const rows = page.getByTestId('phone-path-row')
+		await expect(rows.first()).toHaveText('Home')
+		expect(await rows.count()).toBe(3)
+		await shot(page, 'title-path')
+		const folder = (await rows.nth(1).textContent())!.trim()
+		await rows.nth(1).click()
+		await expect(page.getByTestId('phone-note').getByTestId('phone-title')).not.toBeInViewport()
+		await expect(shown(page, 'list-title')).toContainText(folder)
+		await shown(page, 'list-back').click()
+		await expect(stack(page)).toHaveAttribute('data-stack', 'home')
+		await expect.poll(() => page.evaluate(() => Object.keys(history.state ?? {}).filter((k) => /parasol|pwList/.test(k)))).toEqual([])
+		expect(errors).toEqual([])
+	})
 
 	test('a menu is a sheet at the bottom of the screen: the tap that opens it runs nothing in it, a submenu has Back, and a tap above it or a drag down closes it', async ({ page }) => {
 		const { errors } = await startNotes(page)
@@ -670,7 +701,7 @@ test.describe('a Notes workspace', () => {
 		await expect(sheet(page).last().locator('[data-slot="phone-sheet-title"]')).toHaveText('Font Size')
 		await page.locator('[data-slot="phone-sheet-back"]').tap()
 		await expect(sheet(page)).toHaveCount(1)
-		await expect(page.getByTestId('writing-focus')).toBeVisible()
+		await expect(page.getByTestId('writing-paper')).toBeVisible()
 		// A drag down on its head.
 		await page.waitForTimeout(400)
 		await sheet(page).locator('[data-slot="phone-sheet-head"]').evaluate((el) => {

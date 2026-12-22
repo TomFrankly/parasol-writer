@@ -12,7 +12,7 @@ export const noteHeadings: Plugin = {
 	name: 'Headings',
 	description: 'The open note’s headings in the side pane. Go to one, or zoom into its section.',
 	icon: 'lucide:list',
-	tabs: [{ id: 'headings', label: 'Headings', icon: 'lucide:list', load: () => import('./NoteHeadingsTab.svelte') }],
+	tabs: [{ id: 'headings', label: 'Headings', icon: 'lucide:list', load: () => import('./NoteHeadingsTab.svelte'), card: () => import('./card'), empty: 'Headings in this note show here.' }],
 	// The same commands and keys as a Markdown workspace's Headings (plugins/headings).
 	commands: () => [
 		{

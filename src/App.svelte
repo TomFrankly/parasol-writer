@@ -13,6 +13,7 @@
 	import PhoneHome, { type Capture, type HomeList } from './panes/phone/PhoneHome.svelte'
 	import PhoneBrowse from './panes/phone/PhoneBrowse.svelte'
 	import PhoneBar from './panes/phone/PhoneBar.svelte'
+	import PhoneTitle from './panes/phone/PhoneTitle.svelte'
 	import PhoneBack from './panes/phone/PhoneBack.svelte'
 	import PhoneSearch from './panes/phone/PhoneSearch.svelte'
 	import FolderPicker from './panes/phone/FolderPicker.svelte'
@@ -94,7 +95,8 @@
 	import { rowClicks } from './lib/blocks/row-clicks'
 	import { pageDeskUi } from './lib/blocks/desk.svelte'
 	import { statusTimer } from './lib/blocks/status-timer.svelte'
-	import { modeRows, pageMenu, paperRows, textRows, timerRows } from './lib/phone/page-card.svelte'
+	import { shownVersion } from './lib/blocks/shown-version.svelte'
+	import { bookmarkRow, modeRows, pageMenu, paperRows, textRows, timerRows } from './lib/phone/page-card.svelte'
 	import { NOTES_DATABASES } from './lib/blocks/features'
 	import TimerMenu from './panes/TimerMenu.svelte'
 	import { useWorkspaceStore } from './lib/sources/settings.svelte'
@@ -537,6 +539,20 @@
 	function hideNote() {
 		noteShown = false
 	}
+	/** A folder in the open note's path (a phone's title card): its notes, where the note was. Home is a step further back. */
+	function showFolder(id: string) {
+		noteFrom = 'list'
+		searchUnder = null
+		searchOpen = false
+		if (notesShape) blockTree.go(id)
+		else goToFolder(id)
+		showList()
+	}
+	/** The side pane on a phone: iOS's own card in the phone app, for a Notes workspace's note; a sheet in a browser. */
+	function openSide() {
+		if (phoneNotes && isNativeApp()) void import('./lib/phone/side-card.svelte').then(({ sideCard }) => sideCard(plugins, pluginApp, blockTree.title(blockTree.current ?? ''), () => (sideSheet = true)))
+		else sideSheet = true
+	}
 	/** Shows the notes list (a phone): from home, or from a note. */
 	function showList() {
 		if (!narrow) return
@@ -708,6 +724,8 @@
 	})
 	$effect.pre(() => {
 		if (!narrow) sideSheet = false
+		// A phone has no Focus Mode: a note already has its whole screen.
+		else if (writingModes.focus) writingModes.focus = false
 	})
 	// Across the breakpoint the note's page is drawn again (in the stack, or in its tab): what's still
 	// typed in it goes to its session first, so the new page starts from it.
@@ -1164,10 +1182,7 @@
 			...(paper ? [{ id: 'paper-options', label: 'Paper Mode Options', icon: 'sliders-horizontal', group: 'modes', items: paperRows(id, background) }] : []),
 		]
 	}
-	modeRows.of = (id) => [
-		{ id: 'focus', label: 'Focus Mode', icon: 'focus', group: 'modes', on: writingModes.focus, run: () => setMode('focus', !writingModes.focus) },
-		...cardModes(id, () => ((deskFor = id), (deskOpen = true))),
-	]
+	modeRows.of = (id) => cardModes(id, () => ((deskFor = id), (deskOpen = true)))
 	/** The pane whose note menu is open. */
 	let noteMenuFor = $state<string | null>(null)
 	/** The open note's menu as a card. */
@@ -1177,6 +1192,7 @@
 			const id = session?.id
 			if (!id) return []
 			return [
+				bookmarkRow(bookmarks.has(id), () => bookmarks.toggle(id)),
 				...textRows(id, undefined, true),
 				...cardModes(id, () => (deskOpen = true)).map((row) => (row.id === 'hemingway' && plainOn ? { ...row, on: false, disabled: true } : row)),
 				{ id: 'plain', label: 'Plain Text Mode', icon: 'code', group: 'modes', on: plainOn, run: () => setPlain(!plainOn) },
@@ -1765,7 +1781,7 @@
 			run: () => setPlain(!plainOn),
 		},
 		{ id: 'view.fullscreen', label: 'Enter Full Screen', labelNow: () => (fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen'), group: 'View', icon: 'lucide:maximize', aliases: ['fullscreen', 'full screen', 'present'], keys: [MODE_KEYS.fullScreen], inFields: true, enabled: () => fullScreen.can && !narrow, run: () => void fullScreen.toggle() },
-		{ id: 'mode.focus', label: 'Focus Mode', labelNow: () => (writingModes.focus ? 'Turn Off Focus Mode' : 'Focus Mode'), group: 'Writing', icon: 'lucide:focus', keys: [MODE_KEYS.focus], inFields: true, run: () => setMode('focus', !writingModes.focus) },
+		{ id: 'mode.focus', label: 'Focus Mode', labelNow: () => (writingModes.focus ? 'Turn Off Focus Mode' : 'Focus Mode'), group: 'Writing', icon: 'lucide:focus', keys: [MODE_KEYS.focus], inFields: true, enabled: () => !narrow, run: () => setMode('focus', !writingModes.focus) },
 		{ id: 'mode.hemingway', label: 'Hemingway Mode', labelNow: () => (hemingwayOn ? 'Turn Off Hemingway Mode' : 'Hemingway Mode'), group: 'Writing', icon: 'lucide:feather', aliases: ['no backspace', 'forward only'], keys: [MODE_KEYS.hemingway], inFields: true, enabled: () => !!paperId && !plainOn, run: () => setMode('hemingway', !hemingwayOn) },
 		{ id: 'mode.paper', label: 'Paper Mode', labelNow: () => (paperOn ? 'Turn Off Paper Mode' : 'Paper Mode'), group: 'Writing', icon: 'lucide:file-text', aliases: ['sheet', 'desk'], keys: [MODE_KEYS.paper], inFields: true, enabled: () => !!paperId, run: () => setMode('paper', !paperOn) },
 		{
@@ -1834,7 +1850,7 @@
 			run: () => (sidebarMode = sidebarMode === 'open' ? 'rail' : 'open'),
 		},
 		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => ((notesShape ? blockTree.listOpen.current : notesOpen) ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => notesShape || (!blocks && !treeOnly), run: () => notesShape ? void (blockTree.listOpen.current = !blockTree.listOpen.current) : (notesOpen = !notesOpen) },
-		{ id: 'view.side', label: 'Show or Hide Side Pane', labelNow: () => ((narrow ? sideSheet : sideOpen) ? 'Hide Side Pane' : 'Show Side Pane'), group: 'View', icon: 'lucide:panel-right', keys: ['Mod+Shift+\\'], inFields: true, run: () => (narrow ? (sideSheet = !sideSheet) : (sideOpen = !sideOpen)) },
+		{ id: 'view.side', label: 'Show or Hide Side Pane', labelNow: () => ((narrow ? sideSheet : sideOpen) ? 'Hide Side Pane' : 'Show Side Pane'), group: 'View', icon: 'lucide:panel-right', keys: ['Mod+Shift+\\'], inFields: true, run: () => (narrow ? (sideSheet ? (sideSheet = false) : openSide()) : (sideOpen = !sideOpen)) },
 		{ id: 'tab.new', label: 'New Tab', group: 'Tabs', icon: 'lucide:plus', keys: ['Mod+T'], inFields: true, enabled: () => blocks && !notesShape && blockTree.status === 'ready', run: () => blockTree.newTab() },
 		{ id: 'tab.close', label: 'Close Tab', group: 'Tabs', icon: 'lucide:x', keys: ['Mod+W'], inFields: true, enabled: () => T.has, run: () => void T.close() },
 		{ id: 'tab.closeOthers', label: 'Close Other Tabs', group: 'Tabs', icon: 'lucide:x', enabled: () => T.layout.group.tabs.tabs.length > 1, run: () => void T.closeOthers() },
@@ -2023,6 +2039,7 @@
 				{#await import('@parasolui/ui/teleprompter') then { Teleprompter }}<Teleprompter open content={prompter.content} title={prompter.title} bind:settings={writingSetting.teleprompter} onclose={() => (prompter = null)} />{/await}
 			{/if}
 			<TrashConfirm bind:ask={trashAsk} />
+			{#if shownVersion.now}{#await import('./panes/blocks/PageVersionDialog.svelte') then { default: PageVersionDialog }}<PageVersionDialog />{/await}{/if}
 			<RecorderSheet />
 			{#if phoneNotes}
 				<FolderPicker bind:open={folderPick} />
@@ -2157,7 +2174,7 @@
 								<main class="pw-phone-row flex min-h-0 min-w-0 flex-1 flex-col" data-testid="phone-note">
 									{#if rowOf(blockTree.current)}
 										{#key blockTree.current}
-											<PageGroup id={blockTree.current!} group={blockTree.tabs.layout.activeId} active toggle={false} {tip} modes={pageModes} lead={back} onside={() => (sideSheet = true)} onadd={newPage} />
+											<PageGroup id={blockTree.current!} group={blockTree.tabs.layout.activeId} active toggle={false} {tip} modes={pageModes} lead={phoneLead} onside={openSide} onadd={newPage} />
 										{/key}
 									{:else}
 										<EmptyState icon="lucide:file-text" title="No note open" description="Pick a note in the list." />
@@ -2280,18 +2297,25 @@
 
 {#snippet backShown()}
 	<!-- Back as the start note's copy shows it (StartNote): the same button, before there is a screen to go back to. A visit that starts on a note goes back to Home. -->
-	<PhoneBack to="Home" inert />
+	<PhoneBack to="Home" inert bare />
 {/snippet}
 
 {#snippet back()}
 	<!-- A phone: the note's (or file's) Back, to its list, where the notes list's button goes. A Notes workspace's names where it goes. -->
 	{#if phoneNotes}
-		<PhoneBack to={noteFrom === 'home' ? 'Home' : noteFrom === 'search' ? 'Search' : listName} onclick={hideNote} testid="note-back" />
+		<PhoneBack to={noteFrom === 'home' ? 'Home' : noteFrom === 'search' ? 'Search' : listName} onclick={hideNote} testid="note-back" bare />
 	{:else}
 	<Button variant="ghost" size="icon-sm" aria-label="Back to {listName}" onclick={hideNote} data-testid="note-back" {@attach shellTooltip(`Back to ${listName}`)}>
 		<ParasolIcon name="lucide:chevron-left" class="size-5" />
 	</Button>
 	{/if}
+{/snippet}
+
+{#snippet phoneLead()}
+	<!-- What leads a phone's note: Back, and the title, which shows its path. -->
+	{@render back()}
+	{@const at = rowOf(blockTree.current)}
+	{#if at}<PhoneTitle path={[...blockTree.path(at.db).map((n) => ({ id: n.id, label: n.title || 'Untitled' })), { id: blockTree.current!, label: blockTree.title(blockTree.current!) || 'Untitled' }]} onhome={goHome} onfolder={showFolder} />{/if}
 {/snippet}
 
 {#snippet phoneBar(front: boolean)}
@@ -2335,7 +2359,7 @@
 
 {#snippet sideButton()}
 	<!-- A phone: the side pane opens as a sheet. -->
-	<Button variant="ghost" size="icon-sm" aria-label="Show Side Pane" onclick={() => (sideSheet = true)} data-testid="side-sheet-open" {@attach shellTooltip(tip('view.side'))}>
+	<Button variant="ghost" size="icon-sm" aria-label="Show Side Pane" onclick={openSide} data-testid="side-sheet-open" {@attach shellTooltip(tip('view.side'))}>
 		<ParasolIcon name="lucide:panel-right" class="size-4" />
 	</Button>
 {/snippet}
@@ -2384,7 +2408,7 @@
 {#snippet fileBar(group: string, a: Attachment | null)}
 	{#if narrow}{@render back()}{:else if !tabBar && group === corners.first}{@render notesToggle()}{/if}
 	<div class="pw-bar-place">
-		<Breadcrumbs items={narrow ? fileCrumbs(a).slice(-1) : fileCrumbs(a)} label="Where this file is" testid="crumbs" onnavigate={(id) => openCrumb(id)} onrename={a && writable(a.id) ? (name) => renameFromBar(a.id, name) : undefined} />
+		{#if narrow && a}<PhoneTitle path={fileCrumbs(a)} onhome={goHome} onfolder={showFolder} />{:else}<Breadcrumbs items={fileCrumbs(a)} label="Where this file is" testid="crumbs" onnavigate={(id) => openCrumb(id)} onrename={a && writable(a.id) ? (name) => renameFromBar(a.id, name) : undefined} />{/if}
 	</div>
 	{#if narrow}
 		{@render sideButton()}
@@ -2397,9 +2421,9 @@
 {#snippet pageModes(id: string)}
 	{@const paperHere = writingModes.on(id, 'paper')}
 	<DropdownMenu.Separator />
-	<DropdownMenu.CheckboxItem bind:checked={() => writingModes.focus, (on) => setMode('focus', on)} data-testid="writing-focus">
+	{#if !narrow}<DropdownMenu.CheckboxItem bind:checked={() => writingModes.focus, (on) => setMode('focus', on)} data-testid="writing-focus">
 		<ParasolIcon name="lucide:focus" />Focus Mode
-	</DropdownMenu.CheckboxItem>
+	</DropdownMenu.CheckboxItem>{/if}
 	<DropdownMenu.CheckboxItem bind:checked={() => writingModes.on(id, 'hemingway'), (on) => setMode('hemingway', on, { id })} data-testid="writing-hemingway">
 		<ParasolIcon name="lucide:feather" />Hemingway Mode
 	</DropdownMenu.CheckboxItem>
@@ -2426,8 +2450,8 @@
 	<!-- With no tab bar, the notes list's button leads the page's bar and the side pane's ends it (with tabs, they're in the tab bar). -->
 	{#if narrow}{@render back()}{:else if !tabBar && v.group === corners.first}{@render notesToggle()}{/if}
 	<div class="pw-bar-place">
-		<!-- A phone: only the note's title (the bar has no room for the path; Back names the list). -->
-		<Breadcrumbs items={narrow ? crumbsOf(vn).slice(-1) : crumbsOf(vn)} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} onrename={vn && v.shown && writable(vn.id) ? (name) => renameNote(v.shown, name) : undefined} />
+		<!-- A phone: only the note's title, which shows its path. -->
+		{#if narrow && vn}<PhoneTitle path={crumbsOf(vn)} onhome={goHome} onfolder={showFolder} />{:else}<Breadcrumbs items={crumbsOf(vn)} label="Where this note is" testid="crumbs" onnavigate={(id) => openCrumb(id)} onrename={vn && v.shown && writable(vn.id) ? (name) => renameNote(v.shown, name) : undefined} />{/if}
 	</div>
 	{#if v.shown}
 		{@const session = v.shown}
@@ -2441,6 +2465,8 @@
 			<Button variant="ghost" size="sm" onclick={() => session.retry()}>Try Again</Button>
 		{/if}
 		{@const marked = bookmarks.has(session.id)}
+		<!-- A phone: Bookmark is in the ⋯ menu, and there is no Focus Mode. -->
+		{#if !narrow}
 		<Button variant="ghost" size="icon-sm" class="pw-bookmark" aria-label={marked ? 'Remove Bookmark' : 'Bookmark'} aria-pressed={marked} onclick={() => bookmarks.toggle(session.id)} data-testid="bookmark" {@attach shellTooltip(marked ? 'Remove Bookmark' : 'Bookmark')}>
 			{#if marked}
 				<ParasolIcon name="lucide:bookmark-check" class="pw-bookmark-on size-4" />
@@ -2457,6 +2483,7 @@
 				<ParasolIcon name="lucide:focus" class="size-4" />
 			</Button>
 		{/if}
+		{/if}
 		<DropdownMenu.Root bind:open={() => noteMenuFor === v.group, (on) => (on && narrow && isNativeApp() ? (noteMenu.open = true) : (noteMenuFor = on ? v.group : null))}>
 			<DropdownMenu.Trigger>
 				{#snippet child({ props })}
@@ -2466,6 +2493,10 @@
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="min-w-60">
+				{#if narrow}
+					<DropdownMenu.Item onSelect={() => bookmarks.toggle(session.id)} data-testid="note-bookmark"><ParasolIcon name={marked ? 'lucide:bookmark-x' : 'lucide:bookmark'} />{marked ? 'Remove Bookmark' : 'Bookmark'}</DropdownMenu.Item>
+					<DropdownMenu.Separator />
+				{/if}
 				<!-- Text, then the writing modes (Paper's options under it while it's on), the Teleprompter, then the file. -->
 				<TextMenu id={session.id} appWidth />
 				<DropdownMenu.Separator />
@@ -2606,14 +2637,22 @@
 		inset-block-start: var(--parasol-space-3);
 		inset-inline-start: var(--parasol-space-3);
 	}
-	/* The side pane's sheet: the pane fills the card. */
 	/* A phone's note in a Notes workspace: its one Back goes to the list (the bar's lead), so the views inside it don't add the shell's Back to home. */
 	.pw-phone-row :global(.parasol-sidebar-show) {
 		display: none;
 	}
+	/* The side pane's sheet: the pane fills the card, and its tabs are a finger's size, round, and clear of the card's round corners. */
 	:global(.pw-side-sheet) {
 		display: flex;
 		flex-direction: column;
+	}
+	:global(.pw-side-sheet .pw-pane-bar) {
+		padding: var(--parasol-space-2) var(--parasol-space-4);
+	}
+	:global(.pw-side-sheet [data-testid='side-tabs'] [role='tab']) {
+		min-width: var(--parasol-touch-target);
+		min-height: var(--parasol-touch-target);
+		border-radius: var(--parasol-radius-full);
 	}
 	/* A group's last attachment while a note shows there (keptFile): laid out at the group's size, unseen. */
 	:global(.parasol-dgroup-body):has(> .pw-kept-file) {

@@ -90,6 +90,16 @@ struct MenuRow: Identifiable {
     let font: String
     /// The card stays up when it is pressed.
     let stays: Bool
+    /// Only read: a fact about the note.
+    let fact: Bool
+    /// How deep it sits in a tree (a folder's path, a note's headings).
+    let level: Int
+    /// A second thing to do with it: a button at its end.
+    let more: MenuRowAction?
+    /// Taken away with a swipe.
+    let remove: MenuRowAction?
+    /// Asks for a line of text first.
+    let ask: MenuRowQuestion?
     var items: [MenuRow]
 
     init?(_ json: [String: Any]) {
@@ -105,6 +115,11 @@ struct MenuRow: Identifiable {
         destructive = json["destructive"] as? Bool ?? false
         font = json["font"] as? String ?? ""
         stays = json["stays"] as? Bool ?? false
+        fact = json["fact"] as? Bool ?? false
+        level = json["level"] as? Int ?? 0
+        more = (json["more"] as? [String: Any]).map { MenuRowAction(label: $0["label"] as? String ?? "", icon: $0["icon"] as? String ?? "") }
+        remove = (json["remove"] as? [String: Any]).map { MenuRowAction(label: $0["label"] as? String ?? "", icon: "trash-2") }
+        ask = (json["ask"] as? [String: Any]).map { MenuRowQuestion(title: $0["title"] as? String ?? "", placeholder: $0["placeholder"] as? String ?? "", text: $0["text"] as? String ?? "", button: $0["button"] as? String ?? "OK") }
         items = (json["items"] as? [[String: Any]] ?? []).compactMap(MenuRow.init)
     }
 
@@ -124,9 +139,55 @@ struct MenuRow: Identifiable {
     }
 }
 
+struct MenuRowAction {
+    let label: String
+    let icon: String
+}
+
+struct MenuRowQuestion {
+    let title: String
+    let placeholder: String
+    let text: String
+    let button: String
+}
+
+/// One of a card's tabs (the side pane's: Headings, Info, History), with its own rows.
+struct MenuTab: Identifiable {
+    let id: String
+    let label: String
+    let icon: String
+    /// Said when it has no rows.
+    let empty: String
+    var rows: [MenuRow]
+
+    init?(_ json: [String: Any]) {
+        guard let id = json["id"] as? String else { return nil }
+        self.id = id
+        label = json["label"] as? String ?? id
+        icon = json["icon"] as? String ?? ""
+        empty = json["empty"] as? String ?? ""
+        rows = (json["rows"] as? [[String: Any]] ?? []).compactMap(MenuRow.init)
+    }
+}
+
 final class MenuCardModel: ObservableObject {
-    @Published var rows: [MenuRow]
-    init(rows: [MenuRow]) { self.rows = rows }
+    /// Without tabs, the card's rows; with them, `rows` are the open tab's.
+    @Published private var own: [MenuRow]
+    @Published var tabs: [MenuTab]
+    @Published var tab: String
+    init(rows: [MenuRow], tabs: [MenuTab] = [], tab: String = "") {
+        own = rows
+        self.tabs = tabs
+        self.tab = tabs.contains { $0.id == tab } ? tab : tabs.first?.id ?? ""
+    }
+
+    var open: MenuTab? { tabs.first { $0.id == tab } }
+    var rows: [MenuRow] {
+        get { tabs.isEmpty ? own : open?.rows ?? [] }
+        set {
+            if tabs.isEmpty { own = newValue } else if let at = tabs.firstIndex(where: { $0.id == tab }) { tabs[at].rows = newValue }
+        }
+    }
 
     /// The rows of the page at `path` (the ids of the rows opened to get there).
     func rows(at path: [String]) -> [MenuRow] {
@@ -145,8 +206,8 @@ struct MenuCardView: View {
     @ObservedObject var model: MenuCardModel
     let colors: RecordSheetColors
     /// A row that leaves the card up, and one that puts it away.
-    let press: (String) -> Void
-    let pick: (String) -> Void
+    let press: (MenuPress) -> Void
+    let pick: (MenuPress) -> Void
 
     var body: some View {
         NavigationStack {
@@ -156,13 +217,30 @@ struct MenuCardView: View {
     }
 }
 
+/// What was pressed: a row, the second thing it does (`more`), taking it away (`remove`), or the text it asked for.
+struct MenuPress {
+    let id: String
+    var act: String?
+    var text: String?
+    var sent: [String: Any] {
+        var out: [String: Any] = ["id": id]
+        if let act { out["act"] = act }
+        if let text { out["text"] = text }
+        return out
+    }
+}
+
 private struct MenuCardPage: View {
     let path: [String]
     let title: String
     @ObservedObject var model: MenuCardModel
     let colors: RecordSheetColors
-    let press: (String) -> Void
-    let pick: (String) -> Void
+    let press: (MenuPress) -> Void
+    let pick: (MenuPress) -> Void
+    /// The row that is asking for text, and what is typed so far.
+    @State private var asking: MenuRow?
+    @State private var typed = ""
+    private var tabbed: Bool { path.isEmpty && !model.tabs.isEmpty }
 
     /// Rows in a run with the same group, in order.
     private var groups: [(name: String, rows: [MenuRow])] {
@@ -187,26 +265,91 @@ private struct MenuCardPage: View {
         }
         .modifier(CompactList())
         .scrollContentBackground(.hidden)
+        // Each tab's list starts at its top.
+        .id(tabbed ? model.tab : "")
+        .overlay {
+            if tabbed, let open = model.open, open.rows.isEmpty {
+                Text(open.empty).foregroundColor(colors.muted).multilineTextAlignment(.center).padding(.horizontal, 32)
+            }
+        }
         .background(colors.background.ignoresSafeArea())
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if tabbed { ToolbarItem(placement: .principal) { picker } }
+        }
+        .alert(asking?.ask?.title ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { row in
+            TextField(row.ask?.placeholder ?? "", text: $typed)
+            Button("Cancel", role: .cancel) {}
+            Button(row.ask?.button ?? "OK") { press(MenuPress(id: row.id, text: typed)) }
+        }
+    }
+
+    /// The tabs: their names while there is room for them, else their symbols.
+    private var picker: some View {
+        Picker("Side pane", selection: $model.tab) {
+            ForEach(model.tabs) { tab in
+                if model.tabs.count > 4 {
+                    Image(systemName: Self.symbols[tab.icon] ?? "puzzlepiece.extension").accessibilityLabel(tab.label).tag(tab.id)
+                } else {
+                    Text(tab.label).tag(tab.id)
+                }
+            }
+        }
+        .pickerStyle(.segmented)
+        .frame(width: 300)
+        // Clear of the grabber.
+        .offset(y: 4)
+        .onChange(of: model.tab) { now in press(MenuPress(id: now, act: "tab")) }
     }
 
     @ViewBuilder private func line(_ row: MenuRow) -> some View {
         if let on = row.on {
             Toggle(isOn: Binding(get: { on }, set: { _ in
                 model.flip(row.id)
-                press(row.id)
+                press(MenuPress(id: row.id))
             })) { label(row) }
                 .tint(.green)
+        } else if row.fact {
+            label(row).accessibilityElement(children: .combine)
+        } else if row.ask != nil {
+            Button {
+                typed = row.ask?.text ?? ""
+                asking = row
+            } label: { label(row).contentShape(Rectangle()) }
         } else if !row.items.isEmpty {
             NavigationLink {
                 MenuCardPage(path: path + [row.id], title: row.label, model: model, colors: colors, press: press, pick: pick)
             } label: { label(row) }
         } else {
-            Button { row.stays ? press(row.id) : pick(row.id) } label: { label(row).contentShape(Rectangle()) }
-                .accessibilityAddTraits(row.pressed ? .isSelected : [])
+            Group {
+                if let more = row.more {
+                    // Two buttons in a row each take their own tap only in this style, and only on what they draw: they fill the row.
+                    HStack(spacing: 0) {
+                        main(row, minHeight: 45)
+                        Button { pick(MenuPress(id: row.id, act: "more")) } label: {
+                            Image(systemName: Self.symbols[more.icon] ?? "ellipsis").font(.system(size: 15)).foregroundColor(colors.muted).frame(width: 44, height: 45).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(more.label)
+                    }
+                    .buttonStyle(.borderless)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 4))
+                } else {
+                    main(row)
+                }
+            }
+            .swipeActions(edge: .trailing) {
+                if let remove = row.remove {
+                    Button(role: .destructive) { press(MenuPress(id: row.id, act: "remove")) } label: { Label(remove.label, systemImage: "trash") }
+                        .tint(.red)
+                }
+            }
         }
+    }
+
+    private func main(_ row: MenuRow, minHeight: CGFloat = 0) -> some View {
+        Button { row.stays ? press(MenuPress(id: row.id)) : pick(MenuPress(id: row.id)) } label: { label(row).frame(minHeight: minHeight).contentShape(Rectangle()) }
+            .accessibilityAddTraits(row.pressed ? .isSelected : [])
     }
 
     private func label(_ row: MenuRow) -> some View {
@@ -222,6 +365,7 @@ private struct MenuCardPage: View {
             if !row.value.isEmpty { Text(row.value).foregroundColor(colors.muted).monospacedDigit().lineLimit(1) }
             if row.pressed { Image(systemName: "checkmark").font(.system(size: 15, weight: .semibold)).foregroundColor(colors.foreground) }
         }
+        .padding(.leading, CGFloat(row.level) * 20)
         .opacity(row.disabled ? 0.4 : 1)
     }
 
@@ -235,6 +379,9 @@ private struct MenuCardPage: View {
         "download": "square.and.arrow.up", "printer": "printer", "database": "tablecells", "list": "list.bullet", "trash-2": "trash",
         "maximize-2": "arrow.up.left.and.arrow.down.right", "captions": "captions.bubble", "text-quote": "text.quote", "link": "link",
         "external-link": "arrow.up.forward.square", "share": "square.and.arrow.up", "copy-plus": "plus.square.on.square", "square-pen": "square.and.pencil", "mic": "mic",
+        "bookmark": "bookmark", "bookmark-x": "bookmark.slash", "house": "house", "tag": "tag", "tags": "tag", "circle-chevron-down": "chevron.down.circle", "square-check-big": "checkmark.square", "mail": "envelope", "phone": "phone", "at-sign": "at", "sigma": "sum", "info": "info.circle", "history": "clock.arrow.circlepath",
+        "calendar": "calendar", "clock": "clock", "hash": "number", "type": "character", "book-open": "book", "camera": "camera", "plus": "plus",
+        "zoom-in": "plus.magnifyingglass", "zoom-out": "minus.magnifyingglass", "pencil": "pencil",
         "between-horizontal-end": "arrow.up.to.line", "between-horizontal-start": "arrow.down.to.line", "repeat-2": "arrow.triangle.2.circlepath",
     ]
 }
@@ -252,7 +399,8 @@ final class MenuCardController: UIHostingController<MenuCardView>, UISheetPresen
             let groups = Set(rows.map(\.group)).count
             let needed = 96 + CGFloat(rows.count) * 52 + CGFloat(groups) * 14
             let fit = UISheetPresentationController.Detent.custom(identifier: .init("fit")) { context in min(needed, context.maximumDetentValue * 0.85) }
-            sheet.detents = [fit, .large()]
+            // Tabs share one height, so the card doesn't jump from one to the next.
+            sheet.detents = view.model.tabs.isEmpty ? [fit, .large()] : [.medium(), .large()]
             sheet.prefersGrabberVisible = true
             sheet.delegate = self
         }
@@ -372,31 +520,37 @@ final class PhoneCardsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private weak var openMenu: MenuCardModel?
 
-    /// `{ title, rows, colors }`: a page's menu. A switch, or a row that stays, says so as it is
-    /// pressed (`press`, `{ id }`). Resolves to `{ id }` for a row that puts the card away, or `{}`.
+    /// `{ title, rows, colors }`, or `{ title, tabs, tab, colors }` for a card with tabs: a page's
+    /// menu. A switch, a row that stays, a tab, or a row's text says so as it is pressed (`press`,
+    /// MenuPress). Resolves to the same for a row that puts the card away, or `{}`.
     @objc func menu(_ call: CAPPluginCall) {
-        let model = MenuCardModel(rows: (call.getArray("rows") as? [[String: Any]] ?? []).compactMap(MenuRow.init))
+        let model = MenuCardModel(rows: Self.rows(call), tabs: Self.tabs(call), tab: call.getString("tab") ?? "")
         let title = call.getString("title") ?? ""
         let colors = RecordSheetColors(call.getObject("colors"))
         DispatchQueue.main.async {
             guard let host = self.bridge?.viewController, host.presentedViewController == nil else { return call.resolve([:]) }
             self.openMenu = model
-            let card = MenuCardController(view: MenuCardView(title: title, model: model, colors: colors, press: { [weak self] id in
-                self?.notifyListeners("press", data: ["id": id])
-            }, pick: { [weak host] id in
+            let card = MenuCardController(view: MenuCardView(title: title, model: model, colors: colors, press: { [weak self] pressed in
+                self?.notifyListeners("press", data: pressed.sent)
+            }, pick: { [weak host] pressed in
                 host?.dismiss(animated: true)
-                call.resolve(["id": id])
+                call.resolve(pressed.sent)
             }))
             card.onClosed = { call.resolve([:]) }
             host.present(card, animated: true)
         }
     }
 
-    /// `{ rows }`: the open menu's rows, after something they show changed.
+    private static func rows(_ call: CAPPluginCall) -> [MenuRow] { (call.getArray("rows") as? [[String: Any]] ?? []).compactMap(MenuRow.init) }
+    private static func tabs(_ call: CAPPluginCall) -> [MenuTab] { (call.getArray("tabs") as? [[String: Any]] ?? []).compactMap(MenuTab.init) }
+
+    /// `{ rows }` or `{ tabs }`: the open menu's, after something they show changed.
     @objc func updateMenu(_ call: CAPPluginCall) {
-        let rows = (call.getArray("rows") as? [[String: Any]] ?? []).compactMap(MenuRow.init)
+        let (rows, tabs) = (Self.rows(call), Self.tabs(call))
         DispatchQueue.main.async {
-            self.openMenu?.rows = rows
+            if let menu = self.openMenu {
+                if tabs.isEmpty { menu.rows = rows } else { menu.tabs = tabs }
+            }
             call.resolve()
         }
     }

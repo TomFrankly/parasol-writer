@@ -6,5 +6,5 @@ export const pageInfo: Plugin = {
 	name: 'Page Info',
 	description: 'Where the open page is, when it was made and last edited, its word count and reading time.',
 	icon: 'lucide:info',
-	tabs: [{ id: 'page-info', label: 'Page Info', icon: 'lucide:info', load: () => import('./PageInfoTab.svelte') }],
+	tabs: [{ id: 'page-info', label: 'Page Info', icon: 'lucide:info', load: () => import('./PageInfoTab.svelte'), short: 'Info', card: () => import('./card'), empty: 'No page open' }],
 }
