@@ -1273,8 +1273,10 @@
 	display: block;
 	clear: both;
 }
+/* `white-space`: the page keeps its spaces, and those between the action bar's own elements would add an empty line under the picture. */
 .pm-doc .ref-picture-frame {
 	position: relative;
+	white-space: normal;
 }
 /* A picture whose size is known before it loads (media/picture-view.ts): its space is kept,
    so the text under it stays put. As wide as it will show (its own width, at most the page's, no

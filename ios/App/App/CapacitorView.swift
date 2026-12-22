@@ -242,6 +242,11 @@ final class KeyboardToolbarPlugin: CAPPlugin, CAPBridgedPlugin {
     override func load() {
         DispatchQueue.main.async {
             self.install()
+            // iOS says the keyboard is hidden when a Mac's or a Bluetooth keyboard types instead (iPhone Mirroring), with the bar still up.
+            NotificationCenter.default.addObserver(forName: UIResponder.keyboardDidHideNotification, object: nil, queue: .main) { [weak self] _ in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self?.sayCovers() }
+            }
+            self.bar.gone = { [weak self] in self?.sayCovers() }
             // Only when capacitor.config.ts sets plugins.KeyboardToolbar.hidePredictionRow (see hidePredictions).
             if self.getConfig().getBoolean("hidePredictionRow", false) { self.hidePredictions() }
         }
@@ -287,6 +292,13 @@ final class KeyboardToolbarPlugin: CAPPlugin, CAPBridgedPlugin {
             class_replaceMethod(content, inputSelector, imp, method_getTypeEncoding(was))
             input = imp
         }
+    }
+
+    /// Says how much of the screen's bottom the bar covers with no keyboard under it: 0 once it has gone (`keyboardBarCovers`, beside the keyboard plugin's own events on the window).
+    private func sayCovers() {
+        var height: CGFloat = 0
+        if let window = bar.window { height = max(0, window.bounds.height - bar.convert(bar.bounds, to: nil).minY) }
+        bridge?.triggerWindowJSEvent(eventName: "keyboardBarCovers", data: "{ 'height': \(Int(height.rounded())) }")
     }
 
     /// Puts the panel of a tool's choices in the keyboard's place, or (nil, or the same tool again) the keyboard back.
@@ -350,6 +362,13 @@ final class KeyboardToolbarView: UIView {
         "mention": "at", "indent": "increase.indent", "outdent": "decrease.indent", "up": "arrow.up",
         "down": "arrow.down", "undo": "arrow.uturn.backward", "redo": "arrow.uturn.forward",
     ]
+
+    /// Told when the bar has left the screen.
+    var gone: () -> Void = {}
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { gone() }
+    }
 
     private let press: (String) -> Void
     private let grid: (KeyboardTool) -> Void

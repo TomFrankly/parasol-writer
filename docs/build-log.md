@@ -1416,3 +1416,9 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 ### The find bar in a short note (Dec 22)
 
 - **kit bug** ⌘F's bar covered the first line of a note too short to scroll: it was placed by the nearest box that scrolls right now, and with none it fell back to the text's own top. Writer's copy has `paneOf` (`extensions/scroll/scroll.ts`), which also takes a pane that isn't full yet; `scrollerOf` is as it was for everything else. Item 229.
+
+### Pictures, and a Mac's keyboard on the phone (Dec 22)
+
+- **kit bug** A picture had an empty line under it. The page keeps its spaces (`white-space: break-spaces`), and the action bar mounted in the picture's frame has some between its elements. `.ref-picture-frame` is `white-space: normal` in Writer's copy. Item 230.
+- **The last line could sit behind the phone's bar of tools.** When a Mac's or a Bluetooth keyboard takes over in the middle of a note (iPhone Mirroring), iOS says the keyboard was hidden, but the bar stays. The bar now says what it covers (`keyboardBarCovers`, `CapacitorView.swift`), and the note ends above it.
+- Two spaces for a period works in the Simulator (iOS 26.3) with the screen's keyboard, slow and fast, after a corrected word, and with a hardware keyboard. It was reported not working on an iPhone with iOS 26.7.1; not reproduced.

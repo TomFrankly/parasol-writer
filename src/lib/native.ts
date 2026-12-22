@@ -83,6 +83,13 @@ function followKeyboard() {
 	})
 	window.addEventListener('keyboardDidShow', reveal)
 	window.addEventListener('keyboardWillHide', () => set(0))
+	// The bar of tools is up with no keyboard under it, because a Mac's or a Bluetooth keyboard types
+	// (iPhone Mirroring): the page ends above the bar. 0 when it has gone (KeyboardToolbarPlugin).
+	window.addEventListener('keyboardBarCovers', (e) => {
+		const px = (e as Event & { height?: number }).height ?? 0
+		set(px)
+		if (px) requestAnimationFrame(reveal)
+	})
 }
 
 let paint: CanvasRenderingContext2D | null | undefined

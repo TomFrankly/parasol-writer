@@ -964,6 +964,36 @@ test.describe('a Notes workspace', () => {
 		expect(errors.filter((e) => !e.includes('not implemented on web'))).toEqual([])
 	})
 
+	test('the phone app: with a Mac’s keyboard typing, the last line stays above the bar of tools', async ({ page }) => {
+		await page.addInitScript(() => ((window as unknown as { Capacitor: object }).Capacitor = { isNativePlatform: () => true }))
+		await startNotes(page)
+		await openWelcome(page)
+		const text = page.getByTestId('phone-note').locator('.ProseMirror')
+		await page.waitForTimeout(600)
+		await page.touchscreen.tap(150, page.viewportSize()!.height - 60)
+		await expect(text).toBeFocused()
+		const says = (name: string, more = {}): Promise<void> => page.evaluate(([name, more]): void => void window.dispatchEvent(Object.assign(new Event(name as string), more)), [name, more] as const)
+		// The keyboard was up; then a Mac typed, and iOS took it away and left the bar.
+		await says('keyboardWillShow', { keyboardHeight: 300 })
+		await says('keyboardWillHide')
+		await says('keyboardBarCovers', { height: 58 })
+		await page.keyboard.press('ControlOrMeta+End')
+		for (let i = 0; i < 25; i++) await page.keyboard.press('Enter')
+		const room = () =>
+			page.evaluate(() => {
+				const at = getSelection()!
+				const range = document.createRange()
+				range.setStart(at.focusNode!, at.focusOffset)
+				const el = at.focusNode instanceof Element ? at.focusNode : at.focusNode!.parentElement!
+				const own = range.getBoundingClientRect()
+				return innerHeight - 58 - (own.height ? own : el.getBoundingClientRect()).bottom
+			})
+		const line = await text.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
+		await expect.poll(room).toBeGreaterThanOrEqual(line * 2)
+		await says('keyboardBarCovers', { height: 0 })
+		await expect(page.locator('html')).not.toHaveAttribute('data-keyboard')
+	})
+
 	test('the phone app: the keyboard leaves the line you tapped with two lines’ room under it, and typing keeps it', async ({ page }) => {
 		await page.addInitScript(() => ((window as unknown as { Capacitor: object }).Capacitor = { isNativePlatform: () => true }))
 		await startNotes(page)

@@ -85,6 +85,20 @@ test("a picture's bar: Expand, Add link (kept as a link around it), Copy image, 
 	expect(errors).toEqual([])
 })
 
+test('a picture with no caption has the same room under it as over it', async ({ page }) => {
+	const { errors } = await start(page)
+	await noteWithPicture(page, '# Pics\n\nOver\n\n![dot](dot.png)\n\nUnder\n')
+	const picture = editor(page).locator('.ref-picture')
+	// Its bar is what left an empty line there.
+	await expect(picture.getByTestId('picture-bar')).toBeAttached()
+	const room = await picture.evaluate((el) => {
+		const [over, img, under] = [el.previousElementSibling!, el.querySelector('img')!, el.nextElementSibling!].map((x) => x.getBoundingClientRect())
+		return { over: Math.round(img.top - over.bottom), under: Math.round(under.top - img.bottom) }
+	})
+	expect(room.under).toBe(room.over)
+	expect(errors).toEqual([])
+})
+
 test('Backspace on a selected picture takes it out of the note and keeps its file; right-click Delete moves the file to the Trash', async ({ page }) => {
 	const { errors } = await start(page)
 	await noteWithPicture(page, 'Above\n\n![](dot.png)\n\nMiddle\n\n![](dot.png)\n\nBelow\n')
