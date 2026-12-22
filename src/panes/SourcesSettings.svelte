@@ -86,8 +86,8 @@
 				add(kind)
 			}}
 		>
-			<Input class="w-28" placeholder="Name" aria-label="Set name" bind:value={draft[kind].name} data-testid="source-add-name-{kind}" />
-			<Input class="w-48" type="url" placeholder="https://…" aria-label="Link to the set’s list" bind:value={draft[kind].url} data-testid="source-add-url-{kind}" />
+			<Input class="w-28 min-w-0" placeholder="Name" aria-label="Set name" bind:value={draft[kind].name} data-testid="source-add-name-{kind}" />
+			<Input class="w-48 min-w-0" type="url" placeholder="https://…" aria-label="Link to the set’s list" bind:value={draft[kind].url} data-testid="source-add-url-{kind}" />
 			<Button type="submit" variant="outline" size="sm" data-testid="source-add-{kind}">Add</Button>
 			<input bind:this={files[kind]} type="file" accept=".json,application/json" hidden tabindex="-1" onchange={(e) => (void addFile(kind, e.currentTarget.files?.[0]), (e.currentTarget.value = ''))} data-testid="source-add-file-{kind}" />
 			<Button variant="ghost" size="icon-sm" aria-label="Add {noun} Set from a File" onclick={() => files[kind]?.click()} {@attach shellTooltip('Add from a JSON file. Its list is kept in this workspace.')}><ParasolIcon name="lucide:file-up" /></Button>
@@ -144,6 +144,10 @@
 		display: flex;
 		align-items: center;
 		gap: var(--parasol-space-2);
+	}
+	/* The fields give way in a narrow window, rather than running off its side. */
+	.pw-source-add {
+		min-width: 0;
 	}
 	.pw-source-pixel,
 	.pw-source-note {

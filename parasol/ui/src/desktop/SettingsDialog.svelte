@@ -45,6 +45,7 @@
 	import { focusSettingRow, settingRowToFocus, settingRows } from './setting-keys'
 	import { searchSettings } from './setting-search'
 	import { focusOnEntry } from '../initial-focus'
+	import { viewport } from '../viewport.svelte'
 
 	let {
 		open = $bindable(false),
@@ -330,7 +331,7 @@
 	<!-- Close only closes; the search field has its own × for clearing. -->
 	<Button variant="ghost" size="sm" class="parasol-settings-close" aria-label="Close {title}" aria-keyshortcuts={escBacks ? undefined : 'Escape'} onclick={close}>
 		Close
-		{#if !escBacks}<ShortcutKeys keys="esc" />{/if}
+		{#if !escBacks && !viewport.phone}<ShortcutKeys keys="esc" />{/if}
 	</Button>
 {/snippet}
 

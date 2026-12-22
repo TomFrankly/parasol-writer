@@ -590,6 +590,8 @@
 			align="end"
 			class="parasol-cover-picker h-[min(30rem,70vh)] w-[min(32rem,calc(100vw-1rem))] p-0"
 			trapFocus={false}
+			sheet
+			data-phone-sheet-size="full"
 			aria-label="Change the {label.toLowerCase()}"
 			bind:ref={pickerContent}
 			focusFallback={() => home}

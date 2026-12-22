@@ -52,8 +52,15 @@
 	padding-bottom: var(--pw-keyboard, 0px);
 	scroll-padding-bottom: calc(var(--pw-keyboard, 0px) + var(--parasol-space-4));
 }
+/* The line being written has two one-line blocks' room under it, over the keyboard (native.ts keeps it there). */
+:root[data-phone-screen][data-keyboard] .pw-phone-row .dv-page .dv-scroll {
+	--pw-caret-room: calc(2 * (var(--parasol-leading-page-body) * var(--parasol-editor-scale, 1) + var(--parasol-space-2-5)));
+	padding-bottom: calc(var(--pw-keyboard, 0px) + var(--pw-caret-room));
+	scroll-padding-bottom: calc(var(--pw-keyboard, 0px) + var(--pw-caret-room));
+}
 /* A phone (the shell's stacked layout at the kit's Large density, set by App.svelte): whatever a finger presses is 44pt tall, as Apple's guidelines ask. */
-.parasol-desktop-shell[data-stack][data-parasol-density='large'] {
+.parasol-desktop-shell[data-stack][data-parasol-density='large'],
+:root[data-parasol-density='large'] :is([data-slot='dialog-content'], [data-phone-sheet]) {
 	--parasol-row-h: var(--parasol-field-row-h);
 	--parasol-icon-button-md: var(--parasol-field-row-h);
 	--parasol-icon-button-sm: var(--parasol-space-10);

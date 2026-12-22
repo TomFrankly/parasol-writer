@@ -14,6 +14,7 @@
 	import type { ComponentProps } from "svelte";
 	import type { Attachment } from "svelte/attachments";
 	import { keepScrollGutter } from "../../scroll-gutter";
+	import { phoneSheet } from "../../phone-sheet";
 
 	let {
 		ref = $bindable(null),
@@ -83,6 +84,7 @@
 		{@attach pointerIntent()}
 		{@attach kitRoom(() => ({ side, align, sideOffset, anchor: customAnchor }))}
 		{@attach paperMenu(() => customAnchor)}
+		{@attach phoneSheet({ close: () => ref?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })) })}
 		{...restProps}
 	>
 		<SelectPrimitive.Viewport

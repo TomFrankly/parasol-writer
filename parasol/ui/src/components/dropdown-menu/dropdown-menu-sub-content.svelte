@@ -8,6 +8,7 @@
 	import { type MenuWidthProps, menuBelowMaxWidthClass, menuMaxWidthClass, menuMotionClass, menuSurfaceClass, menuWideMaxWidthClass } from "../menu/menu.variants.js";
 	import DropdownMenuPortal from "./dropdown-menu-portal.svelte";
 	import { SUBMENU_SCRIM_ATTR, getSubmenu, pointOnMenu, submenuPlacement } from "./submenu.js";
+	import { phoneSheet, rowName } from "../../phone-sheet";
 	import type { ComponentProps } from "svelte";
 
 	let {
@@ -133,6 +134,7 @@
 		{@attach onlyOwnPresses}
 		{@attach pointerIntent()}
 		{@attach paperMenu()}
+		{@attach phoneSheet({ close: () => submenu?.root?.close(), back: () => submenu?.close({ focusTrigger: true }), title: () => rowName(submenu?.trigger) })}
 		onkeydown={(event: KeyboardEvent & { currentTarget: EventTarget & HTMLDivElement }) => {
 			// A key in the submenu (←, Escape, Tab) may close it.
 			submenu?.permit();

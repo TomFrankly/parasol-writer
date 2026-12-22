@@ -15,6 +15,7 @@
 	import { menuSearchClass } from "../menu/menu.variants.js";
 	import { FILTER_FROM, filterMenuRows, menuRows, quickPickRow, quickPickRows, setMenuNumbers, typesText } from "./menu-keys.js";
 	import { keepScrollGutter } from "../../scroll-gutter";
+	import { phoneSheet } from "../../phone-sheet";
 
 	let {
 		ref = $bindable(null),
@@ -231,6 +232,7 @@
 		{@attach pointerIntent()}
 		{@attach kitRoom(() => ({ side, align, sideOffset, anchor: customAnchor }))}
 		{@attach paperMenu(() => customAnchor)}
+		{@attach phoneSheet({ close: () => root?.close() })}
 		{@attach filterable || quickPick ? menuKeys : undefined}
 		{...restProps}
 	>

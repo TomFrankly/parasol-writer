@@ -17,6 +17,8 @@
  * reads the DOM around it.
  */
 
+import { onPhoneSheet, SEARCH_FIELD } from '../../phone-sheet'
+
 /** How the primary button confirms: ↵, or ⌘↵ only (destructive and can't be undone). */
 export type DialogConfirmKey = 'enter' | 'mod-enter'
 
@@ -205,7 +207,8 @@ export function focusInitial(root: HTMLElement | null, fallback?: () => void) {
 		const active = root.ownerDocument.activeElement
 		if (active && active !== root && root.contains(active)) return
 		const target = initialFocusTarget(root)
-		if (target) {
+		// On a phone a search field waits for a tap: its keyboard would cover what it searches.
+		if (target && !(onPhoneSheet() && target.matches(SEARCH_FIELD))) {
 			target.focus({ preventScroll: true })
 			if (target instanceof HTMLInputElement && target.value) selectText(target)
 		} else fallback?.()

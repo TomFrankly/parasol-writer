@@ -7,6 +7,8 @@ import { canRecordHere, recordHere } from './editor/audio-embeds.svelte'
 
 type Shell = { isNativePlatform?: () => boolean }
 
+const reducedMotion = () => document.documentElement.dataset.parasolMotion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches
+
 /** Whether this is the phone app, not a browser tab or the installed web app. */
 export const isNativeApp = () => (globalThis as { Capacitor?: Shell }).Capacitor?.isNativePlatform?.() === true
 
@@ -21,35 +23,46 @@ function followKeyboard() {
 		document.documentElement.toggleAttribute('data-keyboard', px > 0)
 		setKeyboardInset(px)
 	}
+	/**
+	 * Brings the caret above the keyboard, with two one-line blocks' room under it (the note's
+	 * scroll-padding, app.css), or as much as there is with the caret still in view. A phone's note runs
+	 * on behind the keyboard, so to the editor a line back there is in view already.
+	 */
+	const caretUp = (smooth: boolean) => {
+		const now = getSelection()
+		const node = now?.focusNode
+		const el = node instanceof Element ? node : node?.parentElement
+		const scroller = el?.closest('.ProseMirror')?.closest<HTMLElement>('.dv-scroll')
+		if (!now?.rangeCount || !el || !scroller) return
+		const at = document.createRange()
+		at.setStart(node!, now.focusOffset)
+		// An empty line's caret has no box of its own: the line's is used.
+		const own = at.getBoundingClientRect()
+		const caret = own.height ? own : el.getBoundingClientRect()
+		const { scrollPaddingBottom, scrollPaddingTop } = getComputedStyle(scroller)
+		const under = caret.bottom - (scroller.getBoundingClientRect().bottom - (parseFloat(scrollPaddingBottom) || 0))
+		const over = caret.top - scroller.getBoundingClientRect().top - (parseFloat(scrollPaddingTop) || 0)
+		const by = Math.min(under, over)
+		if (by > 0) scroller.scrollBy({ top: by, behavior: smooth && !reducedMotion() ? 'smooth' : 'instant' })
+	}
 	const reveal = () => {
 		const field = document.activeElement
 		if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) return field.scrollIntoView({ block: 'nearest' })
-		const node = getSelection()?.focusNode
-		const el = node instanceof Element ? node : node?.parentElement
-		if (el?.closest('.ProseMirror')) el.scrollIntoView({ block: 'nearest' })
+		caretUp(true)
 	}
 	window.addEventListener('keyboardWillShow', (e) => {
 		set((e as Event & { keyboardHeight?: number }).keyboardHeight ?? 0)
 		requestAnimationFrame(reveal)
 	})
-	// A phone's note runs on behind the keyboard, so to the editor a line back there is in view: as
-	// you type or move the caret, a caret below the keyboard's top edge is brought above it.
+	// And as you type or move the caret. Typing keeps up with the keys; a tap's move is eased.
 	let frame = 0
+	let typedAt = -Infinity
+	document.addEventListener('beforeinput', () => (typedAt = performance.now()), true)
 	document.addEventListener('selectionchange', () => {
 		if (frame || !document.documentElement.hasAttribute('data-keyboard')) return
 		frame = requestAnimationFrame(() => {
 			frame = 0
-			const now = getSelection()
-			const node = now?.focusNode
-			const el = node instanceof Element ? node : node?.parentElement
-			const scroller = el?.closest('.ProseMirror')?.closest<HTMLElement>('.dv-scroll')
-			if (!now?.rangeCount || !el || !scroller) return
-			const at = document.createRange()
-			at.setStart(node!, now.focusOffset)
-			// An empty line's caret has no box of its own: the line's is used.
-			const caret = at.getBoundingClientRect()
-			const under = (caret.height ? caret : el.getBoundingClientRect()).bottom - (innerHeight - parseFloat(getComputedStyle(scroller).scrollPaddingBottom || '0'))
-			if (under > 0) scroller.scrollTop += under
+			caretUp(performance.now() - typedAt > 150)
 		})
 	})
 	window.addEventListener('keyboardDidShow', reveal)

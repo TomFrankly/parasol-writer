@@ -365,21 +365,77 @@
 					place()
 					startCopy = null
 					// The same note: a tap on the copy's text was a tap on this text.
-					if (same && startTap) void tick().then(() => caretAt(startTap!))
+					if (same && startTap) void tick().then(() => caretAt(copy.key, startTap!))
 					done()
 				})
 			})
 		})
 	}
-	/** Puts the caret in the note's text at a point of the screen. */
-	function caretAt(at: { x: number; y: number }) {
-		const range = document.caretRangeFromPoint?.(at.x, at.y)
-		const text = (range?.startContainer instanceof Element ? range.startContainer : range?.startContainer.parentElement)?.closest<HTMLElement>('[data-testid="phone-note"] .ProseMirror')
-		if (!range || !text || !text.isContentEditable) return
-		text.focus({ preventScroll: true })
-		const selection = getSelection()
-		selection?.removeAllRanges()
-		selection?.addRange(range)
+	/** The caret goes in the open note's text and the keyboard comes up, with no tap in the text to do it. */
+	async function takeCaret(key: string, wait = 0) {
+		// A page still sliding in doesn't take the caret in the phone app, so it is put there again until it stays.
+		await mayRaiseKeyboard(true)
+		for (let tries = 0; tries < 12; tries++) {
+			await new Promise((r) => setTimeout(r, tries ? 100 : wait))
+			const now = rowEditors.get(key)
+			// It's there, or the note was left already, or a field was tapped meanwhile.
+			if (!now || !noteShown || blockTree.current !== key || document.activeElement?.matches('input, textarea') || (tries && now.view.hasFocus())) break
+			now.view.focus()
+		}
+		await mayRaiseKeyboard(false)
+	}
+	/** Puts the caret in the note's text at a point of the screen, as a tap there would. */
+	async function caretAt(key: string, at: { x: number; y: number }) {
+		const view = rowEditors.get(key)?.view
+		if (!view?.editable || !document.elementFromPoint(at.x, at.y)?.closest('.ProseMirror')) return
+		const place = view.posAtCoords({ left: at.x, top: at.y })
+		if (!place) return
+		const { TextSelection } = await import('prosemirror-state')
+		view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(place.pos))))
+		await takeCaret(key)
+	}
+	/**
+	 * A note is opening on a phone. Until its page is in place, a tap on the text you can already see
+	 * lands on the screen it slides over, or on a page that doesn't take the caret yet, and is lost: it
+	 * is kept instead, and is a tap on the note's text once the page is there.
+	 */
+	let stopKeeping: (() => void) | undefined
+	async function keepTap(key: string | null) {
+		stopKeeping?.()
+		if (!phoneNotes || !key) return
+		let tap: { x: number; y: number } | null = null
+		let down: { x: number; y: number } | null = null
+		const page = () => document.querySelector<HTMLElement>('[data-testid="phone-note"]')
+		// The note's own buttons (Back) still work as it comes in.
+		const ours = (e: TouchEvent) => e.target instanceof Element && (!page()?.contains(e.target) || !!e.target.closest('.ProseMirror'))
+		const start = (e: TouchEvent) => (down = e.touches.length === 1 && ours(e) ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null)
+		const end = (e: TouchEvent) => {
+			const t = e.changedTouches[0]
+			if (!down || Math.hypot(t.clientX - down.x, t.clientY - down.y) > 10) return
+			// No click on what is under the finger.
+			if (e.cancelable) e.preventDefault()
+			tap = { x: t.clientX, y: t.clientY }
+		}
+		window.addEventListener('touchstart', start, { capture: true, passive: true })
+		window.addEventListener('touchend', end, { capture: true, passive: false })
+		let on = true
+		const stop = (stopKeeping = () => {
+			on = false
+			window.removeEventListener('touchstart', start, true)
+			window.removeEventListener('touchend', end, true)
+		})
+		// In place: its text is drawn and its page has stopped moving.
+		let was = NaN
+		for (const from = performance.now(); on && performance.now() - from < 3000; ) {
+			await new Promise((r) => requestAnimationFrame(r))
+			const left = page()?.getBoundingClientRect().left ?? NaN
+			// (An editor from an earlier visit to the note may still be on the map.)
+			if (rowEditors.get(key)?.view.dom.isConnected && left === was && Math.abs(left) < 1) break
+			was = left
+		}
+		if (!on) return
+		stop()
+		if (tap && noteShown && blockTree.current === key) await caretAt(key, tap)
 	}
 	let pushed = $state(startsOnNote)
 	let noteShown = $state(startsOnNote)
@@ -512,6 +568,7 @@
 		if (from === 'search') searchUnder = { pushed, listOpen }
 		blockTree.go(key)
 		showNote(from)
+		void keepTap(key)
 	}
 	/** A tile on Home: All Notes and Bookmarks open their notes; Folders and Tags open their list. */
 	function openHomeList(list: HomeList) {
@@ -584,16 +641,7 @@
 			for (const f of files) data.items.add(f)
 			editor.view.dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
 		}
-		// A page still sliding in doesn't take the caret in the phone app, so it is put there again until it stays.
-		await mayRaiseKeyboard(true)
-		for (let tries = 0; tries < 12; tries++) {
-			await new Promise((r) => setTimeout(r, tries ? 100 : 350))
-			const now = rowEditors.get(key)
-			// It's there, or the note was left already, or a field was tapped meanwhile.
-			if (!now || !noteShown || blockTree.current !== key || document.activeElement?.matches('input, textarea') || (tries && now.view.hasFocus())) break
-			now.view.focus()
-		}
-		await mayRaiseKeyboard(false)
+		await takeCaret(key, 350)
 	}
 	/** A new note's screen was left: with no text and its first name, it goes, once the screen has slid away. */
 	function leftFresh() {
@@ -1772,8 +1820,11 @@
 	// A phone gets the kit's Large density (bigger type and controls, for a finger); app.css takes its rows and buttons up to 44pt.
 	$effect(() => {
 		const shell = document.querySelector('.parasol-desktop-shell')
-		if (narrow) shell?.setAttribute('data-parasol-density', 'large')
-		else shell?.removeAttribute('data-parasol-density')
+		// On the page too: Settings, dialogs and sheets are drawn outside the shell.
+		for (const el of [shell, document.documentElement]) {
+			if (narrow) el?.setAttribute('data-parasol-density', 'large')
+			else el?.removeAttribute('data-parasol-density')
+		}
 	})
 	$effect.pre(() => {
 		statusTimer.current = timerOn && timerSetting.current.statusBar ? timer : undefined
@@ -2043,7 +2094,7 @@
 							{#snippet list()}
 								{#if blockTree.status === 'ready' && listSeen}
 									<div class="pw-phone-screen">
-										<NotesListPane newTip={tip('page.new')} phone back={{ to: browse === 'folders' ? 'Folders' : browse === 'tags' ? 'Tags' : 'Home', go: listBack }} onpick={() => showNote('list')} />
+										<NotesListPane newTip={tip('page.new')} phone back={{ to: browse === 'folders' ? 'Folders' : browse === 'tags' ? 'Tags' : 'Home', go: listBack }} onpick={() => (showNote('list'), void keepTap(blockTree.current))} />
 										{@render phoneBar()}
 									</div>
 								{/if}

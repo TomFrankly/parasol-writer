@@ -127,6 +127,7 @@
 		"./styles/parasol-one-theme.css": "./styles/parasol-one-theme.css",
 		"./styles/kit.css": "./styles/kit.css",
 		"./styles/motion.css": "./styles/motion.css",
+		"./styles/phone-sheet.css": "./styles/phone-sheet.css",
 		"./styles/look.css": "./styles/look.css",
 		"./styles/raised-edges.css": "./styles/raised-edges.css",
 		"./styles/tact.css": "./styles/tact.css",

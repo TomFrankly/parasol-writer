@@ -1,0 +1,167 @@
+/*
+ * A menu, dropdown list or popover on a phone: a sheet from the bottom of the screen (phone-sheet.ts
+ * marks it, below the phone breakpoint). Outside every layer, so the placement and size utilities on
+ * each content component give way; Bits UI places the wrapper with inline styles, hence !important.
+ *
+ *   Room     the wrapper, as big as the screen: it dims the page, and a tap on it closes the sheet.
+ *            Its padding is what the sheet keeps clear of: the status bar, a small gap at the sides
+ *            and under it, and the keyboard.
+ *   Sheet    as tall as its content up to the room, then it scrolls inside; data-phone-sheet-size="full"
+ *            is always as tall as the room.
+ *   Motion   slides up and down. Reduced motion keeps .parasol-pop's crossfade.
+ */
+[data-phone-sheet-room] {
+	--phone-sheet-gap: var(--parasol-space-2);
+	--phone-sheet-keyboard: max(var(--parasol-keyboard-inset, 0px), var(--phone-sheet-covered, 0px));
+	position: fixed !important;
+	inset: 0 !important;
+	z-index: var(--parasol-z-menu, 70) !important;
+	display: flex !important;
+	flex-direction: column;
+	justify-content: flex-end;
+	box-sizing: border-box;
+	width: auto !important;
+	min-width: 0 !important;
+	height: auto !important;
+	padding: calc(env(safe-area-inset-top, 0px) + var(--parasol-space-8)) var(--phone-sheet-gap) calc(var(--phone-sheet-gap) + var(--phone-sheet-keyboard));
+	transform: none !important;
+	pointer-events: auto !important;
+	background: var(--color-parasol-dialog-scrim);
+	transition: background-color var(--parasol-duration-slow) var(--parasol-ease-enter);
+}
+@starting-style {
+	[data-phone-sheet-room] {
+		background-color: transparent;
+	}
+}
+[data-phone-sheet-room]:has(> [data-phone-sheet][data-state='closed']) {
+	background-color: transparent;
+	pointer-events: none !important;
+}
+/* The menu under a submenu has dimmed the page already. */
+[data-phone-sheet-room='sub'] {
+	background: transparent;
+}
+
+[data-phone-sheet][data-phone-sheet] {
+	/* A finger's rows, whatever pointer the phone-sized window has. */
+	--parasol-menu-text: calc(var(--parasol-type-title) * var(--parasol-font-scale, 1));
+	--parasol-menu-line: calc(var(--parasol-menu-text) * 5 / 4);
+	--parasol-menu-item-h: var(--parasol-touch-target);
+	--parasol-menu-item-px: var(--parasol-space-3);
+	--parasol-menu-item-gap: var(--parasol-space-3);
+	--parasol-menu-icon: var(--parasol-space-5);
+	--parasol-menu-indicator: var(--parasol-space-5);
+	--parasol-menu-item-inset: var(--parasol-space-2);
+	--parasol-menu-item-radius: var(--parasol-radius-12);
+	--phone-sheet-clear: max(var(--parasol-space-2), calc(env(safe-area-inset-bottom, 0px) - var(--phone-sheet-keyboard)));
+	position: relative;
+	box-sizing: border-box;
+	width: 100% !important;
+	min-width: 0;
+	max-width: none;
+	max-height: 100%;
+	overscroll-behavior: contain;
+	border-radius: calc(var(--parasol-radius-12) * 2);
+	padding-top: 0;
+	padding-bottom: var(--phone-sheet-clear);
+	scale: none;
+	transition-duration: var(--parasol-duration-slow);
+}
+[data-phone-sheet][data-phone-sheet-size='full'] {
+	height: 100%;
+	gap: 0;
+}
+/* A picker made for a popover's width fills the sheet, and what is left under the head. */
+[data-phone-sheet][data-phone-sheet] > :is(.parasol-theme-picker, .parasol-theme-wait, .parasol-gallery-picker),
+[data-phone-sheet][data-phone-sheet] > .parasol-theme-picker > .parasol-gallery-picker {
+	flex: 1;
+	width: 100%;
+	min-height: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+	:root:not([data-parasol-motion='reduced']) [data-phone-sheet] {
+		transition-property: translate;
+	}
+	:root:not([data-parasol-motion='reduced']) [data-phone-sheet][data-state='closed'] {
+		opacity: 1;
+		translate: 0 calc(100% + var(--phone-sheet-gap) + var(--phone-sheet-keyboard));
+	}
+	/* A submenu comes in from the side, over its menu, as a page of the same sheet. */
+	:root:not([data-parasol-motion='reduced']) [data-phone-sheet='sub'][data-state='closed'] {
+		translate: calc(100% + var(--phone-sheet-gap)) 0;
+	}
+	@starting-style {
+		:root:not([data-parasol-motion='reduced']) [data-phone-sheet] {
+			opacity: 1;
+			translate: 0 calc(100% + var(--phone-sheet-gap));
+		}
+		:root:not([data-parasol-motion='reduced']) [data-phone-sheet='sub'] {
+			translate: calc(100% + var(--phone-sheet-gap)) 0;
+		}
+	}
+}
+
+/* The head: the grabber, and under it a title (a submenu's has Back beside it). It stays as the rows scroll. */
+[data-slot='phone-sheet-head'] {
+	position: sticky;
+	top: 0;
+	z-index: 11;
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--parasol-space-5);
+	user-select: none;
+	-webkit-user-select: none;
+	touch-action: none;
+}
+/* Edge to edge, past a menu's inset. */
+[data-parasol-menu] > [data-slot='phone-sheet-head'] {
+	margin-inline: calc(var(--parasol-menu-item-inset) * -1);
+}
+/* Solid over the rows: a second layer of the sheet's glass would show as a lighter box. */
+[data-slot='phone-sheet-head'][data-over] {
+	background: var(--popover);
+}
+[data-slot='phone-sheet-head']::before {
+	content: '';
+	position: absolute;
+	top: var(--parasol-space-2);
+	width: var(--parasol-space-9);
+	height: var(--parasol-space-1);
+	border-radius: var(--parasol-radius-full);
+	background: var(--parasol-resize-handle);
+}
+[data-slot='phone-sheet-head'][data-titled] {
+	min-height: var(--parasol-space-12);
+	padding-top: var(--parasol-space-3);
+}
+[data-slot='phone-sheet-title'] {
+	overflow: hidden;
+	max-width: 70%;
+	color: var(--foreground);
+	font-size: var(--parasol-type-title);
+	font-weight: var(--parasol-font-weight-semibold);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+[data-slot='phone-sheet-back'] {
+	position: absolute;
+	inset-inline-start: 0;
+	bottom: 0;
+	display: grid;
+	place-items: center;
+	width: var(--parasol-touch-target);
+	height: var(--parasol-touch-target);
+	border-radius: var(--parasol-radius-full);
+	color: var(--foreground);
+}
+[data-slot='phone-sheet-back'] svg {
+	width: var(--parasol-space-5);
+	height: var(--parasol-space-5);
+}
+/* No keyboard, no shortcuts. */
+[data-phone-sheet] [data-slot='dropdown-menu-shortcut'] {
+	display: none;
+}

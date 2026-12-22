@@ -151,6 +151,8 @@
 			align="start"
 			class="h-[min(26rem,70vh)] w-[min(24rem,calc(100vw-1rem))] p-0"
 			trapFocus={false}
+			sheet
+			data-phone-sheet-size="full"
 			aria-label="Change the {label.toLowerCase()}"
 			bind:ref={content}
 			focusFallback={() => button ?? home}

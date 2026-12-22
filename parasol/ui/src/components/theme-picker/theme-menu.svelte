@@ -221,7 +221,7 @@
 			{/if}
 		{/snippet}
 	</Popover.Trigger>
-	<Popover.Content bind:ref={content} {onOpenAutoFocus} {onEscapeKeydown} {side} {align} sideOffset={6} collisionPadding={8} class="flex h-[min(34rem,var(--bits-popover-content-available-height))] w-auto flex-col p-0" data-testid="theme-menu">
+	<Popover.Content bind:ref={content} {onOpenAutoFocus} {onEscapeKeydown} {side} {align} sideOffset={6} collisionPadding={8} aria-label="Theme" data-phone-sheet-size="full" class="flex h-[min(34rem,var(--bits-popover-content-available-height))] w-auto flex-col p-0" data-testid="theme-menu">
 		{#if Drawn}
 			<Drawn {theme} {look} bind:page class="h-full" onpick={() => (open = false)} />
 		{:else}

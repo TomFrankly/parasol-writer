@@ -23,6 +23,7 @@
 	import { searchScrollsToTop } from "../../search-scroll";
 	import { focusBeside } from "../../restore-focus";
 	import { clickAway } from "../../click-away";
+	import { onPhoneSheet, phoneSheet } from "../../phone-sheet";
 	import ParasolIcon from "../../icon.svelte";
 	import { shellTooltip } from "../../desktop/shellTooltip.svelte";
 	import { Button } from "../button/index.js";
@@ -410,7 +411,8 @@
 			}}
 			onOpenAutoFocus={(event) => {
 				event.preventDefault();
-				(inputEl ?? listEl)?.focus({ preventScroll: true });
+				// On a phone the search waits for a tap: its keyboard would cover the list.
+				(onPhoneSheet() ? listEl : (inputEl ?? listEl))?.focus({ preventScroll: true });
 			}}
 			class={cn(
 				menuMotionClass,
@@ -424,6 +426,7 @@
 			{@attach paperMenu(() => customAnchor)}
 			{@attach clickAway(() => setOpen(false))}
 			{@attach holdWidth}
+			{@attach phoneSheet({ close: () => setOpen(false) })}
 		>
 			{#if top}<div class={menuPartClass}>{@render top()}</div>{/if}
 			{#if search}

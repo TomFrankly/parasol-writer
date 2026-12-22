@@ -601,4 +601,105 @@ test.describe('a Notes workspace', () => {
 		await expect(page.getByTestId('full-screen')).toHaveCount(0)
 		expect(errors).toEqual([])
 	})
+
+	const sheet = (page: Page) => page.locator('[data-phone-sheet][data-state="open"]')
+	const typingIn = (page: Page) => page.evaluate(() => document.activeElement?.matches('input, textarea, [contenteditable="true"]') ?? false)
+
+	test('a menu is a sheet at the bottom of the screen: the tap that opens it runs nothing in it, a submenu has Back, and a tap above it or a drag down closes it', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		await home(page).getByTestId('home-all').tap()
+		// New is where the sheet's rows come up.
+		await shown(page, 'bar-new').tap()
+		await expect(page.getByTestId('bar-new-note')).toBeVisible()
+		await page.waitForTimeout(400)
+		await expect(sheet(page)).toHaveCount(1)
+		const box = (await sheet(page).boundingBox())!
+		const size = page.viewportSize()!
+		expect(box.width).toBeGreaterThan(size.width - 24)
+		expect(box.y + box.height).toBeLessThanOrEqual(size.height)
+		for (const row of await sheet(page).getByRole('menuitem').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+		await page.touchscreen.tap(size.width / 2, 40)
+		await expect(sheet(page)).toHaveCount(0)
+
+		await listed(page).filter({ hasText: 'Welcome' }).tap()
+		await page.getByTestId('phone-note').getByTestId('block-page-menu').tap()
+		await sheet(page).getByText('Font Size').tap()
+		await expect(sheet(page).last().locator('[data-slot="phone-sheet-title"]')).toHaveText('Font Size')
+		await page.locator('[data-slot="phone-sheet-back"]').tap()
+		await expect(sheet(page)).toHaveCount(1)
+		await expect(page.getByTestId('writing-focus')).toBeVisible()
+		// A drag down on its head.
+		await page.waitForTimeout(400)
+		await sheet(page).locator('[data-slot="phone-sheet-head"]').evaluate((el) => {
+			const { x, y } = el.getBoundingClientRect()
+			const send = (type: string, dy: number) => {
+				const touch = new Touch({ identifier: 1, target: el, clientX: x + 100, clientY: y + 10 + dy })
+				el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [touch], changedTouches: [touch] }))
+			}
+			send('touchstart', 0)
+			for (const dy of [20, 120, 260]) send('touchmove', dy)
+			send('touchend', 260)
+		})
+		await expect(sheet(page)).toHaveCount(0)
+		expect(errors).toEqual([])
+	})
+
+	test('Theme opens with no keyboard, and its last theme can be picked with the keyboard up', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		await page.getByTestId('home-gear').tap()
+		await page.getByTestId('home-theme').tap()
+		await expect(sheet(page).getByPlaceholder('Search themes')).toBeVisible()
+		await page.waitForTimeout(400)
+		expect(await typingIn(page)).toBe(false)
+		await sheet(page).getByPlaceholder('Search themes').tap()
+		expect(await typingIn(page)).toBe(true)
+		const covered = 300
+		await page.evaluate((px) => document.documentElement.style.setProperty('--parasol-keyboard-inset', `${px}px`), covered)
+		const last = sheet(page).getByRole('option').last()
+		await last.scrollIntoViewIfNeeded()
+		const box = (await last.boundingBox())!
+		expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height - covered)
+		await last.tap()
+		await expect(sheet(page)).toHaveCount(0)
+		expect(errors).toEqual([])
+	})
+
+	test('a tap on a note that is still sliding in puts the caret in its text', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		await home(page).getByTestId('home-recent-note').first().tap()
+		// On the screen under it, where a tile of Home is.
+		await page.touchscreen.tap(200, 420)
+		const text = page.getByTestId('phone-note').locator('.ProseMirror')
+		await expect(text).toBeFocused()
+		await expect(page.getByTestId('phone-lists')).toHaveCount(0)
+		expect(errors).toEqual([])
+	})
+
+	test('the phone app: the keyboard leaves the line you tapped with two lines’ room under it, and typing keeps it', async ({ page }) => {
+		await page.addInitScript(() => ((window as unknown as { Capacitor: object }).Capacitor = { isNativePlatform: () => true }))
+		await startNotes(page)
+		await openWelcome(page)
+		const text = page.getByTestId('phone-note').locator('.ProseMirror')
+		await page.waitForTimeout(600)
+		// Low on the screen, where the keyboard will be.
+		await page.touchscreen.tap(150, page.viewportSize()!.height - 60)
+		await expect(text).toBeFocused()
+		const KEYBOARD = 300
+		await page.evaluate((height) => window.dispatchEvent(Object.assign(new Event('keyboardWillShow'), { keyboardHeight: height })), KEYBOARD)
+		const room = () =>
+			page.evaluate((keyboard) => {
+				const at = getSelection()!
+				const range = document.createRange()
+				range.setStart(at.focusNode!, at.focusOffset)
+				const el = at.focusNode instanceof Element ? at.focusNode : at.focusNode!.parentElement!
+				const own = range.getBoundingClientRect()
+				return innerHeight - keyboard - (own.height ? own : el.getBoundingClientRect()).bottom
+			}, KEYBOARD)
+		const line = await text.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
+		await expect.poll(room).toBeGreaterThanOrEqual(line * 2)
+		await page.keyboard.press('ControlOrMeta+End')
+		for (let i = 0; i < 4; i++) await page.keyboard.press('Enter')
+		await page.keyboard.type('The end')
+		await expect.poll(room).toBeGreaterThanOrEqual(line * 2)
+	})
 })
