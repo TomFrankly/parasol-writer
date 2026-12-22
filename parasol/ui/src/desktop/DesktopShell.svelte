@@ -80,6 +80,7 @@
   popup's scaled card (CLAUDE.md, popup scale).
 -->
 <script lang="ts">
+	import { viewport } from '../viewport.svelte'
 	import { holdRoot } from '../root-hold'
 	import type { Snippet } from 'svelte'
 	import type { HTMLAttributes } from 'svelte/elements'
@@ -179,10 +180,11 @@
 	// A hidden Sidebar's button shows in the main area's header (SidebarToggle) through this.
 	const link = provideSidebarLink()
 
-	// The narrow stack: the shell's own width, so a docs column and a phone agree.
+	// The narrow stack: the shell's own width, so a docs column and a phone agree. A phone held
+	// sideways is wider than that, and stays stacked.
 	let width = $state(0)
 	const below = $derived(typeof stack === 'number' ? stack : 560)
-	const stacking = $derived(!!stack && width > 0 && width < below && link.sidebars > 0)
+	const stacking = $derived(!!stack && width > 0 && (width < below || (viewport.handheld && fill === 'window' && !embedded)) && link.sidebars > 0)
 	$effect.pre(() => {
 		narrow = stacking
 		link.stack = stacking

@@ -2,6 +2,8 @@
   The bar at the bottom of a phone's lists (Folders, Tags, a list of notes): Home, Search, and New,
   which offers a note or a voice note. Not on Home (the capture dock is there) or in a note.
   It floats: the rows run on under it to the bottom of the screen, fading out behind it.
+  In the phone app it is iOS's own glass (lib/phone/native-cards.ts), over the page, so it goes while
+  anything covers the list.
 -->
 <script lang="ts">
 	import { Button } from '@parasolui/ui/button'
@@ -9,13 +11,44 @@
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { shellTooltip } from '@parasolui/ui/desktop'
 
+	import { onMount } from 'svelte'
+	import { isNativeApp } from '../../lib/native'
+	import { listBar } from '../../lib/phone/native-cards'
 	import { pageMenu } from '../../lib/phone/page-card.svelte'
 
-	let { voice = true, onhome, onsearch, onnote, onvoice }: { /** Whether this device can record. */ voice?: boolean; onhome: () => void; onsearch: () => void; onnote: () => void; onvoice: () => void } = $props()
+	let { front = true, voice = true, onhome, onsearch, onnote, onvoice }: { /** The list it is under is the screen in front. */ front?: boolean; /** Whether this device can record. */ voice?: boolean; onhome: () => void; onsearch: () => void; onnote: () => void; onvoice: () => void } = $props()
 	/** In the phone app, iOS's own card. */
 	const add = pageMenu(() => 'New', () => [{ id: 'note', label: 'New Note', icon: 'square-pen', run: onnote }, ...(voice ? [{ id: 'voice', label: 'Voice Note', icon: 'mic', run: onvoice }] : [])])
+
+	const native = isNativeApp()
+	let bar = $state.raw<Awaited<ReturnType<typeof listBar>>>(null)
+	onMount(() => {
+		let gone = false
+		// Two lists can each have a bar in the page (Folders under a folder's notes): a press is the front one's.
+		const heard = (run: () => void) => () => front && run()
+		void listBar({ home: heard(() => onhome()), search: heard(() => onsearch()), new: heard(() => (add.open = true)) }).then((made) => (gone ? made?.remove() : (bar = made)))
+		return () => ((gone = true), bar?.remove())
+	})
+	/** A sheet or a dialog of the page's is over the list. */
+	let covered = $state(false)
+	$effect(() => {
+		if (!bar || !front) return
+		const look = () => (covered = !!document.querySelector('[data-phone-sheet], [role="dialog"], [role="alertdialog"]'))
+		look()
+		const seen = new MutationObserver(look)
+		seen.observe(document.body, { childList: true, subtree: true })
+		return () => seen.disconnect()
+	})
+	const up = $derived(front && !covered)
+	$effect(() => {
+		if (!bar || !up) return
+		const mine = bar
+		mine.show()
+		return () => mine.hide()
+	})
 </script>
 
+{#if !native}
 <div class="pw-phone-bar-fade" aria-hidden="true"></div>
 <nav class="pw-phone-bar" aria-label="Notes" data-testid="phone-bar">
 	<Button variant="outline" size="icon" class="pw-phone-bar-round" aria-label="Home" onclick={onhome} data-testid="bar-home" {@attach shellTooltip('Home')}><ParasolIcon name="lucide:house" class="size-5" /></Button>
@@ -33,6 +66,7 @@
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
 </nav>
+{/if}
 
 <style>
 	/* Above the Home indicator, and clear of the screen's round corners. */

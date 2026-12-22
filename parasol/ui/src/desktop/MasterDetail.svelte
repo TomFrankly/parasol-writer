@@ -101,7 +101,8 @@
 	const slid = framesLater(() => open)
 	let width = $state(innerWidth)
 	$effect.pre(() => {
-		stacked = width > 0 && width < stackBelow
+		// In a shell that shows one screen at a time it stacks too, however wide (a phone held sideways).
+		stacked = width > 0 && (width < stackBelow || shell.narrow)
 	})
 </script>
 

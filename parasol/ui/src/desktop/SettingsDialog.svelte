@@ -70,7 +70,7 @@
 
 	let width = $state(0)
 	let wasSplit = false
-	const split = $derived.by(() => (wasSplit = width > 0 && splitFor(width, wasSplit)))
+	const split = $derived.by(() => (wasSplit = width > 0 && !viewport.handheld && splitFor(width, wasSplit)))
 
 	let query = $state('')
 	const q = $derived(query.trim().toLowerCase())
@@ -406,7 +406,7 @@
 	}
 	/* A phone: the page is a screen over the list's, which gives way a little as it comes, as the
 	   app's own screens do. */
-	@media (max-width: 559.98px) {
+	@media (max-width: 559.98px), (max-height: 499.98px) and (pointer: coarse) {
 		.parasol-settings:not(.split) {
 			position: relative;
 		}
@@ -525,7 +525,7 @@
 		}
 	}
 	/* A phone's scrollbar takes no room, so there is none to give back: the same margin on both sides. */
-	@media (max-width: 559.98px) {
+	@media (max-width: 559.98px), (max-height: 499.98px) and (pointer: coarse) {
 		.parasol-settings-body {
 			scrollbar-gutter: auto;
 			padding-inline: var(--parasol-space-3);

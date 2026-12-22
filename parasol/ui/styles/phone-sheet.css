@@ -227,7 +227,7 @@
  * Settings on a phone: a screen that slides in from the side, as the Theme page does, with Back and
  * its name across the top, and nothing a finger presses under 44px.
  */
-@media (max-width: 559.98px) {
+@media (max-width: 559.98px), (max-height: 499.98px) and (pointer: coarse) {
 	:root [data-slot='dialog-content'][data-parasol-surface].parasol-settings-dialog {
 		--parasol-modal-from-x: 100%;
 		--parasol-modal-from-y: 0px;
@@ -272,9 +272,17 @@
 		--spacing: calc(var(--parasol-space-1) * 1.5);
 	}
 }
+/* Held sideways, a screen's content keeps clear of the camera's strip, and of as much across from it. */
+@media (max-height: 499.98px) and (pointer: coarse) {
+	[data-phone-sheet='page'][data-phone-sheet],
+	.parasol-settings-dialog .parasol-settings:not(.split) > :is(.parasol-settings-list, .parasol-settings-page) {
+		padding-left: env(safe-area-inset-left, 0px);
+		padding-right: env(safe-area-inset-right, 0px);
+	}
+}
 /* The slide moves the screen and nothing else: the dialog's own keyframes fade and grow a shadow too,
    which has to be painted again at every step. */
-@media (max-width: 559.98px) and (prefers-reduced-motion: no-preference) {
+@media (max-width: 559.98px) and (prefers-reduced-motion: no-preference), (max-height: 499.98px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
 	:root:not([data-parasol-motion='reduced']) [data-slot='dialog-content'][data-parasol-surface].parasol-settings-dialog {
 		--parasol-modal-duration: var(--parasol-duration-page);
 		will-change: transform;

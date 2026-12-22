@@ -38,7 +38,9 @@ type SearchPlugin = {
 	addListener(event: 'cancel', heard: () => void): Promise<Listener>
 }
 
-let plugins: Promise<{ cards: CardsPlugin; search: SearchPlugin }> | null = null
+type ListBarPlugin = { show(): Promise<void>; hide(): Promise<void>; addListener(event: 'press', heard: (button: { id: string }) => void): Promise<Listener> }
+
+let plugins: Promise<{ cards: CardsPlugin; search: SearchPlugin; list: ListBarPlugin }> | null = null
 /** The open menu's rows: a press on the card is theirs. */
 let openRows: (() => MenuRow[]) | null = null
 /** Share on the open photo. */
@@ -48,7 +50,7 @@ const shell = () =>
 		const cards = registerPlugin<CardsPlugin>('PhoneCards')
 		void cards.addListener('press', ({ id }) => openRows && rowOf(id, openRows())?.run?.())
 		void cards.addListener('share', () => sharePhoto?.())
-		return { cards, search: registerPlugin<SearchPlugin>('PhoneSearchBar') }
+		return { cards, search: registerPlugin<SearchPlugin>('PhoneSearchBar'), list: registerPlugin<ListBarPlugin>('PhoneListBar') }
 	}))
 function rowOf(id: string, list: MenuRow[]): MenuRow | undefined {
 	for (const row of list) {
@@ -165,4 +167,17 @@ export async function searchBar(on: { change: (text: string) => void; cancel: ()
 		blur: () => void search.blur(),
 		remove: () => (heard.forEach((l) => void l.remove()), void search.hide()),
 	}
+}
+
+/** The lists whose bar is up: one goes as the next comes, in either order, and the bar stays through it. */
+const barFor = new Set<object>()
+/** The system's bar under the lists of notes: Home, Search and New. It is over the whole page, so it is up only while a list is what you see. */
+export async function listBar(on: { home: () => void; search: () => void; new: () => void }): Promise<{ show(): void; hide(): void; remove(): void } | null> {
+	if (!isNativeApp()) return null
+	const { list } = await shell()
+	const heard = await list.addListener('press', ({ id }) => on[id as keyof typeof on]?.())
+	const me = {}
+	const settle = () => queueMicrotask(() => void (barFor.size ? list.show() : list.hide()))
+	const hide = () => (barFor.delete(me), settle())
+	return { show: () => (barFor.add(me), settle()), hide, remove: () => (void heard.remove(), hide()) }
 }

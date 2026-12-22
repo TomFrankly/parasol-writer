@@ -1329,3 +1329,11 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - `parasol/` is at kit `ffd121cb`. Kit versions replace Writer's patches for photo upload, a tap under a page, the shell's stack, a picker's cards and colors on a phone, and search fields that wait for a tap. The phone sheets (`phone-sheet.ts`, `phone-sheet.css`) and Settings' phone layout are still Writer's own.
 - The emoji list comes with the kit now, not from Iconify, so emoji search works offline.
 - A folder of a Notes workspace that can't be read says so, with Reload. The kit then saves nothing to it, so what it has stays. A failed save is said too, and saving everything before a new version loads (`saveNow` in `databases.svelte.ts`) uses the kit's `flush`, which fails if something wasn't kept.
+
+### Landscape, paper's edges, and a native list bar (Dec 22)
+
+- **Landscape is the portrait app, wider.** A phone on its side is wider than the stack's 560px, so the desktop panes came up. **kit change** (`parasol/ui/src/viewport.svelte.ts`): `viewport.handheld` is a touch screen whose shorter side is under 500px, and `viewport.phone` is true there. `DesktopShell` (full window, `stack`), `MasterDetail` in a stacked shell and `SettingsDialog` stay stacked, and the kit's phone media queries also match `(max-height: 499.98px) and (pointer: coarse)`.
+- **Back upright it stayed a desktop.** The panes' least widths add up to more than a phone's width, and iOS keeps a page as wide as what is in it, so the shell never measured under 560px again. A media query on the window isn't enough: while the phone turns there is a frame that is neither narrow nor short. The screen's own size doesn't change, so `handheld` goes by that.
+- Paper Mode has no fade at the bottom of a phone's screen, and its desk runs under the strips beside the camera.
+- **The bar under the lists (Home, Search, New) is iOS's own glass** (`PhoneListBarView` in `ios/App/App/PhoneCards.swift`), as the search field is. It is over the whole page, so `PhoneBar.svelte` takes it down when a note, Search, a sheet or a dialog is in front. A browser keeps the page's own.
+- Home in landscape: the capture dock is one row, and the four tiles are too.

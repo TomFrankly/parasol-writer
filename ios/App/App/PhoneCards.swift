@@ -488,7 +488,7 @@ final class PhoneSearchBarView: UIView, UITextFieldDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    private static func glass() -> UIVisualEffectView {
+    static func glass() -> UIVisualEffectView {
         let view: UIVisualEffectView
         if #available(iOS 26.0, *) {
             let effect = UIGlassEffect()
@@ -563,6 +563,114 @@ final class PhoneSearchBarPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             self.bar.field.resignFirstResponder()
             call.resolve()
+        }
+    }
+}
+
+// MARK: - The lists' bar
+
+/// Home, Search and New under the lists of notes, as the same glass the search field is, in the same
+/// place. Search only looks like a field: it opens the search.
+final class PhoneListBarView: UIView {
+    init(pressed: @escaping (String) -> Void) {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        let home = Self.button(symbol: "house", label: "Home") { pressed("home") }
+        let search = Self.button(symbol: "magnifyingglass", label: "Search", title: "Search") { pressed("search") }
+        let new = Self.button(symbol: "square.and.pencil", label: "New") { pressed("new") }
+        let row = UIStackView(arrangedSubviews: [home, search, new])
+        row.spacing = 8
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(equalToConstant: 48),
+            row.leadingAnchor.constraint(equalTo: leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: trailingAnchor),
+            row.topAnchor.constraint(equalTo: topAnchor),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor),
+            home.widthAnchor.constraint(equalToConstant: 48),
+            new.widthAnchor.constraint(equalToConstant: 48),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    private static func button(symbol: String, label: String, title: String? = nil, press: @escaping () -> Void) -> UIView {
+        let glass = PhoneSearchBarView.glass()
+        var look = UIButton.Configuration.plain()
+        look.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .medium))
+        look.baseForegroundColor = title == nil ? .label : .secondaryLabel
+        if let title {
+            look.attributedTitle = AttributedString(title, attributes: AttributeContainer([.font: UIFont.preferredFont(forTextStyle: .body)]))
+            look.imagePadding = 8
+            look.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 12)
+        }
+        let button = UIButton(configuration: look, primaryAction: UIAction { _ in press() })
+        button.contentHorizontalAlignment = title == nil ? .center : .leading
+        button.accessibilityLabel = label
+        button.translatesAutoresizingMaskIntoConstraints = false
+        glass.contentView.addSubview(button)
+        NSLayoutConstraint.activate([
+            button.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor),
+            button.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor),
+            button.topAnchor.constraint(equalTo: glass.contentView.topAnchor),
+            button.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor),
+        ])
+        return glass
+    }
+
+    /// A touch between the buttons goes to the list under them.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit === self || hit is UIStackView ? nil : hit
+    }
+}
+
+@objc(PhoneListBarPlugin)
+final class PhoneListBarPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "PhoneListBarPlugin"
+    let jsName = "PhoneListBar"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "hide", returnType: CAPPluginReturnPromise),
+    ]
+
+    private lazy var bar = PhoneListBarView { [weak self] id in
+        self?.notifyListeners("press", data: ["id": id])
+    }
+    private var shown = false
+
+    @objc func show(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            defer { call.resolve() }
+            guard !self.shown, let host = self.bridge?.viewController?.view else { return }
+            self.shown = true
+            if self.bar.superview !== host {
+                self.bar.alpha = 0
+                host.addSubview(self.bar)
+                NSLayoutConstraint.activate([
+                    self.bar.leadingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+                    self.bar.trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+                    self.bar.bottomAnchor.constraint(equalTo: host.safeAreaLayoutGuide.bottomAnchor, constant: -8),
+                ])
+                host.layoutIfNeeded()
+            }
+            self.bar.isUserInteractionEnabled = true
+            UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState]) { self.bar.alpha = 1 }
+        }
+    }
+
+    /// It takes no more taps from here on, and is out of the page once it has faded.
+    @objc func hide(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            defer { call.resolve() }
+            guard self.shown else { return }
+            self.shown = false
+            self.bar.isUserInteractionEnabled = false
+            UIView.animate(withDuration: 0.12, delay: 0, options: [.beginFromCurrentState]) { self.bar.alpha = 0 } completion: { _ in
+                if !self.shown { self.bar.removeFromSuperview() }
+            }
         }
     }
 }

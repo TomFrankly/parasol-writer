@@ -148,7 +148,7 @@ test.describe('on a touch screen', () => {
 		// A phone's pointer, so Export shares rather than downloads where the browser can.
 		await page.addInitScript(() => {
 			const real = window.matchMedia.bind(window)
-			window.matchMedia = (q: string) => (q === '(pointer: coarse)' ? ({ ...real(q), matches: true, media: q } as MediaQueryList) : real(q))
+			window.matchMedia = (q: string) => (q === '(pointer: coarse)' ? ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList) : real(q))
 			const w = window as Window & { shared?: string[] }
 			navigator.canShare = (d?: ShareData) => !!d?.files?.length
 			navigator.share = async (d?: ShareData) => {

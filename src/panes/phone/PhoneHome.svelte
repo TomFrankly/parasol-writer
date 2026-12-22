@@ -365,4 +365,32 @@
 	.pw-home-cap:active:not(:disabled) {
 		background: var(--parasol-tint-active);
 	}
+	/* Held sideways, the screen is short: the dock is one row, and so are the tiles. */
+	@media (max-height: 499.98px) and (pointer: coarse) {
+		.pw-home-tiles {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+		.pw-home-dock {
+			display: flex;
+			align-items: center;
+			gap: var(--parasol-space-2);
+			padding: var(--parasol-space-1-5);
+		}
+		.pw-home-dock-head {
+			max-width: 40%;
+			margin: 0;
+			padding: 0;
+		}
+		.pw-home-dock-name {
+			display: none;
+		}
+		.pw-home-caps {
+			flex: 1;
+		}
+		.pw-home-cap {
+			flex-direction: row;
+			gap: var(--parasol-space-2);
+			min-height: var(--parasol-space-12);
+		}
+	}
 </style>

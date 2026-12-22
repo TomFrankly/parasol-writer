@@ -29,14 +29,28 @@
 /* A note on a phone: its text runs to the bottom of the screen, under the Home indicator, and fades out there (no empty strip). With no Home indicator the fade has no height. */
 :root:not([data-keyboard]):not([data-phone-screen]) .parasol-desktop.parasol-desktop-shell[data-fill='window'] > .parasol-desktop-main:has(.pm-doc) {
 	padding-bottom: 0;
+}
+/* Paper Mode has no fade: the sheet and its desk go on past the edge. */
+:root:not([data-keyboard]):not([data-phone-screen]) .parasol-desktop.parasol-desktop-shell[data-fill='window'] > .parasol-desktop-main:has(.pm-doc):not(:has([data-parasol-paper-sheet])) {
 	mask-image: linear-gradient(to top, transparent, black calc(env(safe-area-inset-bottom, 0px) * 2));
 }
 /* A Notes workspace on a phone has its lists beside the note in the same place, with a bar of their own at the bottom (PhoneBar): only the note fades. */
 :root[data-phone-screen] .parasol-desktop.parasol-desktop-shell[data-fill='window'] > .parasol-desktop-main {
 	padding-bottom: 0;
 }
-:root[data-phone-screen]:not([data-keyboard]) .pw-phone-row {
+:root[data-phone-screen]:not([data-keyboard]) .pw-phone-row:not(:has([data-parasol-paper-sheet])) {
 	mask-image: linear-gradient(to top, transparent, black calc(env(safe-area-inset-bottom, 0px) * 2));
+}
+/* Held sideways, a phone keeps clear strips at its sides (the camera's, and as much across from it):
+   a note's bar and text stay out of them, and what is behind them, Paper Mode's desk, fills them. */
+@media (max-height: 499.98px) and (pointer: coarse) {
+	:root[data-phone-screen] .parasol-desktop.parasol-desktop-shell[data-fill='window'][data-stack] > .parasol-desktop-main {
+		padding-inline: 0;
+	}
+	:root[data-phone-screen] :is(.pw-phone-screen, .pw-search, .pw-phone-row .dv-page > :is(.dv-bars, .dv-scroll)) {
+		padding-left: env(safe-area-inset-left, 0px);
+		padding-right: env(safe-area-inset-right, 0px);
+	}
 }
 :root {
 	/* What a phone's list leaves clear at its end for the bar over it. */
@@ -70,7 +84,7 @@
 	--parasol-button-h-md: var(--parasol-field-row-h);
 }
 /* Settings fills a phone's screen, so it runs on behind the keyboard too. */
-@media (max-width: 719.98px) {
+@media (max-width: 719.98px), (max-height: 499.98px) and (pointer: coarse) {
 	:root[data-keyboard] [data-slot='dialog-layout'][data-parasol-surface]:has(.parasol-settings) {
 		padding-bottom: 0;
 	}
@@ -81,7 +95,7 @@
 }
 /* A sheet on a phone, as iOS 26 draws its own: the same small gap at the sides and under it, and
    corners that follow the screen's. What is in it keeps clear of the Home indicator. */
-@media (max-width: 559.98px) {
+@media (max-width: 559.98px), (max-height: 499.98px) and (pointer: coarse) {
 	:root [data-slot='dialog-content'][data-parasol-surface][data-drawer] {
 		--parasol-drawer-bottom: var(--parasol-drawer-inset);
 		--parasol-modal-radius: calc(var(--parasol-radius-12) * 3);

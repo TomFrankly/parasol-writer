@@ -236,6 +236,40 @@ test.describe('a Notes workspace', () => {
 		await page.locator('[data-parasol-toast] button[aria-label="Dismiss"], [data-parasol-toast] button[aria-label="Close"]').first().click({ timeout: 3000 }).catch(() => {})
 		return { errors }
 	}
+	test('held sideways it is the same phone: Home, a list, a note and Settings, and upright again', async ({ page }) => {
+		const { errors } = await startNotes(page)
+		const upright = page.viewportSize()!
+		const turn = async (on: boolean) => {
+			await page.setViewportSize(on ? { width: 852, height: 393 } : upright)
+			await fits(page)
+		}
+		await turn(true)
+		await expect(stack(page)).toHaveAttribute('data-stack', 'home')
+		await home(page).getByTestId('home-all-notes').click()
+		await expect(shown(page, 'phone-bar')).toBeVisible()
+		await fits(page)
+		await listed(page).first().click()
+		await expect(note(page).locator('.ProseMirror')).toBeVisible()
+		await expect(page.getByTestId('note-back')).toBeInViewport()
+		await fits(page)
+		await turn(false)
+		await expect(stack(page)).toHaveAttribute('data-stack', 'page')
+		await expect(note(page).locator('.ProseMirror')).toBeVisible()
+		expect((await note(page).boundingBox())!.width).toBe(upright.width)
+		expect(errors).toEqual([])
+	})
+	test('Paper Mode has no fade at the end of the screen; a plain note does', async ({ page }) => {
+		await startNotes(page)
+		await recent(page).first().click()
+		await expect(note(page).locator('.ProseMirror')).toBeVisible()
+		const mask = () => note(page).evaluate((el) => getComputedStyle(el).maskImage)
+		expect(await mask()).toContain('gradient')
+		await page.keyboard.press('ControlOrMeta+k')
+		await page.getByPlaceholder('Search commands and notes').fill('Paper Mode')
+		await page.keyboard.press('Enter')
+		await expect(note(page).locator('[data-parasol-paper-sheet]')).toBeVisible()
+		expect(await mask()).toBe('none')
+	})
 	/** The welcome note, opened from Recent. */
 	async function openWelcome(page: Page) {
 		await recent(page).first().click()

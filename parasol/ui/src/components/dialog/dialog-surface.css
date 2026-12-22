@@ -138,7 +138,7 @@
 }
 /* A phone's lg dialog fills the window: no room kept round it (the sheet above), except under the
    status bar or notch of an app that draws under it (viewport-fit=cover), so its title shows. */
-@media (max-width: 719.98px) {
+@media (max-width: 719.98px), (max-height: 499.98px) and (pointer: coarse) {
 	[data-slot='dialog-layout'][data-parasol-surface]:has(> [data-size='lg']) {
 		padding: env(safe-area-inset-top, 0px) 0 var(--parasol-keyboard-inset, 0px);
 	}
@@ -216,7 +216,7 @@
 	   as a row's page is in Notion on a phone and a page sheet is on iOS. It fills the window, slides
 	   up from the bottom edge, and its Close is a 44px target under a finger (below). A centred
 	   352px card can't hold a page: its labels wrap mid-word and its body scrolls in a slot. */
-	@media (max-width: 719.98px) {
+	@media (max-width: 719.98px), (max-height: 499.98px) and (pointer: coarse) {
 		[data-slot='dialog-content'][data-parasol-surface][data-size='lg'] {
 			--parasol-modal-from-x: 0px;
 			--parasol-modal-from-y: 100%;

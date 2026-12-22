@@ -272,7 +272,7 @@
 	// Home (panes/phone/PhoneHome.svelte), which has a kept copy of its own for the same reason.
 	const FIRST_HOME = workspaceKey('parasol-writer:first-home')
 	const LEFT_AT = workspaceKey('parasol-writer:left-at')
-	const startsPhone = notesShape && window.innerWidth < 560
+	const startsPhone = notesShape && (window.innerWidth < 560 || viewport.handheld)
 	const kept = startsPhone ? readFirstScreen(storage(), FIRST_SCREEN) : null
 	const keptHome = startsPhone ? readFirstScreen(storage(), FIRST_HOME) : null
 	const homeCopy = keptHome?.screen === 'home' ? keptHome.home : null
@@ -2135,7 +2135,7 @@
 						{#if browse && blockTree.status === 'ready'}
 							<div class="pw-phone-screen" data-testid="phone-lists">
 								<PhoneBrowse kind={browse} onback={goHome} onpick={(id) => (blockTree.go(id), (listOpen = true))} />
-								{@render phoneBar()}
+								{@render phoneBar(!listOpen)}
 							</div>
 						{/if}
 					{/snippet}
@@ -2145,7 +2145,7 @@
 								{#if blockTree.status === 'ready' && listSeen}
 									<div class="pw-phone-screen">
 										<NotesListPane newTip={tip('page.new')} phone back={{ to: browse === 'folders' ? 'Folders' : browse === 'tags' ? 'Tags' : 'Home', go: listBack }} onpick={() => (showNote('list'), void keepTap(blockTree.current))} />
-										{@render phoneBar()}
+										{@render phoneBar(listOpen)}
 									</div>
 								{/if}
 							{/snippet}
@@ -2290,9 +2290,9 @@
 	{/if}
 {/snippet}
 
-{#snippet phoneBar()}
+{#snippet phoneBar(front: boolean)}
 	<!-- Under a phone's lists: Home, Search, and New (a note or a voice note, filed where the list is). -->
-	<PhoneBar voice={recorder.available} onhome={goHome} onsearch={openSearch} onnote={() => void newPhoneNote('note', listPlace())} onvoice={() => capture('voice', listPlace())} />
+	<PhoneBar front={front && pushed && !noteShown && !searchOpen} voice={recorder.available} onhome={goHome} onsearch={openSearch} onnote={() => void newPhoneNote('note', listPlace())} onvoice={() => capture('voice', listPlace())} />
 {/snippet}
 
 {#snippet homeTools()}
