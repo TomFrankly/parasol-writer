@@ -49,6 +49,7 @@
 	import { searchSettings } from './setting-search'
 	import { focusOnEntry } from '../initial-focus'
 	import { viewport } from '../viewport.svelte'
+	import { backLayer } from '../back-layer.svelte'
 
 	let {
 		open = $bindable(false),
@@ -125,6 +126,8 @@
 	function close() {
 		open = false
 	}
+	// On a phone the open page is a screen over the list: the browser's Back goes to the list, then closes.
+	backLayer({ open: () => open && stacked && !!current, close: back })
 	const escBacks = $derived(!split && !!current && fromList)
 
 	let listEl = $state<HTMLElement | null>(null)
@@ -354,10 +357,11 @@
 {/snippet}
 
 {#snippet closeButton()}
-	<!-- Close only closes; the search field has its own × for clearing. -->
+	<!-- Close only closes; the search field has its own × for clearing. Its key caps are
+	     hidden from a screen reader (aria-keyshortcuts says them), so its name holds the text it shows. -->
 	<Button variant="ghost" size="sm" class="parasol-settings-close" aria-label="Close {title}" aria-keyshortcuts={escBacks ? undefined : 'Escape'} onclick={close}>
 		Close
-		{#if !escBacks && !viewport.phone}<ShortcutKeys keys="esc" />{/if}
+		{#if !escBacks}<ShortcutKeys keys="esc" aria-hidden="true" />{/if}
 	</Button>
 {/snippet}
 

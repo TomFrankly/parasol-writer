@@ -8,7 +8,8 @@
   drift apart. The scroll keeps the scrollbar's room on its end side (`scrollbar-gutter: stable`) and
   pads its start side by as much (`gutterVariable`, measured: 0 with overlay scrollbars), so the
   column and Paper mode's sheet sit centered in the pane with classic scrollbars, while the cover
-  takes that padding back and runs from the pane's start edge to the scrollbar.
+  takes that padding back and runs from the pane's start edge to the scrollbar. On a page that fits,
+  with no scrollbar, it runs to the pane's end edge too (`openGutter`).
 
   The cover is the kit's Cover: pointing at it shows Change and Reposition (its focal point and
   zoom), with `oncoverheight` its height choices and drag edge, and a page with no cover offers
@@ -16,10 +17,15 @@
 
   The icon is a value (@parasolui/ui/icon-value: a set's icon in its colour, an emoji, a picture; or a
   string such as "lucide:house"), drawn by the kit's Icon as the sidebar, breadcrumbs and data views
-  draw it. With `onicon`, pointing at the top of a page with none (down to the title) shows Add icon over the title (as Notion's),
+  draw it. With `onicon`, a page with none offers Add icon over the title (as Notion's),
   and a click on the icon opens the IconPicker (`iconSources`, else the app's) to change or remove it.
   An app's menus open the same pickers and Reposition with `sendPageCommand` (page-command.ts),
   finding the page by `page`.
+
+  Add icon and Add cover show while the pointer is over the page's top, as Notion's do: from the
+  bar's bottom to the title's (to their own with `titleHidden`), across the pane's whole width, and
+  not over the bar or the text. They stay while their picker is open or one of them has focus, and
+  always show on touch.
 
   A host body that doesn't flow (`after`: a data view under a row's properties) is the column's
   last part, at the text's width and a pane tall, so scrolled to it it fills the pane and scrolls
@@ -78,6 +84,7 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte'
+	import type { MetadataLevel } from '@parasolui/uploads'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
 	import { Cover, type CoverHeight } from '@parasolui/ui/cover'
@@ -92,6 +99,7 @@
 	import { writingSetting, columnVars, editorTextVars, styleText, type TextOptions } from '@parasolui/ui/writing'
 	import { quietShellTooltips } from '@parasolui/ui/desktop'
 	import { gutterVariable } from '@parasolui/ui/scroll-area'
+	import { openGutter } from './open-gutter'
 	import { FocusBars } from './focus-bars'
 	import { PAGE_COMMAND, type PageCommandDetail } from './page-command'
 
@@ -105,6 +113,7 @@
 		coverEditable = false,
 		oncover,
 		oncoverupload,
+		coverMetadata,
 		coverHeight,
 		oncoverheight,
 		coverHeightLabel = 'Cover height',
@@ -159,6 +168,8 @@
 		oncover?: (picture: Picture | null) => void
 		/** A file from Change → Upload. */
 		oncoverupload?: (file: File) => void
+		/** What a cover photo says about itself that goes when it's uploaded: where it was taken ('location'), everything but what drawing it needs ('all'), or nothing ('keep'). Default: 'location'. */
+		coverMetadata?: MetadataLevel
 		/** The cover's height; nothing is Medium. */
 		coverHeight?: CoverHeight
 		/** Offers the height choices and the drag edge; gets the new height. */
@@ -251,14 +262,40 @@
 	let pickingIcon = $state(false)
 	let addIcon = $state<HTMLElement | null>(null)
 	const adds = $derived((!!onicon && !hasIcon) || (coverEditable && !cover))
-	/** The pointer is in the page's top: anywhere across the pane, from under the bar to the end of the title, as in Notion. */
+	// The title's end on screen (`topEnd`) is kept until the page scrolls, the title changes size or
+	// the pointer crosses onto another element, so a pointer's move reads no layout.
+	let addRow = $state<HTMLElement>()
 	let atTop = $state(false)
-	const pointAt = (e: PointerEvent) => {
-		if (!adds) return
-		// With the title hidden, the row of buttons is the top's end.
-		const end = titleEl ?? column?.querySelector('.dv-page-add')
-		atTop = !!end && e.clientY <= end.getBoundingClientRect().bottom
+	let pointerY: number | null = null
+	let topEnd: number | null = null
+	function settleTop() {
+		if (pointerY !== null && adds) topEnd ??= (titleHidden ? addRow : titleEl)?.getBoundingClientRect().bottom ?? null
+		atTop = pointerY !== null && topEnd !== null && pointerY <= topEnd
 	}
+	function pagePointer(e: PointerEvent) {
+		if (e.type === 'pointerover') topEnd = null
+		pointerY = (e.target as Element).closest('.dv-bars, .dv-desk-edit') ? null : e.clientY
+		settleTop()
+	}
+	// A lifted finger leaves too, and the buttons its tap showed stay.
+	function pagePointerOut(e: PointerEvent) {
+		if (e.pointerType === 'touch') return
+		pointerY = null
+		settleTop()
+	}
+	// The page moves under a still pointer.
+	function topMoved() {
+		topEnd = null
+		if (pointerY !== null) settleTop()
+	}
+	$effect(() => {
+		// Watched anew when a cover or an icon comes or goes over the title: the first report settles it.
+		void [cover, hasIcon, adds]
+		if (!titleEl || typeof ResizeObserver !== 'function') return
+		const sizes = new ResizeObserver(topMoved)
+		sizes.observe(titleEl)
+		return () => sizes.disconnect()
+	})
 
 	// Switching between beside the view and a whole page draws the page anew, and focus falls to the
 	// document: it comes to the page, so Escape and the keys still work.
@@ -337,7 +374,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<article bind:this={article} tabindex="-1" class="dv-page" class:full class:bare={!margins} class:hosted={!!after} class:focus class:paper={paperOn} class:pm-indent-guides={writingSetting.view.indentGuides} aria-label={label} {onkeydown} data-page={page} data-testid={testid}>
+<article bind:this={article} tabindex="-1" class="dv-page" class:full class:bare={!margins} class:hosted={!!after} class:focus class:paper={paperOn} class:pm-indent-guides={writingSetting.view.indentGuides} aria-label={label} {onkeydown} data-page={page} data-testid={testid} onpointerover={pagePointer} onpointermove={pagePointer} onpointerleave={pagePointerOut}>
 	<!-- The bars over the page: Focus mode and Hide Toolbar slide them away together. -->
 	<div class="dv-bars" bind:this={barEl}>
 		<header class="dv-bar" data-testid="page-bar">{@render bar()}</header>
@@ -356,19 +393,19 @@
 	<!-- The text's variables go on the scroll, not the page: Focus mode's bar sets the page's own inline style.
 	     data-pm-page: Hemingway mode's room above the text goes above the cover and title, not under the title. -->
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the text takes the keys itself; this is a click beside it) -->
-	<div class="dv-scroll" onclick={(e) => (e.target as HTMLElement).matches('.dv-scroll, .dv-inner') && onblank?.(e)} onpointermove={pointAt} onpointerleave={() => (atTop = false)} data-pm-page data-box-select-area data-print-page bind:this={scroll} {@attach gutterVariable('--parasol-end-gutter', article)} data-parasol-paper={paperOn ? '' : undefined} data-empty={empty ? '' : undefined} style={textStyle}>
+	<div class="dv-scroll" onclick={(e) => (e.target as HTMLElement).matches('.dv-scroll, .dv-inner') && onblank?.(e)} onscroll={topMoved} data-pm-page data-box-select-area data-print-page bind:this={scroll} {@attach gutterVariable('--parasol-end-gutter', article)} {@attach openGutter} data-parasol-paper={paperOn ? '' : undefined} data-empty={empty ? '' : undefined} style={textStyle}>
 		{#if empty}
 			{@render empty()}
 		{:else}
 			<!-- The cover spans the scroll area edge to edge (stopping at its scrollbar) at a fixed height,
 			     cropped to fit. A double-click opens it large (rule 96). -->
 			{#if covered}
-				<Cover class="dv-hero" picture={cover} previous={coverPrevious} onshown={oncovershown} editable={coverEditable} bind:picking={pickingCover} bind:repositioning pickerAnchor={addCover} onchange={oncover} onupload={oncoverupload} label="Cover" height={coverHeight} onheight={oncoverheight} heightLabel={coverHeightLabel} data-testid="page-hero" />
+				<Cover class="dv-hero" picture={cover} previous={coverPrevious} onshown={oncovershown} editable={coverEditable} bind:picking={pickingCover} bind:repositioning pickerAnchor={addCover} onchange={oncover} onupload={oncoverupload} metadata={coverMetadata} label="Cover" height={coverHeight} onheight={oncoverheight} heightLabel={coverHeightLabel} data-testid="page-hero" />
 			{/if}
 			<div class="dv-inner" class:iconed={hasIcon && !!cover} bind:this={column} data-parasol-paper-sheet={paperOn ? '' : undefined} data-parasol-paper-tone={paperOn ? desk.tone : undefined} data-parasol-paper-menus={paperOn ? paperMenus : undefined}>
 				{#if adds}
-					<!-- Notion's Add icon and Add cover: over the title, shown while the page's top is pointed at or one's picker is open (always on touch). -->
-					<div class="dv-page-add" class:shown={atTop || pickingIcon || pickingCover} data-print="hide">
+					<!-- Notion's Add icon and Add cover: over the title, shown while the page's top is pointed at (always on touch). -->
+					<div class="dv-page-add" class:shown={atTop || pickingIcon || pickingCover} bind:this={addRow} data-print="hide">
 						{#if onicon && !hasIcon}<span bind:this={addIcon}><Button variant="ghost" size="sm" onclick={() => (pickingIcon = true)} data-testid="page-add-icon"><ParasolIcon name="lucide:smile-plus" />Add icon</Button></span>{/if}
 						{#if coverEditable && !cover}<span bind:this={addCover}><Button variant="ghost" size="sm" onclick={() => (pickingCover = true)} data-testid="page-add-cover"><ParasolIcon name="lucide:image" />Add cover</Button></span>{/if}
 					</div>
@@ -589,11 +626,16 @@
 		   would chase a node that's gone and move the page, and the tabs with it (rule 93). */
 		overflow-anchor: none;
 	}
+	/* Nothing to scroll: the same room as padding, so the cover can reach the pane's end edge. */
+	.dv-scroll:global([data-gutter-open]) {
+		scrollbar-gutter: auto;
+		padding-inline-end: var(--parasol-end-gutter, 0px);
+	}
 	/* `empty` in the page's place (a file's own viewer, a message) fills the pane edge to edge:
 	   it scrolls itself if it needs to, so no scrollbar room on either side. */
 	.dv-scroll[data-empty] {
 		scrollbar-gutter: auto;
-		padding-inline-start: 0;
+		padding-inline: 0;
 	}
 	/* One column for the title, the properties and the page's text: they share its left edge (the
 	   editor adds no inset of its own), and beside the view or as a whole page alike it stops at the
@@ -613,6 +655,12 @@
 	.full .dv-inner {
 		padding-top: var(--parasol-space-10);
 	}
+	/* A phone has no width to spare: the least room there is, whatever its width. PageWait has the same. */
+	@media (max-width: 719.98px) {
+		.dv-page {
+			--dv-column-pad: var(--parasol-space-6);
+		}
+	}
 	/* Without margins: a small inset round the text, top and sides. */
 	.dv-page.bare {
 		--dv-column-pad: var(--parasol-space-3);
@@ -629,6 +677,9 @@
 		width: calc(100% + var(--parasol-end-gutter, 0px));
 		margin-inline-start: calc(-1 * var(--parasol-end-gutter, 0px));
 		--parasol-cover-height: calc(var(--parasol-space-12) * 4);
+	}
+	.dv-scroll:global([data-gutter-open]) > :global(.dv-hero) {
+		width: calc(100% + 2 * var(--parasol-end-gutter, 0px));
 	}
 	.full .dv-scroll > :global(.dv-hero) {
 		--parasol-cover-height: calc(var(--parasol-space-12) * 6);

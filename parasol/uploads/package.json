@@ -8,6 +8,7 @@
 		".": "./src/index.ts",
 		"./kinds": "./src/kinds.ts",
 		"./take": "./src/take.ts",
+		"./any": "./src/any.ts",
 		"./show": "./src/show.ts",
 		"./sniff": "./src/sniff.ts",
 		"./svg": "./src/svg.ts"

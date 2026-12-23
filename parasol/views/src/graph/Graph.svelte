@@ -168,7 +168,7 @@
 <div bind:this={root} class="dv-graph parasol-scroll-inset" role="grid" aria-label="Graph" aria-multiselectable="true" tabindex="0" data-focus-park onkeydown={(e) => (arrowKey(e) || itemKey(e, vm)) && e.preventDefault()} oncopy={(e) => itemCopy(e, vm)} data-testid="graph" {@attach marquee(vm)}>
 	{#if vm.empty}
 		<div class="dv-graph-empty">
-			<Button variant="ghost" class="dv-mock font-normal text-muted-foreground" onclick={() => vm.addRow()} data-testid="graph-new"><ParasolIcon name="lucide:plus" class="size-3.5" />Add row</Button>
+			<Button variant="ghost" class="dv-mock font-normal text-muted-foreground" onclick={() => vm.addRow()} data-testid="graph-new"><ParasolIcon name="lucide:plus" class="size-3.5" />Add {vm.words.row}</Button>
 		</div>
 	{:else if !rows.length}
 		<div class="dv-empty"><NoMatches {vm} /></div>

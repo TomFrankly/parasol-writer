@@ -431,3 +431,57 @@ const sum = 1 +
 		expect(problems, 'indent with tabs').toEqual([])
 	})
 })
+
+// ── What a website or a dependency could reach ────────────────────────────────────────────────
+
+describe('dev server endpoints', () => {
+	// A plugin's middleware runs before Vite's host check, so each one brings its own (@parasolui/ui/dev-guard).
+	it('go through guarded()', () => {
+		const open = tracked
+			.filter((rel) => /\.(?:mjs|js|ts)$/.test(rel) && !/\.test\.\w+$/.test(rel))
+			.flatMap((rel) => {
+				const text = read(rel)
+				return [...text.matchAll(/\bmiddlewares\.use\((?!(?:[^\n]*,\s*)?guarded\()[^\n]*/g)].map((m) => `${rel}:${lineAt(text, m.index)}  ${m[0]}`)
+			})
+		expect(open).toEqual([])
+	})
+})
+
+describe('workflows', () => {
+	const files = tracked.filter((rel) => /^\.github\/(?:workflows|actions)\/.*\.ya?ml$/.test(rel))
+	/** Each job's text, by `<file> <job>`. */
+	const jobs = files.flatMap((rel) => {
+		const [, body = ''] = read(rel).split(/^jobs:\n/m)
+		return body.split(/^(?= {2}[\w-]+:\n)/m).filter((job) => /^ {2}[\w-]+:\n/.test(job)).map((job) => ({ name: `${rel} ${job.trim().split(':')[0]}`, steps: job.split(/^(?= {6}- )/m).slice(1), text: job }))
+	})
+	const privileged = jobs.filter((job) => /^\s+environment:|id-token: write/m.test(job.text))
+
+	it('never run the repo’s dependencies in a job that can publish or deploy', () => {
+		expect(privileged.map((job) => job.name)).toEqual(['.github/workflows/deploy-bench.yml deploy', '.github/workflows/release.yml publish'])
+		for (const job of privileged)
+			for (const step of job.steps) if (/\bnpm (?:ci|install|i|test|run|exec)\b|\bnpx\b|\bvitest\b/.test(step)) expect(step, job.name).toContain('working-directory: apps/bench/deploy')
+	})
+
+	it('take only the site’s files from the build that isn’t trusted with the deploy’s token', () => {
+		const text = read('.github/workflows/deploy-bench.yml')
+		expect([...text.matchAll(/name: bench-site\n\s+path: (\S+)/g)].map((m) => m[1])).toEqual(['apps/bench/deploy/out/public', 'apps/bench/deploy/out/public'])
+		const deploy = privileged[0].text
+		expect(deploy.indexOf('run: node config.mjs')).toBeGreaterThan(deploy.indexOf('download-artifact'))
+		expect(deploy.indexOf('wrangler deploy')).toBeGreaterThan(deploy.indexOf('run: node config.mjs'))
+	})
+
+	it('never run with the repo’s rights on a fork’s code, or put a title or branch name in a command', () => {
+		for (const rel of files) {
+			const text = read(rel)
+			expect(text, rel).not.toMatch(/^\s*(?:pull_request_target|workflow_run)\b/m)
+			// A value goes in `env:` and is read as "$NAME": written into a command it would run as code.
+			for (const [run] of text.matchAll(/^([ ]{6,})(?:- )?run:.*(?:\n\1[ ]{2,}.*)*/gm)) expect(run, rel).not.toMatch(/\$\{\{\s*(?:github\.(?:event|head_ref|ref_name)|inputs)\b/)
+		}
+	})
+
+	it('give the private names to one step that runs no package', () => {
+		const steps = jobs.flatMap((job) => job.steps).filter((step) => /secrets\.PRIVATE_WORDS/.test(step))
+		expect(steps).toHaveLength(1)
+		expect(steps[0]).toMatch(/run: node packages\/checks\/bin\/private-words\.mjs\n/)
+	})
+})

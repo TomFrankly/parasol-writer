@@ -56,6 +56,17 @@ describe('hidden sidebar parasol-out', () => {
 		expect(nav().hasAttribute('data-peek')).toBe(false)
 	})
 
+	it('starts under the header’s Show sidebar button, so a press there docks it', async () => {
+		render(Fixture)
+		const show = document.querySelector<HTMLElement>('header .parasol-sidebar-show-button')!
+		show.getBoundingClientRect = () => new DOMRect(8, 10, 28, 28)
+		await fireEvent.pointerEnter(show)
+		expect(nav().hasAttribute('data-peek')).toBe(true)
+		expect(nav().style.getPropertyValue('--parasol-sidebar-peek-top')).toBe('38px')
+		await fireEvent.click(show)
+		expect(nav().dataset.mode).toBe('open')
+	})
+
 	it('has no edge and no parasol-out with flyout off', async () => {
 		render(Fixture, { flyout: false })
 		expect(edge()).toBeNull()

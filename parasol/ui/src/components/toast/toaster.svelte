@@ -14,6 +14,9 @@
   one of its surfaces instead: a new toast with Undo is the last thing used, so ⌘Z runs it, and
   after it the router goes on to whatever was used before (an editor, a view). Once a toast has
   closed with its Undo unused, ⌘Z doesn't go back past it (undo-router.ts).
+
+  It shows above an open dialog, undimmed, and stays usable there: a press on it doesn't close the
+  dialog, and ⌥T reaches it past the dialog's focus trap.
 -->
 <script lang="ts">
 	import { cn } from '../../utils.js'
@@ -137,6 +140,19 @@
 		focused = true
 		toaster.pause('focus')
 	}
+	// An open dialog's focus trap takes the focus back from anything outside it: a toast over the
+	// dialog keeps what it's given, so the trap (it listens on the document) never hears of it.
+	$effect(() => {
+		const own = (e: FocusEvent) => {
+			if (!(e.target instanceof Node) || !section?.contains(e.target) || !dialogOver(section)) return
+			e.stopPropagation()
+			focusin()
+		}
+		window.addEventListener('focusin', own, true)
+		return () => window.removeEventListener('focusin', own, true)
+	})
+	const dialogOver = (el: HTMLElement) =>
+		[...document.querySelectorAll('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')].some((d) => !d.contains(el))
 	function focusout(e: FocusEvent) {
 		if (section?.contains(e.relatedTarget as Node)) return
 		if (e.relatedTarget) returnTo = null
@@ -240,6 +256,8 @@
 	})
 </script>
 
+<!-- Always here, so a dialog that opens before the first toast knows to leave this place usable (modalRoom). -->
+<div class="parasol-toaster-room" data-parasol-toast-room>
 {#if toaster.toasts.length}
 	<!-- data-parasol-toast: a click on a toast is not an outside click for a card dialog. -->
 	<section
@@ -271,11 +289,16 @@
 		</ol>
 	</section>
 {/if}
+</div>
 
 <style>
+	.parasol-toaster-room {
+		display: contents;
+	}
 	.parasol-toaster {
 		position: absolute;
-		z-index: 60;
+		/* Over a dialog and its scrim (60), under a menu (70). */
+		z-index: var(--parasol-z-toast, 65);
 		inset-inline: 8px;
 		box-sizing: border-box;
 		/* No height transition: the section is only the toasts' hit area, they sit on its edge (rules, motion). */

@@ -44,6 +44,7 @@ describe('Commons', () => {
 	it('reads a file page address', () => {
 		expect(commonsFileTitle('https://commons.wikimedia.org/wiki/File:Lindesnes%20fyr.jpg#x')).toBe('File:Lindesnes_fyr.jpg')
 		expect(commonsFileTitle('https://example.com/File:x.jpg')).toBeNull()
+		expect(commonsFileTitle('https://commons.wikimedia.org/wiki/File:100%.jpg')).toBeNull()
 	})
 	it('keeps thumbnails it can’t resize', () => {
 		expect(thumbAt('https://u/plain.jpg', 500)).toBe('https://u/plain.jpg')

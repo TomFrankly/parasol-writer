@@ -49,7 +49,7 @@
 
 {#if at && vm.field(at.field)}
 	<Popover.Root open onOpenChange={(o) => !o && close()}>
-		<Popover.Content customAnchor={at.anchor ?? undefined} side="bottom" align="start" collisionPadding={8} class="parasol-scroll-inset max-h-[calc(var(--bits-popover-content-available-height)/var(--parasol-ui-scale,1))] w-76 overflow-x-hidden overflow-y-auto" aria-label="Edit property" data-testid="property-popover">
+		<Popover.Content customAnchor={at.anchor ?? undefined} side="bottom" align="start" collisionPadding={8} class="parasol-scroll-inset max-h-[calc(var(--bits-popover-content-available-height)/var(--parasol-ui-scale,1))] w-76 overflow-x-hidden overflow-y-auto" aria-label="Edit {vm.words.property}" data-testid="property-popover">
 			<PropertyEditor {vm} field={at.field} ondone={close} />
 		</Popover.Content>
 	</Popover.Root>
@@ -70,5 +70,5 @@
 		{/snippet}
 	</Dialog.Danger>
 {:else if doomed}
-	<Dialog.Danger bind:open={asking} {container} title="Delete {doomed.name}?" description="Its values in every row go with it. This can’t be undone." actionLabel="Delete property" onconfirm={() => removeNow()} data-testid="prop-delete-confirm" />
+	<Dialog.Danger bind:open={asking} {container} title="Delete {doomed.name}?" description="Its values in every {vm.words.row} go with it. This can’t be undone." actionLabel="Delete {vm.words.property}" onconfirm={() => removeNow()} data-testid="prop-delete-confirm" />
 {/if}

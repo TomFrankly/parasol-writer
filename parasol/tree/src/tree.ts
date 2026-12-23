@@ -39,6 +39,24 @@ const sorted = <N extends TreeNode>(list: N[]) => list.sort((a, b) => (a.order <
 const randomId = () => `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
 
 /**
+ * Everything inside a node, depth first, each node once: a sync can bring parents that go in a
+ * circle, and a tree can be deeper than the call stack.
+ */
+function inside<N extends TreeNode>(id: string, kids: (parent: string) => readonly N[]): N[] {
+	const out: N[] = []
+	const seen = new Set([id])
+	const stack = [...kids(id)].reverse()
+	for (let n = stack.pop(); n; n = stack.pop()) {
+		if (seen.has(n.id)) continue
+		seen.add(n.id)
+		out.push(n)
+		const below = kids(n.id)
+		for (let i = below.length - 1; i >= 0; i--) stack.push(below[i])
+	}
+	return out
+}
+
+/**
  * How well a title matches a search: 0 the whole title, 1 its start, 2 anywhere in it, -1 not at
  * all (an empty query matches everything at 1). Case doesn't count.
  */
@@ -167,12 +185,7 @@ export class Tree<N extends TreeNode = TreeNode> {
 	}
 	/** Everything inside a node, depth first, trashed ones too (asking the loader for each level). */
 	descendants(id: string): N[] {
-		const out: N[] = []
-		const walk = (p: string) => {
-			for (const k of this.children(p, { trashed: true })) out.push(k), walk(k.id)
-		}
-		walk(id)
-		return out
+		return inside(id, (p) => this.children(p, { trashed: true }))
 	}
 	/** True when the node or anything above it is in the trash. */
 	isTrashed(id: string): boolean {
@@ -375,12 +388,7 @@ export class Tree<N extends TreeNode = TreeNode> {
 	}
 	/** The ids of everything loaded inside a node. */
 	#loadedBelow(id: string): string[] {
-		const out: string[] = []
-		const walk = (p: string) => {
-			for (const k of this.#loadedKids(p)) out.push(k.id), walk(k.id)
-		}
-		walk(id)
-		return out
+		return inside(id, (p) => this.#loadedKids(p)).map((n) => n.id)
 	}
 
 	#add(nodes: N[]) {

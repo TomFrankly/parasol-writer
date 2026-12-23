@@ -1004,13 +1004,30 @@ export function unhideRows(view: ViewConfig, ids: string[]) {
 /** Whether the view changes what shows (so "reset" and badges have something to say). */
 export const isQueried = (view: ViewConfig) => !!(view.sorts.length || canClearFilters(view) || view.group || view.search.trim())
 
+/** An app's own words for what a view shows, one and many (`['note', 'notes']`), lowercase (ViewHost's `nouns`). */
+export interface ViewNouns {
+	/** A row: "New note above", "Hide 2 notes", "No notes match these filters". */
+	row?: readonly [one: string, many: string]
+	/** A property: "Edit detail", "Details". */
+	property?: readonly [one: string, many: string]
+}
+const capital = (w: string) => w.charAt(0).toUpperCase() + w.slice(1)
+/** "a note", "an entry": a word with its article. */
+const withArticle = (w: string) => `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`
+/** The words a view's menus, buttons and messages use: the app's (ViewNouns) where it gave them, else the kit's. `item` is the layout's word for a row (rowNoun). */
+export function viewWords(kind: ViewKind, nouns?: ViewNouns | null) {
+	const [row, rows] = nouns?.row ?? ['row', 'rows']
+	const [item, items] = nouns?.row ?? [rowNoun(kind), `${rowNoun(kind)}s`]
+	const [property, properties] = nouns?.property ?? ['property', 'properties']
+	return { row, rows, Row: capital(row), Rows: capital(rows), aRow: withArticle(row), item, items, property, properties, Property: capital(property), Properties: capital(properties), aProperty: withArticle(property) }
+}
+
 /** What one row is called in a layout, as Notion, Trello and Linear say it: a card on a board, a row in a table, an item in a list, gallery or calendar. */
 export function rowNoun(kind: ViewKind): 'card' | 'row' | 'item' {
 	return kind === 'board' ? 'card' : kind === 'table' ? 'row' : 'item'
 }
 /** `n` rows in a layout's word: "a card", "an item", "3 rows". */
-export function rowsSaid(kind: ViewKind, n: number): string {
-	const noun = rowNoun(kind)
-	if (n !== 1) return `${n.toLocaleString()} ${noun}s`
-	return `${noun === 'item' ? 'an' : 'a'} ${noun}`
+export function rowsSaid(kind: ViewKind, n: number, nouns?: ViewNouns | null): string {
+	const { item, items } = viewWords(kind, nouns)
+	return n === 1 ? withArticle(item) : `${n.toLocaleString()} ${items}`
 }

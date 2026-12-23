@@ -8,6 +8,15 @@
  *     data-parasol-paper-tone     "white" (default) or "sepia".
  *     --parasol-paper-width       the sheet's widest, 850px by default.
  *
+ * An app sets its own paper on :root (or a theme's class there), after this file:
+ *
+ *   --parasol-paper-white         the White tone's paper.
+ *   --parasol-paper-sepia         the Sepia tone's paper.
+ *   --parasol-paper-shadow        the sheet's shadow on the desk (`none` for a flat sheet).
+ *
+ * The inks don't follow: a paper much darker than these two needs its own --parasol-paper-ink on the
+ * sheet and its menus.
+ *
  * The sheet always reads as light paper, in a dark theme too: it sets the kit's colour tokens
  * (text, borders, fills, links, code, quotes, rules) to light values inside it. Aliases such as
  * --text are set again here because a theme resolves them on the root, where they'd keep the dark
@@ -29,6 +38,12 @@
  * window while a sheet is open. The CRT lines still cover the desk.
  */
 
+:root {
+	--parasol-paper-white: #ffffff;
+	--parasol-paper-sepia: #f5f0e8;
+	--parasol-paper-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.24);
+}
+
 :where([data-parasol-paper]) {
 	position: relative;
 	z-index: 1;
@@ -48,13 +63,6 @@
 }
 :root[data-parasol-fx-phosphor]:has([data-parasol-paper-sheet]) #parasol-fx-screen::before {
 	backdrop-filter: none;
-}
-
-/* The two papers' colors and their shadow, by name: for an app that draws more paper outside the sheet (behind a cover). */
-:root {
-	--parasol-paper-white: #ffffff;
-	--parasol-paper-sepia: #f5f0e8;
-	--parasol-paper-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.24);
 }
 
 /* The paper's tokens: on the sheet, and on a menu opened from it (paper menus). */

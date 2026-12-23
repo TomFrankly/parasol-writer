@@ -4,6 +4,7 @@
  * bars at 60% of their slot, data-ends rounded 4 px and square at the baseline.
  */
 import { getContext, setContext } from 'svelte'
+import { cssColor } from '../../css-value.js'
 
 /** How a value reads: a preset or your own function. */
 export type ChartFormat = 'number' | 'compact' | 'currency' | 'percent' | 'duration' | ((v: number) => string)
@@ -24,7 +25,7 @@ export const STYLE = {
 } as const
 
 /** The CSS colour of series `i` (0-based): `--parasol-chart-1…8`. Never cycled; past 8 is gray. */
-export const seriesColor = (i: number, own?: string) => own ?? (i < 8 ? `var(--parasol-chart-${i + 1})` : 'var(--parasol-chart-axis)')
+export const seriesColor = (i: number, own?: string) => cssColor(own) ?? (i < 8 ? `var(--parasol-chart-${i + 1})` : 'var(--parasol-chart-axis)')
 
 /** A round step near `v`: 1, 2, 2.5 or 5 times a power of ten. */
 export function niceStep(v: number): number {

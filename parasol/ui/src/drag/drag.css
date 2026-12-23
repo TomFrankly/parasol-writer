@@ -4,6 +4,12 @@
 	box-shadow: var(--parasol-elevation-popover);
 	opacity: 0.94;
 }
+/* Stepping clear of what the drop goes inside (`data-drop-inside`), so its name and ring show. */
+@media (prefers-reduced-motion: no-preference) {
+	.parasol-drag-ghost {
+		transition: translate var(--parasol-duration-fast) var(--parasol-ease-out);
+	}
+}
 /* The 'offset' drop look (setDropLook): the ghost hangs off the pointer, see-through, so the drop
    line under it shows. Along an axis it hangs off along the axis only. */
 .parasol-drag-ghost[data-look='offset'] {

@@ -4,7 +4,7 @@
 	"number": 58,
 	"kind": "css",
 	"from": "polish-gallery:type/text-wrap",
-	"what": "Headings, dialog titles and Empty's title balance their lines; paragraphs, list items and captions avoid a lone last word.",
+	"what": "Headings, dialog titles and Empty's title balance their lines; paragraphs, list items and captions avoid a lone last word, except in the page editor's document, where it would slow long pages down in Safari.",
 	"css": "text-wrap.css",
 	"applies": [
 		"h1–h3",

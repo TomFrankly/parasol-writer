@@ -8,6 +8,7 @@
  * `setSvgWindow` (see svg.ts). In a Worker, import `@parasolui/uploads/sniff` (no DOM, no DOMPurify).
  */
 export { takeFiles, takeFile, cleanFile, dragHasFiles, pasteHasFiles, rejectionMessage, safeName, OTHERS_MAX_BYTES } from './take';
+export { cleanAny } from './any';
 export type { UploadRule, Upload, Rejection, RejectReason, FileSource } from './take';
 export { KINDS, acceptOf, kindOf, matchKind, extensionOf, formatBytes } from './kinds';
 export type { UploadKind, KindName } from './kinds';
@@ -20,5 +21,5 @@ export type { ShowAs, Shown } from './show';
 export type { SniffedType } from './sniff';
 export { sanitizeSvg, cleanCss, setSvgWindow } from './svg';
 export type { SvgWindow } from './svg';
-export { stripMetadata, stripJpeg, stripPng, stripWebp, removeGps } from './metadata';
+export { stripMetadata, stripFile, stripJpeg, stripPng, stripWebp, removeGps } from './metadata';
 export type { MetadataLevel } from './metadata';

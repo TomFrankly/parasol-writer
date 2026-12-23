@@ -7,6 +7,8 @@
 	import { Dialog as DialogPrimitive } from "bits-ui";
 	import DialogDanger from "./dialog-danger.svelte";
 	import { guardUnsaved } from "./unsaved-guard.svelte.js";
+	import { backLayer } from "../../back-layer.svelte.js";
+	import { hasBackLayer } from "../../back-layers.js";
 
 	let {
 		open = $bindable(false),
@@ -21,7 +23,7 @@
 
 	let asking = $state(false);
 	const holds = () => open && (typeof unsaved === "function" ? unsaved() : !!unsaved);
-	guardUnsaved(holds, () => (asking = true));
+	const dirty = guardUnsaved(holds);
 
 	function change(next: boolean) {
 		open = next;
@@ -40,6 +42,9 @@
 	$effect(() => {
 		if (!open) asking = false;
 	});
+	// The browser's Back closes it, as a click outside does: on a phone, and anywhere it holds
+	// something unsaved or is open over a dialog that does.
+	backLayer({ open: () => open, close: () => void close(), when: (usual) => dirty() || usual || hasBackLayer() });
 </script>
 
 <DialogPrimitive.Root bind:open={() => open, () => {}} onOpenChange={(next) => (next ? change(true) : close())} {...restProps}>

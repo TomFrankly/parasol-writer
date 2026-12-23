@@ -50,7 +50,7 @@
 		variant="ghost"
 		size="xs"
 		class={['dv-grip h-5.5 w-4 px-0 text-muted-foreground', vm.canDragRows && 'cursor-grab']}
-		aria-label="Move or open the menu for row {n}"
+		aria-label="Move or open the menu for {vm.words.row} {n}"
 		tabindex={-1}
 		data-testid="grip"
 		onpointerdown={(e) => {

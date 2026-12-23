@@ -1,6 +1,6 @@
 // announce (announce.ts): two live regions per root, text set after a tick, repeats announce.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ANNOUNCE_CLEAR_MS, ANNOUNCE_DELAY_MS, announce, clearAnnouncements } from './announce'
+import { ANNOUNCE_CLEAR_MS, ANNOUNCE_DELAY_MS, announce, clearAnnouncements, RESULTS_DELAY_MS, resultsAnnouncer } from './announce'
 
 const region = (kind: string, root: ParentNode = document) =>
 	root.querySelector<HTMLElement>(`[data-parasol-announcer="${kind}"]`)
@@ -79,5 +79,47 @@ describe('announce', () => {
 	it('ignores empty text', () => {
 		announce('')
 		expect(document.querySelector('[data-parasol-announcer]')).toBeNull()
+	})
+})
+
+describe('resultsAnnouncer', () => {
+	const settle = () => vi.advanceTimersByTime(RESULTS_DELAY_MS + ANNOUNCE_DELAY_MS)
+	const said = () => region('polite')?.textContent ?? ''
+
+	it('says the count once the typing settles, none included', () => {
+		const say = resultsAnnouncer()
+		say('', 12)
+		// An effect's cleanup runs before its next run: a key within the wait says nothing.
+		say('p', 7)?.()
+		say('pl', 1200)
+		vi.advanceTimersByTime(RESULTS_DELAY_MS - 1)
+		expect(said()).toBe('')
+		settle()
+		expect(said()).toBe('1,200 results')
+		say('plz', 0, { words: ['note', 'notes'] })
+		settle()
+		expect(said()).toBe('No notes')
+	})
+
+	it('says nothing for what the page opens with, a cleared search or a row that goes', () => {
+		const say = resultsAnnouncer()
+		say('plan', 3)
+		settle()
+		say('plan', 2)
+		settle()
+		say('', 9)
+		settle()
+		expect(said()).toBe('')
+	})
+
+	it('waits for results still on their way', () => {
+		const say = resultsAnnouncer()
+		say('', 0)
+		say('plan', 0, { waiting: true })
+		settle()
+		expect(said()).toBe('')
+		say('plan', 1)
+		settle()
+		expect(said()).toBe('1 result')
 	})
 })

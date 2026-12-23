@@ -111,6 +111,8 @@
 	import { Dialog as DialogPrimitive } from 'bits-ui'
 	import DialogPortal from '../components/dialog/dialog-portal.svelte'
 	import { dialogScrollLock } from '../root-hold'
+	import { resultsAnnouncer } from '../announce'
+	import { backLayer } from '../back-layer.svelte'
 	import ParasolIcon from '../icon.svelte'
 	import Icon from '../components/icon-picker/icon.svelte'
 	import type { IconValue } from '../icon-value/value'
@@ -129,6 +131,7 @@
 	import PalettePreview from './PalettePreview.svelte'
 	import { PreviewLoads, wordRanges } from './palette-preview.svelte'
 	import type { Hue } from '@parasolui/tokens/hues'
+	import { hueVar } from '../css-value'
 	import { keepScrollGutter } from '../scroll-gutter'
 
 	type Item = ListItem &
@@ -344,6 +347,8 @@
 		if (page || !typed) return got
 		return [...got, ...searchList(finds, { byName: () => true, uses: used, limit: findLimit })]
 	})
+	const sayResults = resultsAnnouncer()
+	$effect(() => sayResults(open ? query.trim() : '', hits.length, { waiting: asking || listing }))
 	/** `searchIn`'s row: its page, with what's typed carried in. */
 	const searchRow: Item | null = $derived.by(() => {
 		if (!searchIn || page || !typed) return null
@@ -680,6 +685,10 @@
 		field?.focus()
 	}
 
+	// On a phone the browser's Back closes it, a picker's page first.
+	backLayer({ open: () => open, close: () => (open = false) })
+	backLayer({ open: () => open && !!page, close: back })
+
 	// The highlighted item's preview.
 	const current = $derived(groups.sorted[active])
 	// A picker page tries the highlighted row (`live`); with none to try, what was there comes back.
@@ -994,7 +1003,7 @@
 									</span>
 								{:else}
 									{#if tinted}
-										<span class="parasol-palette-hue" data-hue={item.hue} style:--hue-tint={item.hue && `var(--parasol-hue-${item.hue}-tint)`} style:--hue-text={item.hue && `var(--parasol-hue-${item.hue}-text)`} aria-hidden="true">
+										<span class="parasol-palette-hue" data-hue={item.hue} style:--hue-tint={item.hue && hueVar(item.hue, 'tint')} style:--hue-text={item.hue && hueVar(item.hue, 'text')} aria-hidden="true">
 											{#if item.icon}{@render glyph(item.icon, 'parasol-palette-icon')}{/if}
 										</span>
 									{:else if item.icon}{@render glyph(item.icon, 'parasol-palette-icon')}{:else}<span class="parasol-palette-icon"></span>{/if}

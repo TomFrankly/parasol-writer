@@ -241,7 +241,7 @@
 {#snippet closeButton()}
 	<Button variant="ghost" size="sm" class="parasol-dev-tools-close" aria-label="Close {title}" aria-keyshortcuts={escBack ? undefined : 'Escape'} onclick={onclose} data-testid="dev-tools-close">
 		Close
-		{#if !escBack}<ShortcutKeys keys="esc" />{/if}
+		{#if !escBack}<ShortcutKeys keys="esc" aria-hidden="true" />{/if}
 	</Button>
 {/snippet}
 

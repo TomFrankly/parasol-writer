@@ -27,6 +27,7 @@
 	import ParasolIcon from '../../icon.svelte'
 	import type { IconName } from '../../icons'
 	import type { Hue } from '@parasolui/tokens/hues'
+	import { hueVar } from '../../css-value'
 	import { lightbox as opensLarge } from '../../lightbox/attach'
 
 	let {
@@ -99,7 +100,7 @@
 	style:max-width={maxSize}
 	style:max-height={maxHeight}
 	style:aspect-ratio={ratio}
-	style:--media-backdrop={hue ? `var(--parasol-hue-${hue}-tint)` : null}
+	style:--media-backdrop={hue ? hueVar(hue, 'tint') : null}
 	style:--media-inset={inset ?? (bleed ? '0%' : null)}
 	{@attach lightbox && src && phase !== 'failed' ? opensLarge() : undefined}
 >

@@ -8,6 +8,7 @@
  * A later copy wins: the second write is skipped if anything else was copied meanwhile.
  */
 import type { Node as PMNode } from 'prosemirror-model';
+import { defaults, type MediaPaths } from '../../core/services';
 import type { ClipboardPayload } from './clipboard';
 import { absolute, escapeAttr } from './html';
 import { watchCopies, writeClipboard } from './write';
@@ -49,7 +50,7 @@ async function png(blob: Blob): Promise<Blob | null> {
 }
 
 /** Writes the copy again with its pictures as data (and a lone picture as a PNG). False when it couldn't. */
-export async function copyPictures(nodes: readonly PMNode[], payload: ClipboardPayload): Promise<boolean> {
+export async function copyPictures(nodes: readonly PMNode[], payload: ClipboardPayload, paths: MediaPaths = defaults.mediaPaths): Promise<boolean> {
 	if (typeof fetch !== 'function' || typeof ClipboardItem === 'undefined') return false;
 	const later = watchCopies();
 	let html = payload.html;
@@ -58,7 +59,8 @@ export async function copyPictures(nodes: readonly PMNode[], payload: ClipboardP
 	for (const node of pictures(nodes)) {
 		const url = absolute(String(node.attrs.src));
 		try {
-			const res = await fetch(url);
+			// Read as the page loads it, through the editor's own paths.
+			const res = await fetch(paths.url(String(node.attrs.src)), { referrerPolicy: 'no-referrer' });
 			if (!res.ok) continue;
 			const blob = await res.blob();
 			if (!blob.type.startsWith('image/')) continue;

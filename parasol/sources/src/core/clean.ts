@@ -40,12 +40,34 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 const INVISIBLE = new RegExp('[\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF]', 'g')
 const HAS_INVISIBLE = new RegExp(INVISIBLE.source)
 
+/** Text with a space for each tag, and for each script or style with what's inside it. One pass: a source may send megabytes of `<`. */
+function withoutTags(s: string): string {
+	let out = ''
+	let from = 0
+	const unclosed = new Set<string>()
+	for (let at = s.indexOf('<'); at >= 0; at = s.indexOf('<', from)) {
+		out += s.slice(from, at)
+		const block = /^<(script|style)\b/i.exec(s.slice(at, at + 8))?.[1].toLowerCase()
+		let end = -1
+		if (block && !unclosed.has(block)) {
+			const close = block === 'script' ? /<\/script\s*>/gi : /<\/style\s*>/gi
+			close.lastIndex = at
+			if (close.test(s)) end = close.lastIndex
+			else unclosed.add(block)
+		}
+		if (end < 0) end = s.indexOf('>', at) + 1
+		// No `>` after this one, so none after any later `<`.
+		if (!end) return out + s.slice(at)
+		out += ' '
+		from = end
+	}
+	return out + s.slice(from)
+}
+
 /** Text from a source as plain, visible text on one line: tags dropped, entities read, invisible characters gone, spaces tidied, capped. */
 export function plainText(input: unknown, max = TEXT_MAX.title): string {
 	if (typeof input !== 'string' && typeof input !== 'number') return ''
-	const text = String(input)
-		.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, ' ')
-		.replace(/<[^>]*>/g, ' ')
+	const text = withoutTags(String(input))
 		.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
 			if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? m
 			const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)

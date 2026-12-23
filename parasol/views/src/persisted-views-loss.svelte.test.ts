@@ -129,6 +129,73 @@ describe('persistedViews with a store', () => {
 		expect(s.all!.map((v) => v.name)).toEqual(['Kept', 'Board'])
 		expect([names(a), a.error]).toEqual([['Kept', 'Board'], null])
 	})
+	describe('refresh()', () => {
+		it('shows what another device changed, and keeps and sends what isn’t saved here', async () => {
+			const { s, store } = server([named('All'), named('B')])
+			const a = make(store)
+			await change(() => {}, 1000)
+			const kept = a.all[1]
+			s.all = [{ ...s.all![0], density: 'roomy' }, s.all![1], named('Made on the phone')]
+			await change(() => (a.view.name = 'Renamed here'))
+			let done = false
+			await change(() => void a.refresh().then(() => (done = true)))
+			expect(done).toBe(true)
+			expect(names(a)).toEqual(['Renamed here', 'B', 'Made on the phone'])
+			expect([a.view.density, a.all[1] === kept]).toEqual(['roomy', true])
+			expect(s.all!.map((v) => v.name)).toEqual(names(a))
+		})
+		it('takes away a view another device made and deleted again', async () => {
+			const { s, store } = server([named('All')])
+			const before = s.all!
+			const a = make(store)
+			await change(() => {}, 1000)
+			s.all = [...before, named('Made on the phone')]
+			await change(() => void a.refresh())
+			expect(names(a)).toEqual(['All', 'Made on the phone'])
+			s.all = before
+			await change(() => void a.refresh())
+			expect(names(a)).toEqual(['All'])
+			expect(s.saves).toBe(0)
+		})
+		it('waits for a save under way, so an older answer takes nothing back', async () => {
+			const { s, store } = server([named('All')])
+			const a = make(store)
+			await change(() => {}, 1000)
+			s.delays = [3000]
+			await change(() => a.add!('board'), 600)
+			await change(() => void a.refresh(), 100)
+			await change(() => {}, 5000)
+			expect(names(a)).toEqual(['All', 'Board'])
+			expect(s.all!.map((v) => v.name)).toEqual(['All', 'Board'])
+		})
+		it('says when the store can’t be read; with nothing unsaved that’s no error of saving', async () => {
+			const { s, store } = server([named('All')])
+			const a = make(store)
+			await change(() => {}, 1000)
+			s.failing = true
+			const said = vi.fn()
+			await change(() => void a.refresh().catch((e: Error) => said(e.message)))
+			expect([said.mock.calls, a.error]).toEqual([[['offline']], null])
+			expect(names(a)).toEqual(['All'])
+			await change(() => (a.view.name = 'Renamed here'))
+			await change(() => void a.refresh().catch((e: Error) => said(e.message)))
+			expect([said.mock.calls.length, a.error]).toEqual([2, 'offline'])
+			s.failing = false
+			await change(() => {}, 5000)
+			expect([s.all![0].name, a.error]).toEqual(['Renamed here', null])
+		})
+		it('called before the store’s first answer, it comes after it', async () => {
+			const { s, store } = server([named('Kept')])
+			const a = make(store)
+			await change(() => void a.refresh(), 10)
+			expect([names(a), a.ready, s.saves]).toEqual([['Kept'], true, 0])
+		})
+		it('without a store does nothing', async () => {
+			const a = make()
+			await a.refresh()
+			expect(names(a)).toEqual(['All'])
+		})
+	})
 	it('two devices change different things about one view: both stay', async () => {
 		const { s, store } = server([named('All')])
 		const a = make(store)

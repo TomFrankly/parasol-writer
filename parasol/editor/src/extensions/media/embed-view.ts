@@ -155,7 +155,7 @@ export class EmbedView implements NodeView {
 			img.setAttribute('loading', 'lazy');
 			img.setAttribute('decoding', 'async');
 			img.referrerPolicy = 'no-referrer';
-			img.src = /^(https?:|data:|blob:|\/)/.test(info.poster) || !paths ? info.poster : paths.url(info.poster);
+			img.src = /^(data:|blob:|\/(?!\/))/.test(info.poster) || !paths ? info.poster : paths.url(info.poster);
 			card.append(img);
 		}
 		const caption = document.createElement('span');

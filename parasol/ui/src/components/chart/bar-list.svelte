@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
 	import { appHref } from '../value/fit.js'
+	import { cssColor } from '../../css-value.js'
 	import { axisMax, chartFocus, formatValue, seriesColor, shareTable, type ChartFormat, type BarListItem } from './chart-scale.svelte.js'
 
 	let {
@@ -42,7 +43,7 @@
 <ul class="parasol-bar-list" aria-label={label}>
 	{#each items as it (it.name)}
 		{@const pct = Math.max(0, Math.min(100, (it.value / top) * 100))}
-		<li style:--bar="{pct}%" style:--c={it.color ?? seriesColor(0, color)}>
+		<li style:--bar="{pct}%" style:--c={seriesColor(0, cssColor(it.color) ?? color)}>
 			{#if it.href && appHref(it.href)}
 				<a class="parasol-bar-row" href={appHref(it.href)}><span class="parasol-bar-name">{it.name}</span><b>{formatValue(it.value, format)}</b></a>
 			{:else if onselect}

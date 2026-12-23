@@ -33,6 +33,7 @@ import { dateGroupSpan } from './date-groups'
 import { choiceArgs, dayOf, formatValue, isEmpty, NO_GROUP, typeOf } from './types'
 import { dateRange, relativeDay, relativeSpan } from './relative-dates'
 import type { KindDefs } from './kinds'
+import { groupLimit } from './group-limit'
 import { isList, WINDOW_MAX, type QueryAnswer, type QueryGroupHead, type QueryGroupRule, type QueryRequest, type QueryWindow, type RecordAnswer, type RecordRequest, type WriteAnswer, type WriteRequest } from './remote-query'
 import type { PageRow } from './paged'
 import type { RefResolver } from './refs'
@@ -81,16 +82,27 @@ export function encodeValue(f: Field, v: Value): SqlValue {
 	if (isEmpty(v)) return null
 	if (f.type === 'number') return typeof v === 'number' && Number.isFinite(v) ? v : null
 	if (f.type === 'image') return JSON.stringify(v)
-	return typeof v === 'string' ? v : JSON_MARK + JSON.stringify(v)
+	// Text that starts with the mark is kept as JSON too, so nobody's text can pass for a rich value.
+	return typeof v === 'string' && !v.startsWith(JSON_MARK) ? v : JSON_MARK + JSON.stringify(v)
+}
+
+/** A column's JSON, or `otherwise` when it can't be read: one bad value must not take the table with it. */
+function parsed(json: string, otherwise: Value): Value {
+	try {
+		return JSON.parse(json) as Value
+	} catch {
+		return otherwise
+	}
 }
 
 export function decodeValue(f: Field, raw: SqlValue | undefined): Value {
 	if (raw === null || raw === undefined) return f.type === 'checkbox' ? null : null
 	if (f.type === 'checkbox') return raw === 1 || raw === 1n
 	if (f.type === 'number') return Number(raw)
-	if (isList(f) || f.type === 'image') return JSON.parse(String(raw)) as Value
+	if (isList(f)) return parsed(String(raw), [])
+	if (f.type === 'image') return parsed(String(raw), null)
 	const s = String(raw)
-	return s.startsWith(JSON_MARK) ? (JSON.parse(s.slice(JSON_MARK.length)) as Value) : s
+	return s.startsWith(JSON_MARK) ? parsed(s.slice(JSON_MARK.length), s) : s
 }
 
 /** The fields search text holds, in order: all but pictures and a page's text settings (`pageText`). */
@@ -660,7 +672,7 @@ function orderGroups(conn: SqlConn, t: SqlTable, list: Built[], o: GroupOrder | 
 		let val: Map<string, number | null>
 		if (o.by === 'count') val = new Map(list.map((g) => [g.key, g.count]))
 		else {
-			if (!f || !o.kind || !AGG[o.kind]) return list
+			if (!f || !o.kind || !Object.hasOwn(AGG, o.kind)) return list
 			val = new Map()
 			const agg = AGG[o.kind](`t.${col('c', f)}`)
 			for (const g of list) {
@@ -798,7 +810,7 @@ export function answerQuery(conn: SqlConn, t: SqlTable, req: QueryRequest, opts:
 	}
 	const windows = (req.windows ?? []).map(windowOf)
 	// Every group's first rows (perGroup): one window each, by the group's own condition, on the sort's index within the group.
-	const groupRows = gf && groups && req.perGroup ? Object.fromEntries(groups.filter((g) => !req.perGroup!.skip?.includes(g.key)).map((g) => [g.key, windowOf({ group: g.key, offset: 0, limit: req.perGroup!.limits?.[g.key] ?? req.perGroup!.limit }).rows])) : undefined
+	const groupRows = gf && groups && req.perGroup ? Object.fromEntries(groups.filter((g) => !req.perGroup!.skip?.includes(g.key)).map((g) => [g.key, windowOf({ group: g.key, offset: 0, limit: groupLimit(req.perGroup!, g.key) }).rows])) : undefined
 	const summaries = req.summaries?.length ? summariesOf(conn, t, req.summaries, where, total < 0 ? counted() : total) : undefined
 	const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now()
 	return {

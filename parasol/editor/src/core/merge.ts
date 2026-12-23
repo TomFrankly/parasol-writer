@@ -8,6 +8,16 @@
  * `given` by the other side: both pages can be made of several (one block's newest words, not yet another's).
  *
  * Loaded once someone types (ui/PageEditor.svelte): a page only read doesn't fetch it.
+ *
+ * `@parasolui/editor/merge` for an app that syncs pages that aren't open in an editor. Read each page into the page
+ * schema first, and keep what's in `conflicts` somewhere the person can get at it:
+ *
+ *   import { mergeDocs } from '@parasolui/editor/merge'
+ *   import { docJSON, readDoc, schema } from '@parasolui/editor/schema'
+ *
+ *   const read = (page: unknown) => readDoc(schema, page).doc
+ *   const { doc, conflicts } = mergeDocs(read(base), read(mine), read(theirs))
+ *   save(docJSON(doc))
  */
 import { Fragment, type Node } from 'prosemirror-model';
 import { isEmptyDoc } from '../model/blocks';

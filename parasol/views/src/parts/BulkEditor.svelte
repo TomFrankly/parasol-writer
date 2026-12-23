@@ -23,7 +23,7 @@
 	const f = $derived(s ? vm.field(s.field) : undefined)
 	const rows = $derived(s ? s.rows.filter((r) => vm.source.rows.includes(r)) : [])
 	const anchor = $derived(s ? { getBoundingClientRect: () => s.at } : null)
-	const where = $derived(rows.length === 1 ? 'this row' : `${rows.length} rows`)
+	const where = $derived(rows.length === 1 ? `this ${vm.words.row}` : `${rows.length} ${vm.words.rows}`)
 	/** An app's editor (a field kind's, or its ref picker; ./field-kinds, ./ref-editor) brings its own surface; it only needs a place to hang from. */
 	const ownPopover = $derived(!!f && (!!vm.kind(f)?.editor || (f.type === 'ref' && !!refEditor())))
 	/**

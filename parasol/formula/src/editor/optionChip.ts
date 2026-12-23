@@ -10,7 +10,8 @@ export function isIconImage(icon: string): boolean {
 
 /** CSS background for an option color. Empty for none. */
 export function optionChipBackground(color: string): string {
-	if (!color || color === 'default') return ''
+	// The color names a CSS variable: anything else (a `;`, a `)`) would write CSS of its own.
+	if (!/^[\w-]+$/.test(color) || color === 'default') return ''
 	return `var(--color-option-${color}-bg)`
 }
 

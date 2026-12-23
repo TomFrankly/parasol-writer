@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import CommandPalette from './CommandPalette.svelte'
+import { RESULTS_DELAY_MS } from '../announce'
 import { searchWork } from '../palette-search'
 import { ActionRegistry, type Item } from '../actions'
 import { setKitHost } from '../host'
@@ -11,6 +12,7 @@ setKitHost({ os: () => 'mac', animationDuration: () => 0 })
 
 afterEach(() => {
 	cleanup()
+	document.querySelectorAll('[data-parasol-announcer]').forEach((e) => e.remove())
 	vi.useRealTimers()
 })
 
@@ -38,6 +40,15 @@ describe('CommandPalette search', () => {
 		expect([...options[0].querySelectorAll('b')].map((b) => b.textContent)).toEqual(['M', 'v', 'f'])
 		// The option is still named by its whole label.
 		expect(options[0].querySelector('.parasol-palette-label')?.textContent).toBe('Move to flow')
+	})
+	it('says how many it found, none included', async () => {
+		const said = () => document.querySelector('[data-parasol-announcer="polite"]')?.textContent
+		render(CommandPalette, { open: true, actions: registry() })
+		await tick()
+		await type('mvf')
+		await vi.waitFor(() => expect(said()).toBe('1 result'), { timeout: RESULTS_DELAY_MS * 4 })
+		await type('zzzz')
+		await vi.waitFor(() => expect(said()).toBe('No results'), { timeout: RESULTS_DELAY_MS * 4 })
 	})
 	it('bolds a plain match too', async () => {
 		render(CommandPalette, { open: true, actions: registry() })

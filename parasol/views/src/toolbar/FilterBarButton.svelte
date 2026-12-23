@@ -67,7 +67,7 @@
 {#if has}
 	{@render face({ 'aria-pressed': vm.bar, onclick: () => (vm.bar = !vm.bar) })}
 {:else}
-	<PanelPick bind:open {items} {key} label={name} icon={itemIcon} {onSelect} {row} {itemTestid} listLabel="Properties" align="end">
+	<PanelPick bind:open {items} {key} label={name} icon={itemIcon} {onSelect} {row} {itemTestid} listLabel={vm.words.Properties} placeholder="Find {vm.words.aProperty}" align="end">
 		{#snippet button({ props })}{@render face(props)}{/snippet}
 	</PanelPick>
 {/if}

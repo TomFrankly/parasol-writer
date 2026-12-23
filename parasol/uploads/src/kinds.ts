@@ -56,8 +56,8 @@ export const KINDS = {
 		accept: ['.docx', '.xlsx', '.pptx', '.odt', '.ods', '.odp', '.epub', '.pages', '.numbers', '.key', '.sketch', '.fig', '.xd']
 	},
 	/**
-	 * Photos a browser may not draw (iPhone photos, scans). Kept as they came: their metadata
-	 * (location included) is not stripped, as it is from JPEG, PNG and WebP.
+	 * Photos a browser may not draw (iPhone photos, scans). A HEIC's location goes like a JPEG's; a
+	 * TIFF is kept as it came, and can still say where it was made.
 	 */
 	photo: { id: 'photo', label: 'Photos', types: ['image/heic', 'image/tiff'], maxBytes: 100 * MB, accept: ['image/heic', 'image/heif', 'image/tiff', '.heic', '.heif', '.tif', '.tiff'] },
 	/** Text beyond `text`: code, logs, subtitles, a page's source. Kept as plain text, never as a page. */

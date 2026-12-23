@@ -60,12 +60,16 @@
  * is kept there (the rows and pages touched), never the whole source. What can't go in (its row was deleted
  * since, or its page was changed later) is kept in `copies`.
  *
+ * Every page has to be in the source (`bodies`), since one that isn't there counts as deleted. A source
+ * that reads its pages when they open (it has `loadBody` or `bodyLoaded`) throws here; `only: 'settings'`
+ * keeps no pages, so it takes one. For pages read on demand use `QuerySource`.
+ *
  * Before the page goes away on purpose (a reload into a new version), `await flush()`: it sends what
  * is still waiting for that quiet moment and settles once the store has it. When someone signs out, `await clear()`.
  */
 import { sameValue, setOwn } from '@parasolui/ui/merge-values'
 import { askBeforeLeaving, changeTime, keepUnsaved, KeptCopies, SaveLine, type Change, type KeptUnsaved } from '@parasolui/ui/unsaved'
-import type { Field, SourceChange, Value } from '../core/model'
+import type { DataSource, Field, SourceChange, Value } from '../core/model'
 import { setPage, type MemoryRow, type MemorySource } from './memory.svelte'
 import { changedSettings, settingText, withSettings, type SavedSettings, type SkipSetting } from './field-settings'
 import { changesOf, isSaved, layOver, mark, mergeSaved, shapeOf, type Left, type Lost, type SavedChange, type SavedSource, type Stored } from './saved-source'
@@ -163,10 +167,16 @@ type Version = { state: SavedSource; at: number; by?: string }
 
 const parsed = (raw: unknown): Stored => raw as Stored
 
+/** Keeps `source` as the comment at the top of this file says. Throws for a source that reads its pages on demand, unless `only` is `'settings'`. */
 export function persistSource<S extends MemorySource>(source: S, options: PersistOptions): PersistedSource<S> {
 	const { key, version = 1, migrate, skip, onError, store, saveAfter = 300 } = options
 	const justSettings = options.only === 'settings'
 	const only = Array.isArray(options.only) ? options.only : undefined
+	const late = source as DataSource
+	if (!justSettings && (late.bodyLoaded || late.loadBody))
+		throw new Error(
+			`[@parasolui/views] persistSource (key "${key}") can't keep a source that reads its pages when they open (it has ${late.loadBody ? 'loadBody' : 'bodyLoaded'}): a page that isn't loaded would be saved as deleted. Load every page before this call and leave loadBody and bodyLoaded out, use only: 'settings', or use QuerySource.`,
+		)
 	/** This open tab. */
 	const me = Math.random().toString(36).slice(2)
 	const shipped = source.fields.map((f) => f.id)

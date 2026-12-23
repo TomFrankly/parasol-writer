@@ -96,7 +96,7 @@
 				<Dialog.Title class="parasol-shortcuts-title">{title}</Dialog.Title>
 				<Button variant="ghost" size="sm" aria-label="Close {title}" aria-keyshortcuts="Escape" onclick={() => (open = false)}>
 					Close
-					<ShortcutKeys keys="esc" />
+					<ShortcutKeys keys="esc" aria-hidden="true" />
 				</Button>
 			</div>
 			<div class="parasol-shortcuts-tools">

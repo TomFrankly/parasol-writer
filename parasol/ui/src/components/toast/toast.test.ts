@@ -317,6 +317,28 @@ describe('<Toaster>', () => {
 		expect(t.active).toHaveLength(0)
 	})
 
+	it('keeps the focus it’s given over an open dialog, whose trap never hears of it', () => {
+		const t = createToaster({ clock })
+		const { container } = render(Toaster, { toaster: t })
+		expect(container.querySelector('[data-parasol-toast-room]')).not.toBeNull()
+		t.error('Couldn’t save', { action: { label: 'Try again', onClick: () => {} } })
+		flushSync()
+		const trap = vi.fn()
+		document.addEventListener('focusin', trap)
+		const button = container.querySelector<HTMLElement>('[data-toast-action]')!
+		button.focus()
+		expect(trap).toHaveBeenCalledTimes(1)
+		button.blur()
+		const dialog = document.body.appendChild(document.createElement('div'))
+		dialog.setAttribute('role', 'dialog')
+		dialog.dataset.state = 'open'
+		button.focus()
+		expect(trap).toHaveBeenCalledTimes(1)
+		expect(document.activeElement).toBe(button)
+		document.removeEventListener('focusin', trap)
+		dialog.remove()
+	})
+
 	it('⇧⌘Z runs the newest Redo, and its button shows the keys as Undo’s does', async () => {
 		const t = createToaster({ clock })
 		const redo = vi.fn()

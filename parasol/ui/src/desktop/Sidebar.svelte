@@ -11,7 +11,8 @@
 
   Hidden, it flies out over the page while the pointer is on the window's start edge or the
   header's button (`flyout`, on by default, as in Notion and Arc), and goes again a beat after the
-  pointer leaves it; its button there keeps it open. `keys` are shortcuts that hide and show it
+  pointer leaves it; its button there keeps it open. It starts under the header's Show sidebar
+  button, which stays in reach and does the same. `keys` are shortcuts that hide and show it
   from anywhere in the window (`['Mod+\\']`, Notion's); none by default, so it never takes a key
   the app already uses.
 
@@ -21,7 +22,9 @@
 
   Open, its end edge resizes it (`resizable`, on by default): drag it, or focus it and use ← →
   (Shift: 48px), Home / End; a double-click resets to 13rem. `id` remembers the width across
-  visits (not in an `embedded` DesktopShell), not its `mode`: an app that keeps that binds `mode` and saves it. Inside a DockPane or SplitPane the pane sets the width, so the sidebar has no edge of its own.
+  visits, and whether it is open or collapsed (not in an `embedded` DesktopShell). An app that
+  keeps `mode` itself passes it, and then its value is the one that counts; to read `mode` and leave
+  the remembering to `id`, bind a state that starts undefined. Inside a DockPane or SplitPane the pane sets the width, so the sidebar has no edge of its own.
 
     <Sidebar title="Links" bind:mode>
       <SidebarSection label="Library">
@@ -52,11 +55,12 @@
 	import { bindingKeys, inField, matchesKey } from '../actions'
 	import { isMacOs } from '../shortcut-keys'
 	import { shellRemembers } from './shell-remember'
+	import { readPersisted } from '../persisted.svelte'
 	import { fixedFrameOf, toFixedFrame } from '../fixedFrame'
 	import ShortcutKeys from '../ShortcutKeys.svelte'
 
 	let {
-		mode = $bindable('open'),
+		mode = $bindable(),
 		title,
 		label = 'Sidebar',
 		header,
@@ -77,7 +81,7 @@
 		flyout = true,
 		edgeFade = true,
 	}: {
-		/** `open` (icons and labels), `rail` (icons only) or `hidden`. Bindable. Default: 'open'. */
+		/** `open` (icons and labels), `rail` (icons only) or `hidden`. Bindable. Default: what `id` remembers, else 'open'. */
 		mode?: SidebarMode
 		/** The app's name at the top. */
 		title?: string
@@ -112,7 +116,7 @@
 		minWidth?: number
 		/** The widest a drag makes it (px). Default: 420. */
 		maxWidth?: number
-		/** Remembers the width across visits (localStorage), unless its DesktopShell is `embedded`. */
+		/** Remembers the width, and whether it is open or collapsed, across visits (localStorage), unless its DesktopShell is `embedded`. */
 		id?: string
 		/** Shortcuts that hide and show it from anywhere in the window (`Mod+\\`, as the ActionRegistry writes them). */
 		keys?: string[]
@@ -139,6 +143,24 @@
 		if (!storeKey) return
 		try {
 			localStorage.setItem(storeKey, String(w))
+		} catch {
+			// As above.
+		}
+	})
+
+	// Open or collapsed, remembered by `id` unless the app keeps `mode` itself. What it collapses to is
+	// `collapse`'s, so only which of the two is kept.
+	const modeKey = $derived(id && remembers() ? `parasol-sidebar:${id}:collapsed` : null)
+	const ownsMode = untrack(() => mode === undefined)
+	untrack(() => {
+		if (!ownsMode) return
+		mode = collapsible && modeKey && readPersisted<boolean>(modeKey, false) === true ? collapse : 'open'
+	})
+	$effect(() => {
+		const collapsed = mode !== undefined && mode !== 'open'
+		if (!ownsMode || !modeKey) return
+		try {
+			localStorage.setItem(modeKey, String(collapsed))
 		} catch {
 			// As above.
 		}
@@ -187,7 +209,7 @@
 	$effect.pre(() => {
 		if (link0) link0.home = title ?? ''
 	})
-	setSidebarMode(() => (home ? 'open' : mode))
+	setSidebarMode(() => (home || !mode ? 'open' : mode))
 	const rail = $derived(mode === 'rail' && !home)
 	const toHide = $derived(collapse === 'hidden')
 	// Rail: Collapse and Expand. Hidden: Hide and Show, as macOS says it.
@@ -199,7 +221,7 @@
 	let toggle = $state<HTMLButtonElement | null>(null)
 	$effect(() => {
 		if (!link) return
-		link.mode = mode
+		link.mode = mode ?? 'open'
 		link.flyout = flyout && toHide
 		link.keys = keys
 		link.peek = (on) => (on ? peekOn() : peekOff())
@@ -216,7 +238,26 @@
 	let peekTimer: ReturnType<typeof setTimeout> | undefined
 	function peekOn() {
 		clearTimeout(peekTimer)
-		if (mode === 'hidden' && flyout && toHide) peek = true
+		if (mode !== 'hidden' || !flyout || !toHide) return
+		if (!peek) peekTop = underShowButton()
+		peek = true
+	}
+	/** Where the flyout starts (px from the shell's top): under the header's Show sidebar button, so a press there still docks it. */
+	let peekTop = $state<number | null>(null)
+	function underShowButton(): number | null {
+		const shell = nav?.parentElement
+		if (!shell) return null
+		const box = shell.getBoundingClientRect()
+		// The shell's own pixels: an embedder may scale it.
+		const scale = shell.offsetWidth ? box.width / shell.offsetWidth || 1 : 1
+		const rtl = getComputedStyle(shell).direction === 'rtl'
+		for (const button of shell.querySelectorAll<HTMLElement>('.parasol-sidebar-show-button')) {
+			const r = button.getBoundingClientRect()
+			const start = rtl ? box.right - r.right : r.left - box.left
+			if (!r.height || button.closest('[inert]') || start > width * scale) continue
+			return Math.round((r.bottom - box.top) / scale)
+		}
+		return null
 	}
 	function peekOff(delay = 300) {
 		clearTimeout(peekTimer)
@@ -352,6 +393,7 @@
 	data-dragging={dragging || undefined}
 	aria-label={label}
 	style:--parasol-sidebar-w="{width}px"
+	style:--parasol-sidebar-peek-top={peeking && peekTop !== null ? `${peekTop}px` : undefined}
 	onpointerenter={() => peeking && peekOn()}
 	onpointerleave={() => peeking && peekOff()}
 	onfocusout={peekFocusOut}
@@ -454,11 +496,12 @@
 		width: 3rem;
 	}
 	/* The parasol-out: the hidden sidebar over the page's start edge, raised like a popover, with a
-	   little room above and below so it reads as floating (Notion's, Arc's). */
+	   little room above and below so it reads as floating (Notion's, Arc's). Under the header's
+	   Show sidebar button, when it's there: that button stays in reach (Notion's). */
 	.parasol-sidebar[data-mode='hidden'][data-peek] {
 		display: flex;
 		position: absolute;
-		inset-block: calc(var(--parasol-title-bar-h, 0px) + var(--parasol-space-2)) var(--parasol-space-2);
+		inset-block: calc(var(--parasol-sidebar-peek-top, var(--parasol-title-bar-h, 0px)) + var(--parasol-space-2)) var(--parasol-space-2);
 		inset-inline-start: 0;
 		z-index: 20;
 		border-start-end-radius: var(--parasol-radius-8);

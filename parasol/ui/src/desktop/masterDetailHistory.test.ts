@@ -9,7 +9,11 @@ import ShellFixture from './ShellDetailHistoryFixture.test.svelte'
 // jsdom lays nothing out: give the component a phone's width so it stacks.
 beforeAll(() => Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 393 }))
 afterAll(() => delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth)
-afterEach(() => cleanup())
+afterEach(async () => {
+	cleanup()
+	// What was open goes back over its entry.
+	await new Promise((r) => setTimeout(r, 20))
+})
 
 const popped = () => new Promise<void>((done) => addEventListener('popstate', () => done(), { once: true }))
 
@@ -39,7 +43,7 @@ describe('MasterDetail history', () => {
 		const before = history.length
 		flushSync(() => component.setOpen(true))
 		expect(history.length).toBe(before + 1)
-		expect(history.state?.parasolDetail).toBeTruthy()
+		expect(history.state?.parasolLayers).toHaveLength(1)
 		const back = popped()
 		history.back()
 		await back
@@ -53,7 +57,7 @@ describe('MasterDetail history', () => {
 		const back = popped()
 		flushSync(() => component.setOpen(false))
 		await back
-		expect(history.state?.parasolDetail).toBeFalsy()
+		expect(history.state?.parasolLayers ?? []).toHaveLength(0)
 	})
 
 	it('adds nothing outside such a shell, or with history={false}', () => {
@@ -81,13 +85,13 @@ describe('MasterDetail history', () => {
 			const { component } = render(ShellFixture)
 			flushSync()
 			flushSync(() => component.openNote())
-			expect(history.state?.parasolDetail).toBeTruthy()
+			expect(history.state?.parasolLayers).toHaveLength(2)
 			let back = popped()
 			history.back()
 			await back
 			flushSync()
 			expect(component.screens()).toEqual({ pushed: true, open: false })
-			expect(history.state?.parasolStack).toBeTruthy()
+			expect(history.state?.parasolLayers).toHaveLength(1)
 			back = popped()
 			history.back()
 			await back

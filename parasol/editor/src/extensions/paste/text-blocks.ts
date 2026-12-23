@@ -9,6 +9,7 @@
  */
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { inlineMarkdown, markdownToNodes } from '../../markdown/parse';
+import { MAX_NESTING } from '../../markdown/syntax';
 import { DETAILS_OPEN, isTableDelimiter, listLine } from './detect';
 import { listRows, listRunLength } from './list-text';
 
@@ -75,8 +76,8 @@ function readTable(lines: string[], i: number, schema: Schema): Read | null {
 }
 
 /** A `<details>` toggle to its `</details>`, nested ones inside it. */
-function readDetails(lines: string[], i: number, schema: Schema): Read | null {
-	const first = DETAILS_OPEN.exec(lines[i]);
+function readDetails(lines: string[], i: number, schema: Schema, nested: number): Read | null {
+	const first = nested < MAX_NESTING && DETAILS_OPEN.exec(lines[i]);
 	if (!first) return null;
 	let depth = 0;
 	let j = i;
@@ -88,7 +89,7 @@ function readDetails(lines: string[], i: number, schema: Schema): Read | null {
 	const inner = whole.replace(DETAILS_OPEN, '').replace(/<\/details>\s*$/i, '');
 	const summary = /^\s*<summary>([\s\S]*?)<\/summary>/i.exec(inner);
 	const title = (summary?.[1] ?? '').trim();
-	const body = textToBlocks((summary ? inner.slice(summary.index + summary[0].length) : inner).trim(), schema) ?? [];
+	const body = textToBlocks((summary ? inner.slice(summary.index + summary[0].length) : inner).trim(), schema, nested + 1) ?? [];
 	const { toggle, toggle_summary: head, paragraph } = schema.nodes;
 	const titleNode = (head ?? paragraph).create(null, inlineMarkdown(title, schema));
 	if (toggle && head) {
@@ -102,8 +103,8 @@ function readDetails(lines: string[], i: number, schema: Schema): Read | null {
 	return { nodes: [...(title ? [paragraph.create(null, inlineMarkdown(title, schema))] : []), ...body], next: j + 1 };
 }
 
-/** Markdown text as blocks of `schema`, or null when there is nothing in it. */
-export function textToBlocks(text: string, schema: Schema): PMNode[] | null {
+/** Markdown text as blocks of `schema`, or null when there is nothing in it. `nested`: how many toggles it is inside. */
+export function textToBlocks(text: string, schema: Schema, nested = 0): PMNode[] | null {
 	const lines = text.replace(/\r\n?/g, '\n').split('\n');
 	const out: PMNode[] = [];
 	let rest: string[] = [];
@@ -112,7 +113,7 @@ export function textToBlocks(text: string, schema: Schema): PMNode[] | null {
 		rest = [];
 	};
 	for (let i = 0; i < lines.length; ) {
-		const read = readFence(lines, i, schema) ?? readTable(lines, i, schema) ?? readDetails(lines, i, schema);
+		const read = readFence(lines, i, schema) ?? readTable(lines, i, schema) ?? readDetails(lines, i, schema, nested);
 		if (read) {
 			flush();
 			out.push(...read.nodes);

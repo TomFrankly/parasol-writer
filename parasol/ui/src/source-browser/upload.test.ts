@@ -29,6 +29,11 @@ describe('a picker’s Upload', () => {
 		expect(keep.mock.calls[0][0]).toMatch(/^data:image\/png;base64,/)
 	})
 
+	it('keeps a photo’s location when asked, wherever the picture goes', () => {
+		expect(pictureUpload(() => {}, () => {}, 'keep').rule).toMatchObject({ kinds: ['image', 'svg'], metadata: 'keep' })
+		expect(pictureUpload(undefined, () => {}, 'keep').rule).toEqual({ ...INLINE_PICTURE_RULE, metadata: 'keep' })
+	})
+
 	it('without one, an SVG, a page named .png and a picture over 1 MB are turned away with the usual messages', async () => {
 		const svg = await takeFiles([new File([SVG], 'logo.svg', { type: 'image/svg+xml' })], INLINE_PICTURE_RULE)
 		expect(svg.files).toEqual([])

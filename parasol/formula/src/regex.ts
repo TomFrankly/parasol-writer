@@ -73,9 +73,12 @@ function expandReplacement(
 	replacement: string,
 	matcher: FormulaMatcher,
 	input: string,
+	ctx: FormulaCallContext,
 ): string {
 	let out = ''
 	for (let i = 0; i < replacement.length; i++) {
+		// Each $` or $' can add the whole input: stop at the limit, not once it's all built.
+		if (out.length > FORMULA_LIMITS.text) return grow('', out, ctx)
 		if (replacement[i] !== '$' || i + 1 >= replacement.length) {
 			out += replacement[i]
 			continue
@@ -105,7 +108,7 @@ function expandReplacement(
 		if (next === '<') {
 			const end = replacement.indexOf('>', i + 2)
 			const name = end === -1 ? '' : replacement.slice(i + 2, end)
-			if (name && name in matcher.namedGroups) {
+			if (name && Object.hasOwn(matcher.namedGroups, name)) {
 				out += matcher.group(name) ?? ''
 				i = end
 				continue
@@ -156,7 +159,7 @@ export function regexReplace(
 		const end = matcher.end()
 		if (start < last) break
 		out = grow(out, input.slice(last, start), ctx)
-		out = grow(out, expandReplacement(repl, matcher, input), ctx)
+		out = grow(out, expandReplacement(repl, matcher, input, ctx), ctx)
 		last = Math.max(end, start)
 		replaced += 1
 		if (!all) break

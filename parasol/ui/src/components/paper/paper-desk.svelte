@@ -22,6 +22,7 @@
 <script lang="ts">
 	import './paper.css'
 	import { untrack } from 'svelte'
+	import { cssColor, cssUrl } from '../../css-value'
 	import type { PaperBackground } from './backgrounds.svelte'
 	import { PAPER_DESK_DEFAULT_COLOR } from './desk-colors.palette'
 	import { decodedPaper, preloadPaper } from './preload'
@@ -127,13 +128,13 @@
 	})
 </script>
 
-<div class="parasol-paper-desk" data-parasol-paper-desk data-instant={instant || undefined} aria-hidden="true" style:--parasol-paper-desk-color={color}>
+<div class="parasol-paper-desk" data-parasol-paper-desk data-instant={instant || undefined} aria-hidden="true" style:--parasol-paper-desk-color={cssColor(color)}>
 	{#each slots as src, i (i)}
 		<div
 			class="parasol-paper-desk-layer"
 			data-layer={i}
 			data-active={active === i}
-			style:background-image={src ? `url("${src.replace(/"/g, '%22')}")` : undefined}
+			style:background-image={src ? cssUrl(src) : undefined}
 			style:background-position="{at[0] * 100}% {at[1] * 100}%"
 		></div>
 	{/each}

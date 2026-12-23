@@ -29,6 +29,7 @@
  * same idea by hand, for every page at once.
  */
 import { createSubscriber } from 'svelte/reactivity'
+import { goBack } from '@parasolui/ui/back-layer'
 
 export type AddressHistory = 'push' | 'replace'
 
@@ -156,7 +157,7 @@ export class RowAddress {
 			history.pushState({ ...state, parasolRow: this.base } satisfies Marked, '', hash)
 		} else if (this.#history === 'push' && !id && was && state.parasolRow === this.base) {
 			// Back to the entry the row was opened from; its hashchange finds no row, as set already.
-			history.back()
+			goBack()
 		} else {
 			history.replaceState(history.state, '', hash)
 		}

@@ -160,7 +160,7 @@
 {/snippet}
 
 {#snippet fieldPick(f: Field)}
-	<PanelPick items={filterable} key={(g) => g.id} label={(g) => g.name} icon={vm.icon} selected={(g) => g.id === f.id} onSelect={setField} listLabel="Properties">
+	<PanelPick items={filterable} key={(g) => g.id} label={(g) => g.name} icon={vm.icon} selected={(g) => g.id === f.id} onSelect={setField} listLabel={vm.words.Properties} placeholder="Find {vm.words.aProperty}">
 		{#snippet button({ props })}
 			<Button {...props} variant="ghost" size="xs" class="dvp-part dvp-part-prop" aria-label="Property: {f.name}" data-testid="filter-field"><ParasolIcon name={vm.icon(f)} class="size-3.5 opacity-60" />{f.name}{#if editor}<ParasolIcon name="lucide:chevron-down" class="size-3 opacity-60" />{/if}</Button>
 		{/snippet}

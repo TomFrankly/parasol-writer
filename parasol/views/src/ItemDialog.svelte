@@ -149,8 +149,8 @@
 	{#if pic}
 		<figure class="dv-quick-pic" data-testid="item-dialog-picture">
 			<img src={pic} alt={title || 'Image'} draggable="false" />
-			{#if at > 0}<Button variant="secondary" size="icon" class="dv-quick-step prev" aria-label="Previous row" onclick={() => vm.step(-1)} data-testid="dialog-prev" {@attach shellTooltip({ text: 'Previous', keys: '←' })}><ParasolIcon name="lucide:chevron-left" /></Button>{/if}
-			{#if at >= 0 && at < vm.rowCount - 1}<Button variant="secondary" size="icon" class="dv-quick-step next" aria-label="Next row" onclick={() => vm.step(1)} data-testid="dialog-next" {@attach shellTooltip({ text: 'Next', keys: '→' })}><ParasolIcon name="lucide:chevron-right" /></Button>{/if}
+			{#if at > 0}<Button variant="secondary" size="icon" class="dv-quick-step prev" aria-label="Previous {vm.words.row}" onclick={() => vm.step(-1)} data-testid="dialog-prev" {@attach shellTooltip({ text: 'Previous', keys: '←' })}><ParasolIcon name="lucide:chevron-left" /></Button>{/if}
+			{#if at >= 0 && at < vm.rowCount - 1}<Button variant="secondary" size="icon" class="dv-quick-step next" aria-label="Next {vm.words.row}" onclick={() => vm.step(1)} data-testid="dialog-next" {@attach shellTooltip({ text: 'Next', keys: '→' })}><ParasolIcon name="lucide:chevron-right" /></Button>{/if}
 			<div class="dv-quick-tools" role="toolbar" aria-label="Image">
 				<Button variant="ghost" size="icon-sm" aria-label="Copy image" onclick={copyImage} data-testid="dialog-copy-image" {@attach shellTooltip({ text: 'Copy image' })}><ParasolIcon name={done === 'copy' ? 'lucide:check' : 'lucide:copy'} /></Button>
 				<Button variant="ghost" size="icon-sm" aria-label="Download" onclick={download} data-testid="dialog-download" {@attach shellTooltip({ text: 'Download' })}><ParasolIcon name={done === 'download' ? 'lucide:check' : 'lucide:download'} /></Button>
@@ -185,8 +185,8 @@
 			{#if at >= 0}<span class="dv-quick-pos" data-testid="item-dialog-pos">{at + 1} of {vm.rowCount}</span>{/if}
 			<span class="flex-1"></span>
 			{#if !pic}
-				<Button variant="ghost" size="icon-sm" aria-label="Previous row" disabled={at <= 0} onclick={() => vm.step(-1)} data-testid="dialog-prev" {@attach shellTooltip({ text: 'Previous', keys: '←' })}><ParasolIcon name="lucide:chevron-left" /></Button>
-				<Button variant="ghost" size="icon-sm" aria-label="Next row" disabled={at < 0 || at >= vm.rowCount - 1} onclick={() => vm.step(1)} data-testid="dialog-next" {@attach shellTooltip({ text: 'Next', keys: '→' })}><ParasolIcon name="lucide:chevron-right" /></Button>
+				<Button variant="ghost" size="icon-sm" aria-label="Previous {vm.words.row}" disabled={at <= 0} onclick={() => vm.step(-1)} data-testid="dialog-prev" {@attach shellTooltip({ text: 'Previous', keys: '←' })}><ParasolIcon name="lucide:chevron-left" /></Button>
+				<Button variant="ghost" size="icon-sm" aria-label="Next {vm.words.row}" disabled={at < 0 || at >= vm.rowCount - 1} onclick={() => vm.step(1)} data-testid="dialog-next" {@attach shellTooltip({ text: 'Next', keys: '→' })}><ParasolIcon name="lucide:chevron-right" /></Button>
 			{/if}
 			<Button variant="outline" size="sm" onclick={() => vm.open(id, 'page')} data-testid="dialog-open-page"><ParasolIcon name="lucide:maximize-2" />Open as a page</Button>
 		</Dialog.Footer>

@@ -22,6 +22,7 @@
 	import { CheckMark } from '@parasolui/ui/value'
 	import { sortOptions, type CheckState, type Choice, type ChoiceGroup, type Field } from '../core/model'
 	import { newId } from '../core/view'
+	import { choiceHue } from '../hue'
 	import type { ViewModel } from '../view-model.svelte'
 	import { liftGhost } from './ghost'
 	import { panelField, quietIcon } from './button-looks'
@@ -208,7 +209,7 @@
 
 {#snippet colors(hue: Hue | undefined, set: (h: Hue) => void, testid: string)}
 	<DropdownMenu.Sub>
-		<DropdownMenu.SubTrigger data-testid="{testid}-color"><span class="dvco-dot" style:background="var(--parasol-hue-{hue ?? 'gray'})"></span>Color</DropdownMenu.SubTrigger>
+		<DropdownMenu.SubTrigger data-testid="{testid}-color"><span class="dvco-dot" style:background="var(--parasol-hue-{choiceHue(hue)})"></span>Color</DropdownMenu.SubTrigger>
 		<DropdownMenu.SubContent class="max-h-80 min-w-36 overflow-y-auto">
 			<DropdownMenu.RadioGroup value={hue ?? 'gray'} onValueChange={(v) => set(v as Hue)}>
 				{#each HUES as h (h)}
@@ -304,7 +305,7 @@
 			{@const g = sec.group}
 			{@const gi = groups.indexOf(g)}
 			<div class="dvco-group" data-group-row={g.id} data-testid="group-row">
-				<span class="dvco-gutter"><span class="dvco-dot" style:background="var(--parasol-hue-{g.hue ?? 'gray'})"></span></span>
+				<span class="dvco-gutter"><span class="dvco-dot" style:background="var(--parasol-hue-{choiceHue(g.hue)})"></span></span>
 				{#if renaming === g.id}
 					{@render renameField(g.label, `group ${g.label}`)}
 				{:else}

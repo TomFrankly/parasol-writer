@@ -196,6 +196,7 @@
 				size="icon-xs"
 				class={optionsOpen ? 'bg-muted text-foreground' : ''}
 				aria-label="Link options"
+				aria-haspopup="dialog"
 				aria-expanded={optionsOpen}
 				onclick={() => (optionsOpen = !optionsOpen)}
 				data-testid="link-options-button"
@@ -221,6 +222,7 @@
 				size="icon-xs"
 				class={colorOpen ? 'bg-muted text-foreground' : 'text-muted-foreground'}
 				aria-label="Color"
+				aria-haspopup="dialog"
 				aria-expanded={colorOpen}
 				onclick={() => (colorOpen = !colorOpen)}
 				data-testid="format-color"

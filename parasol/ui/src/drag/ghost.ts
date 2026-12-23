@@ -7,6 +7,9 @@
  *   g.move(ev)                                    // on every move
  *   g.drop(() => landed)                          // on release: settles onto where it landed
  *
+ * Over something small that a drop goes inside, marked `data-drop-inside` (a sidebar folder), the
+ * ghost steps clear of it, so what's aimed at can be read.
+ *
  * With lift and settle on (flourish 26, `flourishes/drag-lift.css`) the ghost grows a touch and
  * tilts as it's picked up, and on release springs onto where the held thing landed (or back where
  * it started, after Esc). Its CSS holds the timing: under reduced motion, or with the piece off,
@@ -74,6 +77,9 @@ export type DropLine = {
 
 /** The class that dims what is held while its ghost is dragged: add it on drag start, remove it on release. */
 export const LIFTED = 'parasol-lifted'
+
+/** The gap (px) the ghost keeps from what it steps clear of. */
+const CLEAR = 6
 
 /** On the held thing in its new place while the ghost settles onto it, so only one shows. */
 const LANDING = 'parasol-drag-landing'
@@ -154,6 +160,22 @@ export function liftGhost(els: HTMLElement[], start: PointerEvent, opts: GhostOp
 		const dx = opts.axis === 'y' ? 0 : last.clientX - x0
 		const dy = opts.axis === 'x' ? 0 : last.clientY - y0
 		ghost.style.transform = `translate(${dx / k}px, ${dy / k}px)`
+		const by = clearOf(document.querySelector('[data-drop-inside]'), dx, dy)
+		ghost.style.translate = by ? `${by.x / k}px ${by.y / k}px` : ''
+		ghost.toggleAttribute('data-clear', !!by)
+	}
+	const size = { w: width, h: height ?? box.height }
+	/** How far the ghost steps off what the drop goes inside: under it (over it at the window's foot), and past the pointer when it moves both ways. */
+	const clearOf = (target: Element | null, dx: number, dy: number) => {
+		const r = target?.getBoundingClientRect()
+		// A card or a pane shows round the ghost.
+		if (!r?.height || r.height > size.h * 2) return null
+		const x = left + dx
+		const y = top + dy
+		if (x >= r.right || x + size.w <= r.left || y >= r.bottom || y + size.h <= r.top) return null
+		const below = r.bottom + CLEAR
+		const to = below + size.h > window.innerHeight ? r.top - CLEAR - size.h : below
+		return { x: opts.axis === 'y' ? 0 : last.clientX + CLEAR * 2 - x, y: to - y }
 	}
 
 	return {
@@ -164,6 +186,8 @@ export function liftGhost(els: HTMLElement[], start: PointerEvent, opts: GhostOp
 		drop(to?: Landing) {
 			cancelAnimationFrame(raf)
 			document.documentElement.classList.remove('parasol-dragging')
+			ghost.style.translate = ''
+			ghost.removeAttribute('data-clear')
 			ghost.classList.add('parasol-drag-settle')
 			const ms = settleTime(ghost)
 			if (!ms) return ghost.remove()

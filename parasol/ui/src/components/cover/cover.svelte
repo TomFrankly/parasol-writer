@@ -39,6 +39,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte'
 	import type { Attachment } from 'svelte/attachments'
+	import type { MetadataLevel } from '@parasolui/uploads'
 	import * as DropdownMenu from '../dropdown-menu'
 	import { ActionBar, type BarAction } from '../action-bar'
 	import * as Popover from '../popover'
@@ -55,7 +56,7 @@
 	import { shellTooltip } from '../../desktop/shellTooltip.svelte'
 	import { clampZoom, frameStyle, MAX_ZOOM, MIN_ZOOM, pictureOf, type Picture } from '../../picture/picture'
 	import { decodedPictures } from '../../picture/decoded'
-	import { pictureSources, type Source } from '../../picture/sources'
+	import type { Source } from '../../picture/sources'
 	import { playResize, snapshotResize, tokenMs, type ResizeSnapshot } from '../../motion/flip'
 	import { followers } from '../../motion/reveal'
 
@@ -64,8 +65,9 @@
 		previous,
 		onshown,
 		onchange,
-		sources = pictureSources(),
+		sources,
 		onupload,
+		metadata,
 		onaddsource,
 		editable = true,
 		repositioning = $bindable(false),
@@ -90,6 +92,8 @@
 		sources?: Source[]
 		/** A file from Change → Upload: the app stores it and sets the cover. */
 		onupload?: (file: File) => void
+		/** What a photo says about itself that goes when it's uploaded: where it was taken ('location'), everything but what drawing it needs ('all'), or nothing ('keep'). Default: 'location'. */
+		metadata?: MetadataLevel
 		/** The picker's "Add a source…". */
 		onaddsource?: () => void
 		/** Shows the bar and the editor; false for a cover that is only shown. */
@@ -611,6 +615,7 @@
 						picking = false
 						onupload(f)
 					})}
+				{metadata}
 				{onaddsource}
 				data-testid="{testid}-picker-body" />{:else}<BrowserWait code={picturePicker} bind:typed bind:caret bind:composing {label} data-testid="{testid}-picker-wait" />{/if}
 		</Popover.Content>

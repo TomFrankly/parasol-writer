@@ -17,7 +17,7 @@
 import { Fragment, type Node as PMNode } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { runtimeOf } from '../../core/runtime';
+import { runtimeOf, servicesOf } from '../../core/runtime';
 import { toMarkdown } from '../../markdown/write';
 import { blocksOf, containerAt, holds, outerContainer, type Block, type Container } from '../../model/blocks';
 import { depthOf } from '../../model/depth';
@@ -107,7 +107,7 @@ export function fillClipboard(data: DataTransfer, nodes: PMNode[], view?: Editor
 	} catch {
 		/* a browser that takes only the standard types */
 	}
-	if (hasPictures(nodes)) void copyPictures(nodes, payload);
+	if (hasPictures(nodes)) void copyPictures(nodes, payload, view && servicesOf(view.state).mediaPaths);
 }
 
 function copyBlocks(view: EditorView, event: ClipboardEvent, cut: boolean): boolean {

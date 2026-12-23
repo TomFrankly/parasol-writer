@@ -1,7 +1,7 @@
 // @vitest-environment node
 // parasol-check: the lints (rules 69, 70 and 24 with their tests), the contrast check for any repo's CSS, and a run against a small repo on disk.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -416,6 +416,56 @@ describe('contrast in any repo', () => {
 	it('takes a media query as a theme', () => {
 		const r = checkContrast(files, { themes: { light: ':root', dark: '@media (prefers-color-scheme: dark)' }, pairs: [{ text: '--foreground', on: '--background' }] })
 		expect(r.findings.map((f: { theme: string; pass: boolean }) => [f.theme, f.pass])).toEqual([['light', true], ['dark', false]])
+	})
+})
+
+describe('a run over a repo someone else wrote', () => {
+	const box = mkdtempSync(join(tmpdir(), 'parasol-other-'))
+	afterAll(() => rmSync(box, { recursive: true, force: true }))
+	const repo = (name: string, baseline?: string) => {
+		const root = join(box, name)
+		mkdirSync(join(root, 'src'), { recursive: true })
+		writeFileSync(join(root, 'src/a.css'), '.x { border: 1px dashed red; }\n')
+		if (baseline) writeFileSync(join(root, 'parasol-check.json'), JSON.stringify({ baseline }))
+		return root
+	}
+
+	it('never writes its baseline outside the repo', () => {
+		const victim = join(box, 'victim.json')
+		writeFileSync(victim, 'mine')
+		for (const [i, path] of ['../victim.json', 'src/../../victim.json', '../new.json'].entries()) expect(() => updateBaseline(repo(`out${i}`, path)), path).toThrow(/outside the repo/)
+		const linked = repo('linked')
+		symlinkSync(victim, join(linked, 'parasol-check-baseline.json'))
+		expect(() => updateBaseline(linked)).toThrow(/outside the repo/)
+		const dangling = repo('dangling')
+		symlinkSync(join(box, 'made.json'), join(dangling, 'parasol-check-baseline.json'))
+		expect(() => updateBaseline(dangling)).toThrow(/outside the repo/)
+		const folder = repo('folder', 'up/new.json')
+		symlinkSync(box, join(folder, 'up'))
+		expect(() => updateBaseline(folder)).toThrow(/outside the repo/)
+		expect(readFileSync(victim, 'utf8')).toBe('mine')
+		expect(existsSync(join(box, 'new.json')) || existsSync(join(box, 'made.json'))).toBe(false)
+		// Inside the repo it is written, and the command line may name a file anywhere.
+		updateBaseline(repo('inside', 'src/..base.json'))
+		updateBaseline(repo('out0', '../victim.json'), { baselinePath: join(box, 'given.json') })
+		expect(existsSync(join(box, 'inside/src/..base.json')) && existsSync(join(box, 'given.json'))).toBe(true)
+	})
+
+	it('doesn’t follow links to folders, which can lead back up', () => {
+		const root = repo('loops')
+		for (const name of ['l1', 'l2', 'l3']) symlinkSync('.', join(root, 'src', name))
+		expect(check(root).files).toBe(1)
+	})
+
+	it('reads a long stylesheet with no rules in time that grows with its length', () => {
+		const time = (n: number) => {
+			const start = performance.now()
+			analyze('src/a.css', 'a '.repeat(n), { kit: true, isApp: () => true, isTokens: () => false })
+			return performance.now() - start
+		}
+		time(1000)
+		// Trying every start of a run took 5 s here, and four times as long for each doubling.
+		expect(time(20_000)).toBeLessThan(1500)
 	})
 })
 

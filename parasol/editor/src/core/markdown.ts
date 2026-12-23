@@ -54,6 +54,8 @@ export interface MarkdownWriter {
 	/** Where the block being written sits: its parent and its index there. */
 	parent: Node;
 	index: number;
+	/** True when a new line alone reads back as a line break (`lineBreaks: 'paragraph'`), not as a space. */
+	eachLine?: boolean;
 }
 
 /** Reads a block that starts at line `at`. Returns what it made (none, one or more) and how many lines it used. */

@@ -100,6 +100,11 @@
 		gap: 1px;
 		opacity: 0;
 		transition: opacity var(--parasol-duration-fast);
+		/* Under a finger each is a target of its own (DesktopShell). */
+		& > :global(button) {
+			min-width: var(--parasol-finger, 0px);
+			min-height: var(--parasol-finger, 0px);
+		}
 	}
 	.parasol-sidebar-section-head:is(:hover, :focus-within) > .parasol-sidebar-section-actions,
 	.parasol-sidebar-section-actions:has(:global([aria-expanded='true'])) {

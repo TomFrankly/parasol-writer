@@ -675,17 +675,28 @@
 	/** Counts the page's changes and selection moves on a touch screen, so the toolbar's pressed tools follow. */
 	let revision = $state(0)
 	let toolbarHeight = $state(0)
-	const toolbarShown = $derived(touch && keyboardToolbar && typing && !readOnly && !unreadable)
+	/** A finger is writing on the page. */
+	const touchTyping = $derived(touch && typing && !readOnly && !unreadable)
+	const toolbarShown = $derived(keyboardToolbar && touchTyping)
 	// A host outside the page (a native shell's bar on its keyboard) draws it instead.
 	const toolbarHost = $derived(keyboardToolbarHost())
-	/** The toolbar's code, once it's in: a page with a mouse never fetches it. */
+	/** What only a finger wants (the keyboard toolbar, keeping its line in sight), once it's in: a page with a mouse never fetches it. */
 	let tools = $state.raw<Awaited<ReturnType<typeof touchTools>>>()
 	$effect(() => {
-		if (toolbarShown && !tools) touchTools().then((m) => (tools = m), (err) => console.error("The keyboard toolbar didn't load", err))
+		if (touchTyping && !tools) touchTools().then((m) => (tools = m), (err) => console.error("The keyboard toolbar didn't load", err))
 	})
 	$effect(() => untrack(() => whenIdle(blockMenuCode, editorMenu, ...(readOnly ? [] : [merging]))))
 	$effect(() => {
 		if (linkPreview) linkCard.preload()
+	})
+	/** The bar's room on the keyboard: none where a host outside the page draws it. */
+	const barRoom = $derived(toolbarShown && !toolbarHost ? toolbarHeight : 0)
+	let menuRoom = $state(0)
+	/** Counts what moves the caret on a touch screen: an edit, a key. A menu that measures again doesn't. */
+	let caretMoves = $state(0)
+	$effect(() => {
+		const kept = tools
+		if (kept) untrack(() => kept.keepCaretShown({ view: () => editor, host: () => mount, active: () => touchTyping, taken: () => barRoom + menuRoom, moves: () => caretMoves }))
 	})
 	/** When it last lost focus: the browser often takes it a moment before the editor is removed. */
 	let blurredAt = 0
@@ -954,7 +965,7 @@
 				const depth = history.depth
 				history.track(tr, before, after)
 				// Untracked: a transaction an effect dispatches must not make that effect depend on the count.
-				if (touch) untrack(() => typing && revision++)
+				if (touch) untrack(() => typing && (revision++, (tr.docChanged || tr.selectionSet) && caretMoves++))
 				undoSurface.track(tr)
 				sayUndo(tr, depth)
 			},
@@ -1025,7 +1036,7 @@
 <!-- The menus draw once the editor is made (they're placed at the shell around its host). -->
 {#if editor}
 	<FormatBar bind:this={formatBar} view={editor} bind:bar bind:linkDraft near={editor.dom} {remeasure} {linkOptions} {linkSearch} keyboardBar={touch && keyboardToolbar} />
-	<SlashMenu {slash} {matches} {hits} bind:index={slashIndex} bind:list={slashEl} near={editor.dom} docked={touch} above={toolbarShown && !toolbarHost ? toolbarHeight : 0} onpick={(item) => pickSlash(item)} onmention={(hit) => pickMention(hit)} />
+	<SlashMenu {slash} {matches} {hits} bind:index={slashIndex} bind:list={slashEl} near={editor.dom} docked={touch} above={barRoom} bind:taken={menuRoom} onpick={(item) => pickSlash(item)} onmention={(hit) => pickMention(hit)} />
 	{#if toolbarShown && tools}
 		{#if toolbarHost}
 			<tools.KeyboardToolbarHosted view={editor} {revision} host={toolbarHost} onlink={showLinkField} canLink={canEditLink} onpick={(kind) => pick(kind)} />

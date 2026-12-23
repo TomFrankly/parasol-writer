@@ -58,16 +58,16 @@ describe('a dialog with something unsaved', () => {
 		let typed = false
 		render(Fixture, { unsaved: () => typed })
 		await settle()
-		expect(history.state?.parasolUnsaved).toBeUndefined()
+		expect(history.state?.parasolLayers ?? []).toHaveLength(0)
 		typed = true
 		await fireEvent.input(screen.getByTestId('field'), { target: { value: 'More' } })
 		await settle()
-		expect(history.state?.parasolUnsaved).toBe(true)
+		expect(history.state?.parasolLayers).toHaveLength(1)
 		history.back()
 		await settle()
 		expect(question()).not.toBeNull()
 		await press('Discard')
-		expect(history.state?.parasolUnsaved).toBeUndefined()
+		expect(history.state?.parasolLayers ?? []).toHaveLength(0)
 	})
 })
 

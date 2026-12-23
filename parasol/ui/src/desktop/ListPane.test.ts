@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import Fixture from './ListPaneTriageFixture.test.svelte'
+import { RESULTS_DELAY_MS } from '../announce'
 import { LIST_FADE_PX, listEdge } from '../list-fade'
 
 describe('ListPane onopen', () => {
@@ -25,5 +26,16 @@ describe('ListPane edgeFade', () => {
 		const list = screen.getByRole('listbox')
 		expect(list.style.marginBlock).toBe('10px')
 		expect(listEdge(list)).toBe(10)
+	})
+})
+
+describe('ListPane search', () => {
+	it('says how many rows a search left, and when it left none', async () => {
+		const view = render(Fixture, { query: '' })
+		const said = () => document.querySelector('[data-parasol-announcer="polite"]')?.textContent
+		await view.rerender({ query: 'b' })
+		await vi.waitFor(() => expect(said()).toBe('1 result'), { timeout: RESULTS_DELAY_MS * 4 })
+		await view.rerender({ query: 'zz' })
+		await vi.waitFor(() => expect(said()).toBe('No results'), { timeout: RESULTS_DELAY_MS * 4 })
 	})
 })

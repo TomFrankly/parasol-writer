@@ -74,6 +74,24 @@ describe('visibleArea', () => {
 		stop()
 	})
 
+	it('ends above a keyboard the VirtualKeyboard API lays over the page', () => {
+		const vv = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, width: 400, height: innerHeight })
+		Object.defineProperty(window, 'visualViewport', { configurable: true, value: vv })
+		const keyboard = Object.assign(new EventTarget(), { overlaysContent: true, boundingRect: new DOMRect(0, 0, 0, 0) })
+		Object.defineProperty(navigator, 'virtualKeyboard', { configurable: true, value: keyboard })
+		let area: ReturnType<typeof visibleArea> | undefined
+		const stop = $effect.root(() => {
+			area = visibleArea()
+		})
+		flushSync()
+		expect(area!.current.height).toBe(innerHeight)
+		keyboard.boundingRect = new DOMRect(0, innerHeight - 280, 400, 280)
+		keyboard.dispatchEvent(new Event('geometrychange'))
+		expect(area!.current.height).toBe(innerHeight - 280)
+		stop()
+		delete (navigator as { virtualKeyboard?: unknown }).virtualKeyboard
+	})
+
 	it('takes nothing off where the visual viewport already shrank for the keyboard', () => {
 		const vv = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, width: 400, height: innerHeight - 300 })
 		Object.defineProperty(window, 'visualViewport', { configurable: true, value: vv })

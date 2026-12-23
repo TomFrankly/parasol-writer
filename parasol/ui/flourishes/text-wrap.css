@@ -16,4 +16,10 @@
 	:is(p, li, figcaption) {
 		text-wrap-style: pretty;
 	}
+	/* Not in the page editor's document, read-only and previews too: WebKit takes about ten times as
+	   long to lay out a paragraph with it, on every keystroke and resize of a long page, and a line
+	   being typed would change its breaks above the caret. */
+	:where(.pm-doc) :is(p, li, figcaption) {
+		text-wrap-style: auto;
+	}
 }

@@ -292,6 +292,7 @@ function writer(parent: Node, cache?: WeakMap<Node, string>, eachLine = false): 
 		},
 		parent,
 		index: 0,
+		eachLine,
 	};
 	return { md, rules };
 }

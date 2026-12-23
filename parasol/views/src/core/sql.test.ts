@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { DatabaseSync, type StatementSync } from 'node:sqlite'
 import type { DataSource, Field, Value } from './model'
 import type { FilterItem, FilterRule, SortRule } from './view'
-import { makeView } from './view'
+import { groupBy, makeView } from './view'
 import { setRefResolver } from './refs'
 import { TYPES, groupable } from './types'
 import { answerFromSource, queryOfView, type QueryRequest } from './remote-query'
@@ -457,6 +457,80 @@ describe('a field added, filled and dropped at run time', () => {
 			expect(answerQuery(c, t, req).total, q).toBe(answerFromSource(mem2, req).total)
 		}
 		expect(c.all("SELECT name FROM sqlite_master WHERE name LIKE '%note%' OR name LIKE '%tags%'")).toEqual([])
+		d.close()
+	})
+})
+
+describe('values and requests made to break it', () => {
+	const HOSTILE: Value[] = ['\u0000j', '\u0000j{', '\u0000j{"src":"x"}', '\u0000', "'; DROP TABLE t_things; --", '"', '%_\\', '{"a":1}', '[', '\ud800', '__proto__', 'constructor', 'toString', '', ['\u0000j', '__proto__'], [], { src: '\u0000j{' } as Value, NaN, Infinity, -0, 1e308, true, false, null]
+	const open = () => {
+		const d = new DatabaseSync(':memory:')
+		const c = nodeConn(d)
+		for (const s of SHARED_TABLES) d.exec(s)
+		for (const s of createTable(PT)) d.exec(s)
+		const t: SqlTable = { ...T, key: 'hostile' }
+		for (const s of createTable(t)) d.exec(s)
+		return { d, c, t }
+	}
+	it('text that looks like a stored rich value reads back as the text it is', () => {
+		const { d, c, t } = open()
+		insertRows(c, t, HOSTILE.map((v, i) => ({ id: String(i + 1), values: { note: v } })))
+		rebuildSearch(c, t)
+		writeEdits(c, t, { db: 'x', edits: [{ row: '20', field: 'name', value: '\u0000j{' }] })
+		const rows = answerQuery(c, t, { db: 'x', query: { sorts: [], filters: [], match: 'all', search: '' }, windows: [{ offset: 0, limit: 100 }] }).windows[0].rows
+		const at = (v: Value) => rows[HOSTILE.indexOf(v)].values.note
+		for (const v of ['\u0000j', '\u0000j{', '\u0000j{"src":"x"}', '\u0000', '{"a":1}', '['] as Value[]) expect(at(v), JSON.stringify(v)).toBe(v)
+		expect(rows[19].values.name).toBe('\u0000j{')
+		d.close()
+	})
+	it('a stored value that can’t be read doesn’t take the other rows with it', () => {
+		const { d, c, t } = open()
+		insertRows(c, t, [{ id: '1', values: { name: 'one' } }, { id: '2', values: { name: 'two' } }])
+		rebuildSearch(c, t)
+		d.exec(`UPDATE "t_hostile" SET "c_note" = char(0) || 'j{', "c_tags" = '[', "c_pic" = '{' WHERE id = '1'`)
+		const rows = answerQuery(c, t, { db: 'x', query: { sorts: [], filters: [], match: 'all', search: '' }, windows: [{ offset: 0, limit: 9 }] }).windows[0].rows
+		expect(rows.map((r) => r.values.name)).toEqual(['one', 'two'])
+		expect(rows[0].values).toMatchObject({ tags: [], pic: null })
+		d.close()
+	})
+	it('any value in any column can be kept, sorted, grouped, searched and changed', () => {
+		const { d, c, t } = open()
+		insertRows(c, t, HOSTILE.map((v, i) => ({ id: String(i + 1), values: Object.fromEntries(FIELDS.map((f) => [f.id, v])) })))
+		rebuildSearch(c, t)
+		for (const f of FIELDS) for (const [i, value] of HOSTILE.entries()) writeEdits(c, t, { db: 'x', edits: [{ row: String(HOSTILE.length - i), field: f.id, value }] })
+		for (const f of FIELDS) {
+			const view = makeView(FIELDS)
+			view.sorts = [{ field: f.id, dir: 'desc' }]
+			if (groupable(f)) groupBy(view, f)
+			view.search = `"${f.id}' OR 1=1 --`
+			for (const search of ['', view.search]) {
+				view.search = search
+				const got = answerQuery(c, t, { ...queryOfView(view, FIELDS), db: 'x', perGroup: { limit: 2, limits: {} } })
+				// Grouped, a row counts once in each of its groups.
+				if (search) expect(got.total, f.id).toBe(0)
+				else expect(got.total, f.id).toBeGreaterThanOrEqual(HOSTILE.length)
+			}
+		}
+		expect(Number(c.get('SELECT count(*) AS n FROM "t_hostile"')?.n)).toBe(HOSTILE.length)
+		d.close()
+	})
+	it('groups named like an object’s own parts are groups like any other', () => {
+		const { d, c, t } = open()
+		const rows = ['constructor', 'toString', '__proto__'].flatMap((note, g) => [0, 1, 2].map((i) => ({ id: String(g * 3 + i + 1), values: { note } })))
+		insertRows(c, t, rows)
+		rebuildSearch(c, t)
+		const view = makeView(FIELDS)
+		groupBy(view, FIELDS.find((f) => f.id === 'note')!)
+		const req: QueryRequest = { ...queryOfView(view, FIELDS), db: 'x', perGroup: { limit: 2, limits: {} } }
+		for (const got of [answerQuery(c, t, req), answerFromSource(memorySource(rows), req)]) {
+			const keys = got.groups!.map((g) => g.key)
+			expect(keys.length).toBeGreaterThanOrEqual(3)
+			for (const k of keys.filter((k) => /constructor|toString|__proto__/.test(k))) expect(Object.getOwnPropertyDescriptor(got.groupRows!, k)?.value, k).toHaveLength(2)
+		}
+		for (const kind of ['constructor', 'toString', '__proto__']) {
+			const by = { ...req, group: { ...req.group, order: { by: 'summary', field: 'n', kind } } } as unknown as QueryRequest
+			expect(() => answerQuery(c, t, by), kind).not.toThrow()
+		}
 		d.close()
 	})
 })

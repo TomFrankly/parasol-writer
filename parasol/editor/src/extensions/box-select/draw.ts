@@ -8,7 +8,7 @@
 import type { EditorView } from 'prosemirror-view'
 import { containerAt, docContainer, type Container } from '../../model/blocks'
 import { drawnBlocks, firstWhere } from '../../core/rects'
-import { lineAtEnd, pressBelowLastBlock } from '../paragraph'
+import { lineAtEnd, lineBetween, pressBelowLastBlock } from '../paragraph'
 import { clear, dragging, focus, selectBlocks } from './state'
 
 /** Presses that aren't the margin's: a block's own content, a control, a menu, a typed field. */
@@ -69,8 +69,9 @@ export function initBoxSelect(view: EditorView, area: HTMLElement): () => void {
 		if (!area.contains(t) || (!inside && t.closest(NOT_HERE)) || onScrollbar(e, t)) return
 		// Whose blocks the box takes: the pressed container's, else the page's.
 		const scope = inside ? inside.start : 0
-		// No text selection or caret from this press: it's the start of a box, or a click on nothing
-		// (below the last block, a click types on a line there: paragraph/click-below.ts).
+		// No text selection or caret from this press: it's the start of a box, or a click on nothing.
+		// (A click below the last block types on a line there, and one between two blocks puts the caret
+		// in the nearer one's line: paragraph/click-below.ts, click-between.ts.)
 		e.preventDefault()
 		const below = !inside && pressBelowLastBlock(view, e)
 		const sc = scrollerOf(area)
@@ -142,7 +143,7 @@ export function initBoxSelect(view: EditorView, area: HTMLElement): () => void {
 			update()
 		}
 		const swallow = (c: Event) => c.stopPropagation()
-		const up = () => {
+		const up = (ev: PointerEvent) => {
 			removeEventListener('pointermove', move)
 			removeEventListener('pointerup', up)
 			removeEventListener('pointercancel', up)
@@ -150,6 +151,7 @@ export function initBoxSelect(view: EditorView, area: HTMLElement): () => void {
 			dragging.delete(view)
 			if (!box) {
 				if (below) lineAtEnd(view)
+				else if (t === view.dom && ev.type === 'pointerup') lineBetween(view, e)
 				return
 			}
 			box.remove()

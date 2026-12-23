@@ -49,7 +49,7 @@ export function columnsWith({ nested = false }: { nested?: boolean } = {}): Exte
 				attrs: { width: { default: 1 }, directive: { default: null } },
 				unsetAttrs: { directive: null },
 				parseDOM: [{ tag: 'div[data-type="column"]', getAttrs: (dom) => ({ width: Number((dom as HTMLElement).dataset.width) || 1, directive: keptAttributes((dom as HTMLElement).dataset.directive) }) }],
-				toDOM: (node) => ['div', { class: 'pm-column', 'data-type': 'column', 'data-width': String(node.attrs.width), ...(node.attrs.directive && { 'data-directive': String(node.attrs.directive) }), style: `flex-grow: ${node.attrs.width}` }, 0],
+				toDOM: (node) => ['div', { class: 'pm-column', 'data-type': 'column', 'data-width': String(node.attrs.width), ...(node.attrs.directive && { 'data-directive': String(node.attrs.directive) }), style: `flex-grow: ${Number(node.attrs.width) || 1}` }, 0],
 			},
 		},
 		nodeViews: () => ({ column: (node) => new ColumnView(node) }),

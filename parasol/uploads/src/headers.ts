@@ -7,6 +7,7 @@
  * served or shown as one of `INERT_TYPES` (an SVG only after it has been cleaned), and anything
  * else is a download.
  */
+import { plainName } from './names';
 
 /**
  * Every type a blob from `showFile` can have, and every type `headersFor` lets a browser show in
@@ -49,8 +50,7 @@ export const isInert = (type: string): boolean => INERT.has(essence(type));
 /** `attachment; filename="…"` with the name made safe for a header, and its UTF-8 form. */
 function disposition(kind: 'inline' | 'attachment', name?: string): string {
 	if (!name) return kind;
-	// eslint-disable-next-line no-control-regex
-	const clean = name.replace(/[\u0000-\u001f\u007f"\\/]/g, '').trim();
+	const clean = plainName(name).replace(/["\\/]/g, '').trim();
 	if (!clean) return kind;
 	const ascii = clean.replace(/[^\x20-\x7e]/g, '_');
 	const utf8 = encodeURIComponent(clean).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);

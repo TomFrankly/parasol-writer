@@ -8,7 +8,7 @@ import { inertSiblings } from './inert'
  * whichever editor has the selection, such as the message box in Give Feedback. An editor
  * behind the modal is inert itself, so it can't select text to show its bar.
  */
-const KEEP = '[data-parasol-toast], [data-parasol-tooltip], [data-format-bar]'
+const KEEP = '[data-parasol-toast], [data-parasol-toast-room], [data-parasol-tooltip], [data-format-bar]'
 
 /**
  * Put on a modal `Dialog.Content` / `Sheet.Content`. While it is mounted open, everything

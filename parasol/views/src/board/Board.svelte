@@ -274,7 +274,7 @@
 <BulkEditor {vm} />
 
 <style>
-	/* The board holds the focus for its keys (data-focus-park: no ring); the selected cards show where they are. */
+	/* The board holds the focus for its keys (data-focus-park): the selected cards show where they are, and the keyboard ring goes on them (views.css). */
 	/* No rubber band, only on an axis it scrolls (markScrolls): grown to fit inside a page that
 	   scrolls, it must not end the wheel there. */
 	.dv-board:global([data-scrolls-y]) {

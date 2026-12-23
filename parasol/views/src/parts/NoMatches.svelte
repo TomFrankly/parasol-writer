@@ -20,14 +20,16 @@
 	const filtered = $derived(filterRules(vm.view).some((r) => ruleApplies(r, vm.source.fields, vm.kinds)))
 	/** Nothing is in the view's scope: the reader's filter and search have nothing to answer for. */
 	const unscoped = $derived(vm.result.inScope === 0)
+	/** The source has rows, or none came back because of the search or filters it ran itself (`narrowed`). */
+	const some = $derived(!!vm.source.rows.length || vm.narrowed)
 	const text = $derived(
-		!vm.source.rows.length ? 'No rows yet.' : unscoped ? 'Nothing here yet.' : q ? `No results for “${q}”${filtered ? ' with these filters' : ''}.` : filtered ? 'No rows match these filters.' : 'No rows match this view.',
+		!some ? `No ${vm.words.rows} yet.` : unscoped ? 'Nothing here yet.' : q ? `No results for “${q}”${filtered ? ' with these filters' : ''}.` : filtered ? `No ${vm.words.rows} match these filters.` : `No ${vm.words.rows} match this view.`,
 	)
 </script>
 
 <span class="dv-no-matches" data-testid="no-matches">
 	<span>{text}</span>
-	{#if vm.source.rows.length && !unscoped && (q || filtered)}
+	{#if some && !unscoped && (q || filtered)}
 		<span class="dv-no-matches-actions">
 			{#if q}<Button variant="ghost" size="sm" class={quiet} onclick={() => (vm.view.search = '')} data-testid="no-matches-clear-search">Clear search</Button>{/if}
 			{#if filtered && canClearFilters(vm.view)}<Button variant="ghost" size="sm" class={quiet} onclick={() => clearFilters(vm.view)} data-testid="no-matches-clear-filters">Clear filters</Button>{/if}

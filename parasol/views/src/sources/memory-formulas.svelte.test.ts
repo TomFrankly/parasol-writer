@@ -1,7 +1,8 @@
 // A source's formula runner (MemorySourceOptions.formulas): the app passes in a formula language, and
 // formula cells come from it with its errors. Without one, `{Field}` templates work as before.
 import '@testing-library/jest-dom/vitest'
-import { afterEach, describe, expect, it } from 'vitest'
+import { flushSync } from 'svelte'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render } from '@testing-library/svelte'
 import { MemorySource, type MemoryRow } from './memory.svelte'
 import CellValue from '../parts/CellValue.svelte'
@@ -58,5 +59,54 @@ describe('CellValue error', () => {
 		const el = getByTestId('formula-error')
 		expect(el).toHaveTextContent('Not a number.')
 		expect(el).toHaveAttribute('role', 'note')
+	})
+
+	describe('a formula that reads something outside the source', () => {
+		let rate = 2
+		const rated: FormulaRunner = { run: (_field, _fields, read) => ({ value: Number(read('n')) * rate }) }
+
+		for (const raw of [true, false]) {
+			it(`recalculate() works it out again, and keeps the rows and the undo steps (${raw ? 'raw' : 'deep'})`, () => {
+				rate = 2
+				const s = new MemorySource(fields(), rows(), { formulas: rated, raw })
+				s.write([{ row: 'a', field: 'n', value: 5 }])
+				const events = vi.fn()
+				s.subscribe(events)
+				const seen: unknown[] = []
+				const stop = $effect.root(() => {
+					$effect(() => void seen.push([s.cell('a', 'calc').value, ...s.column!('calc')]))
+				})
+				flushSync()
+				const data = s.data
+				rate = 3
+				expect(s.column!('calc')).toEqual([10])
+				s.recalculate()
+				flushSync()
+				expect(seen).toEqual([[10, 10], [15, 15]])
+				expect(s.data).toBe(data)
+				expect(events).not.toHaveBeenCalled()
+				s.undo()
+				expect([s.cell('a', 'n').value, s.cell('a', 'calc').value]).toEqual([4, 12])
+				stop()
+			})
+		}
+
+		it('can be called from an effect that reads what changed', () => {
+			let from = $state(2)
+			const s = new MemorySource(fields(), rows(), { formulas: rated })
+			let ran = 0
+			const stop = $effect.root(() => {
+				$effect(() => {
+					rate = from
+					ran++
+					s.recalculate()
+				})
+			})
+			flushSync()
+			from = 10
+			flushSync()
+			expect([ran, s.cell('a', 'calc').value]).toEqual([2, 40])
+			stop()
+		})
 	})
 })

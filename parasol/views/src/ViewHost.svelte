@@ -123,11 +123,16 @@
     naming what went ("Deleted 3 rows", "Deleted The Starry Night") with Undo, which (or ⌘Z) puts it back
     where it was (design rule 97). Pass the app's `toaster` so it joins the app's stack; without
     one the view shows its own at its foot.
-  - Nothing in a source that can't add rows (a log nothing has written to yet): `empty` draws the
-    app's own empty state (the kit's EmptyState, "Nothing caught yet") in place of the layout, under
-    the toolbar. A source that can add rows shows Add row there instead (design rule 91), and a
-    view emptied by its filter or search says so by name ("No results for “zzz”") with Clear search
-    or Clear filters (parts/NoMatches).
+  - Nothing in the source: `empty` draws the app's own empty state (the kit's EmptyState, "Nothing
+    caught yet") under the toolbar. Where rows can be added it sits above the Add row (design rule
+    91), so an app doesn't draw one of its own over the view; a source that can't add rows (a log
+    nothing has written to yet) shows it alone. A view emptied by its filter or search says so by
+    name ("No results for “zzz”") with Clear search or Clear filters (parts/NoMatches), whether the
+    view or the source ran them.
+  - An app that isn't a database: `nouns` gives the view the app's words for a row and a property
+    (`{ row: ['note', 'notes'], property: ['detail', 'details'] }`), so its menus say "New note
+    above", "Hide 2 notes" and "Edit detail"; `viewSettings={false}` takes away the settings that
+    are about a database (Layout, Properties, Filter, Sort).
   - A view about one thing (a project's page showing its own tasks): set `view.scope`, rules the app
     owns that every row must match before the reader's filter is asked (core/view.ts ViewConfig.scope).
     The reader never sees them as rules: Clear, the Filter count, Copy filters and the address leave
@@ -174,7 +179,7 @@
     </ViewHost>
 
   - The toolbar's ⋯ menu holds only what the app turns on, and isn't drawn when that's nothing:
-    `exportCSV` (Export as CSV; never on a paged source), `importCSV` (Import CSV…, while the
+    `exportCSV` (Export as CSV, with Safe for spreadsheets under it; never on a paged source), `importCSV` (Import CSV…, while the
     source can add and edit rows), `trash` (Trash, the rows deleted, to restore; for a source that
     keeps them) and `moreMenu`, the app's own items under them. On a phone with
     an editable source, Undo and Redo lead it (there's no ⌘Z). Hidden rows are shown or unhidden
@@ -319,7 +324,9 @@
 	import type { EdgeFade } from '@parasolui/ui/list'
 	import type { DataSource, Field } from './core/model'
 	import { hasRow } from './core/model'
-	import { openIn, peekShows, previewLength, type ViewConfig } from './core/view'
+	import { filterRules, openIn, peekShows, previewLength, ruleApplies, type ViewConfig, type ViewNouns } from './core/view'
+	import { allRows, rowCount } from './core/query'
+	import { resultsAnnouncer } from '@parasolui/ui/a11y'
 	import { ViewModel, type CardCover, type DeleteWords, type FieldMenuItem, type RowDrop, type FormulaEditorFor, type OpenAs, type RowMenuFor, type ScopeChip, type ViewSelection } from './view-model.svelte'
 	import type { ViewMenuItem } from './toolbar/more-items'
 	import { isPaged } from './sources/paged.svelte'
@@ -344,6 +351,7 @@
 	import SlowLine from './parts/SlowLine.svelte'
 	import ErrorLine from './parts/ErrorLine.svelte'
 	import { EmptyState, MenuButton, DockPane, markScrolls } from '@parasolui/ui/desktop'
+	import { backLayer } from '@parasolui/ui/back-layer'
 	import { viewport } from '@parasolui/ui/viewport'
 	import { BUSY_MIN_VISIBLE_MS, useDelayedBusy } from '@parasolui/ui/delayed-busy'
 	import { Button } from '@parasolui/ui/button'
@@ -384,6 +392,7 @@
 		filterBar = true,
 		settingsDocked = true,
 		scopeChip,
+		nouns,
 		rowData,
 		toaster,
 		loading = false,
@@ -399,7 +408,7 @@
 		onnew,
 		newRow,
 		newLabel = 'New',
-		searchPlaceholder = 'Find rows',
+		searchPlaceholder,
 		toolbar = 'full',
 		tabs,
 		sidebarToggle = true,
@@ -479,7 +488,7 @@
 		pageWidth?: { default?: number; min?: number; max?: number }
 		/** The room (px) the view always keeps beside the side pane. 420 unless given; a narrow list can take 240. */
 		viewMin?: number
-		/** Drawn in place of the layout while the source has no rows and can't add one. */
+		/** The app's own words for a source with no rows (the kit's EmptyState): above Add row where rows can be added, in place of the layout where they can't. A search or filter that matched nothing says so itself. */
 		empty?: Snippet
 		/** Where an opened row shows: the side pane, a modal over the view (ItemDialog), or 'app': the host draws no page and the app shows the row where it likes (`opened`, `onopen`). */
 		rowIn?: 'pane' | 'modal' | 'app'
@@ -495,6 +504,8 @@
 		settingsDocked?: boolean
 		/** Names the view's scope (`view.scope`) in the filter bar, in the app's words: a quiet chip before the reader's rules that Clear leaves alone. `{ label, tooltip?, icon? }`; without it a scoped view shows no chip. */
 		scopeChip?: ScopeChip
+		/** The app's words for a row and a property, one and many, used in the view's menus, buttons and messages: `{ row: ['note', 'notes'], property: ['detail', 'details'] }` gives "New note", "Hide 2 notes" and "Edit detail". Left out, a row is a row in a table, a card on a board and an item elsewhere. */
+		nouns?: ViewNouns
 		/** A row's untyped data (JSON from an API, say), listed in the modal under the row's properties, minus the fields it already shows. */
 		rowData?: (row: string) => unknown
 		/** The app's toaster, where a delete says what went with Undo (design rule 97). Without one, the view shows its own toasts. */
@@ -557,7 +568,7 @@
 		edgeFade?: EdgeFade
 		/** The app's own items in a property's header menu (a table column's), under Parasol UI's: what to list for the field it gets. */
 		fieldMenu?: (field: Field) => FieldMenuItem[]
-		/** Export as CSV in the toolbar's ⋯ menu (never on a paged source). Off unless the app turns it on. */
+		/** Export as CSV in the toolbar's ⋯ menu (never on a paged source), with Safe for spreadsheets under it: on, text a spreadsheet would read as a formula gets an apostrophe before it. Off unless the app turns it on. */
 		exportCSV?: boolean
 		/** Import CSV… in the toolbar's ⋯ menu, while the source can add and edit rows. Off unless the app turns it on. */
 		importCSV?: boolean
@@ -725,6 +736,9 @@
 	$effect(() => {
 		vm.scopeChip = scopeChip ?? null
 	})
+	$effect.pre(() => {
+		vm.nouns = nouns ?? null
+	})
 	$effect(() => {
 		vm.fieldMenu = fieldMenu ?? null
 	})
@@ -763,10 +777,16 @@
 		const now = vm.filling
 		untrack(() => {
 			if (now) loadedNote = ''
-			else if (wasFilling && !failed) loadedNote = `${vm.source.rows.length.toLocaleString()} ${vm.source.rows.length === 1 ? 'row' : 'rows'} loaded`
+			else if (wasFilling && !failed) loadedNote = `${vm.source.rows.length.toLocaleString()} ${vm.source.rows.length === 1 ? vm.words.row : vm.words.rows} loaded`
 		})
 		wasFilling = now
 	})
+	// A new search or filter says how many rows it left, once it settles: the focus stays where it was typed.
+	const asked = $derived(JSON.stringify([vm.view.search.trim(), filterRules(vm.view).filter((r) => ruleApplies(r, vm.source.fields, vm.kinds))]))
+	const NOTHING_ASKED = JSON.stringify(['', []])
+	const matched = $derived(vm.result.groups ? vm.result.groups.reduce((n, g) => n + rowCount(g), 0) : vm.positional ? vm.rowCount : allRows(vm.result).length)
+	const sayResults = resultsAnnouncer()
+	$effect(() => sayResults(asked === NOTHING_ASKED ? '' : asked, matched, { waiting: busy || !!failed, words: [vm.words.item, vm.words.items] }))
 	const retry = $derived(onretry ?? (paged ? () => paged.refresh() : undefined))
 	// Its first rows are asked for when the view works out its query, which the skeleton doesn't read.
 	$effect(() => {
@@ -1102,22 +1122,7 @@
 	// A phone's stacked page is a history entry, so the browser's Back closes it. An address that
 	// pushes has made one already; `history="none"` makes none.
 	const ownEntry = $derived(stacked && asPage && historyMode !== 'none' && !(route && historyMode === 'push'))
-	let entry = false
-	$effect(() => {
-		const on = ownEntry
-		untrack(() => {
-			if (on && !entry) {
-				history.pushState({ ...(history.state ?? {}), parasolStack: paneId }, '')
-				entry = true
-			} else if (!on && entry) {
-				entry = false
-				if (history.state?.parasolStack === paneId) history.back()
-			}
-		})
-	})
-	function popped() {
-		if (entry && history.state?.parasolStack !== paneId) ((entry = false), vm.close())
-	}
+	backLayer({ open: () => ownEntry, close: () => vm.close(), when: () => true })
 
 	function row(id: string, as: OpenedRow['as']): OpenedRow {
 		const index = vm.position(id)
@@ -1297,16 +1302,16 @@
 		const picked = () => vm.rows.filter((r) => vm.sel.isRow(r))
 		const a = (id: string, label: string, keys: string[], run: () => void, more: Partial<Action> = {}): Action => ({ id: `${prefix}.${id}`, label, group, keys, browserKeys: true, run, ...more })
 		return [
-			a('next', 'Select next row', ['ArrowDown'], press('ArrowDown'), { enabled: rows, icon: 'lucide:arrow-down' }),
-			a('previous', 'Select previous row', ['ArrowUp'], press('ArrowUp'), { enabled: rows, icon: 'lucide:arrow-up' }),
-			a('open', 'Open selected row', ['Mod+Enter'], () => vm.cursor && vm.open(vm.cursor), { enabled: () => !!vm.cursor, icon: 'lucide:panel-right-open' }),
-			a('delete', vm.deleteWords?.label ?? 'Delete selected rows', ['Delete', 'Backspace'], () => vm.removeRows(picked()), {
+			a('next', `Select next ${vm.words.row}`, ['ArrowDown'], press('ArrowDown'), { enabled: rows, icon: 'lucide:arrow-down' }),
+			a('previous', `Select previous ${vm.words.row}`, ['ArrowUp'], press('ArrowUp'), { enabled: rows, icon: 'lucide:arrow-up' }),
+			a('open', `Open selected ${vm.words.row}`, ['Mod+Enter'], () => vm.cursor && vm.open(vm.cursor), { enabled: () => !!vm.cursor, icon: 'lucide:panel-right-open' }),
+			a('delete', vm.deleteWords?.label ?? `Delete selected ${vm.words.rows}`, ['Delete', 'Backspace'], () => vm.removeRows(picked()), {
 				enabled: () => vm.canRemove && picked().length > 0,
-				labelNow: () => vm.deleteWords?.label ?? (picked().length > 1 ? `Delete ${picked().length} rows` : 'Delete selected row'),
+				labelNow: () => vm.deleteWords?.label ?? (picked().length > 1 ? `Delete ${picked().length} ${vm.words.rows}` : `Delete selected ${vm.words.row}`),
 				icon: 'lucide:trash-2',
 				noRecent: true,
 			}),
-			a('rowMenu', 'Open row menu', ['Mod+/'], press('/', true), { enabled: () => !!vm.cursor, icon: 'lucide:ellipsis' }),
+			a('rowMenu', `Open ${vm.words.row} menu`, ['Mod+/'], press('/', true), { enabled: () => !!vm.cursor, icon: 'lucide:ellipsis' }),
 			// A full page in place of the view has no view to search or filter: neither is offered.
 			a('search', 'Search this view', ['/'], () => vm.focusSearch(), { enabled: () => !covered && vm.canSearch, icon: 'lucide:search' }),
 			a('filter', 'Add a filter', ['F'], () => vm.askFilter(), { enabled: () => !covered, icon: 'lucide:list-filter' }),
@@ -1317,7 +1322,7 @@
 
 {#snippet start()}{#if onmenu && viewport.phone}<MenuButton onclick={onmenu} />{/if}{@render lead?.()}{/snippet}
 
-<svelte:window onpopstate={popped} onkeydown={stray} />
+<svelte:window onkeydown={stray} />
 
 {#snippet rowPage(id: string, as: 'side' | 'center' | 'page')}
 	{#if page}{@render page(row(id, as))}{:else}
@@ -1355,15 +1360,15 @@
 			{#if header}<div class="dv-header" data-testid="view-header">{@render header()}</div>{/if}
 			<ViewBody {vm} {views} lead={(onmenu && viewport.phone) || lead ? start : undefined} {end} onnew={newHandler} {newLabel} {searchPlaceholder} {toolbar} {tabs} {sidebarToggle} {busy} {settingsDocked}>
 				{#if failed && !vm.source.rows.length}<div class="dv-empty-state" data-testid="view-error" {@attach markScrolls()}>
-						<EmptyState icon="lucide:cloud-off" title="Couldn't load these rows" description={failed}>
+						<EmptyState icon="lucide:cloud-off" title="Couldn't load these {vm.words.rows}" description={failed}>
 							{#snippet actions()}{#if retry}<Button variant="outline" size="sm" onclick={retry} data-testid="view-retry">Retry</Button>{/if}{/snippet}
 						</EmptyState>
 					</div>
-				{:else if firstLoad || skeleton.current}<LayoutSkeleton {vm} shown={skeleton.current} />{:else if empty && !vm.source.rows.length && !vm.empty}<div class="dv-empty-state" data-testid="view-empty" {@attach markScrolls()}>{@render empty()}</div>{:else}{#key vm}<div class="dv-layouts" class:listed tabindex="-1" bind:this={layouts} bind:clientWidth={areaWidth}>
+				{:else if firstLoad || skeleton.current}<LayoutSkeleton {vm} shown={skeleton.current} />{:else if empty && !vm.source.rows.length && !vm.empty && !vm.narrowed}<div class="dv-empty-state" data-testid="view-empty" {@attach markScrolls()}>{@render empty()}</div>{:else}{#if empty && vm.empty && !vm.source.rows.length}<div class="dv-empty-lead" data-testid="view-empty">{@render empty()}</div>{/if}{#key vm}<div class="dv-layouts" class:listed tabindex="-1" bind:this={layouts} bind:clientWidth={areaWidth}>
 						<div class="dv-own" class:behind={listed} bind:this={own} style:width={frozen === null ? undefined : `${frozen}px`} inert={listed} aria-hidden={listed || undefined} bind:clientWidth={ownWidth}><Layout {vm} /></div>
 						{#if listed}<Listed {vm} />{/if}
 					</div>{/key}{/if}
-				{#if failed && vm.source.rows.length}<ErrorLine error={failed} onretry={retry} />{:else if busy || progress}<SlowLine slow={isSlow} {progress} />{/if}
+				{#if failed && vm.source.rows.length}<ErrorLine error={failed} onretry={retry} />{:else if busy || progress}<SlowLine slow={isSlow} {progress} rows={vm.words.rows} />{/if}
 				<span class="sr-only" role="status" data-testid="view-loaded-note">{loadedNote}</span>
 			</ViewBody>
 		</div>
@@ -1400,7 +1405,7 @@
 	{#if rowIn === 'modal' && dialogs}
 		{@const Dialog = dialogs.Dialog}
 		<Dialog.Root open={inModal} onOpenChange={(o) => !o && vm.close()}>
-			<Dialog.Content onEscapeKeydown={modalEsc.onEscapeKeydown} look="surface" size="lg" growCard={false} container={inside} class="dv-item-dialog" data-dv-page={pageKey} aria-label={modalShown ? vm.title(modalShown) || 'Untitled' : 'Row'} data-testid="item-dialog">
+			<Dialog.Content onEscapeKeydown={modalEsc.onEscapeKeydown} look="surface" size="lg" growCard={false} container={inside} class="dv-item-dialog" data-dv-page={pageKey} aria-label={modalShown ? vm.title(modalShown) || 'Untitled' : vm.words.Row} data-testid="item-dialog">
 				<!-- The page inside hears an Escape first; this box tells the dialog whether it took one (parts/inner-escape). -->
 				<div style="display: contents" {@attach modalEsc.attach}>
 					{#if modalShown}{#if page}{@render page(row(modalShown, 'modal'))}{:else if rowPages.current}<rowPages.current.ItemDialog {vm} id={modalShown} data={rowData?.(modalShown)} />{:else}<PageWait {vm} id={modalShown} as="modal" />{/if}{/if}
@@ -1488,6 +1493,18 @@
 		flex-direction: column;
 		height: 100%;
 		overflow: auto;
+	}
+	/* Above the layout's Add row, which takes the rest of the height. */
+	:global(.dv-layout):has(> .dv-empty-lead) {
+		display: flex;
+		flex-direction: column;
+	}
+	.dv-empty-lead {
+		flex: none;
+	}
+	.dv-empty-lead + .dv-layouts {
+		flex: 1;
+		min-height: 0;
 	}
 	/* No rubber band, only while it scrolls (markScrolls), as the layouts do. */
 	.dv-empty-state:global([data-scrolls-y]) {

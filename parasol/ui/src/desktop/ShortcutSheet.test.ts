@@ -34,6 +34,12 @@ describe('ShortcutSheet', () => {
 		expect(caps('doc.new')).toEqual(['⌥ ⌘ N', 'N'])
 		expect(document.querySelector('[data-action="app.palette"] [data-shortcut-keys]')?.getAttribute('aria-label')).toBe('Command K')
 	})
+	it('hides Close’s key cap from a screen reader, so its name holds the text it shows', async () => {
+		render(ShortcutSheet, { open: true, actions: registry() })
+		await tick()
+		const close = screen.getByRole('button', { name: /^Close / })
+		expect(close.querySelector('[data-shortcut-keys]')?.getAttribute('aria-hidden')).toBe('true')
+	})
 	it('finds a shortcut by its keys as either platform writes them', async () => {
 		render(ShortcutSheet, { open: true, actions: registry() })
 		await tick()

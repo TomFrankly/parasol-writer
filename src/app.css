@@ -66,13 +66,9 @@
 	padding-bottom: var(--pw-keyboard, 0px);
 	scroll-padding-bottom: calc(var(--pw-keyboard, 0px) + var(--parasol-space-4));
 }
-/* A note's side margins on a phone: the kit's are a tenth of the page, and nothing is drawn in them here (a block is moved by holding it). */
+/* A note's side margins on a phone, held either way: the kit has the same on a narrow window, and a tenth of the page on a wider one (a phone held sideways). */
 :root[data-phone-screen] .pw-phone-row .dv-page:not(.bare) .dv-scroll {
 	--dv-column-pad: var(--parasol-space-6) !important;
-}
-/* The kit evens out a paragraph's last lines (`text-wrap: pretty`). Safari's engine takes ten times as long to lay out a page that way, so turning the phone froze on a long note. */
-:root[data-phone-screen] .pm-doc :is(p, li, figcaption) {
-	text-wrap-style: auto;
 }
 /* The line being written has two one-line blocks' room under it, over the keyboard (native.ts keeps it there). */
 :root[data-phone-screen][data-keyboard] .pw-phone-row .dv-page .dv-scroll {

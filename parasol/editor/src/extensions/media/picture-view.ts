@@ -139,6 +139,7 @@ export class PictureView implements NodeView {
 		// Only pictures near the screen load, and decoding one doesn't hold up typing.
 		this.img.setAttribute('loading', 'lazy');
 		this.img.setAttribute('decoding', 'async');
+		this.img.referrerPolicy = 'no-referrer';
 		this.frame.append(this.img);
 
 		for (const side of ['left', 'right'] as const) {

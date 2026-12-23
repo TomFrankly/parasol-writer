@@ -84,12 +84,15 @@ export function pagesService<N extends TreeNode>(tree: Tree<N>, opts: PagesOptio
 	}
 	const infos = (list: readonly N[]) => list.map((n) => info(n)!)
 
-	function copy(id: string, parent: string | null, place: Place): string {
+	/** `done` holds what's been copied, and the copies: a sync can bring parents that go in a circle. */
+	function copy(id: string, parent: string | null, place: Place, done = new Set<string>()): string {
+		done.add(id)
 		const n = tree.get(id)!
 		const { id: _id, parent: _p, order: _o, trashed: _t, ...fields } = n
 		const made = tree.create({ ...fields, kind: n.kind } as Partial<N> & { kind: string }, { parent, ...place })
+		done.add(made.id)
 		if (n.body !== undefined && opts.copyBody) tree.update(made.id, { body: opts.copyBody(id, made.id) } as Partial<N>)
-		for (const k of tree.children(id)) copy(k.id, made.id, {})
+		for (const k of tree.children(id)) if (!done.has(k.id)) copy(k.id, made.id, {}, done)
 		return made.id
 	}
 

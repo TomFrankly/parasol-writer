@@ -26,7 +26,7 @@ export function looksLikeMarkdown(text: string): boolean {
 		/~~[^~]+~~/, // Strikethrough
 		/`[^`]+`/, // Inline code
 		/\[[^\]]+\]\([^)]+\)/, // Links
-		/^\s*\|?\s*:?-{3,}:?\s*\|/m, // A table's delimiter row
+		/^[^\S\n]*(?:\|[^\S\n]*)?:?-{3,}:?[^\S\n]*\|/m, // A table's delimiter row (within a line: across line ends a long blank run froze the page)
 		DETAILS_LINE, // A toggle
 	];
 	return patterns.some((pattern) => pattern.test(text));

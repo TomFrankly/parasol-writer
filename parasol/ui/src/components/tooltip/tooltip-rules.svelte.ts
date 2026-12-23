@@ -2,8 +2,9 @@
  * When a tooltip may show, for every tooltip in the app:
  *
  * - **Show tooltips** is the app's switch (`tooltips.enabled`, for a Settings row): off, none shows.
- * - Not while its trigger's own menu or popover is open (`aria-expanded="true"`): the menu is
- *   what you're looking at.
+ * - Not while its trigger's own menu or popover is open (`aria-expanded="true"` with
+ *   `aria-haspopup`, or a combobox): the menu is what you're looking at. A button that folds or hides
+ *   a part of the page (Hide sidebar, Collapse) is expanded with nothing over it, and keeps its tip.
  * - Not right after you come back to the window from another tab or app, until the pointer moves:
  *   the browser hands focus and a mouseenter back to the control you left, and no one asked.
  *
@@ -48,8 +49,14 @@ export function watchTooltipWindow(win: Window = window): void {
 /** Whether a tooltip on `trigger` may show now: the app's switch, its menu, and the window. */
 export function tooltipAllowed(trigger?: Element | null): boolean {
 	if (!tooltips.enabled || away) return false
-	if (trigger?.getAttribute('aria-expanded') === 'true') return false
-	return true
+	return !popupOpen(trigger)
+}
+
+/** Whether `trigger`'s own popup (a menu, a list, a popover) is open. */
+function popupOpen(trigger: Element | null | undefined): boolean {
+	if (trigger?.getAttribute('aria-expanded') !== 'true') return false
+	const popup = trigger.getAttribute('aria-haspopup')
+	return (!!popup && popup !== 'false') || trigger.getAttribute('role') === 'combobox'
 }
 
 /** For tests: back to a window never left. */

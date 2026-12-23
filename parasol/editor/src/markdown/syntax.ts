@@ -39,6 +39,8 @@ export function keptHref(raw: string | null | undefined): string | null {
 	if (!href) return null;
 	const probe = schemeOf(href);
 	if (/^(https?:|mailto:|tel:|sms:)/i.test(probe)) return href;
+	// `javascript:1/run()` has digits where a port would be, and runs.
+	if (UNSAFE.test(probe)) return null;
 	// A host and port (`localhost:5173/x`) isn't a scheme.
 	return /^[a-z][a-z0-9+.-]*:(?!\d+(?:[/?#]|$))/i.test(probe) ? null : href;
 }
@@ -256,3 +258,6 @@ export function codeSpan(text: string): string {
 export function linkDest(href: string): string {
 	return /[\s<>()]|\\[!-/:-@[-`{-~]/.test(href) ? `<${href.replace(/[<>]|\\(?=[!-/:-@[-`{-~]|$)/g, '\\$&')}>` : href;
 }
+
+/** How deep blocks or marks nest in one another when read; what is deeper stays text, so no file can overflow the reader. */
+export const MAX_NESTING = 100;

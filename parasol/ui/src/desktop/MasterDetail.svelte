@@ -9,27 +9,35 @@
   `inert` at once); going back starts it at once, as the list is still drawn. `stacked` reports which
   layout is showing, so the page can show Back and decide what a click on a row does.
 
+  `id` remembers the list's width across visits, as a Sidebar's and a SidePane's do; an app that
+  keeps the width itself binds `size` to its own value, which wins.
+
   The page owns `open`. Stacked, opening the detail adds a history entry (`history`), so the
   browser's Back and a phone's back gesture close it, and closing it (Back) takes the entry off
   again. It's on by default inside a DesktopShell whose pushes are history entries (a full-window
   app with `stack`), so a list → detail in the shell's pushed page goes back detail → list → home;
   pass `history` to turn it on elsewhere, or `history={false}` to keep the page's history yourself.
 
-    <MasterDetail bind:open bind:stacked bind:size label="List width">
+    <MasterDetail id="notes" bind:open bind:stacked label="List width">
       {#snippet list()}<ListPane … />{/snippet}
       {#snippet detail()}<DetailPanel onback={stacked ? back : undefined} … />{/snippet}
     </MasterDetail>
 -->
 <script lang="ts">
 	import SplitPane from './SplitPane.svelte'
+	import { untrack } from 'svelte'
+	import { readPersisted } from '../persisted.svelte'
 	import { shellStack } from './sidebar-link.svelte'
+	import { backLayer } from '../back-layer.svelte'
+	import { shellRemembers } from './shell-remember'
 	import { framesLater } from '../motion/frames-later.svelte'
 	import type { Snippet } from 'svelte'
 
 	let {
+		id,
 		open = $bindable(false),
 		stacked = $bindable(false),
-		size = $bindable(360),
+		size = $bindable(),
 		defaultSize = 360,
 		min = 280,
 		max = 520,
@@ -41,13 +49,15 @@
 		onresize,
 		history,
 	}: {
+		/** Remembers the list's width under this name across visits (localStorage), unless its DesktopShell is `embedded`. */
+		id?: string
 		/** Narrow only: the detail is showing. */
 		open?: boolean
 		/** Read it: true while one pane shows at a time. */
 		stacked?: boolean
-		/** The list's width in px, wide only. */
+		/** The list's width in px, wide only. Default: what `id` remembers, else `defaultSize`. */
 		size?: number
-		/** The list's width (px) a double-click on the divider resets to. Default: 360. */
+		/** The list's width (px) to start with, and what a double-click on the divider resets to. Default: 360. */
 		defaultSize?: number
 		/** The narrowest the list gets (px). Default: 280. */
 		min?: number
@@ -63,39 +73,35 @@
 		list: Snippet
 		/** The detail pane (a DetailPanel): beside the list when wide, sliding in over it when stacked. */
 		detail: Snippet
-		/** Called with the list's new width (px) after a drag or a key: save it here. */
+		/** Called with the list's new width (px) after a drag or a key, for an app that saves it itself. */
 		onresize?: (size: number) => void
 		/** Stacked, opening the detail adds a history entry, so the browser's Back closes it. Default: on inside a DesktopShell whose pushes are history entries. */
 		history?: boolean
 	} = $props()
 
+	// The list's width, remembered by `id`. A width the app passes wins, as a SidePane's does.
+	const remembers = shellRemembers()
+	const storeKey = $derived(id && remembers() ? `parasol-master-detail:${id}:width` : null)
+	untrack(() => {
+		if (size !== undefined) return
+		const saved = storeKey ? readPersisted<number>(storeKey, defaultSize) : defaultSize
+		size = Number.isFinite(saved) && saved > 0 ? saved : defaultSize
+	})
+	$effect(() => {
+		const w = size
+		if (!storeKey || w === undefined) return
+		try {
+			localStorage.setItem(storeKey, String(w))
+		} catch {
+			// Remembering the width is a convenience.
+		}
+	})
+
 	// History: stacked, the open detail is an entry of its own, after the shell's (a full-window
 	// app's pushed page), so Back goes detail → list → home.
 	const shell = shellStack()
 	const usesHistory = $derived(history ?? shell.history)
-	const id = `parasol-detail-${Math.random().toString(36).slice(2)}`
-	let entry = false
-	$effect(() => {
-		if (!usesHistory || !stacked) return
-		const now = open
-		if (now && !entry) {
-			entry = true
-			window.history.pushState({ ...(window.history.state ?? {}), parasolDetail: id }, '')
-		} else if (!now && entry) {
-			entry = false
-			if (window.history.state?.parasolDetail === id) window.history.back()
-		}
-	})
-	$effect(() => {
-		if (!usesHistory) return
-		const popped = () => {
-			if (!entry || window.history.state?.parasolDetail === id) return
-			entry = false
-			open = false
-		}
-		window.addEventListener('popstate', popped)
-		return () => window.removeEventListener('popstate', popped)
-	})
+	backLayer({ open: () => stacked && open, close: () => (open = false), when: () => usesHistory })
 
 	// The slide starts in a frame of its own, once what the detail drew is painted.
 	const slid = framesLater(() => open)
@@ -113,7 +119,7 @@
 			<div class="parasol-stack-pane parasol-stack-detail" inert={!open}>{@render detail()}</div>
 		</div>
 	{:else}
-		<SplitPane bind:size {defaultSize} {min} {max} {endMin} {label} {onresize}>
+		<SplitPane bind:size={() => size ?? defaultSize, (w) => (size = w)} {defaultSize} {min} {max} {endMin} {label} {onresize}>
 			{#snippet start()}{@render list()}{/snippet}
 			{#snippet end()}{@render detail()}{/snippet}
 		</SplitPane>

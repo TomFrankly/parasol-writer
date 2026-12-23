@@ -42,7 +42,7 @@ describe('blocks that hold blocks', () => {
 
 describe('pictures and clips', () => {
 	it('carry their stored path in data-src', () => {
-		expect(blocksHtml([nodes.image.create({ src: 'https://x.com/a.png', alt: 'a' })])).toBe('<img src="https://x.com/a.png" data-src="https://x.com/a.png" alt="a">');
+		expect(blocksHtml([nodes.image.create({ src: 'https://x.com/a.png', alt: 'a' })])).toBe('<img src="https://x.com/a.png" data-src="https://x.com/a.png" alt="a" referrerpolicy="no-referrer">');
 		expect(blocksHtml([nodes.video.create({ src: 'https://x.com/c.mp4' })])).toBe('<video src="https://x.com/c.mp4" data-src="https://x.com/c.mp4" controls></video>');
 	});
 	it('a loop clip is a muted video that plays itself', () => {

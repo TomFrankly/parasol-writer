@@ -29,8 +29,11 @@ import {
 	orderMoves,
 	peekListView,
 	peekShows,
-	rowNoun,
 	rowsSaid,
+	viewWords,
+	filterRules,
+	ruleApplies,
+	type ViewNouns,
 	newRowValues,
 	shownFields,
 	syncFields,
@@ -65,7 +68,7 @@ const ARRANGE_LIMIT: Record<ViewKind, number> = { board: 25, table: 50, list: 50
 
 /** How the open row shows: beside the view, in a dialog over it, or in its place (core/view's OpenIn). */
 export type OpenAs = OpenIn
-import { blankCells, clearCells, copyBlock, exportCSV, fillDown, fillSeries, importCSV, overridesInField, pasteBlock, setAll, writable, type ImportResult, type Pasted } from './core/commands'
+import { blankCells, clearCells, copyBlock, exportCSV, fillDown, fillSeries, importCSV, overridesInField, pasteBlock, setAll, writable, type CSVOptions, type ImportResult, type Pasted } from './core/commands'
 import { isBlock, parseTSV } from './core/clipboard'
 import { CELLS_TYPE, copyCells, readCells, type CopiedCells } from './core/cells'
 import { copyParts } from './put-on-clipboard'
@@ -1160,12 +1163,16 @@ export class ViewModel {
 		}
 		say(unfit, extra)
 	}
-	/** What one row is called here: a card on a board, a row in a table, else an item (core/view's rowNoun). */
+	/** ViewHost's `nouns`: the app's words for a row and a property; the kit's when null. */
+	nouns = $state.raw<ViewNouns | null>(null)
+	/** The words the view's menus, buttons and messages use (core/view's viewWords). */
+	words = $derived.by(() => viewWords(this.view.kind, this.nouns))
+	/** What one row is called here: the app's word, else a card on a board, a row in a table, an item elsewhere. */
 	get noun() {
-		return rowNoun(this.view.kind)
+		return this.words.item
 	}
 	/** `n` rows in this layout's word: "a card", "3 items". */
-	said = (n: number) => rowsSaid(this.view.kind, n)
+	said = (n: number) => rowsSaid(this.view.kind, n, this.nouns)
 	cell = (row: string, field: string) => this.source.cell(row, field)
 
 	#saying = false
@@ -1225,16 +1232,16 @@ export class ViewModel {
 		}
 		const at = rows.flatMap((r) => (isPendingRow(r) ? [pendingRowAt(r)] : []))
 		if (!at.length) return values(rows)
-		if (!s.loadRows) return this.tell('Some of these rows aren’t loaded yet, so nothing changed', null)
+		if (!s.loadRows) return this.tell(`Some of these ${this.words.rows} aren’t loaded yet, so nothing changed`, null)
 		const from = at[0]
 		const to = at.at(-1)! + 1
-		if (to - from > MANY_ROWS) return this.tell(`That’s more than ${MANY_ROWS.toLocaleString()} rows, so nothing changed. Select fewer rows`, null)
+		if (to - from > MANY_ROWS) return this.tell(`That’s more than ${MANY_ROWS.toLocaleString()} ${this.words.rows}, so nothing changed. Select fewer ${this.words.rows}`, null)
 		const query = this.#ordered
 		const place = new Map(at.map((p) => [pendingRowId(p), p - from]))
 		s.loadRows(from, to).then((got) => {
 			const all = rows.map((r) => (place.has(r) ? got[place.get(r)!] : r))
 			// The rows moved while these came: what was asked for isn't what's there now.
-			if (query !== this.#ordered || got.length !== to - from || new Set(all).size !== rows.length) return this.tell('These rows changed while they loaded, so nothing was done. Try again', null)
+			if (query !== this.#ordered || got.length !== to - from || new Set(all).size !== rows.length) return this.tell(`These ${this.words.rows} changed while they loaded, so nothing was done. Try again`, null)
 			values(all)
 		}, failed)
 	}
@@ -1349,7 +1356,7 @@ export class ViewModel {
 		const short = isBlock(text) ? order.rows.indexOf(at.rows[0]) + lines - order.rows.length : 0
 		let done: Pasted
 		if (short > 0 && s.addRow && s.transact && !this.result.groups && order.rows.length) {
-			s.transact(`Paste ${lines} rows`, () => {
+			s.transact(`Paste ${lines} ${this.words.rows}`, () => {
 				const after = s.rows.indexOf(order.rows.at(-1)!) + 1
 				const added: string[] = []
 				for (let k = 0; k < short; k++) {
@@ -1378,9 +1385,9 @@ export class ViewModel {
 		else this.tell(['Nothing pasted', ...rest].join(' · '), null)
 	}
 
-	/** The view as a CSV file: the rows that show, in order, with the fields that show. */
-	exportCSV(): string {
-		return exportCSV(this.source, allRows(this.result), this.fieldIds)
+	/** The view as a CSV file: the rows that show, in order, with the fields that show. `safe: false` writes text a spreadsheet would read as a formula as it is. */
+	exportCSV(options: CSVOptions = {}): string {
+		return exportCSV(this.source, allRows(this.result), this.fieldIds, options)
 	}
 
 	/**
@@ -1815,13 +1822,21 @@ export class ViewModel {
 	}
 	/** Whether rows open as pages: not in a table of calculated values (Abilities.open). */
 	/**
+	 * The source ran the view's search and filters itself (a paged or query source), and there are
+	 * some: no rows from it then means none matched, not that it has none.
+	 */
+	get narrowed() {
+		return isPaged(this.source) && (!!this.view.search.trim() || filterRules(this.view).some((r) => ruleApplies(r, this.source.fields, this.kinds)))
+	}
+
+	/**
 	 * Nothing in the source yet, and rows can be added: the layouts draw an "Add row" row in place
 	 * of an empty message (design rule 91), and "New row" under the rows once there are some. A
 	 * view whose scope lets no row in (ViewConfig.scope: a project with no tasks yet) is empty the
 	 * same way, whatever the source holds.
 	 */
 	get empty() {
-		return !!this.source.addRow && (this.source.rows.length === 0 || this.result.inScope === 0)
+		return !!this.source.addRow && ((this.source.rows.length === 0 && !this.narrowed) || this.result.inScope === 0)
 	}
 
 	/**

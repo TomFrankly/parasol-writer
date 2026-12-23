@@ -6,6 +6,7 @@ import { blockCard, heldName, runBlockCard } from './keyboard-toolbar';
 
 export { default as KeyboardToolbar } from './KeyboardToolbar.svelte';
 export { default as KeyboardToolbarHosted } from './KeyboardToolbarHosted.svelte';
+export { keepCaretShown } from './caret-shown.svelte';
 
 /** The menu of the held block at `pos`, drawn by the shell around the page: the block's `own` rows, then every block's. */
 export function showHeldCard(card: NonNullable<KeyboardToolbarHost['card']>, view: EditorView, pos: number, own?: BlockActions) {

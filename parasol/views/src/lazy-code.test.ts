@@ -97,6 +97,19 @@ describe('ThemeMenu draws its button without the theme picker', () => {
 	})
 })
 
+describe('a page’s cover draws without its picker', () => {
+	const { files } = reach(join(packages, 'ui/src/components/cover/cover.svelte'))
+
+	it('follows the cover into its picture and the picker’s loader (the check itself works)', () => {
+		expect(files).toContain('ui/src/picture/picture.ts')
+		expect(files).toContain('ui/src/components/picture-picker/picker-code.svelte.ts')
+	})
+
+	it('leaves out the picker and the picture sources it searches', () => {
+		expect(files.filter((f) => /^(sources\/|ui\/src\/(picture\/(sources|gradients)|paint\/gradient)\.ts|ui\/src\/components\/picture-picker\/picture-picker)/.test(f))).toEqual([])
+	})
+})
+
 describe('@parasolui/views loads its heavy parts on first use', () => {
 	const { files, outside } = reach(join(packages, 'views/src/index.ts'))
 

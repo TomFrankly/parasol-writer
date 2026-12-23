@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MemorySource } from '../sources/memory.svelte'
 import { FIELDS, sampleRows } from '../sample/features'
-import { parseCSV, parseTSV, toCSV, toTSV } from './clipboard'
+import { csvText, parseCSV, parseTSV, readCSVText, toCSV, toTSV } from './clipboard'
 import { applyOrder, blankCells, clearCells, copyBlock, exportCSV, fillDown, fillSeries, importCSV, overridesInField, pasteText } from './commands'
 import { isOverride } from './model'
 import { runQuery, visibleRows } from './query'
@@ -279,6 +279,39 @@ describe('csv', () => {
 		s.undo()
 		expect(s.rows).toHaveLength(n)
 		expect(s.fields.find((f) => f.name === 'Owner')).toBeUndefined()
+	})
+
+	describe('safe for spreadsheets', () => {
+		const texts = ['=1+1', '+1 555 0100', '-2+3', '@SUM(A1)', '\t=1', '\r=1', '\n=1', '  =1', '\u00a0=1', '\ufeff=1', '＝1', '＋1', '－1', '＠a', '=HYPERLINK("http://a.test","b")', "'=1", "''=1", "'\t", "' =1"]
+		const plain = ['a=b', 'a-b', "'tis", "'", '', '1', 'mail@a.test', '"=1"', '— dash', '#+1']
+
+		it('marks text a spreadsheet would run, and nothing else', () => {
+			for (const t of texts) expect(csvText(t)).toBe(`'${t}`)
+			for (const t of plain) expect(csvText(t)).toBe(t)
+			expect(csvText('=1', false)).toBe('=1')
+		})
+		it.each([true, false])('comes back exactly as it was, safe: %s', (safe) => {
+			const all = [...texts, ...plain]
+			for (const t of all) expect(readCSVText(csvText(t, safe))).toBe(t)
+			// Through the file itself, quoted cells and all.
+			expect(parseCSV(toCSV(all.map((t) => [csvText(t, safe), 'x']))).map((l) => readCSVText(l[0]))).toEqual(all)
+		})
+		it('counts names as text, leaves numbers and dates alone, and imports it all back', () => {
+			const fields = [{ id: 'name', name: '=Name', type: 'text' as const, primary: true }, { id: 'n', name: 'N', type: 'number' as const }, { id: 'd', name: 'D', type: 'date' as const }, { id: 'p', name: '-Phone', type: 'phone' as const }]
+			const s = new MemorySource(fields, [{ id: 'r', values: { name: "'=1", n: -5, d: '2026-11-12', p: '+1 555 0100' } }])
+			const cols = fields.map((f) => f.id)
+			expect(exportCSV(s, ['r'], cols)).toBe("'=Name,N,D,'-Phone\n''=1,-5,2026-11-12,'+1 555 0100")
+			expect(exportCSV(s, ['r'], cols, { safe: false })).toBe("=Name,N,D,-Phone\n''=1,-5,2026-11-12,+1 555 0100")
+			for (const safe of [true, false]) {
+				expect(importCSV(s, exportCSV(s, ['r'], cols, { safe }))).toMatchObject({ rows: 1, added: [], blank: [] })
+				const row = s.rows.at(-1)!
+				for (const id of cols) expect(s.cell(row, id).value).toBe(s.cell('r', id).value)
+			}
+		})
+		it('leaves a copied block as it is', () => {
+			const s = new MemorySource([{ id: 'name', name: 'Name', type: 'text', primary: true }], [{ id: 'r', values: { name: '=1' } }])
+			expect(copyBlock(s, ['r'], ['name'])).toBe('=1')
+		})
 	})
 
 	it('removing a choice option clears it from the rows that had it', () => {

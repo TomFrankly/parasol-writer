@@ -67,3 +67,8 @@ describe('an address a page can’t follow', () => {
 
 	it('follows a phone link', () => expect(linkDom('tel:+15551234')[1].href).toBe('tel:+15551234'));
 });
+
+it('shows a script with digits where a port would be without its address', () => {
+	for (const href of ['javascript:1/alert(1)', 'javascript:1?alert(1):0', 'java\tscript:1/alert(1)', 'data:1/x', 'vbscript:1']) expect(linkDom(href)[1].href, href).toBeUndefined();
+	expect(linkDom('localhost:5173/x')[1].href).toBe('localhost:5173/x');
+});

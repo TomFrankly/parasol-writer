@@ -139,7 +139,7 @@ export function thinFields(rel, text) {
 
 	for (const { css, at } of styleOf(rel, text)) {
 		const plain = css.replace(/\/\*[\s\S]*?\*\//g, blank)
-		for (const r of plain.matchAll(/([^{}@;]+)\{([^{}]*)\}/g)) {
+		for (const r of plain.matchAll(/(?<![^{}@;])([^{}@;]+)\{([^{}]*)\}/g)) {
 			if (!subjectIsField(r[1], fieldClasses)) continue
 			const selLine = lineAt(text, at + r.index + r[0].search(/\S/))
 			const bodyAt = at + r.index + r[1].length + 1

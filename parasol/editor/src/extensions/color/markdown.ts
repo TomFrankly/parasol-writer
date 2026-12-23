@@ -82,12 +82,14 @@ const equals: MarkdownInlineRule = {
 };
 
 const yellow = (m: Mark) => m.attrs.color === 'yellow';
+/** The mark's color for a tag's style; saved JSON can hold a color that isn't one, which isn't written as HTML. */
+const named = (m: Mark): ColorName => (isColor(m.attrs.color) ? m.attrs.color : 'gray');
 
 export const colorMarkdown: MarkdownRules = {
 	inline: [html, equals],
 	marks: {
 		// Outside the other marks (a link is 0): a color runs across bold and plain alike.
-		textColor: { open: (m) => `<span style="color: ${m.attrs.color}">`, close: '</span>', rank: 4, flanked: true },
-		highlight: { open: (m) => (yellow(m) ? '==' : `<mark style="background-color: ${m.attrs.color}">`), close: (m) => (yellow(m) ? '==' : '</mark>'), rank: 6, flanked: true },
+		textColor: { open: (m) => `<span style="color: ${named(m)}">`, close: '</span>', rank: 4, flanked: true },
+		highlight: { open: (m) => (yellow(m) ? '==' : `<mark style="background-color: ${named(m)}">`), close: (m) => (yellow(m) ? '==' : '</mark>'), rank: 6, flanked: true },
 	},
 };

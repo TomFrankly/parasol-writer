@@ -112,6 +112,11 @@
 		margin: 0 auto;
 		padding: var(--parasol-space-8) var(--dv-column-pad);
 	}
+	@media (max-width: 719.98px) {
+		.dv-page-wait-column {
+			--dv-column-pad: var(--parasol-space-6);
+		}
+	}
 	.dv-page-wait-row {
 		display: grid;
 		/* The properties' columns (ItemPage .dv-props). */

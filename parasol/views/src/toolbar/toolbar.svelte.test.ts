@@ -528,6 +528,35 @@ describe('the toolbar’s ⋯ menu', () => {
 		expect(run).toHaveBeenCalledOnce()
 	})
 
+	it('exports safe for spreadsheets unless it’s turned off, and says what that does', async () => {
+		const s = source()
+		const name = s.fields.find((f) => f.primary)!.id
+		s.writeText([{ row: s.rows[0], field: name, text: '=1+1' }])
+		const files: Blob[] = []
+		vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => (files.push(b), 'blob:x'), revokeObjectURL: () => {} }))
+		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+		const textOf = (b: Blob) => new Promise<string>((done) => {
+			const r = new FileReader()
+			r.onload = () => done(String(r.result))
+			r.readAsText(b)
+		})
+		render(ViewHost, { source: s, view: viewOf(), exportCSV: true })
+		await tick()
+		await openMore()
+		const safe = screen.getByRole('menuitemcheckbox', { name: 'Safe for spreadsheets' })
+		expect(safe).toHaveAttribute('aria-checked', 'true')
+		await fireEvent.click(screen.getByTestId('export-csv'))
+		expect(await textOf(files[0])).toContain("'=1+1")
+		await openMore()
+		await fireEvent.click(screen.getByTestId('export-csv-safe'))
+		expect(screen.getByTestId('export-csv-safe')).toHaveAttribute('aria-checked', 'false')
+		await fireEvent.click(screen.getByTestId('export-csv'))
+		expect(await textOf(files[1])).toContain('=1+1')
+		expect(await textOf(files[1])).not.toContain("'=1+1")
+		click.mockRestore()
+		vi.unstubAllGlobals()
+	})
+
 	it('offers Import only on a source that can add rows', async () => {
 		const s = source()
 		s.can.edit = false

@@ -61,6 +61,8 @@ export function flattenTree<T>(roots: readonly T[], o: FlatOptions<T>): FlatRow<
 	const out: FlatRow<T>[] = []
 	// A stack of sibling lists, not recursion: a tree can be deeper than the call stack.
 	const stack: { list: readonly T[]; at: number; depth: number; parent: string | null }[] = [{ list: roots, at: 0, depth: 0, parent: null }]
+	// Open rows drawn so far: a node inside itself (parents in a circle, from a sync) isn't drawn again.
+	const opened = new Set<string>()
 	while (stack.length) {
 		const top = stack[stack.length - 1]
 		if (top.at >= top.list.length) {
@@ -69,6 +71,7 @@ export function flattenTree<T>(roots: readonly T[], o: FlatOptions<T>): FlatRow<
 		}
 		const node = top.list[top.at++]
 		const key = o.key(node)
+		if (opened.has(key)) continue
 		const may = o.expandable?.(node) ?? false
 		const open = o.expanded(node, key)
 		// An open node's children are read (it draws them); a closed one's only when nothing else says.
@@ -78,6 +81,7 @@ export function flattenTree<T>(roots: readonly T[], o: FlatOptions<T>): FlatRow<
 		const expanded = open && expandable
 		out.push({ key, node, depth: top.depth, parent: top.parent, pos: top.at, size: top.list.length, expandable, expanded })
 		if (!expanded) continue
+		opened.add(key)
 		if (kids && kids.length) stack.push({ list: kids, at: 0, depth: top.depth + 1, parent: key })
 		else out.push({ key: key + EMPTY_ROW, node, depth: top.depth + 1, parent: key, pos: 1, size: 1, expandable: false, expanded: false, empty: true })
 	}

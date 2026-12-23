@@ -91,7 +91,7 @@ export const pageViews: Extension = {
 		...(options.pictureBar && schema.nodes.embed && { embed: (node: Node, view: EditorView, getPos: () => number | undefined) => new EmbedView(node, services.embeds, services.playback, services.mediaPaths, { view, getPos, bar: embedBar }) }),
 		mention: (node) => new MentionView(node, services.mentions),
 		// A page block, where the editor has them (extensions/page): its page's icon and title, live.
-		...(schema.nodes.page && { page: (node: Node) => new PageView(node, services.pages) }),
+		...(schema.nodes.page && { page: (node: Node) => new PageView(node, services.pages, services.mediaPaths) }),
 		// A callout, where the editor has them (extensions/callout): its kind changes from the kit's menu.
 		...(schema.nodes.callout && { callout: (node: Node, view: EditorView, getPos: () => number | undefined) => new CalloutView(node, view, getPos, calloutMenuHead) }),
 	}),

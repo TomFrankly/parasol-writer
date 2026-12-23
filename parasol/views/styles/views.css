@@ -19,6 +19,20 @@
 */
 
 /*
+  A view holds the focus itself while its keys move the selection (data-focus-park), so what the
+  focus is on draws the ring (rule 24): the selected item, or, right after a Tab, with nothing
+  selected yet, the view. A table's focused value has its own frame. After a press, no ring (rule 87).
+*/
+:root:not([data-focus-source='pointer']) {
+	[role='grid'][data-focus-park]:focus-visible:not([aria-activedescendant], :has([aria-selected='true'])),
+	.dv-cal[data-focus-park]:focus-visible:not(:has([aria-selected='true'])),
+	[data-focus-park]:focus-visible:not(.dv-table, :has([aria-selected='true'] ~ [aria-selected='true'])) [aria-selected='true'] {
+		outline: var(--parasol-focus-ring-width) solid var(--parasol-focus-ring-color);
+		outline-offset: var(--parasol-focus-ring-offset-inset);
+	}
+}
+
+/*
   A row the filters leave out, shown only as the parent of a sub-item that passes (ViewConfig.subitems):
   how much of it shows, in a table and a list alike. Lighter than a hidden row's 0.55, so its text
   keeps its contrast.

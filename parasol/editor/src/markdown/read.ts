@@ -13,7 +13,7 @@ import type { Mark, Node, Schema } from 'prosemirror-model';
 import type { MarkdownInlineReader, MarkdownReader } from '../core/markdown';
 import { depthOf, withDepth } from '../model/depth';
 import { rulesOf, type Rules } from './rules';
-import { bracketClose, delimClose, linkAt, mathEnd, PUNCT, unescape } from './syntax';
+import { bracketClose, delimClose, linkAt, mathEnd, MAX_NESTING, PUNCT, unescape } from './syntax';
 import { addDefinition, frontMatterLines, labelKey, verbatimLines, verbatimParagraph, type Definition } from './verbatim';
 
 /**
@@ -69,9 +69,18 @@ function referenceAt(s: string, i: number, all: Map<string, Definition>) {
 
 function reader(schema: Schema, rules: Rules, options: ReadOptions = {}, refs = new Map<string, Definition>()): MarkdownReader {
 	const eachLine = options.lineBreaks === 'paragraph';
+	let nested = 0;
 	const md: MarkdownReader = {
 		schema,
-		blocks: (lines) => readBlocks(lines, md, rules, eachLine),
+		blocks: (lines) => {
+			if (nested >= MAX_NESTING) return lines.filter((l) => l.trim()).map((l) => schema.nodes.paragraph.create(null, schema.text(l.trim())));
+			nested++;
+			try {
+				return readBlocks(lines, md, rules, eachLine);
+			} finally {
+				nested--;
+			}
+		},
 		inline: (text, marks = []) => readInline(text, marks, md, rules),
 		text: (lines) => {
 			if (!eachLine && !lines.some((l, k) => k && DEFINES.test(l))) return md.inline(joinLines(lines));
@@ -144,7 +153,8 @@ function withLineEnds(nodes: Node[], mark: string, ends: string[], schema: Schem
 }
 
 /** Inline Markdown as text and inline nodes, each carrying `active` plus the marks found. */
-function readInline(s: string, active: readonly Mark[], md: MarkdownReader, rules: Rules): Node[] {
+function readInline(s: string, active: readonly Mark[], md: MarkdownReader, rules: Rules, nested = 0): Node[] {
+	if (nested > MAX_NESTING) return s ? [md.schema.text(s, active)] : [];
 	const out: Node[] = [];
 	let text = '';
 	const flush = () => {
@@ -154,7 +164,7 @@ function readInline(s: string, active: readonly Mark[], md: MarkdownReader, rule
 	const here: MarkdownInlineReader = {
 		...md,
 		marks: active,
-		wrap: (inner, mark) => readInline(inner, mark.addToSet(active), md, rules),
+		wrap: (inner, mark) => readInline(inner, mark.addToSet(active), md, rules, nested + 1),
 		closer: delimClose,
 	};
 

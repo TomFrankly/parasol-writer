@@ -65,7 +65,12 @@ export function commonsUrl(query: string, page = 0): string {
 /** The file title in a Commons file page address (`File:Lindesnes_fyr.jpg`), or null. */
 export function commonsFileTitle(url: string): string | null {
 	const m = /^https:\/\/commons\.(?:m\.)?wikimedia\.org\/wiki\/(File:[^?#]+)/i.exec(url.trim())
-	return m ? decodeURIComponent(m[1]).replace(/ /g, '_') : null
+	try {
+		return m ? decodeURIComponent(m[1]).replace(/ /g, '_') : null
+	} catch {
+		// A `%` that isn't an escape: not an address Commons gives.
+		return null
+	}
 }
 
 async function fileItem(title: string, ctx: SourceContext): Promise<SourceItem | null> {

@@ -5,20 +5,24 @@
  * 1. at most `maxFiles` of them, none empty;
  * 2. each one's real type read from its bytes, and turned away unless a wanted kind takes it;
  * 3. within the kind's size limit (and the rule's);
- * 4. cleaned: SVG cleaned with DOMPurify, JSON parsed, photo metadata stripped;
+ * 4. cleaned: SVG cleaned with DOMPurify, JSON parsed, the place a photo or clip was made removed;
  * 5. renamed safely, with the extension of what it really is.
  *
  * Files fetched from the web (`cleanFile`) go through the same steps.
  *
- * With `others: 'keep'`, a file no wanted kind takes is kept as it is instead (a folder of
- * notes keeps any file dropped in), typed `application/octet-stream` so it is never opened as
+ * With `others: 'keep'`, a file no wanted kind takes is kept instead (a folder of notes keeps any
+ * file dropped in): as it is, but for a photo's or a clip's metadata, typed `application/octet-stream` so it is never opened as
  * a page, under a safe name and within `OTHERS_MAX_BYTES`. A file whose name claims a kind
  * the checks know (`photo.png`, `report.pdf`) must still really be one.
  */
+import { CLAIMS, claimLabel, reject, safeName, textType, TEXT_NAMES, type Rejection } from './claims';
 import { extensionOf, formatBytes, kindOf, matchKind, type KindName, type UploadKind } from './kinds';
-import { stripMetadata, type MetadataLevel } from './metadata';
-import { ALIASES, EXTENSION, looksLikeSvg, SNIFF_BYTES, sniffType, type SniffedType } from './sniff';
+import type { MetadataLevel } from './metadata';
+import { EXTENSION, looksLikeSvg, SNIFF_BYTES, sniffType, type SniffedType } from './sniff';
 import { bytesOf, textOf } from './read';
+
+export { safeName } from './claims';
+export type { Rejection, RejectReason } from './claims';
 
 export type UploadRule = {
 	/** The kinds this upload point takes. */
@@ -27,12 +31,16 @@ export type UploadRule = {
 	maxFiles?: number;
 	/** A size limit lower than the kinds' own. */
 	maxBytes?: number;
-	/** What photo metadata to strip. Default `location`. */
+	/**
+	 * What a photo or a clip says about itself that goes: where it was made (`location`, the
+	 * default), everything but what drawing it needs (`all`), or nothing (`keep`), for an app that
+	 * shows where photos were taken.
+	 */
 	metadata?: MetadataLevel;
 	/**
 	 * What happens to a file none of `kinds` takes. `refuse` (the default) turns it away. `keep`
-	 * keeps it as it is, typed `application/octet-stream` (downloaded, never opened as a page),
-	 * under a safe name and at most `OTHERS_MAX_BYTES` (or `maxBytes`); a file whose name claims a
+	 * keeps it, typed `application/octet-stream` (downloaded, never opened as a page), with only
+	 * its `metadata` removed, under a safe name and at most `OTHERS_MAX_BYTES` (or `maxBytes`); a file whose name claims a
 	 * kind the checks know but whose bytes aren't that kind is still turned away.
 	 */
 	others?: 'keep' | 'refuse';
@@ -41,33 +49,6 @@ export type UploadRule = {
 /** The largest file `others: 'keep'` keeps: 2 GB (2,000,000,000 bytes, as formatBytes and Finder count). */
 export const OTHERS_MAX_BYTES = 2 * 1000 * 1000 * 1000;
 
-/**
- * Extensions that say what a file is, and the types its bytes may then be: a `.png` must be a
- * PNG. Built from each type's usual extension and its other names, plus the documents that are
- * zips inside.
- */
-const CLAIMS: ReadonlyMap<string, readonly SniffedType[]> = (() => {
-	const map = new Map<string, SniffedType[]>();
-	const add = (ext: string, type: SniffedType) => map.set(ext, [...(map.get(ext) ?? []), type]);
-	for (const [type, ext] of Object.entries(EXTENSION) as [SniffedType, string][]) {
-		if (type === 'text/plain') continue;
-		add(ext, type);
-		for (const alias of ALIASES[type] ?? []) add(alias, type);
-	}
-	add('json', 'text/plain');
-	for (const ext of ['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'epub', 'pages', 'numbers', 'key', 'sketch', 'fig', 'xd']) add(ext, 'application/zip');
-	return map;
-})();
-
-/** What a claimed extension is called in a message, with its article: "a PNG", "an MP3". */
-function claimLabel(ext: string): string {
-	const label = ext === 'jpg' || ext === 'jpe' || ext === 'jfif' ? 'JPEG' : ext.toUpperCase();
-	// Said letter by letter: "an" before a letter whose name starts with a vowel sound.
-	return `${/^[AEFHILMNORSX]/.test(label) ? 'an' : 'a'} ${label}`;
-}
-
-export type RejectReason = 'type' | 'size' | 'count' | 'empty' | 'unsafe' | 'unreadable';
-export type Rejection = { name: string; reason: RejectReason; message: string };
 export type Upload = { files: File[]; rejected: Rejection[] };
 
 /** Anything files arrive on: a drop or paste event, a file input (or its change event), a list. */
@@ -138,7 +119,8 @@ export async function takeFile(source: FileSource, rule: UploadRule): Promise<{ 
 	return { file: files[0] ?? null, rejected: files.length ? [] : rejected };
 }
 
-const reject = (name: string, reason: RejectReason, message: string): Rejection => ({ name, reason, message });
+/** `stripFile`, fetched with the first file there is anything to clean in. */
+const strip = async (blob: Blob, type: SniffedType, level: MetadataLevel = 'location') => (await import('./metadata')).stripFile(blob, type, level);
 
 /** One file (or a fetched blob) checked and cleaned, or why it was turned away. */
 export async function cleanFile(blob: Blob, name: string, rule: UploadRule): Promise<File | Rejection> {
@@ -155,7 +137,7 @@ export async function cleanFile(blob: Blob, name: string, rule: UploadRule): Pro
 		bytes = await bytesOf(blob.slice(0, SNIFF_BYTES));
 		type = sniffType(bytes);
 		// An SVG can open with a long comment or doctype: look at all of it.
-		if ((type === 'text/plain' || type === null) && kinds.some((k) => k.types.includes('image/svg+xml')) && blob.size > SNIFF_BYTES) {
+		if ((type === 'text/plain' || type === null) && blob.size > SNIFF_BYTES && blob.size <= Math.max(0, ...kinds.filter((k) => k.types.includes('image/svg+xml')).map((k) => k.maxBytes))) {
 			bytes = await bytesOf(blob);
 			if (looksLikeSvg(new TextDecoder().decode(bytes))) type = 'image/svg+xml';
 		}
@@ -171,7 +153,13 @@ export async function cleanFile(blob: Blob, name: string, rule: UploadRule): Pro
 		if (claimed && !(type && claimed.includes(type))) return reject(name, 'type', `${label} isn’t really ${claimLabel(ext)} file`);
 		const most = Math.min(rule.maxBytes ?? Infinity, OTHERS_MAX_BYTES);
 		if (blob.size > most) return reject(name, 'size', `${label} is over ${formatBytes(most)}`);
-		return new File([blob], safeName(name, null), { type: 'application/octet-stream', lastModified: blob instanceof File ? blob.lastModified : Date.now() });
+		let kept = blob;
+		try {
+			if (type) kept = await strip(blob, type, rule.metadata);
+		} catch {
+			return reject(name, 'unreadable', `${label} couldn’t be read`);
+		}
+		return new File([kept], safeName(name, null), { type: 'application/octet-stream', lastModified: blob instanceof File ? blob.lastModified : Date.now() });
 	}
 	if (!type || !kind) {
 		const wanted = kinds.map((k) => k.label ?? k.id).join(', ');
@@ -180,7 +168,7 @@ export async function cleanFile(blob: Blob, name: string, rule: UploadRule): Pro
 	const limit = Math.min(rule.maxBytes ?? Infinity, kind.maxBytes);
 	if (blob.size > limit) return reject(name, 'size', `${label} is over ${formatBytes(limit)}`);
 
-	let body: BlobPart = blob;
+	let body: BlobPart;
 	try {
 		if (type === 'image/svg+xml') {
 			// DOMPurify is fetched with the first SVG, so a page that takes other files never downloads it.
@@ -190,11 +178,8 @@ export async function cleanFile(blob: Blob, name: string, rule: UploadRule): Pro
 			body = clean;
 		} else if (type === 'application/json') {
 			JSON.parse(await textOf(blob));
-		} else if (type === 'image/jpeg' || type === 'image/png' || type === 'image/webp') {
-			const full = bytes.length === blob.size ? bytes : await bytesOf(blob);
-			const stripped = stripMetadata(full, type, rule.metadata ?? 'location');
-			if (stripped !== full) body = stripped as BlobPart;
-		}
+			body = blob;
+		} else body = await strip(blob, type, rule.metadata);
 	} catch {
 		return reject(name, 'unreadable', `${label} couldn’t be read`);
 	}
@@ -203,31 +188,6 @@ export async function cleanFile(blob: Blob, name: string, rule: UploadRule): Pro
 		type: mime,
 		lastModified: blob instanceof File ? blob.lastModified : Date.now()
 	});
-}
-
-/** The names plain text goes by: `.txt`, `.md`, `.csv`, … */
-const TEXT_NAMES: ReadonlySet<string> = new Set([EXTENSION['text/plain'], ...(ALIASES['text/plain'] ?? [])]);
-const TEXT_TYPES: Record<string, string> = { md: 'text/markdown', markdown: 'text/markdown', csv: 'text/csv', tsv: 'text/tab-separated-values' };
-const textType = (name: string) => TEXT_TYPES[extensionOf(name)] ?? 'text/plain';
-
-/** Same-kind extensions a file may keep, by a type's usual extension (a `.jpeg` needn't become `.jpg`, nor a `.m4a` `.mp4`). */
-const SAME_KIND: Record<string, readonly string[]> = Object.fromEntries((Object.entries(EXTENSION) as [SniffedType, string][]).map(([type, ext]) => [ext, ALIASES[type] ?? []]));
-
-/**
- * A name safe to show and save: no folders, control characters or characters file systems
- * refuse, at most 120 characters, and (when `ext` is given) the extension of what the file is.
- */
-export function safeName(name: string, ext: string | null): string {
-	const base = (name.split(/[\\/]/).pop() ?? '')
-		// eslint-disable-next-line no-control-regex
-		.replace(/[\u0000-\u001f\u007f<>:"|?*‪-‮⁦-⁩]/g, '')
-		.replace(/^[\s.]+|[\s.]+$/g, '');
-	const current = extensionOf(base);
-	let stem = current ? base.slice(0, -(current.length + 1)) : base;
-	stem = stem.slice(0, 100) || 'file';
-	const keep = !ext || current === ext || (SAME_KIND[ext] ?? []).includes(current);
-	const finalExt = keep ? current : ext;
-	return finalExt ? `${stem}.${finalExt}` : stem;
 }
 
 /** The message for a set of rejections: the one reason, or a count. Null when there are none. */

@@ -70,6 +70,11 @@ const BEARER = /\b(Bearer|Basic|Token)\s+[\w.~+/=-]{8,}/gi
 const QUERY_SECRET = /([?&#;](?:access_token|refresh_token|id_token|token|key|api_key|apikey|secret|sig|signature|auth|password|session)=)[^&#\s"']+/gi
 const SET_COOKIE = /((?:^|\b)(?:cookie|set-cookie):\s*)[^\n]+/gi
 
+/** `"password":"…"` in a string of JSON (a request's body), its quotes escaped or not. */
+const JSON_SECRET = /((?:\\?["'])[\w-]{0,40}(?:pass(?:word|wd)?|secret|token|cookie|authori[sz]ation|credentials?|api[-_]?key|private[-_]?key|session[-_]?(?:id|key)|signature)(?:\\?["'])\s{0,4}:\s{0,4}(?:\\?["']))[^"'\\]+/gi
+/** `https://name:password@host`. */
+const URL_LOGIN = /(\b[a-z][a-z0-9+.-]{1,20}:\/\/)[^\s/?#@"']{1,500}@/gi
+
 const MAX_DEPTH = 6
 const MAX_ITEMS = 100
 const MAX_STRING = 2000
@@ -77,7 +82,16 @@ const MAX_STRING = 2000
 /** A string with secret-looking parts replaced (bearer tokens, JWTs, `token=` in an address, cookie headers). */
 export function redactString(s: string): string {
 	if (s.length < 12) return s
-	return s.replace(JWT, '[redacted]').replace(BEARER, '$1 [redacted]').replace(QUERY_SECRET, '$1[redacted]').replace(SET_COOKIE, '$1[redacted]')
+	return s.replace(JWT, '[redacted]').replace(BEARER, '$1 [redacted]').replace(JSON_SECRET, '$1[redacted]').replace(URL_LOGIN, '$1[redacted]@').replace(QUERY_SECRET, '$1[redacted]').replace(SET_COOKIE, '$1[redacted]')
+}
+
+/**
+ * A string cut to MAX_STRING, redacted first: cut first, half a token no longer looks like one. A
+ * huge string is redacted a little past the cut, where a token begun before it ends.
+ */
+function shortened(s: string): string {
+	if (s.length <= MAX_STRING) return redactString(s)
+	return `${redactString(s.slice(0, MAX_STRING * 5)).slice(0, MAX_STRING)}… [${s.length} characters]`
 }
 
 /**
@@ -90,7 +104,7 @@ export function redact(value: unknown, opts: { text?: boolean } = {}): unknown {
 	const seen = new WeakSet<object>()
 	const walk = (v: unknown, depth: number): unknown => {
 		if (v === null || v === undefined || typeof v === 'boolean' || typeof v === 'number') return v
-		if (typeof v === 'string') return redactString(v.length > MAX_STRING ? `${v.slice(0, MAX_STRING)}… [${v.length} characters]` : v)
+		if (typeof v === 'string') return shortened(v)
 		if (typeof v === 'bigint') return `${v}n`
 		if (typeof v === 'function') return '[function]'
 		if (typeof v === 'symbol') return v.toString()

@@ -93,8 +93,8 @@ export class MemorySource implements DataSource {
 	/** Raw: the rows the step under way has copied to change (copy on write), by id; #settle puts them in. */
 	#copies = new Map<string, MemoryRow>()
 	/**
-	 * Bumps when a row id may now name a different row object (new data from outside), so every
-	 * value is read again. A move, an added or a removed row keeps the objects and doesn't bump it:
+	 * Bumps when a row id may now name a different row object (new data from outside), or when what a
+	 * formula reads elsewhere changed (`recalculate`), so every value is read again. A move, an added or a removed row keeps the objects and doesn't bump it:
 	 * a value reads its row's own state, so one edit or one move redraws only what it touched.
 	 */
 	#epoch = $state(0)
@@ -118,12 +118,6 @@ export class MemorySource implements DataSource {
 		this.#lastSnap = null
 		if (this.raw) this.#versions = {}
 		this.#epoch++
-	}
-	/** Works every value out again: something a formula reads outside this source has changed. The rows and the undo steps stay. */
-	recalculate() {
-		this.#columns.clear()
-		this.#colAll = untrack(() => this.#colAll) + 1
-		this.#epoch = untrack(() => this.#epoch) + 1
 	}
 	can: Abilities = { edit: true, moveRows: true, editFields: true, undo: true }
 	/** Its data is Svelte state: views redraw only what a change touched. */
@@ -220,6 +214,9 @@ export class MemorySource implements DataSource {
 	 */
 	kinds?: FieldKinds
 
+	/** What a photo says about itself that goes before it's kept (its location, unless set): `DataSource.pictureMetadata`. */
+	pictureMetadata?: 'location' | 'all' | 'keep'
+
 	constructor(fields: Field[], rows: MemoryRow[] = [], options: MemorySourceOptions = {}) {
 		this.raw = options.raw ?? true
 		this.fields = fields
@@ -286,14 +283,14 @@ export class MemorySource implements DataSource {
 		else if (q.kind === 'remove') return
 		if (field !== undefined) q.fields.add(field)
 	}
-	/** Notes a stored value written, if it differs from what was there. */
-	#set(r: MemoryRow, field: string, value: Value) {
+	/** Notes a stored value written, if it differs from what was there. `stamp` false: the row brings its own Last edited time. */
+	#set(r: MemoryRow, field: string, value: Value, stamp = true) {
 		if (this.raw) r = this.#copies.get(r.id) ?? r
 		if (Object.hasOwn(r.values, field) && same(r.values[field], value)) return
 		const own = this.#own(r)
 		own.values[field] = value
 		this.#touch(r.id, 'update', field)
-		if (!this.#fieldById.get(field)?.auto) this.#stampEdit(own)
+		if (stamp && !this.#fieldById.get(field)?.auto) this.#stampEdit(own)
 	}
 	/** Stamps a row's Last edited time and by: one of its values, or its page, changed. */
 	#stampEdit(r: MemoryRow) {
@@ -387,6 +384,7 @@ export class MemorySource implements DataSource {
 	 * One change event, with `outside` and only these rows in its `changes`. Like `load`, it's not an
 	 * undo step. Rows only added at the end (a part of a load) keep the undo history, whose steps
 	 * leave them be; changed values clear it, as its snapshots would put the old values back.
+	 * A row that has a Last edited time or by keeps it; one with neither is stamped as an edit is.
 	 */
 	put(rows: MemoryRow | MemoryRow[], options: { at?: number } = {}) {
 		const list = Array.isArray(rows) ? rows : [rows]
@@ -405,7 +403,9 @@ export class MemorySource implements DataSource {
 				continue
 			}
 			for (const k of Object.keys(old.values)) if (!Object.hasOwn(r.values, k)) this.#unset(old, k)
-			for (const [k, v] of Object.entries(r.values)) this.#set(old, k, v)
+			// One that says when or by whom it was last edited keeps that, as a new row does.
+			const stamp = !this.#editStamps.some((f) => Object.hasOwn(r.values, f.id))
+			for (const [k, v] of Object.entries(r.values)) this.#set(old, k, v, stamp)
 		}
 		if (added.length) {
 			const fresh = added.map((r) => adding.get(r.id)!)
@@ -429,6 +429,21 @@ export class MemorySource implements DataSource {
 		}
 		if (changed) this.#forget()
 		this.#emit({ outside: true })
+	}
+
+	/**
+	 * Has every formula worked out again, for a formula (or a field kind) that reads something outside the
+	 * source: rows of another source, a clock, a rate. Call it when that changes. The rows and the undo
+	 * steps stay, and there's no change event, as nothing that's saved changed.
+	 *
+	 *   $effect(() => {
+	 *     void rates.current
+	 *     source.recalculate()
+	 *   })
+	 */
+	recalculate() {
+		// Read without tracking, so an effect that calls this doesn't run again for it.
+		this.#epoch = untrack(() => this.#epoch) + 1
 	}
 
 	/** Rows `put` added at the end since the undo history was last cleared: an undo or redo keeps them. */
@@ -857,7 +872,7 @@ export class MemorySource implements DataSource {
 			// writes off the object it wraps today; the copy doesn't lean on that.)
 			if (!r) return structuredClone(snap)
 			for (const k of Object.keys(r.values)) if (!Object.hasOwn(snap.values, k)) this.#unset(r, k)
-			for (const [k, v] of Object.entries(snap.values)) this.#set(r, k, v)
+			for (const [k, v] of Object.entries(snap.values)) this.#set(r, k, v, false)
 			return r
 		})
 	}
@@ -913,12 +928,14 @@ export class MemorySource implements DataSource {
 
 	write(edits: Edit[], label = 'Edit', merge?: string) {
 		if (!edits.length) return
+		// A row given its Last edited time or by (an import) keeps what it's given.
+		const dated = new Set(edits.filter((e) => !e.revert && this.#editStamps.some((f) => f.id === e.field)).map((e) => e.row))
 		this.#commit(label, () => {
 			for (const e of edits) {
 				const r = this.#byId().get(e.row)
 				if (!r) continue
 				if (e.revert) this.#unset(r, e.field)
-				else this.#set(r, e.field, e.value as Value)
+				else this.#set(r, e.field, e.value as Value, !dated.has(e.row))
 			}
 		}, merge)
 	}

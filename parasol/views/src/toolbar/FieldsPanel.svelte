@@ -31,10 +31,10 @@
 
 	let query = $state('')
 	type Tab = 'table' | 'list'
-	const TABS: { value: Tab; label: string; icon: IconName; title: string }[] = [
-		{ value: 'table', label: 'Table', icon: 'lucide:table-2', title: 'Properties the table shows' },
-		{ value: 'list', label: 'List', icon: 'lucide:layout-list', title: 'Properties the list shows while side peek is open' },
-	]
+	const TABS: { value: Tab; label: string; icon: IconName; title: string }[] = $derived([
+		{ value: 'table', label: 'Table', icon: 'lucide:table-2', title: `${vm.words.Properties} the table shows` },
+		{ value: 'list', label: 'List', icon: 'lucide:layout-list', title: `${vm.words.Properties} the list shows while side peek is open` },
+	])
 	const tabbed = $derived(peekShows(vm.view) === 'list')
 	// Opened while the list shows, the panel starts on its tab.
 	// svelte-ignore state_referenced_locally
@@ -169,13 +169,13 @@
 <div class="dvp-panel" class:fill data-testid="fields-panel">
 	{#if tabbed}
 		<div class="dv-tabs" {@attach barEdges()}>
-			<SegmentedControl kind="tabs" label="Properties for" bind:value={picked} options={TABS} fit={false} optionProps={() => ({ 'aria-controls': panelId })} />
+			<SegmentedControl kind="tabs" label="{vm.words.Properties} for" bind:value={picked} options={TABS} fit={false} optionProps={() => ({ 'aria-controls': panelId })} />
 		</div>
 	{/if}
 	<div class="dvp-panel-head">
-		<SearchField bind:value={query} placeholder="Find a property" />
+		<SearchField bind:value={query} placeholder="Find {vm.words.aProperty}" />
 	</div>
-	<div class="dv-fields" class:max-h-88={!fill} bind:this={box} id={panelId} role={tabbed ? 'tabpanel' : undefined} aria-label={tabbed ? `${tab === 'list' ? 'List' : 'Table'} properties` : undefined} data-testid="fields-list">
+	<div class="dv-fields" class:max-h-88={!fill} bind:this={box} id={panelId} role={tabbed ? 'tabpanel' : undefined} aria-label={tabbed ? `${tab === 'list' ? 'List' : 'Table'} ${vm.words.properties}` : undefined} data-testid="fields-list">
 		{#if shown.length}
 			<div class="dv-head" data-testid="fields-shown">
 				<span>Shown</span>
@@ -188,7 +188,7 @@
 				{@render lead(f, false)}
 				{@render name(f)}
 				{#if locked(f)}
-					<span class="dv-fixed" {@attach shellTooltip({ text: 'The primary property always shows' })}><ParasolIcon name="lucide:lock" class="size-3.5" /></span>
+					<span class="dv-fixed" {@attach shellTooltip({ text: `The primary ${vm.words.property} always shows` })}><ParasolIcon name="lucide:lock" class="size-3.5" /></span>
 				{:else}
 					{@render eye(f, false)}
 				{/if}
@@ -209,12 +209,12 @@
 				</div>
 			{/each}
 		{/if}
-		{#if !found.length}<p class="dvp-panel-empty">No property matches.</p>{/if}
+		{#if !found.length}<p class="dvp-panel-empty">No {vm.words.property} matches.</p>{/if}
 	</div>
 	{#if vm.source.addField}<div class="dvp-panel-foot" {@attach barEdges()}>
-			<PanelPick items={vm.addChoices} key={(c) => c.key} label={(c) => c.label} icon={(c) => c.icon} search={false} onSelect={addNew} listLabel="Property types" align="end" itemTestid={(c) => `field-new-${c.slug}`}>
+			<PanelPick items={vm.addChoices} key={(c) => c.key} label={(c) => c.label} icon={(c) => c.icon} search={false} onSelect={addNew} listLabel="{vm.words.Property} types" align="end" itemTestid={(c) => `field-new-${c.slug}`}>
 				{#snippet button({ props })}
-					<Button {...props} variant="ghost" size="sm" class={quiet} data-testid="field-new"><ParasolIcon name="lucide:plus" class="size-3.5" />New property</Button>
+					<Button {...props} variant="ghost" size="sm" class={quiet} data-testid="field-new"><ParasolIcon name="lucide:plus" class="size-3.5" />New {vm.words.property}</Button>
 				{/snippet}
 			</PanelPick>
 	</div>{/if}

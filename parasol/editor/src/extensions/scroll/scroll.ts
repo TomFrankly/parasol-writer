@@ -35,22 +35,50 @@ export function scrollerOf(el: Element | null): Element {
 }
 
 /**
- * The pane `el` is in: as `scrollerOf`, but also one whose content is still too short to scroll, so
- * what is placed by it doesn't move once there is more. A box as tall as its content (one that only
- * scrolls sideways) isn't the pane when it's taller than what it scrolls in.
+ * The pane an element is in, for something placed at its top or side: what scrolls it (`scrollerOf`)
+ * or, when nothing overflows yet, the nearest box that would. A box that only scrolls sideways has
+ * the same style and is as tall as its content, so one taller than what it's in isn't the pane.
  */
 export function paneOf(el: Element | null): Element {
+	const page = document.scrollingElement ?? document.documentElement;
 	const scroller = scrollerOf(el);
-	for (let node = el; node && node !== scroller && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+	if (scroller !== page) return scroller;
+	for (let node = el; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
 		const { overflowY } = getComputedStyle(node);
-		if (overflowY !== 'auto' && overflowY !== 'scroll') continue;
-		if (node.clientHeight <= scroller.clientHeight) return node;
+		if ((overflowY === 'auto' || overflowY === 'scroll') && node.clientHeight <= window.innerHeight) return node;
 	}
-	return scroller;
+	return page;
+}
+
+/** Where the part of an editor that shows ends, in viewport pixels, while something covers its bottom. */
+const covers = new WeakMap<Element, () => number>();
+
+/**
+ * Says that something covers the bottom of the page `dom` (an editor's element) is in: an on-screen
+ * keyboard, the tools and menu on it. `edge` gives its top in viewport pixels, read at each scroll;
+ * null takes it away.
+ */
+export function setCover(dom: Element, edge: (() => number) | null) {
+	if (edge) covers.set(dom, edge);
+	else covers.delete(dom);
+}
+
+/** The top of what covers the page around `from`, or Infinity. */
+function coverOf(from: Element): number {
+	for (let node: Element | null = from; node; node = node.parentElement) {
+		const edge = covers.get(node);
+		if (edge) return edge();
+	}
+	return Infinity;
 }
 
 /** The part of the scroller that shows, in viewport pixels. */
-function areaOf(scroller: Element): Span {
+function areaOf(scroller: Element, from: Element): Span {
+	const area = boxOf(scroller);
+	return { top: area.top, bottom: Math.min(area.bottom, coverOf(from)) };
+}
+
+function boxOf(scroller: Element): Span {
 	if (scroller === document.scrollingElement || scroller === document.documentElement) return { top: 0, bottom: window.innerHeight };
 	const top = scroller.getBoundingClientRect().top + scroller.clientTop;
 	return { top, bottom: top + scroller.clientHeight };
@@ -66,7 +94,7 @@ const KEEP_IN = 24;
 export function scrollToSpan(from: Element, target: Span, block: Span | null, options: ScrollOptions = {}): number {
 	const mode = options.mode ?? 'step';
 	const scroller = scrollerOf(from.parentElement);
-	const view = areaOf(scroller);
+	const view = areaOf(scroller, from);
 	if (view.bottom - view.top <= 0) return 0;
 	// A step that has fallen behind (keys faster than frames) jumps on to keep the caret a line
 	// inside the view: past the edge, the browser would jump it to the middle on the next key.

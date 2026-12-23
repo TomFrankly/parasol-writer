@@ -47,6 +47,7 @@ export class VideoView implements NodeView {
 			img.alt = '';
 			img.setAttribute('loading', 'lazy');
 			img.setAttribute('decoding', 'async');
+			img.referrerPolicy = 'no-referrer';
 			this.source(img, 'src', String(poster));
 			button.append(img, playIcon());
 			button.addEventListener('click', (e) => {

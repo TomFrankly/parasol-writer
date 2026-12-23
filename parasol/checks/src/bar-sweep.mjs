@@ -8,16 +8,18 @@
  *   expect(bad, seen.join(' ')).toEqual([])
  *
  * `host` is what gets resized (the bar's pane, or the bar itself): its inline width is set to each
- * width in turn. `parts` picks the bar's parts (default: its children, and their children when a
- * child is only a group); `step` reads the bar's form for the log (fitBar bars set `data-step`).
+ * width in turn. A button that is only a chevron, next to a control with a chevron of its own, fails
+ * too: nothing says which is which. `parts` picks the bar's parts (default: its children, and their children when a
+ * child is only a group; 'button' for every button, however deep); `least` is the smallest a part may
+ * be, either way (44 under a finger); `step` reads the bar's form for the log (fitBar bars set `data-step`).
  */
 
 /**
  * @param {any} page Playwright Page
- * @param {{ bar: any, host: any, from?: number, to?: number, by?: number, parts?: string, maxHeight?: number }} opts
+ * @param {{ bar: any, host: any, from?: number, to?: number, by?: number, parts?: string, maxHeight?: number, least?: number }} opts
  * @returns {Promise<{ bad: string[], seen: string[] }>}
  */
-export async function sweepBar(page, { bar, host, from = 1220, to = 320, by = 20, parts = ':scope > *', maxHeight }) {
+export async function sweepBar(page, { bar, host, from = 1220, to = 320, by = 20, parts = ':scope > *', maxHeight, least = 0 }) {
 	const widths = []
 	for (let w = from; w >= to; w -= by) widths.push(w)
 	// Back up again: a bar must also step back to its larger forms.
@@ -38,7 +40,12 @@ export async function sweepBar(page, { bar, host, from = 1220, to = 320, by = 20
 			// A part that only groups others (no box of its own worth checking) is read through to its children.
 			const leaves = groups.flatMap((p) => (getComputedStyle(p).display === 'contents' ? [...p.children].filter(visible) : [p]))
 			const box = el.getBoundingClientRect()
-			const rects = leaves.map((p) => p.getBoundingClientRect()).sort((a, b) => a.left - b.left)
+			leaves.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+			const rects = leaves.map((p) => p.getBoundingClientRect())
+			// Lucide's chevron-down, by its shape: an icon's svg doesn't say its name.
+			const chevrons = (p) => [...p.querySelectorAll('svg path')].filter((d) => /^m6 9 ?l?6 6 ?l?6-6$/.test(d.getAttribute('d') ?? '')).length
+			const bare = (p) => p.matches('button') && chevrons(p) === 1 && p.querySelectorAll('svg, img').length === 1 && !p.textContent.trim()
+			const name = (p) => p.getAttribute('aria-label') || p.textContent.trim()
 			let overlap = 0
 			for (let i = 1; i < rects.length; i++) overlap = Math.max(overlap, rects[i - 1].right - rects[i].left)
 			return {
@@ -47,10 +54,14 @@ export async function sweepBar(page, { bar, host, from = 1220, to = 320, by = 20
 				spill: Math.round(Math.max(0, ...rects.map((r) => r.right - box.right), ...rects.map((r) => box.left - r.left))),
 				overlap: Math.round(overlap),
 				step: el.getAttribute('data-step'),
+				smallest: Math.min(...rects.flatMap((r) => [r.width, r.height])),
+				twins: leaves.slice(1).flatMap((p, i) => (chevrons(p) && chevrons(leaves[i]) && (bare(p) || bare(leaves[i])) ? [`${name(leaves[i])} | ${name(p)}`] : [])),
 			}
 		}, parts)
 		seen.push(`${f.width}${f.step === null ? '' : '/' + f.step}${f.overlap > 0 ? '!' + f.overlap : ''}`)
 		if (f.spill > 0 || f.overlap > 0 || f.height > tall) bad.push(`${w}px: spill ${f.spill}, overlap ${f.overlap}, height ${f.height}`)
+		if (f.smallest < least - 0.5) bad.push(`${w}px: a part is only ${Math.round(f.smallest)}px`)
+		if (f.twins.length) bad.push(`${w}px: two chevrons side by side (${f.twins.join('; ')})`)
 	}
 	return { bad, seen }
 }

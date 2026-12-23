@@ -438,7 +438,7 @@ function hoverRevealHits(rel, text) {
 	if (/\.(svelte|css|scss)$/.test(rel)) {
 		const blocks = styleBlocksAt(rel, text)
 		for (const { css, at } of blocks) {
-			for (const m of css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+			for (const m of css.matchAll(/(?<![^{}@])([^{}@]+)\{([^{}]*)\}/g)) {
 				const selector = m[1]
 				if (!/:hover\b/.test(selector) || !/(?:^|[;\s])(?:opacity\s*:\s*(?:1|0?\.[5-9]\d*)|visibility\s*:\s*visible)(?![\w.])/.test(m[2])) continue
 				if (/:focus-within|:focus-visible/.test(selector)) continue
@@ -491,7 +491,7 @@ const KIT_INPUT_CSS = /@parasolui\/ui\/styles\/(?:parasol|parasol-all-themes|par
 export function stylesInputEllipsis(text) {
 	if (KIT_INPUT_CSS.test(text)) return true
 	const css = text.replace(/\/\*[\s\S]*?\*\//g, '')
-	for (const m of css.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+	for (const m of css.matchAll(/(?<![^{};])([^{};]+)\{([^{}]*)\}/g)) {
 		// Every input: `input`, `input:not(…)`, `input[type=…]`, `:where(input)`. A scoped rule (`.bar input`) is not a base rule.
 		const selector = m[1].replace(/:not\((?:[^()]|\([^()]*\))*\)/g, '')
 		if (!selector.split(',').some((part) => /^(?::(?:where|is)\(\s*)?input(?![\w-])[^\s]*$/.test(part.trim()))) continue
@@ -565,7 +565,7 @@ function outlineNoneHits(rel, text) {
 	if (/\.(svelte|css|scss)$/.test(rel)) {
 		const blocks = styleBlocksAt(rel, text)
 		for (const { css, at } of blocks) {
-			for (const m of css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+			for (const m of css.matchAll(/(?<![^{}@])([^{}@]+)\{([^{}]*)\}/g)) {
 				if (!OUTLINE_NONE_CSS.test(m[2]) || FOCUS_REPLACEMENT_CSS.test(m[2])) continue
 				const line = lineAt(text, at + m.index + m[0].search(/\S/))
 				if (focusOk(text, line, m[0])) continue
@@ -603,7 +603,7 @@ function focusHaloHits(rel, text) {
 	if (/\.(svelte|css|scss)$/.test(rel)) {
 		const blocks = styleBlocksAt(rel, text)
 		for (const { css, at } of blocks) {
-			for (const m of css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+			for (const m of css.matchAll(/(?<![^{}@])([^{}@]+)\{([^{}]*)\}/g)) {
 				if (!FOCUS_SELECTOR.test(m[1])) continue
 				const shadow = m[2].match(HALO_SHADOW)?.[1] ?? ''
 				// A ring-shaped shadow: no offset or blur, a spread of 2px or more, not inset, not a field's halo.
@@ -647,7 +647,7 @@ function paneBarHeights(rel, text) {
 	const found = []
 	for (const { css, at } of styleBlocksAt(rel, text)) {
 		const body = css.replace(/\/\*[\s\S]*?\*\//g, (c) => (BAR_OK.test(c) ? c : blank(c)))
-		for (const m of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+		for (const m of body.matchAll(/(?<![^{}])([^{}]+)\{([^{}]*)\}/g)) {
 			const selector = m[1].replace(/^[\s;]+/, '')
 			const decls = m[2]
 			// The bar itself: a selector whose last compound names a bar (not `.foot kbd`).
@@ -684,7 +684,7 @@ function uiTextSelectable(rel, text) {
 	const found = []
 	for (const { css, at } of styleBlocksAt(rel, text)) {
 		const body = css.replace(/\/\*[\s\S]*?\*\//g, (c) => (SELECT_OK.test(c) ? c : blank(c)))
-		for (const m of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+		for (const m of body.matchAll(/(?<![^{}])([^{}]+)\{([^{}]*)\}/g)) {
 			const selector = m[1].replace(/^[\s;]+/, '').trim()
 			if (/^@/.test(selector) || !SELECT_ON.test(m[2]) || SELECT_OK.test(m[2]) || SELECT_OK.test(m[1])) continue
 			const parts = selector.split(',').map((x) => x.trim())
@@ -1218,7 +1218,7 @@ export function fieldRings(rel, text) {
 		? [...text.matchAll(/(<style[^>]*>)([\s\S]*?)<\/style>/g)].map((m) => ({ css: m[2], at: m.index + m[1].length }))
 		: [{ css: text, at: 0 }]
 	for (const { css, at } of blocks) {
-		for (const m of css.replace(/\/\*[\s\S]*?\*\//g, blank).matchAll(/([^{}@;]+)\{([^{}]*)\}/g)) {
+		for (const m of css.replace(/\/\*[\s\S]*?\*\//g, blank).matchAll(/(?<![^{}@;])([^{}@;]+)\{([^{}]*)\}/g)) {
 			// The focus pseudo-class on its own, not inside :not(…).
 			const sel = m[1].replace(/:not\((?:[^()]|\([^()]*\))*\)/g, '')
 			if (!/:focus-(?:visible|within)\b/.test(sel) || FOCUS_GATED.test(m[1]) || !FIELD_SELECTOR.test(sel) || !RING_DECL.test(m[2])) continue
@@ -1241,7 +1241,7 @@ export function hoverTextEdges(rel, text) {
 		? [...text.matchAll(/(<style[^>]*>)([\s\S]*?)<\/style>/g)].map((m) => ({ css: m[2], at: m.index + m[1].length }))
 		: [{ css: text, at: 0 }]
 	for (const { css, at } of blocks) {
-		for (const m of css.replace(/\/\*[\s\S]*?\*\//g, blank).matchAll(/([^{}@;]+)\{([^{}]*)\}/g)) {
+		for (const m of css.replace(/\/\*[\s\S]*?\*\//g, blank).matchAll(/(?<![^{}@;])([^{}@;]+)\{([^{}]*)\}/g)) {
 			if (!/:hover\b/.test(m[1].replace(/:not\((?:[^()]|\([^()]*\))*\)/g, ''))) continue
 			// A text color mixed into another is a tint, not the text color itself.
 			const edges = [...m[2].matchAll(EDGE_DECL)].map((d) => d[1].replace(/color-mix\((?:[^()]|\([^()]*\))*\)/g, ''))
@@ -1265,7 +1265,7 @@ export function sidebarIconShifts(rel, text) {
 		? [...text.matchAll(/(<style[^>]*>)([\s\S]*?)<\/style>/g)].map((m) => ({ css: m[2], at: m.index + m[1].length }))
 		: [{ css: text, at: 0 }]
 	for (const { css, at } of blocks) {
-		for (const m of css.replace(/\/\*(?![^*]*edge-ok:)[\s\S]*?\*\//g, blank).matchAll(/([^{}@;]+)\{([^{}]*)\}/g)) {
+		for (const m of css.replace(/\/\*(?![^*]*edge-ok:)[\s\S]*?\*\//g, blank).matchAll(/(?<![^{}@;])([^{}@;]+)\{([^{}]*)\}/g)) {
 			// The icon is what the rule styles: the selector's last compound, outside :not(…).
 			const last = m[1].split(',').map((sel) => sel.replace(/:not\((?:[^()]|\([^()]*\))*\)/g, '').trim().split(/[\s>+~]+/).pop() ?? '')
 			if (!last.some((c) => c.includes('parasol-sidebar-icon'))) continue

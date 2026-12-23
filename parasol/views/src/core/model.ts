@@ -563,6 +563,12 @@ export interface DataSource {
 	 */
 	putImage?(row: string, field: string, file: Blob | PictureValue | null): void | Promise<void>
 	/**
+	 * What a photo says about itself that goes before `putImage` gets the file: where it was taken
+	 * (`location`, the default), everything but what drawing it needs (`all`), or nothing (`keep`), for a
+	 * photo map say. Anyone who can open the file can then read where it was taken.
+	 */
+	pictureMetadata?: 'location' | 'all' | 'keep'
+	/**
 	 * Fills auto properties (Field.auto): numbers each new row, and stamps when and by whom a row was
 	 * added and last changed. The add menus offer ID, Created time and the rest only where it's set.
 	 */

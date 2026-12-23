@@ -33,13 +33,14 @@ export const safeHref = (url: string): string | null => webHref(url)
 export function inlineHtml(text: string): string {
 	// Code spans first, set aside so nothing inside them is read as a mark.
 	const codes: string[] = []
-	let s = text.replace(/`([^`\n]+)`/g, (_, code: string) => {
+	// The two characters that mark what is set aside are never the answer's own.
+	let s = text.replace(/[\u0000\u0001]/g, '').replace(/`([^`\n]+)`/g, (_, code: string) => {
 		codes.push(`<code>${escapeHtml(code)}</code>`)
 		return `\u0000${codes.length - 1}\u0000`
 	})
 	// Links next, also set aside: their label gets the marks, their address none.
 	const links: string[] = []
-	s = s.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (whole, label: string, url: string) => {
+	s = s.replace(/\[([^[\]\n]+)\]\(([^)\s]+)\)/g, (whole, label: string, url: string) => {
 		const href = safeHref(url)
 		const inner = marks(escapeHtml(label))
 		links.push(href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>` : inner)
@@ -61,12 +62,27 @@ function marks(s: string): string {
 }
 
 const FENCE = /^\s*(```|~~~)\s*([\w+#.-]*)\s*$/
-const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/
+const HEADING = /^(#{1,6})\s+(.*)$/
 const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/
 const QUOTE = /^\s*>\s?(.*)$/
 const isTableRow = (line: string) => /^\s*\|.*\|\s*$/.test(line)
-const isDivider = (line: string) => /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{0,}:?\s*\|?\s*$/.test(line) && line.includes('-')
+/** A heading's text without the `#`s that close it. */
+const headingText = (s: string) => {
+	const t = s.trim()
+	let end = t.length
+	while (end && t[end - 1] === '#') end--
+	return t.slice(0, end).trimEnd()
+}
+/** A table's `| --- | :-: |` line, read cell by cell: one pattern for the whole line takes seconds on a long run of spaces. */
+function isDivider(line: string): boolean {
+	const parts = line.trim().replace(/^\|/, '').split('|')
+	if (parts.length > 2 && !parts.at(-1)) parts.pop()
+	const last = parts.pop()!.trim()
+	return parts.length > 0 && parts.every((c) => /^:?-{2,}:?$/.test(c.trim())) && /^:?-*:?$/.test(last)
+}
+/** How deep quotes nest; one deeper is drawn as text, so no answer can overflow the reader. */
+const MAX_QUOTES = 50
 
 function cells(line: string): string[] {
 	return line
@@ -79,6 +95,10 @@ function cells(line: string): string[] {
 
 /** Blocks for a whole answer. */
 export function parseMarkdown(text: string): ChatBlock[] {
+	return parseBlocks(text, 0)
+}
+
+function parseBlocks(text: string, quotes: number): ChatBlock[] {
 	const lines = text.replace(/\r\n?/g, '\n').split('\n')
 	const out: ChatBlock[] = []
 	let para: string[] = []
@@ -113,7 +133,7 @@ export function parseMarkdown(text: string): ChatBlock[] {
 		if (heading) {
 			flush()
 			const level = Math.min(4, heading[1].length) as 1 | 2 | 3 | 4
-			out.push({ type: 'h', level, html: inlineHtml(heading[2]) })
+			out.push({ type: 'h', level, html: inlineHtml(headingText(heading[2])) })
 			i++
 			continue
 		}
@@ -141,11 +161,11 @@ export function parseMarkdown(text: string): ChatBlock[] {
 			continue
 		}
 
-		if (QUOTE.test(line)) {
+		if (quotes < MAX_QUOTES && QUOTE.test(line)) {
 			flush()
 			const body: string[] = []
 			while (i < lines.length && QUOTE.test(lines[i])) body.push(QUOTE.exec(lines[i++])![1])
-			out.push({ type: 'quote', blocks: parseMarkdown(body.join('\n')) })
+			out.push({ type: 'quote', blocks: parseBlocks(body.join('\n'), quotes + 1) })
 			continue
 		}
 

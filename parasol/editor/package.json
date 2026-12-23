@@ -5,7 +5,8 @@
 	"type": "module",
 	"sideEffects": [
 		"*.css",
-		"./src/extensions/media/paths.ts"
+		"./src/extensions/media/paths.ts",
+		"./src/extensions/media/upload.ts"
 	],
 	"exports": {
 		".": "./src/index.ts",
@@ -15,9 +16,9 @@
 		"./schema": "./src/compat/schema.ts",
 		"./markdown-paste": "./src/compat/markdown-paste.ts",
 		"./markdown": "./src/markdown/index.ts",
-		"./merge": "./src/core/merge.ts",
 		"./import": "./src/import/index.ts",
 		"./media": "./src/compat/media.ts",
+		"./merge": "./src/core/merge.ts",
 		"./mention-core": "./src/extensions/mention/core.ts",
 		"./keyboard": "./src/ui/keyboard.ts",
 		"./preview": "./src/ui/preview.ts",

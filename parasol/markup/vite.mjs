@@ -17,20 +17,13 @@
  */
 import { spawnSync } from 'node:child_process'
 import { relative, resolve } from 'node:path'
+import { guarded } from '@parasolui/ui/dev-guard'
 import { srcTags } from './src-tags.mjs'
 
 /** The git repo `dir` is in, or null outside one. */
 function repoOf(dir) {
 	const out = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8', cwd: dir })
 	return out.status === 0 ? out.stdout.trim() : null
-}
-
-/** Only the app's own page may ask: another site open in the browser can't read the repo. */
-function fromOwnPage(req) {
-	const site = req.headers['sec-fetch-site']
-	if (site) return site === 'same-origin'
-	const origin = req.headers.origin
-	return !origin || new URL(origin).host === req.headers.host
 }
 
 /**
@@ -43,11 +36,8 @@ export function markupFind({ paths = [], root } = {}) {
 		apply: 'serve',
 		configureServer(server) {
 			const repo = root ?? repoOf(server.config.root) ?? server.config.root
-			server.middlewares.use('/__markup/find', (req, res) => {
-				if (!fromOwnPage(req)) {
-					res.statusCode = 403
-					return res.end()
-				}
+			// Only the app's own page may ask: another site open in the browser can't read the repo.
+			const search = (req, res) => {
 				const q = new URL(req.url ?? '', 'http://x').searchParams.get('q')?.trim() ?? ''
 				const grep = (s) => {
 					if (s.length < 2) return []
@@ -60,7 +50,8 @@ export function markupFind({ paths = [], root } = {}) {
 				if (!hits.length && q.length > 28) hits = grep(q.slice(0, 28))
 				res.setHeader('Content-Type', 'application/json')
 				res.end(JSON.stringify(hits.slice(0, 6)))
-			})
+			}
+			server.middlewares.use('/__markup/find', guarded(server, search, { ownPages: true }))
 		},
 	}
 }

@@ -75,6 +75,53 @@ describe('requests', () => {
 	})
 })
 
+describe('a host that turns hostile', () => {
+	it('can’t send the request, or its key, on to another host', async () => {
+		setSourceHost({ keys: memoryKeyStore({ films: 'SECRET' }) })
+		const f = vi.fn(async () => reply({ items: [], more: false }))
+		vi.stubGlobal('fetch', f)
+		const auth = { send: { header: 'X-Api-Key' }, keys: { url: 'https://films.test/keys', label: 'Keys' }, steps: [] as { text: string }[], check: 'https://api.films.test/ok' }
+		await source({ auth }).search(textQuery('x'), 0)
+		// A browser keeps a header of one's own across a redirect to another host.
+		expect((f.mock.calls[0] as unknown as [URL, RequestInit])[1].redirect).toBe('error')
+	})
+	it('can’t answer from a host the plugin didn’t declare', async () => {
+		const from = (url: string) => Object.defineProperty(reply({ items: [], more: false }), 'url', { value: url })
+		vi.stubGlobal('fetch', async () => from('https://elsewhere.test/x'))
+		await expect(source().search(textQuery('x'), 0)).rejects.toBeInstanceOf(HostError)
+		vi.stubGlobal('fetch', async () => from('https://api.films.test/moved'))
+		await expect(source().search(textQuery('x'), 0)).resolves.toMatchObject({ items: [] })
+	})
+	it('can’t fill memory with a reply that doesn’t say how big it is', async () => {
+		let sent = 0
+		let stopped = false
+		const body = new ReadableStream<Uint8Array>({
+			pull(c) {
+				sent += 1_000_000
+				if (sent > REPLY_MAX * 4) c.close()
+				else c.enqueue(new Uint8Array(1_000_000).fill(32))
+			},
+			cancel: () => void (stopped = true),
+		})
+		vi.stubGlobal('fetch', async () => new Response(body))
+		await expect(source().search(textQuery(''), 0)).rejects.toThrow('too big')
+		expect(stopped).toBe(true)
+		expect(sent).toBeLessThan(REPLY_MAX * 2)
+	})
+	it('reads characters split between two pieces of a reply', async () => {
+		const bytes = new TextEncoder().encode(JSON.stringify({ items: [{ key: 'a', title: 'Amélie 😀' }], more: false }))
+		vi.stubGlobal('fetch', async () => new Response(new ReadableStream({ start(c) { for (const b of bytes) c.enqueue(new Uint8Array([b])); c.close() } })))
+		expect((await source().search(textQuery(''), 0)).items[0].title).toBe('Amélie 😀')
+	})
+	it('can’t hold a search open through the relay', async () => {
+		setSourceHost({ relay: () => new Promise(() => {}) })
+		const stop = new AbortController()
+		const search = source({ proxy: true }).search(textQuery('x'), 0, stop.signal)
+		setTimeout(() => stop.abort(), 5)
+		await expect(search).rejects.toMatchObject({ name: 'AbortError' })
+	})
+})
+
 describe('keys', () => {
 	const auth = { send: { query: 'api_key' }, keys: { url: 'https://films.test/keys', label: 'Keys' }, steps: [] as { text: string }[], check: 'https://api.films.test/ok' }
 	it('asks for a key when there is none', async () => {

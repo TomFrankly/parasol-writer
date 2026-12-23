@@ -38,8 +38,8 @@ export function rasterToPng(blob: Blob): Promise<Blob> {
  * `picture` is false when the bytes aren't a picture. Throws when they can't be read.
  */
 export async function readPicture(src: string): Promise<{ blob: Blob; picture: boolean }> {
-	// The page's own cookies go only to its own site (an app's media that needs them), never to another.
-	const response = await fetch(src, { credentials: 'same-origin' });
+	// The page's own cookies go only to its own site (an app's media that needs them), never to another, which isn't told the page either.
+	const response = await fetch(src, { credentials: 'same-origin', referrerPolicy: 'no-referrer' });
 	if (!response.ok) throw new Error(String(response.status));
 	const raw = await response.blob();
 	const { showFile } = await import('@parasolui/uploads/show');

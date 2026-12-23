@@ -65,17 +65,20 @@ export const CALLOUT_TYPES: Record<string, { kind: CalloutKind; icon: `lucide:${
 	cite: { kind: 'note', icon: 'lucide:quote' },
 };
 
+/** Obsidian's type of that name; `[!constructor]` isn't one, though every object has it. */
+const typeNamed = (t: string) => (Object.hasOwn(CALLOUT_TYPES, t) ? CALLOUT_TYPES[t] : undefined);
+
 /** The kind a `[!type]` reads as: GitHub's kind of that name, Obsidian's type's, null for `callout`, else a note. */
 export function typeKind(type: string): CalloutKind | null {
 	const t = type.toLowerCase();
 	if (t === 'callout') return null;
-	return calloutKindOrNone(t) ?? CALLOUT_TYPES[t]?.kind ?? 'note';
+	return calloutKindOrNone(t) ?? typeNamed(t)?.kind ?? 'note';
 }
 
 /** The icon a `[!type]` reads with: its kind's, or for an Obsidian type, Obsidian's. Null for `callout`. */
 export function typeIcon(type: string) {
 	const kind = typeKind(type);
-	const own = !calloutKindOrNone(type) && CALLOUT_TYPES[type.toLowerCase()];
+	const own = !calloutKindOrNone(type) && typeNamed(type.toLowerCase());
 	return own ? { type: 'icon', name: own.icon } : kind ? kindIcon(kind) : null;
 }
 

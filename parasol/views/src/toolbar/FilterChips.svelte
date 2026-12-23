@@ -142,7 +142,7 @@
 				{/if}
 			{/each}
 		{/if}
-		<PanelPick bind:open={addOpen} items={choices} key={(c) => (c === ADVANCED ? c : c.id)} label={(c) => (c === ADVANCED ? 'Add advanced filter' : c.name)} icon={(c) => (c === ADVANCED ? 'lucide:plus' : vm.icon(c))} onSelect={choose} listLabel="Properties" itemTestid={(c) => (c === ADVANCED ? 'chip-add-advanced' : `chip-add-${c.id}`)}>
+		<PanelPick bind:open={addOpen} items={choices} key={(c) => (c === ADVANCED ? c : c.id)} label={(c) => (c === ADVANCED ? 'Add advanced filter' : c.name)} icon={(c) => (c === ADVANCED ? 'lucide:plus' : vm.icon(c))} onSelect={choose} listLabel={vm.words.Properties} placeholder="Find {vm.words.aProperty}" itemTestid={(c) => (c === ADVANCED ? 'chip-add-advanced' : `chip-add-${c.id}`)}>
 			{#snippet button({ props })}
 				<Button {...props} variant="ghost" size="xs" class={quiet} data-testid="filter-chip-add" {@attach shellTooltip({ text: 'Add a filter', keys: 'F' })}><ParasolIcon name="lucide:plus" class="size-3.5" />Filter</Button>
 			{/snippet}

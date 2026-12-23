@@ -417,11 +417,11 @@
 	</div>
 
 	{#if !cal.field}
-		<p class="dv-cal-none" data-testid="calendar-no-date">A calendar shows rows on a date. Add a date property to see them here.</p>
+		<p class="dv-cal-none" data-testid="calendar-no-date">A calendar shows {vm.words.rows} on a date. Add a date {vm.words.property} to see them here.</p>
 	{:else}
 		<div class="dv-cal-body">
 		{#if cal.sidebar}
-			<nav class="dv-cal-side parasol-scroll-inset" aria-label="Rows by day" data-testid="calendar-sidebar" {@attach atToday} {@attach markScrolls()}>
+			<nav class="dv-cal-side parasol-scroll-inset" aria-label="{vm.words.Rows} by day" data-testid="calendar-sidebar" {@attach atToday} {@attach markScrolls()}>
 				{#each listed as g (g.day)}
 					<section class="dv-cal-side-day" class:shown={shown.has(g.day)} data-list-today={g.day >= today && !listed.some((o) => o.day >= today && o.day < g.day) ? '' : undefined}>
 						<h3 class="dv-cal-side-head" class:today={g.day === today}>{dayName(g.day)}</h3>
@@ -446,7 +446,7 @@
 						{/each}
 					</section>
 				{/if}
-				{#if !listed.length && !undated.length}<p class="dv-cal-side-none">No rows</p>{/if}
+				{#if !listed.length && !undated.length}<p class="dv-cal-side-none">No {vm.words.rows}</p>{/if}
 			</nav>
 		{/if}
 		<div class="dv-cal-scroll parasol-scroll-inset" {@attach markScrolls()}>

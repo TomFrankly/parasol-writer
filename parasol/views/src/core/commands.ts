@@ -5,7 +5,7 @@
 import type { CellRef, DataSource, Edit, Field, IconCellValue, TextEdit, Value } from './model'
 import { fieldById, isOverride } from './model'
 import { fromCell, type CopiedCells } from './cells'
-import { parseCSV, parseTSV, toCSV, toTSV } from './clipboard'
+import { csvText, parseCSV, parseTSV, readCSVText, toCSV, toTSV } from './clipboard'
 import type { KindDefs } from './kinds'
 import { exactText, formatValue, isEmpty, keepLinks } from './types'
 import { unitAt, unitSpaced } from './units'
@@ -198,13 +198,28 @@ export function applyOrder(s: DataSource, shown: string[]) {
 	s.reorder([...seen, ...s.rows.filter((r) => !seen.has(r))])
 }
 
+export type CSVOptions = {
+	/**
+	 * Safe for spreadsheets: a name or a text a spreadsheet would read as a formula (it starts with
+	 * = + - or @) gets an apostrophe before it, which `importCSV` takes off again. On unless it's false.
+	 */
+	safe?: boolean
+}
+/** A number as text, with a currency or a percent sign. */
+const PLAIN_NUMBER = /^[-+]?\p{Sc}?[\d.,\s]+[%\p{Sc}]?$/u
+
 /** The rows as a CSV file: a header of field names, then each row's values, exact enough to import again (`exactText`). Pictures are left out. */
-export function exportCSV(s: DataSource, rows: string[], fields: string[]): string {
+export function exportCSV(s: DataSource, rows: string[], fields: string[], { safe = true }: CSVOptions = {}): string {
 	const cols = fields.flatMap((id) => {
 		const f = fieldById(s, id)
 		return f && f.type !== 'image' ? [f] : []
 	})
-	return toCSV([cols.map((f) => f.name), ...rows.map((row) => cols.map((f) => exactText(s.cell(row, f.id).value, f, s.kinds)))])
+	const cell = (v: Value, f: Field) => {
+		const text = exactText(v, f, s.kinds)
+		// A number stays one: -5 isn't a formula.
+		return typeof v === 'number' && PLAIN_NUMBER.test(text) ? text : csvText(text, safe)
+	}
+	return toCSV([cols.map((f) => csvText(f.name, safe)), ...rows.map((row) => cols.map((f) => cell(s.cell(row, f.id).value, f)))])
 }
 
 /** What `importCSV` did, so the view can say it (design rule 97). */
@@ -223,12 +238,12 @@ export type ImportResult = {
 /**
  * Adds a CSV file's lines as new rows, as one step. Its first line names the columns: each goes to
  * the field of that name (whatever its case); one that matches none becomes a new text field when
- * the source can add fields, else it is skipped. A column with no name is "Column 3", and a second
+ * the source can add fields, else it is skipped. The apostrophe `exportCSV` puts before a formula comes off. A column with no name is "Column 3", and a second
  * one of the same name "Notes 2", so no value is dropped or written over. Returns how many rows it added, which columns
  * were new or skipped, the options it made and the values it had to leave blank.
  */
 export function importCSV(s: DataSource, text: string): ImportResult {
-	const [head, ...lines] = parseCSV(text)
+	const [head, ...lines] = parseCSV(text).map((l) => l.map(readCSVText))
 	const body = lines.filter((l) => l.some((v) => v.trim()))
 	const out: ImportResult = { rows: 0, added: [], skipped: [], options: [], blank: [] }
 	if (!s.addRow || !s.can.edit || !head?.some((h) => h.trim()) || !body.length) return out

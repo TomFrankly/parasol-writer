@@ -122,3 +122,16 @@ describe('SettingsDialog: back to the window', () => {
 		expect(document.activeElement).toBe(search())
 	})
 })
+
+describe('SettingsDialog Close', () => {
+	it('is named by the text it shows: its key caps are not part of it', async () => {
+		render(Fixture)
+		await tick()
+		const close = document.querySelector<HTMLElement>('.parasol-settings-close')!
+		const shown = close.cloneNode(true) as HTMLElement
+		shown.querySelectorAll('[aria-hidden="true"]').forEach((e) => e.remove())
+		expect(shown.textContent!.trim()).toBe('Close')
+		expect(close.getAttribute('aria-label')).toContain('Close')
+		expect(close.getAttribute('aria-keyshortcuts')).toBe('Escape')
+	})
+})

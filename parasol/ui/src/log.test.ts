@@ -99,6 +99,21 @@ describe('redact', () => {
 		expect(redactString('Authorization: Bearer abcdefghijklmnop')).toBe('Authorization: Bearer [redacted]')
 	})
 
+	it('redacts secrets inside a string of JSON, an address and at the cut of a long string', () => {
+		const body = JSON.stringify({ user: 'ann', password: 'hunter2-long', access_token: 'tok-12345', note: 'hi there' })
+		for (const s of [body, JSON.stringify({ body })]) {
+			const out = redactString(s)
+			expect(out).not.toMatch(/hunter2|tok-12345/)
+			expect(out).toContain('hi there')
+		}
+		expect(redactString('Failed: https://ann:hunter2@db.example/x?y=1')).toBe('Failed: https://[redacted]@db.example/x?y=1')
+		const jwt = `eyJ${'a'.repeat(40)}.${'b'.repeat(40)}.${'c'.repeat(40)}`
+		for (let at = 1880; at < 2000; at += 7) expect(String(redact(`${'x '.repeat(at / 2)}${jwt}`))).not.toContain('eyJ')
+		const from = performance.now()
+		for (const bit of ['"', 'a:/', 'a://', '"password"', 'eyJaaaaaa.', '?key=']) redactString(bit.repeat(20_000))
+		expect(performance.now() - from).toBeLessThan(2000)
+	})
+
 	it('replaces page text with its length unless asked not to', () => {
 		expect(redact({ text: 'hello', markdown: 'x', doc: { type: 'doc' }, words: 12 })).toEqual({ text: '[text, 5 characters]', markdown: '[text, 1 characters]', doc: '[document]', words: 12 })
 		expect(redact({ text: 'hello' }, { text: false })).toEqual({ text: 'hello' })

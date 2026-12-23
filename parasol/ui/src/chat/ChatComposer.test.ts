@@ -7,7 +7,7 @@ import ChatComposer from './ChatComposer.svelte'
 
 afterEach(cleanup)
 
-const png = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'shot.png', { type: 'image/png' })
+const png = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'shot.png', { type: 'image/png' })
 const transfer = (files: File[]) => ({ files, types: ['Files'], getData: () => '', dropEffect: 'none' })
 
 describe('ChatComposer files', () => {
@@ -22,7 +22,7 @@ describe('ChatComposer files', () => {
 		const field = container.querySelector('textarea')!
 		const file = png()
 		await fireEvent.paste(field, { clipboardData: transfer([file]) })
-		expect(onfiles).toHaveBeenCalledWith([file])
+		await vi.waitFor(() => expect(onfiles).toHaveBeenCalledWith([file]))
 	})
 
 	it('hands dropped files to onfiles and lights the field while they are dragged over', async () => {
@@ -35,7 +35,7 @@ describe('ChatComposer files', () => {
 		expect(field.dataset.dropping).toBe('true')
 		await fireEvent.drop(root, { dataTransfer: transfer([file]) })
 		expect(field.dataset.dropping).toBeUndefined()
-		expect(onfiles).toHaveBeenCalledWith([file])
+		await vi.waitFor(() => expect(onfiles).toHaveBeenCalledWith([file]))
 	})
 
 	it('puts the plus button first in the tools line, opening a picker with the accept list', () => {
@@ -47,6 +47,57 @@ describe('ChatComposer files', () => {
 		const click = vi.spyOn(input, 'click').mockImplementation(() => {})
 		;(tools.firstElementChild as HTMLButtonElement).click()
 		expect(click).toHaveBeenCalled()
+	})
+
+	const SVG = '<svg xmlns="http://www.w3.org/2000/svg" onload="x()"><rect width="1" height="1"/></svg>'
+	const drawing = () => new File([SVG], 'a.svg', { type: 'image/svg+xml' })
+	const page = () => new File(['<html><script>x()</script></html>'], 'cat.png', { type: 'image/png' })
+	const textOf = (f: File) =>
+		new Promise<string>((done) => {
+			const r = new FileReader()
+			r.onload = () => done(String(r.result))
+			r.readAsText(f)
+		})
+	const drop = (container: Element, files: File[]) => fireEvent.drop(container.querySelector('[data-chat-composer]')!, { dataTransfer: transfer(files) })
+
+	it('cleans each file first, says which it left out, and hands over the rest', async () => {
+		const onfiles = vi.fn()
+		const { container } = render(ChatComposer, { onsubmit: () => {}, onfiles })
+		await drop(container, [drawing(), page(), png()])
+		await vi.waitFor(() => expect(onfiles).toHaveBeenCalledOnce())
+		const files = onfiles.mock.calls[0][0] as File[]
+		expect(files.map((f) => f.name)).toEqual(['a.svg', 'shot.png'])
+		expect(await textOf(files[0])).not.toContain('onload')
+		expect(container.querySelector('[data-chat-refused]')?.textContent).toBe('“cat.png” isn’t really a PNG file')
+		// The next files take the line away.
+		await drop(container, [png()])
+		expect(container.querySelector('[data-chat-refused]')).toBeNull()
+	})
+
+	it('hands them over at once and as they came with raw', async () => {
+		const onfiles = vi.fn()
+		const { container } = render(ChatComposer, { onsubmit: () => {}, onfiles, raw: true })
+		const files = [drawing(), page()]
+		await drop(container, files)
+		expect(onfiles).toHaveBeenCalledWith(files)
+	})
+
+	it('Send waits for files still being cleaned, and stays when one was left out', async () => {
+		const onsubmit = vi.fn()
+		const got: string[] = []
+		const { container } = render(ChatComposer, { value: 'Look', onsubmit: (t: string) => (got.push(`sent ${t}`), onsubmit(t)), onfiles: (f: File[]) => void got.push(f[0].name) })
+		const send = () => container.querySelector<HTMLElement>('[data-chat-send]')!
+		await drop(container, [drawing()])
+		await fireEvent.click(send())
+		expect(onsubmit).not.toHaveBeenCalled()
+		await vi.waitFor(() => expect(got).toEqual(['a.svg', 'sent Look']))
+		await fireEvent.input(container.querySelector('[data-chat-input]')!, { target: { value: 'Again' } })
+		await drop(container, [page()])
+		await fireEvent.click(send())
+		await vi.waitFor(() => expect(container.querySelector('[data-chat-refused]')).not.toBeNull())
+		await vi.waitFor(() => expect(container.querySelector<HTMLTextAreaElement>('[data-chat-input]')!.readOnly).toBe(false))
+		expect(onsubmit).toHaveBeenCalledOnce()
+		expect(container.querySelector<HTMLTextAreaElement>('[data-chat-input]')!.value).toBe('Again')
 	})
 
 	it('sends with no text when files are attached', async () => {

@@ -153,4 +153,70 @@ describe('auto properties', () => {
 		// The change event names the stamped values, so a view sorted by Last edited moves the row.
 		expect(changed).toEqual(expect.arrayContaining([edited, editedBy]))
 	})
+
+	describe('a row from outside keeps the date it came with', () => {
+		const OLD = '2020-01-02T03:04:05.000Z'
+		const NEWER = '2021-01-02T03:04:05.000Z'
+		const fields = (): Field[] => [
+			{ id: 'edited', name: 'Last edited time', type: 'date', auto: 'edited', readOnly: true },
+			{ id: 'by', name: 'Last edited by', type: 'text', auto: 'edited-by', readOnly: true },
+			{ id: 'name', name: 'Name', type: 'text' },
+		]
+		const filled = (raw: boolean) => new MemorySource(fields(), [{ id: 'a', values: { edited: OLD, by: 'Ada', name: 'One' } }], { user: 'Grace', raw })
+		const stamps = (s: MemorySource) => [s.cell('a', 'edited').value, s.cell('a', 'by').value]
+
+		for (const raw of [true, false]) {
+			const kind = raw ? 'raw' : 'deep'
+			it(`put, whatever order its values are in (${kind})`, () => {
+				const s = filled(raw)
+				const seen: string[][] = []
+				s.subscribe((c) => seen.push(...(c.changes ?? []).map((x) => x.fields)))
+				s.put({ id: 'a', values: { edited: NEWER, by: 'Linus', name: 'Two' } })
+				expect(stamps(s)).toEqual([NEWER, 'Linus'])
+				s.put({ id: 'a', values: { edited: NEWER, by: 'Linus', name: 'Three' } })
+				expect(stamps(s)).toEqual([NEWER, 'Linus'])
+				// A stamp that didn't change isn't named as changed.
+				expect(seen).toEqual([['edited', 'by', 'name'], ['name']])
+			})
+
+			it(`put of a row that says when but not who (${kind})`, () => {
+				const s = filled(raw)
+				s.put({ id: 'a', values: { edited: NEWER, name: 'Two' } })
+				expect(stamps(s)).toEqual([NEWER, null])
+			})
+
+			it(`put of a row with no date of its own is stamped as an edit (${kind})`, () => {
+				const s = filled(raw)
+				s.put({ id: 'a', values: { name: 'Two' } })
+				expect(String(stamps(s)[0]) > NEWER).toBe(true)
+			})
+
+			it(`a write that gives the date (${kind})`, () => {
+				const s = filled(raw)
+				s.write([{ row: 'a', field: 'edited', value: NEWER }, { row: 'a', field: 'name', value: 'Two' }])
+				expect(stamps(s)).toEqual([NEWER, 'Ada'])
+			})
+
+			it(`undo and redo bring back the date with the value (${kind})`, () => {
+				const s = filled(raw)
+				s.write([{ row: 'a', field: 'name', value: 'Two' }])
+				const now = stamps(s)
+				expect(now[0]).not.toBe(OLD)
+				s.undo()
+				expect(stamps(s)).toEqual([OLD, 'Ada'])
+				s.redo()
+				expect(stamps(s)).toEqual(now)
+			})
+
+			it(`a page that's only loaded, and one that comes back from the trash (${kind})`, () => {
+				const s = filled(raw)
+				s.setBody('a', { type: 'doc', content: [] }, { outside: true })
+				expect(stamps(s)).toEqual([OLD, 'Ada'])
+				s.removeRows(['a'])
+				s.restoreRows(['a'])
+				expect(stamps(s)).toEqual([OLD, 'Ada'])
+				expect(s.body('a')).toEqual({ type: 'doc', content: [] })
+			})
+		}
+	})
 })

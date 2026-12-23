@@ -76,7 +76,7 @@ function mediaHtml(node: PMNode): string {
 		const width = node.attrs.width == null ? '' : ` data-width="${escapeAttr(String(node.attrs.width))}"`;
 		const caption = node.attrs.caption ? ` data-caption="${escapeAttr(String(node.attrs.caption))}"` : '';
 		const block = typeof node.attrs.attributes === 'string' ? ` data-attributes="${escapeAttr(node.attrs.attributes.trim())}"` : '';
-		return `<img ${at} alt="${alt}"${width}${caption}${block}>`;
+		return `<img ${at} alt="${alt}"${width}${caption}${block} referrerpolicy="no-referrer">`;
 	}
 	// A loop clip plays like a moving picture, as it does on the page.
 	if (node.attrs.loop) return `<video ${at} aria-label="${alt}" autoplay loop muted playsinline></video>`;

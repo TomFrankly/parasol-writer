@@ -43,3 +43,29 @@ describe('chat markdown', () => {
 		expect(table).toEqual({ type: 'table', head: ['Name', 'Size'], align: ['left', 'right'], rows: [['a', '1'], ['b', '']] })
 	})
 })
+
+describe('an answer made to break the page', () => {
+	it('reads quotes nested without end', () => {
+		expect(JSON.stringify(parseMarkdown('>'.repeat(6000) + ' x'))).toContain('x')
+	})
+
+	it('reads a long run of spaces at once', () => {
+		const spaces = ' '.repeat(1500)
+		const from = performance.now()
+		parseMarkdown(`# a${spaces}x`)
+		parseMarkdown(`|a|\n|--|${spaces}x`)
+		expect(performance.now() - from).toBeLessThan(1000)
+	})
+
+	it('takes no placeholder of its own from the text', () => {
+		const code = '`' + 'z'.repeat(1000) + '`'
+		expect(inlineHtml(code + '\u00000\u0000'.repeat(1000)).length).toBeLessThan(5000)
+		expect(inlineHtml('\u00017\u0001')).not.toContain('undefined')
+	})
+
+	it('still reads headings and tables as written', () => {
+		expect(parseMarkdown('## Title ##  ')).toEqual([{ type: 'h', level: 2, html: 'Title' }])
+		for (const line of ['|--|--|', '| :--: | --- |', '--|--', '|--|-|']) expect(parseMarkdown(`|a|b|\n${line}`)[0].type, line).toBe('table')
+		for (const line of ['|a|--|', '||--|', '--', '|-|-|']) expect(parseMarkdown(`|a|b|\n${line}`)[0].type, line).not.toBe('table')
+	})
+})

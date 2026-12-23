@@ -1442,3 +1442,11 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 ### Add icon and Add cover, only over the top of the page
 
 - **kit gap** The two buttons showed whenever the pointer was anywhere over the page. They now show from under the bar to the end of the title, across the whole pane, as in Notion, and stay while their picker is open. On touch they always show, as before. It is a kit rule, so it is patched in Writer's copy (`parasol/views/src/page/PageShell.svelte`), and every kind of page and Writer in Notion get it. Item 232.
+
+### Kit update to PR 465 to 468 (Dec 23)
+
+- **Taken whole:** the security fixes to uploads, colors from data and pasted content; no location in videos, HEIC and AVIF; clicks between blocks; the browser's Back closing dialogs on a phone; finger-sized controls. A file added to a note is still a copy, so the original keeps its location.
+- **Patches that are the kit's own now** and came out of Writer's copy: items 219 (the flourishes), 220, 221, 223, 226, 227 and 229 to 232. The rule in `app.css` that turned off `text-wrap: pretty` on phones went too. The one for a note's side margins stays, for a phone held sideways.
+- **Kept:** `quiet` on `MemorySource` (item 218). The kit has its own ways now (`setBody` with `outside`, and rows that bring their time keep it), but Writer's source reads the flag for more than that.
+- **kit gap** `ui/styles/look.css` still uses `@scope`, rewritten to be cheaper. In Writer it isn't: restyling a 2,650-element note in WebKit takes 173 ms with the kit's file and 80 with Writer's, and turning a phone has frames of 110 to 145 ms again, where Writer's had none over 40. Writer keeps its plain `:root` rules. Item 233.
+- The editor now cleans files before an app's uploader gets them. Writer's does it itself (`take.ts`), so it asks for them `raw`.

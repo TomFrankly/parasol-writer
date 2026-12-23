@@ -33,8 +33,8 @@ export function flourishOn(id: string): boolean {
 	return overrides[id] ?? DEFAULTS[id] ?? false
 }
 
-/** The attribute on <html> that switches CSS and token-preset pieces off: their rules sit in
- *  `@scope (:root:not([data-parasol-flourish-off~='<id>']))` (packages/ui/flourishes/<id>.css). */
+/** The attribute on <html> that switches CSS and token-preset pieces off: their rules are nested in
+ *  `:where(:root:not([data-parasol-flourish-off~='<id>']))` (packages/ui/flourishes/<id>.css). */
 export const FLOURISH_OFF_ATTR = 'data-parasol-flourish-off'
 
 /**

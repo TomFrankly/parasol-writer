@@ -44,6 +44,15 @@ async function attach(content: HTMLElement) {
 afterEach(() => (document.body.innerHTML = ''))
 
 describe('modalRoom', () => {
+	it('leaves the place toasts show in usable before the first one comes', async () => {
+		const layer = popup()
+		document.getElementById('toasts')!.innerHTML = '<div data-parasol-toast-room id="room"></div>'
+		await attach(openDialog(layer, 'd1'))
+		expect(inert('app')).toBe(true)
+		expect(inert('toasts')).toBe(false)
+		expect(inert('room')).toBe(false)
+	})
+
 	it('makes the app and the other floating content inert while open, then restores it', async () => {
 		const layer = popup()
 		const content = openDialog(layer, 'd1')

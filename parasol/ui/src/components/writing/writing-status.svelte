@@ -24,6 +24,7 @@
 -->
 <script lang="ts">
 	import ParasolIcon from '../../icon.svelte'
+	import { hueVar } from '../../css-value'
 	import { Button } from '../button'
 	import * as DropdownMenu from '../dropdown-menu'
 	import { shellTooltip } from '../../desktop'
@@ -96,7 +97,7 @@
 		{#if status || ontarget}
 			{#snippet targetBody()}
 				{#if status}
-					<span class="parasol-writing-status-dot" style:background="var(--parasol-hue-{status.tone})" data-tone={status.tone} aria-hidden="true"></span>
+					<span class="parasol-writing-status-dot" style:background={hueVar(status.tone)} data-tone={status.tone} aria-hidden="true"></span>
 					<span class="truncate">{status.text}</span>
 				{:else}
 					<ParasolIcon name="lucide:target" class="size-3.5" />

@@ -142,6 +142,12 @@ const DROP = [
 	'object',
 	'embed',
 	'form',
+	'link',
+	'meta',
+	'base',
+	// They can set a link's address after it's drawn.
+	'animate',
+	'set',
 	'[data-drag-handle]',
 	'.drag-handle',
 	'[data-drag-handle-wrapper]',
@@ -152,6 +158,15 @@ const DROP = [
 	'[data-teleprompter-skip]',
 ].join(',')
 
+/** The styles an HTML string keeps: how its text looks, nothing that could lay it over the app or load a file. */
+const TEXT_STYLE = ['color', 'background-color', 'text-align', 'font-weight', 'font-style', 'text-decoration']
+
+function keepTextStyle(el: HTMLElement) {
+	const kept = TEXT_STYLE.map((p) => [p, el.style.getPropertyValue(p)]).filter(([, v]) => v && !/url\(/i.test(v))
+	el.removeAttribute('style')
+	for (const [p, v] of kept) el.style.setProperty(p, v)
+}
+
 /**
  * A read-only copy of `content`: an element (the editor's rendered page, e.g. `.pm-doc`) is
  * cloned, a string is parsed as HTML. Headings, paragraphs, lists, quotes and pictures stay;
@@ -159,7 +174,8 @@ const DROP = [
  */
 export function readOnlyCopy(content: HTMLElement | string, doc: Document = document): DocumentFragment {
 	const fragment = doc.createDocumentFragment()
-	if (typeof content === 'string') {
+	const html = typeof content === 'string'
+	if (html) {
 		const template = doc.createElement('template')
 		template.innerHTML = content
 		fragment.append(template.content)
@@ -179,12 +195,12 @@ export function readOnlyCopy(content: HTMLElement | string, doc: Document = docu
 				name === 'draggable' ||
 				name === 'spellcheck' ||
 				name.startsWith('on') ||
-				((name === 'href' || name === 'src' || name === 'xlink:href') && /^\s*javascript:/i.test(attr.value))
+				// A link in a script is text to read, not somewhere to go.
+				((name === 'href' || name === 'xlink:href') && el.localName !== 'image')
 			)
 				el.removeAttribute(attr.name)
 		}
-		// A link in a script is text to read, not somewhere to go.
-		if (el instanceof HTMLAnchorElement) el.removeAttribute('href')
+		if (html && el.hasAttribute('style')) keepTextStyle(el as HTMLElement)
 	}
 	return fragment
 }

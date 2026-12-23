@@ -40,6 +40,7 @@
 	import { loadThemeSheet } from '../../theme-sheets'
 	import { themeInfo, themes } from '@parasolui/tokens/themes'
 	import { viewport } from '../../viewport.svelte'
+	import { backLayer } from '../../back-layer.svelte'
 	import { onPhoneSheet } from '../../phone-sheet'
 	import { focusSettingRow, settingRowToFocus } from '../../desktop/setting-keys'
 
@@ -72,6 +73,9 @@
 	$effect(() => {
 		if (!open) page = 'themes'
 	})
+	// On a phone it's a screen of its own, and the look a screen over it: the browser's Back closes each.
+	backLayer({ open: () => open, close: () => (open = false) })
+	backLayer({ open: () => open && page === 'look', close: () => (page = 'themes') })
 	const Picker = $derived(themePicker.current)
 	let button = $state<HTMLElement | null>(null)
 	/** On the trigger, whichever draws it: fetches the picker's code ahead of the click, and keeps the trigger for `pending`. */
@@ -133,6 +137,7 @@
 	 * never reaches it: it's typed into the search, below, as it is with the popover there.)
 	 */
 	const waiting = {
+		'aria-haspopup': 'dialog' as const,
 		'aria-expanded': true,
 		'data-state': 'open',
 		onclick: (): void => void (open = false),

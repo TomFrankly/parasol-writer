@@ -44,19 +44,36 @@ export type ReadResult = {
 
 const PARTS = new Set(['type', 'attrs', 'content', 'marks', 'text']);
 
+/** A page nested deeper than this opens empty and read-only: walking it, or writing it back, would run out of stack. */
+const MAX_DEPTH = 1000;
+/** A block nested deeper than this is kept whole as unsupported: drawing it would run out of stack. */
+const MAX_NESTED = 200;
+
+/** Whether `json`'s content nests more than `max` deep, without recursion. */
+function deeperThan(json: unknown, max: number): boolean {
+	let level: unknown[] = [json];
+	for (let depth = 0; level.length; depth++) {
+		if (depth > max) return true;
+		const next: unknown[] = [];
+		for (const n of level) if (isJson(n) && Array.isArray(n.content)) for (const c of n.content) next.push(c);
+		level = next;
+	}
+	return false;
+}
+
 const isJson = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** A document from saved JSON: an empty page for none, and every node kept (above). */
 export function readDoc(schema: Schema, json: unknown, makeId?: () => string): ReadResult {
 	const empty = (): ReadResult => ({ doc: finish(schema.topNodeType.create(null, []), makeId ?? seededIds('')), kept: 0, unread: [], readOnly: false });
 	if (!json) return empty();
-	if (!isJson(json) || json.type !== schema.topNodeType.name) return { ...empty(), readOnly: true };
+	if (!isJson(json) || json.type !== schema.topNodeType.name || deeperThan(json, MAX_DEPTH)) return { ...empty(), readOnly: true };
 	const reader = new Reader(schema);
 	const migrated = reader.page(migrateJSON(json, schema));
 	if (!migrated) return { ...empty(), readOnly: true };
 	const blocks: Node[] = [];
 	for (const child of migrated.content ?? []) {
-		const node = reader.block(child);
+		const node = reader.block(child, deeperThan(child, MAX_NESTED));
 		if (node) blocks.push(node);
 	}
 	let doc: Node;
@@ -111,7 +128,8 @@ class Reader {
 	}
 
 	/** One block: itself if it reads and fits, else kept whole (or dropped, if it can't be kept). */
-	block(json: Json): Node | null {
+	block(json: Json, tooDeep = false): Node | null {
+		if (tooDeep) return this.keep(json, false);
 		try {
 			const node = this.schema.nodeFromJSON(this.wrapInside(json, false));
 			node.check();

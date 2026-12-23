@@ -14,6 +14,7 @@
  * Requests go only through `ctx.json`, which:
  * - refuses any host the plugin didn't declare in `hosts`;
  * - sends no cookies and no referrer, and gives up after TIMEOUT;
+ * - follows no redirect when it carries a key, and takes no reply a redirect brought from another host;
  * - refuses a reply bigger than REPLY_MAX or one that isn't JSON;
  * - adds the person's API key the way `auth.send` says (the plugin never sees where keys are kept)
  *   and turns a refused key into a KeyError, so the app can ask for a new one;
@@ -125,11 +126,42 @@ function withKey(url: URL, key: string, send: ApiKey['send'] | undefined, extra:
 	return [u, headers]
 }
 
-async function readJson(r: Response): Promise<unknown> {
+/** `work`, or the signal's reason as soon as it aborts: a relay isn't handed the signal, so nothing else would end its wait. */
+async function until<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+	let stop = () => {}
+	const aborted = new Promise<never>((_, reject) => {
+		stop = () => reject(signal.reason)
+		if (signal.aborted) stop()
+		else signal.addEventListener('abort', stop, { once: true })
+	})
+	try {
+		return await Promise.race([work, aborted])
+	} finally {
+		signal.removeEventListener('abort', stop)
+	}
+}
+
+/** A reply's JSON, read a piece at a time so one that never says how big it is stops at REPLY_MAX. */
+async function readJson(r: Response, signal: AbortSignal): Promise<unknown> {
+	const tooBig = () => new Error('The reply was too big to read.')
 	const length = Number(r.headers.get('content-length'))
-	if (Number.isFinite(length) && length > REPLY_MAX) throw new Error('The reply was too big to read.')
-	const text = await r.text()
-	if (text.length > REPLY_MAX) throw new Error('The reply was too big to read.')
+	if (Number.isFinite(length) && length > REPLY_MAX) throw tooBig()
+	let text = ''
+	const reader = r.body?.getReader()
+	if (reader) {
+		const decoder = new TextDecoder()
+		try {
+			for (;;) {
+				const { done, value } = await until(reader.read(), signal)
+				text += done ? decoder.decode() : decoder.decode(value, { stream: true })
+				if (text.length > REPLY_MAX) throw tooBig()
+				if (done) break
+			}
+		} catch (e) {
+			reader.cancel().catch(() => {})
+			throw e
+		}
+	}
 	try {
 		return JSON.parse(text)
 	} catch {
@@ -163,9 +195,10 @@ export function defineSource(plugin: SourcePlugin): Source {
 				try {
 					if (proxy) {
 						if (!host.relay) throw new Error(`${plugin.name} needs this app’s server, which isn’t set up here.`)
-						r = await host.relay({ url: target.href, method, headers, body: text })
+						r = await until(host.relay({ url: target.href, method, headers, body: text }), own)
 					} else {
-						r = await fetch(target, { method, headers, body: text, signal: own, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'follow' })
+						// A browser keeps a header of one's own across a redirect, so with a key there's no following one.
+						r = await fetch(target, { method, headers, body: text, signal: own, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: auth && key ? 'error' : 'follow' })
 					}
 				} catch (e) {
 					if (callerSignal?.aborted) throw e
@@ -174,9 +207,18 @@ export function defineSource(plugin: SourcePlugin): Source {
 					// A firewall's limit can answer without CORS headers, which reads as no answer.
 					throw new Error(`Couldn’t reach ${plugin.name}. It may be limiting requests, or be offline.`)
 				}
-				if (r.ok) return (await readJson(r)) as T
+				// A redirect may have ended at a host the plugin didn't declare.
+				if (!proxy && r.url) {
+					const from = new URL(r.url)
+					if (from.protocol !== 'https:' || !hostAllowed(from.hostname, plugin.hosts)) throw new HostError(plugin.name, from.hostname)
+				}
+				const read = () =>
+					readJson(r, own).catch((e: unknown) => {
+						throw timeout.aborted && !callerSignal?.aborted ? new Error(`${plugin.name} didn’t answer in time.`) : e
+					})
+				if (r.ok) return (await read()) as T
 				if (r.status === 404 && missing !== undefined) return missing
-				const reply = await readJson(r).catch((): unknown => null)
+				const reply = await read().catch((): unknown => null)
 				const said = explain?.(r.status, reply)
 				if (said) throw said
 				if (auth && (r.status === 401 || r.status === 403)) throw new KeyError('refused', `${plugin.name} didn’t accept that key.`)

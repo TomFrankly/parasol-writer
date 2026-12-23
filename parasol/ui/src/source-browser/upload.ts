@@ -6,10 +6,13 @@
  * (`INLINE_PICTURE_MAX_BYTES`, 1 MB). An SVG, a file that isn't what it's named, or a bigger
  * picture is turned away with the usual message, by the upload rule, before anything is made.
  */
-import { formatBytes, INLINE_PICTURE_MAX_BYTES, pictureDataUrl, type UploadRule } from '@parasolui/uploads'
+import { formatBytes, INLINE_PICTURE_MAX_BYTES, pictureDataUrl, type MetadataLevel, type UploadRule } from '@parasolui/uploads'
 
 /** What Upload says it takes when the app stores the file. */
 export const PICTURES_ABOUT = 'Supported formats: JPG, PNG, WebP, GIF, SVG'
+
+/** The rule for a picture the app stores: one, of any kind a page draws. */
+export const PICTURE_RULE: UploadRule = { kinds: ['image', 'svg'], maxFiles: 1 }
 
 /** The rule for a picture kept in the document: one raster picture, at most 1 MB. */
 export const INLINE_PICTURE_RULE: UploadRule = { kinds: ['image'], maxFiles: 1, maxBytes: INLINE_PICTURE_MAX_BYTES }
@@ -18,12 +21,13 @@ export type PictureUpload = { about: string; rule?: UploadRule; onfile: (file: F
 
 /**
  * Upload for a picker: the file to `onupload` when the app gives one, else to `keep` as a data URL.
+ * It's checked and cleaned first; `metadata` says what of a photo's own goes (its location, by default).
  */
-export function pictureUpload(onupload: ((file: File) => void) | undefined, keep: (src: string, file: File) => void): PictureUpload {
-	if (onupload) return { about: PICTURES_ABOUT, onfile: onupload }
+export function pictureUpload(onupload: ((file: File) => void) | undefined, keep: (src: string, file: File) => void, metadata?: MetadataLevel): PictureUpload {
+	if (onupload) return { about: PICTURES_ABOUT, onfile: onupload, ...(metadata && { rule: { ...PICTURE_RULE, metadata } }) }
 	return {
 		about: `Supported formats: JPG, PNG, WebP, GIF, up to ${formatBytes(INLINE_PICTURE_MAX_BYTES)}`,
-		rule: INLINE_PICTURE_RULE,
+		rule: metadata ? { ...INLINE_PICTURE_RULE, metadata } : INLINE_PICTURE_RULE,
 		onfile: async (file) => {
 			const src = await pictureDataUrl(file)
 			if (src) keep(src, file)

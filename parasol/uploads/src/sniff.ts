@@ -38,6 +38,7 @@ export type SniffedType =
 export const SNIFF_BYTES = 4096;
 
 const ascii = (b: Uint8Array, at: number, length: number) => String.fromCharCode(...b.subarray(at, at + length));
+const u32 = (b: Uint8Array, at: number) => ((b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3]) >>> 0;
 const starts = (b: Uint8Array, sig: number[], at = 0) => b.length >= at + sig.length && sig.every((v, i) => b[at + i] === v);
 
 /** The MIME type the bytes really are, or null when they're none of the types above. */
@@ -52,7 +53,7 @@ export function sniffType(bytes: Uint8Array): SniffedType | null {
 		if (form === 'WAVE') return 'audio/wav';
 		return null;
 	}
-	if (b.length >= 12 && ascii(b, 4, 4) === 'ftyp') return ftyp(ascii(b, 8, 4));
+	if (b.length >= 12 && ascii(b, 4, 4) === 'ftyp') return ftyp(ascii(b, 8, 4), ascii(b, 16, Math.max(0, Math.min(b.length, u32(b, 0)) - 16)));
 	if (starts(b, [0x42, 0x4d]) && b.length >= 26 && b[14] >= 12) return 'image/bmp';
 	if (starts(b, [0, 0, 1, 0]) && b.length >= 6 && b[4] + b[5] > 0) return 'image/x-icon';
 	if (starts(b, [0x49, 0x49, 0x2a, 0x00]) || starts(b, [0x4d, 0x4d, 0x00, 0x2a])) return 'image/tiff';
@@ -63,7 +64,8 @@ export function sniffType(bytes: Uint8Array): SniffedType | null {
 	if (starts(b, [0x1a, 0x45, 0xdf, 0xa3])) return 'video/webm';
 	if (b.length >= 4 && ascii(b, 0, 4) === 'OggS') return 'audio/ogg';
 	if (b.length >= 4 && ascii(b, 0, 4) === 'fLaC') return 'audio/flac';
-	if ((b.length >= 3 && ascii(b, 0, 3) === 'ID3') || (b.length >= 2 && b[0] === 0xff && (b[1] & 0xe0) === 0xe0 && (b[1] & 0x06) !== 0)) return 'audio/mpeg';
+	// FF FE isn't a recording: it opens text in UTF-16.
+	if ((b.length >= 3 && ascii(b, 0, 3) === 'ID3') || (b.length >= 2 && b[0] === 0xff && b[1] !== 0xfe && (b[1] & 0xe0) === 0xe0 && (b[1] & 0x06) !== 0)) return 'audio/mpeg';
 	if (b.length >= 4 && ascii(b, 0, 4) === 'wOFF') return 'font/woff';
 	if (b.length >= 4 && ascii(b, 0, 4) === 'wOF2') return 'font/woff2';
 	if (b.length >= 4 && ascii(b, 0, 4) === 'OTTO') return 'font/otf';
@@ -71,9 +73,9 @@ export function sniffType(bytes: Uint8Array): SniffedType | null {
 	return sniffText(b);
 }
 
-/** The ISO media brands (`ftyp` box) worth telling apart. */
-function ftyp(brand: string): SniffedType | null {
-	if (brand === 'avif' || brand === 'avis') return 'image/avif';
+/** The ISO media brands (`ftyp` box) worth telling apart. A picture's can be one any picture may have; the others it goes by then say which it is. */
+function ftyp(brand: string, others: string): SniffedType | null {
+	if (brand === 'avif' || brand === 'avis' || (/^m[is]f1$/.test(brand) && /^(.{4})*avi[fs]/s.test(others))) return 'image/avif';
 	if (['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1'].includes(brand)) return 'image/heic';
 	if (brand === 'qt  ') return 'video/quicktime';
 	if (brand === 'M4A ' || brand === 'M4B ') return 'audio/mp4';

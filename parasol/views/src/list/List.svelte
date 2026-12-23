@@ -426,7 +426,7 @@
 		{#if vm.source.addRow}
 			<!-- In a row and cell of its own, so the grid always owns a row (axe aria-required-children). -->
 			<div class="dv-new-row" role="row"><div role="gridcell">
-				<Button variant="ghost" size="sm" class={['dv-new w-full justify-start gap-1.5 font-normal text-muted-foreground', vm.empty && 'dv-mock']} onclick={() => (group ? vm.addRowIn(group) : vm.addRow())} data-parasol-row-button data-testid="list-new"><ParasolIcon name="lucide:plus" class="size-3.5" />{vm.empty ? 'Add row' : 'New'}</Button>
+				<Button variant="ghost" size="sm" class={['dv-new w-full justify-start gap-1.5 font-normal text-muted-foreground', vm.empty && 'dv-mock']} onclick={() => (group ? vm.addRowIn(group) : vm.addRow())} data-parasol-row-button data-testid="list-new"><ParasolIcon name="lucide:plus" class="size-3.5" />{vm.empty ? `Add ${vm.words.row}` : 'New'}</Button>
 			</div></div>
 		{/if}
 	</div>
@@ -501,7 +501,7 @@
 		min-height: var(--parasol-space-6);
 		padding: var(--parasol-space-2);
 	}
-	/* The list holds the focus for its keys (data-focus-park: no ring); the selected items show where they are. */
+	/* The list holds the focus for its keys (data-focus-park): the selected items show where they are, and the keyboard ring goes on them (views.css). */
 	.dv-list {
 		/* Holds the copies of items that leave as they fade (motion/reorder). */
 		position: relative;
@@ -650,6 +650,10 @@
 		margin-block: -2px;
 		opacity: 0;
 		pointer-events: none;
+	}
+	/* Under a finger, its target (DesktopShell). */
+	.dv-list :global(.dv-new) {
+		min-height: var(--parasol-finger, 0px);
 	}
 	.dv-item:hover .dv-title-line :global(.dv-open),
 	.dv-title-line :global(.dv-open:focus-visible) {

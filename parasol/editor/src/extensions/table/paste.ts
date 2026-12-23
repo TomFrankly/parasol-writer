@@ -106,7 +106,7 @@ function pasteTextTable(view: EditorView, event: ClipboardEvent): boolean {
 	const text = event.clipboardData?.getData('text/plain') ?? '';
 	if (!text || /<table/i.test(html) || view.state.selection.$from.parent.type.spec.code) return false;
 	// The Markdown pipe table is the Markdown paste's; the plain forms are read here.
-	if (/^\s*\|?\s*:?-+:?\s*\|/m.test(text)) return false;
+	if (/^[^\S\n]*(?:\|[^\S\n]*)?:?-+:?[^\S\n]*\|/m.test(text)) return false;
 	const table = textTable(text, view.state.schema, { markdown: markdownOn(view) });
 	if (!table) return false;
 	placeBlocks(view, [table]);

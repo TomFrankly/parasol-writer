@@ -14,6 +14,8 @@ import { LIGHTBOX_ICONS, type LightboxIconName } from './icons'
 import { downloadName, rasterToPng, readPicture } from '../picture/files'
 import './lightbox.css'
 import { appHref } from '../components/value/fit'
+import { addBackLayer, historyOwned } from '../back-layers'
+import { below, BREAKPOINTS } from '@parasolui/tokens/viewport'
 import { motionReduced } from '../motion/reduced'
 import { focusFromKeyboard, watchFocusKeys } from '../restore-focus'
 import { TOOLTIP_COLLISION_PADDING, TOOLTIP_DELAY_MS, TOOLTIP_SKIP_DELAY_MS } from '../components/tooltip/tooltip.variants'
@@ -358,6 +360,8 @@ class DomMediaLightbox implements MediaLightbox {
 	private imageUrl = '';
 	private copyUrl: string | null = null;
 	private isOpen = false;
+	/** Takes its history entry off (addBackLayer). */
+	private leaveHistory: (() => void) | undefined;
 	private scrollUnlock: (() => void) | null = null;
 	private restoreFocusedEl: HTMLElement | null = null;
 	private panState: PanState | null = null;
@@ -880,6 +884,10 @@ class DomMediaLightbox implements MediaLightbox {
 			window.addEventListener('resize', this.onWindowResize);
 		}
 		this.isOpen = true;
+		// On a phone in a full-window app, the browser's Back closes it.
+		if (!this.inline && historyOwned() && window.matchMedia?.(below(BREAKPOINTS.phone)).matches) {
+			this.leaveHistory = addBackLayer({ isOpen: () => this.isOpen && !this.isClosing, close: () => this.close() });
+		}
 		this.onOpened?.();
 		if (!this.inline) {
 			try {
@@ -924,6 +932,8 @@ class DomMediaLightbox implements MediaLightbox {
 	close(forceImmediate = false): void {
 		if (!this.isOpen) return;
 		if (this.isClosing) return;
+		this.leaveHistory?.();
+		this.leaveHistory = undefined;
 		if (this.inline) forceImmediate = true;
 		if (!forceImmediate && this.shouldAnimateClose()) {
 			this.runCloseAnimation();
@@ -1525,5 +1535,5 @@ export function openLightbox(image: HTMLImageElement | LightboxImageData): void 
 	if (!(image instanceof HTMLImageElement)) return box.open(image)
 	const src = image.dataset.lightboxSrc || image.currentSrc || image.src
 	const video = image.dataset.lightboxVideo || null
-	if (src) box.open({ src, alt: image.alt, video, sourceElement: image, sourceRect: image.getBoundingClientRect() })
+	if (src) box.open({ src, alt: image.alt, video, sourceElement: image, sourceRect: image.getBoundingClientRect(), referrerPolicy: (image.referrerPolicy ?? '') as ReferrerPolicy })
 }

@@ -2,7 +2,7 @@
  * `@parasolui/ui/a11y`: focus and screen reader wiring for an app's own controls: announce, focus on
  * entry and its return, the focus ring kept whole, a combobox's listbox, an inert background.
  */
-export { announce } from '../announce'
+export { announce, resultsAnnouncer } from '../announce'
 export type { AnnounceOptions } from '../announce'
 export { comboboxProps, groupProps, listboxProps, listKeyMove, moveIndex, optionId, optionProps } from '../listbox-combobox'
 export type { AriaAttrs, ListMove, MoveOptions } from '../listbox-combobox'

@@ -9,7 +9,7 @@ export type ViewMenuItem = { id: string; label: string; icon?: IconName; keys?: 
 
 /** What the app puts in the toolbar's ⋯ menu (ViewHost's `exportCSV`, `importCSV` and `menu`). */
 export type ViewMore = {
-	/** Export as CSV. Never offered on a paged source, which holds only some of its rows. */
+	/** Export as CSV, with its Safe for spreadsheets switch. Never offered on a paged source, which holds only some of its rows. */
 	exportCSV?: boolean
 	/** Import CSV…, offered only while the source can add and edit rows. */
 	importCSV?: boolean

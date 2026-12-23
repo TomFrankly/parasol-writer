@@ -1182,6 +1182,7 @@ Anything else in the package is private and can move.
 - `pageModal`
 - `rememberFocus`
 - `restoreFocusOnClose`
+- `resultsAnnouncer`
 - `takeQuietFocus`
 
 ## `@parasolui/ui/actions`
@@ -1677,6 +1678,12 @@ Anything else in the package is private and can move.
 - `watchEscLayers`
 - `whenTouched`
 
+## `@parasolui/ui/back-layer`
+
+- `type BackLayerOptions`
+- `backLayer`
+- `goBack`
+
 ## `@parasolui/ui/persisted`
 
 - `type Persisted`
@@ -1852,6 +1859,12 @@ Anything else in the package is private and can move.
 - `iconsWarning`
 - `parasol`
 - `themeBootHash`
+
+## `@parasolui/ui/dev-guard`
+
+- `fromOwnPage`
+- `guarded`
+- `hostAllowed`
 
 ## `@parasolui/ui/theme-boot`
 

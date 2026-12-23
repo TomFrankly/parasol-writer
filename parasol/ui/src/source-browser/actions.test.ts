@@ -29,3 +29,7 @@ describe('attribution', () => {
 		expect(attribution({}).text).toBe('')
 	})
 })
+
+it('a credit links only to web addresses', () => {
+	expect(attribution({ title: 'House', url: 'javascript:alert(1)', author: 'A', authorUrl: 'data:text/html,x' }).html).toBe('“House” by A')
+})

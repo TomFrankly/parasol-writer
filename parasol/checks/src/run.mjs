@@ -20,8 +20,8 @@
  * file at or under its count passes; over it, the lint's findings in that file are reported.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { checkContrast } from './contrast.mjs'
 import { EXT, LINTS, analyze, givesInputsEllipsis, lintById, stylesScrollbars } from './lints.mjs'
 
@@ -84,6 +84,11 @@ export function loadConfig(root, { configPath, baselinePath } = {}) {
 	for (const key of Object.keys(given ?? {})) if (!known.has(key)) throw new Error(`${file}: unknown setting "${key}" (settings: ${[...known].filter((k) => k !== '$schema').join(', ')})`)
 	for (const id of [...Object.keys(given?.lints ?? {}), ...Object.keys(given?.allow ?? {})]) if (!lintById.has(id) && id !== 'contrast') throw new Error(`${file}: no lint "${id}" (run parasol-check lints)`)
 	for (const [id, level] of Object.entries(given?.lints ?? {})) if (!['off', 'warn', 'error'].includes(level)) throw new Error(`${file}: lints.${id} is "${level}"; use off, warn or error`)
+	// The config comes with the repo, and --update-baseline writes this file: it may only name one inside.
+	const ownBaseline = join(root, given?.baseline ?? BASELINE_FILE)
+	const outside = (path) => relative(root, path).split(sep)[0] === '..' || isAbsolute(relative(root, path))
+	const linkedOut = (path) => outside(real(dirname(path))) || (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() && (!existsSync(path) || outside(real(path))))
+	if (!baselinePath && (outside(ownBaseline) || linkedOut(ownBaseline))) throw new Error(`${file}: baseline "${given?.baseline ?? BASELINE_FILE}" is outside the repo (--baseline takes a file anywhere)`)
 	const include = given?.include ?? USUAL.filter((d) => existsSync(join(root, d)))
 	return {
 		root,
@@ -95,11 +100,12 @@ export function loadConfig(root, { configPath, baselinePath } = {}) {
 		tokens: given?.tokens ?? null,
 		lints: given?.lints ?? {},
 		allow: given?.allow ?? {},
-		baselinePath: baselinePath ? resolve(baselinePath) : join(root, given?.baseline ?? BASELINE_FILE),
+		baselinePath: baselinePath ? resolve(baselinePath) : ownBaseline,
 		contrast: given?.contrast ?? null,
 	}
 }
 
+/** The code files under a folder. A link to a folder isn't followed: it can lead back up, or out of the repo. */
 function* walk(root, dir) {
 	let names
 	try {
@@ -117,7 +123,7 @@ function* walk(root, dir) {
 			continue
 		}
 		if (stat.isDirectory()) {
-			if (!ALWAYS_SKIP_DIR.has(name)) yield* walk(root, path)
+			if (!ALWAYS_SKIP_DIR.has(name) && !lstatSync(path).isSymbolicLink()) yield* walk(root, path)
 		} else if (EXT.test(name) && stat.size < 1_500_000) yield relative(root, path).split('\\').join('/')
 	}
 }

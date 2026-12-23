@@ -19,6 +19,7 @@ src/
   compat/       the older subpath modules (`/schema`, `/markdown-paste`, `/media`), over the code above
   import/       Markdown, HTML and Word files read into a page (`/import`)
   source/       a page's Markdown as text to edit, on CodeMirror (`/source`)
+  guide/        the guides' tested examples, shown on their docs pages
   testing/      the test harness (doc builders, keys, paste) shared by every test
   behaviour/    the behavior spec: tests that cross extensions
   bench/        the long-page benchmark: pages of any size, and the steps it times
@@ -176,6 +177,11 @@ menu's Image and Video and PageEditor's `pick()` ask before the file picker: `ex
 `PagesService`, a type import only) and the `comments` slot come in through `services` on `createEditor` and reach extensions as `ctx.services` (or
 `servicesOf(state)`). Anything left out falls back to the global defaults, which the old setters
 (`setUploader`, `setMediaPaths`, `setMentionSource`) still set, so current apps keep working.
+An app's `upload` gets each file cleaned, one at a time (`cleanAny` in `@parasolui/uploads`, loaded with the
+first file); `uploads.metadata` says what of a photo's own goes, and `uploads.raw` skips the cleaning.
+Every picture is asked for with no referrer, and every address the page loads a picture or a clip from
+goes through `mediaPaths.url`: blocks, posters, a video page's card, a page link's picture icon and the
+fetch behind a copy (`extensions/media/remote-pictures.test.ts`). Players for video pages don't.
 A `mediaPaths.blob(src)` that gives a picture's bytes (an app keeping files in IndexedDB or a
 desktop folder) shows it through a shared object URL, counted and revoked after a grace period
 (`extensions/media/object-urls.ts`).
@@ -454,7 +460,10 @@ type MarkdownRules = {
   container directive's fences (`:::warning` and its `:::`, the blocks between them read as usual), reference
   definitions (`[a]: https://…`) and front matter. It's known by its text alone, read or written, so
   one typed is written as it stands too. In a toggle or a column a fence needs the one that ends it
-  beside it, or it's escaped. Math in a line (`$x$` as Pandoc reads it, `\(x\)`) is text, its
+  beside it, or it's escaped. Plain words after a formula's closing `$$` are kept with it. A paragraph
+  edited until it's no longer HTML or math (`Text<div>`) keeps its lines, with no `\` at their ends
+  (read with `lineBreaks: 'paragraph'`; in the default they'd come back run together, so the `\` stays),
+  but a tag that opens a line is escaped: typed text never becomes a tag that way. Math in a line (`$x$` as Pandoc reads it, `\(x\)`) is text, its
   backslashes kept.
 - **Said by the file, not shown**: a heading of 4 to 6 is a Heading 3 with `written`, a fence's
   words after its language are the code block's `info`, a list that starts at 5 has `start` on its first
@@ -889,7 +898,7 @@ What's left is mostly the browser laying a long page out again after a block is 
 
 `index.ts` is the package's main entry; `schema` there is the `page` preset's schema. The
 subpaths, and nothing else: `@parasolui/editor/page-editor`, `/page-preview`, `/styles/editor.css`,
-`/schema`, `/markdown-paste`, `/markdown`, `/import` (Markdown, HTML and Word files read into a
+`/schema`, `/merge` (two versions of a page merged), `/markdown-paste`, `/markdown`, `/import` (Markdown, HTML and Word files read into a
 page), `/media`, `/mention-core`, `/preview`, `/preview-json` (a stored page's first picture and
 opening text, with no editor code), `/title-flow` (a page title's caret moves into and out
 of the editor), `/bench` (the long-page benchmark), `/source` (a page's Markdown to edit as

@@ -50,7 +50,7 @@
 		const room = windowArea(view.dom)
 		const area = page ? room : pane.getBoundingClientRect()
 		const right = Math.min(box.right, area.right, room.right) - 8
-		// The pane's top, long enough to scroll or not (over its padding, clear of the first line); the text's own top in a page with no pane.
+		// The pane's top, over its padding and clear of the first line, whether or not it's full enough to scroll; with no pane, the page's top.
 		const top = Math.max(page ? box.top : area.top, room.top) + 8
 		place = fixedAt(view.dom, Math.max(area.left + 8, right - barWidth), top)
 	}

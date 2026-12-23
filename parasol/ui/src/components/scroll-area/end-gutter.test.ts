@@ -40,4 +40,16 @@ describe('gutterVariable', () => {
 		off()
 		expect(page.style.getPropertyValue('--page-gutter')).toBe('')
 	})
+
+	it('is the room the gutter would take on a scroller that gave it up before it was measured', () => {
+		const el = document.createElement('div')
+		el.toggleAttribute('data-gutter-open', true)
+		Object.defineProperty(el, 'offsetWidth', { value: 300 })
+		Object.defineProperty(el, 'clientWidth', { get: () => (el.style.getPropertyValue('scrollbar-gutter') === 'stable' ? 286 : 300) })
+		document.body.append(el)
+		const detach = gutterVariable()(el)
+		expect(el.style.getPropertyValue('--parasol-end-gutter')).toBe('14px')
+		expect(el.style.getPropertyValue('scrollbar-gutter')).toBe('')
+		detach()
+	})
 })

@@ -105,7 +105,10 @@ export function actionRows<T>(item: T, ...lists: (readonly ItemAction<T>[] | und
  */
 export function attribution(c: ItemCredit): { text: string; html: string } {
 	const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-	const a = (label: string, url?: string) => (url ? `<a href="${esc(url)}">${esc(label)}</a>` : esc(label))
+	const a = (label: string, url?: string) => {
+		const href = webHref(url)
+		return href ? `<a href="${esc(href)}">${esc(label)}</a>` : esc(label)
+	}
 	const text: string[] = []
 	const html: string[] = []
 	if (c.title) {

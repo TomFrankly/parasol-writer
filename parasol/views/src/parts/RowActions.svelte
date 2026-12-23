@@ -21,7 +21,7 @@
 
 	const targets = $derived(vm.rowsFor(row))
 	/** "Delete 3 items": the count in the layout's word (a row, an item, a card). */
-	const many = $derived(targets.length > 1 ? ` ${targets.length} ${vm.noun}s` : '')
+	const many = $derived(targets.length > 1 ? ` ${targets.length} ${vm.words.items}` : '')
 	const hidden = $derived(targets.every((id) => vm.view.hiddenRows.includes(id)))
 	const f = $derived(field ? vm.field(field) : undefined)
 	const range = $derived(vm.sel.cells.length > 1)
@@ -62,7 +62,7 @@
 	<DropdownMenu.Separator />
 {/if}
 {#if partial}
-	<DropdownMenu.Label class="font-normal text-muted-foreground" data-testid="menu-partial">Can't change all {vm.sel.count.toLocaleString()} {vm.noun}s at once here. Pick the {vm.noun}s to change.</DropdownMenu.Label>
+	<DropdownMenu.Label class="font-normal text-muted-foreground" data-testid="menu-partial">Can't change all {vm.sel.count.toLocaleString()} {vm.words.items} at once here. Pick the {vm.words.items} to change.</DropdownMenu.Label>
 	<DropdownMenu.Separator />
 {/if}
 {#if selectAll}
@@ -103,7 +103,7 @@
 {/if}
 {#if settable.length && !range}
 	<DropdownMenu.Sub>
-		<DropdownMenu.SubTrigger bind:ref={sub} disabled={partial} data-testid="menu-edit-property"><ParasolIcon name="lucide:list" />Edit property</DropdownMenu.SubTrigger>
+		<DropdownMenu.SubTrigger bind:ref={sub} disabled={partial} data-testid="menu-edit-property"><ParasolIcon name="lucide:list" />Edit {vm.words.property}</DropdownMenu.SubTrigger>
 		<DropdownMenu.SubContent class="min-w-52">
 			{#each settable as p (p.id)}
 				<DropdownMenu.Item onSelect={() => setLater(p.id)} data-testid="menu-edit-{p.id}"><ParasolIcon name={vm.icon(p)} /><DropdownMenu.ItemText text={p.name} /></DropdownMenu.Item>

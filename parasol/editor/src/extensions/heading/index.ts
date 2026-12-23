@@ -49,7 +49,7 @@ export const heading: Extension = {
 				{ tag: 'h6', getAttrs: read(6) },
 			],
 			// The weight is the kit's (a Tailwind class), so the stylesheet needs no number of its own.
-			toDOM: (node) => ['h' + node.attrs.level, { class: 'font-semibold', ...(keptAttributes(node.attrs.attributes) && { 'data-attributes': String(node.attrs.attributes) }), ...(node.attrs.written && { 'data-written': String(node.attrs.written) }) }, 0],
+			toDOM: (node) => [`h${Math.min(6, Math.max(1, Math.floor(Number(node.attrs.level)) || 1))}`, { class: 'font-semibold', ...(keptAttributes(node.attrs.attributes) && { 'data-attributes': String(node.attrs.attributes) }), ...(node.attrs.written && { 'data-written': String(node.attrs.written) }) }, 0],
 		},
 	},
 	commands: ({ schema }) => ({

@@ -41,6 +41,21 @@ describe('ImageSlot', () => {
 		await fireEvent.drop(screen.getByTestId('slot'), { dataTransfer: transfer([png()]) })
 		await vi.waitFor(() => expect(onput).toHaveBeenCalledOnce())
 	})
+	it('hands over what a photo says about itself only when `metadata` keeps it', async () => {
+		const sig = [137, 80, 78, 71, 13, 10, 26, 10]
+		const text = [0, 0, 0, 3, 116, 69, 88, 116, 97, 0, 98, 0, 0, 0, 0] // tEXt: "a" is "b"
+		const end = [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]
+		const file = () => new File([new Uint8Array([...sig, ...text, ...end])], 'a.png', { type: 'image/png' })
+		const onput = vi.fn()
+		for (const metadata of ['all', 'keep'] as const) {
+			render(ImageSlot, { value: null, label: 'Cover', onput, metadata, testid: 'slot' })
+			await fireEvent.drop(screen.getByTestId('slot'), { dataTransfer: transfer([file()]) })
+			await vi.waitFor(() => expect(onput).toHaveBeenCalled())
+			expect((onput.mock.lastCall![0] as File).size).toBe(sig.length + end.length + (metadata === 'keep' ? text.length : 0))
+			onput.mockClear()
+			cleanup()
+		}
+	})
 	it('removes the picture with Remove', async () => {
 		const onput = vi.fn()
 		render(ImageSlot, { value: 'data:image/png;base64,AAAA', label: 'Cover', onput, testid: 'slot' })

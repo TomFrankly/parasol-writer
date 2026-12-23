@@ -11,7 +11,7 @@ import type { Extension } from '../../core/extension';
 import { scrollToCaret } from './scroll';
 import { revealPlugin } from './reveal';
 
-export { scrollToCaret, scrollToPos, scrollToElement, scrollToSpan, paneOf, scrollerOf, type ScrollMode, type ScrollOptions } from './scroll';
+export { scrollToCaret, scrollToPos, scrollToElement, scrollToSpan, paneOf, scrollerOf, setCover, type ScrollMode, type ScrollOptions } from './scroll';
 export { findTarget, markPlace, registerRevealable, revealPlugin, reveal, revealIn, REVEAL_MS, type Found, type RevealTarget } from './reveal';
 export { animateBy, ahead, nudge, reducedMotion, scrolling, stopScroll } from './animator';
 export { REVEAL_INSET, STEP_MARGIN, STEP_MS, centreDelta, centreDuration, revealDelta, stepDelta, type Span } from './geometry';

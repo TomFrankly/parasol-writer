@@ -241,7 +241,7 @@
 		<div class="dv-grid">
 			<div class="dv-line" role="row" aria-rowindex={flat.items.length + 1} style:grid-template-columns={columns}>
 				<div class="dv-mock-cell" role="gridcell">
-					<Button variant="ghost" class="dv-mock font-normal text-muted-foreground" onclick={() => vm.addRow()} data-testid="gallery-new"><ParasolIcon name="lucide:plus" class="size-3.5" />Add row</Button>
+					<Button variant="ghost" class="dv-mock font-normal text-muted-foreground" onclick={() => vm.addRow()} data-testid="gallery-new"><ParasolIcon name="lucide:plus" class="size-3.5" />Add {vm.words.row}</Button>
 				</div>
 			</div>
 		</div>
@@ -257,7 +257,7 @@
 	.dv-gallery-more {
 		padding-block: var(--parasol-space-2);
 	}
-	/* The gallery holds the focus for its keys (data-focus-park: no ring); the selected cards show where they are. */
+	/* The gallery holds the focus for its keys (data-focus-park): the selected cards show where they are, and the keyboard ring goes on them (views.css). */
 	/* No rubber band, only on an axis it scrolls (markScrolls): grown to fit inside a page that
 	   scrolls, it must not end the wheel there. */
 	.dv-gallery:global([data-scrolls-y]) {

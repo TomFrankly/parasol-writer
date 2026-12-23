@@ -6,13 +6,13 @@
   ("40,000 of 100,000 rows loaded"), so a sort, filter, count or group reads as so far.
 -->
 <script lang="ts">
-	let { slow = false, progress = null }: { slow?: boolean; progress?: { loaded: number; total: number | null } | null } = $props()
-	const loaded = $derived(progress ? (progress.total !== null && progress.total >= progress.loaded ? `${progress.loaded.toLocaleString()} of ${progress.total.toLocaleString()} rows loaded` : `${progress.loaded.toLocaleString()} rows loaded so far`) : '')
+	let { slow = false, progress = null, rows = 'rows' }: { slow?: boolean; progress?: { loaded: number; total: number | null } | null; /** The view's word for its rows (ViewModel.words). */ rows?: string } = $props()
+	const loaded = $derived(progress ? (progress.total !== null && progress.total >= progress.loaded ? `${progress.loaded.toLocaleString()} of ${progress.total.toLocaleString()} ${rows} loaded` : `${progress.loaded.toLocaleString()} ${rows} loaded so far`) : '')
 </script>
 
 <div class="dv-slow" role="status" data-testid="view-slow">
 	<!-- The count changes with every part: a screen reader hears "Loading rows" once, not each number. -->
-	{#if progress}<span class="dv-slow-line" aria-hidden="true" data-testid="view-progress">{loaded}</span><span class="sr-only">Loading rows</span>{:else if slow}<span class="dv-slow-line" data-testid="view-slow-line">Taking longer than usual…</span>{:else}<span class="sr-only">Loading rows</span>{/if}
+	{#if progress}<span class="dv-slow-line" aria-hidden="true" data-testid="view-progress">{loaded}</span><span class="sr-only">Loading {rows}</span>{:else if slow}<span class="dv-slow-line" data-testid="view-slow-line">Taking longer than usual…</span>{:else}<span class="sr-only">Loading {rows}</span>{/if}
 </div>
 
 <style>

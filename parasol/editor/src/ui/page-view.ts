@@ -15,7 +15,7 @@ import { mount, unmount } from 'svelte';
 import { ParasolIcon } from '@parasolui/ui/icon';
 import { iconOf, isPixelArt } from '@parasolui/ui/icon-value';
 import type { NodeIcon } from '@parasolui/tree';
-import type { PageInfo, PagesService } from '../core/services';
+import { defaults, type MediaPaths, type PageInfo, type PagesService } from '../core/services';
 
 const PAGE_ICON = 'lucide:file-text';
 /** A picture's address rather than an icon name or an emoji. */
@@ -32,6 +32,8 @@ export class PageView implements NodeView {
 	constructor(
 		private node: Node,
 		private pages?: PagesService,
+		/** How a picture from another site is loaded (the app's proxy, say). */
+		private paths: MediaPaths = defaults.mediaPaths,
 	) {
 		this.dom = document.createElement('div');
 		this.dom.className = 'pm-page';
@@ -74,7 +76,8 @@ export class PageView implements NodeView {
 		if (src) {
 			// img-ok: the page's icon (a sprite or a logo) beside its title, not a picture in the page.
 			const img = document.createElement('img');
-			img.src = src;
+			img.referrerPolicy = 'no-referrer';
+			img.src = /^(https?:)?\/\//i.test(src) ? this.paths.url(src) : src;
 			img.alt = '';
 			img.draggable = false;
 			// A sprite is drawn without smoothing; artwork and photos are smoothed.

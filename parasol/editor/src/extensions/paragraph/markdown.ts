@@ -6,7 +6,7 @@
  */
 import type { Node } from 'prosemirror-model';
 import type { MarkdownRules, MarkdownWriter } from '../../core/markdown';
-import { verbatimRule, writeVerbatim } from '../../markdown/verbatim';
+import { editedVerbatim, verbatimRule, writeVerbatim } from '../../markdown/verbatim';
 
 /** A line under a paragraph that makes it a heading (`===`): kept text with a `\`. */
 const UNDERLINE = /^ {0,3}(?:={2,}|-{3,})\s*$/;
@@ -17,8 +17,8 @@ const under = (md: MarkdownWriter) => md.index > 0 && md.parent.child(md.index -
 function writeParagraph(node: Node, md: MarkdownWriter): string {
 	const source = writeVerbatim(node, md);
 	if (source !== null) return source;
-	const lines = md.inline(node).split('\n');
-	return lines.map((line, k) => (UNDERLINE.test(line) && (k || under(md)) ? line.replace(/^(\s*)/, '$1\\') : md.escapeLine(line))).join('\n');
+	const escaped = (lines: string[]) => lines.map((line, k) => (UNDERLINE.test(line) && (k || under(md)) ? line.replace(/^(\s*)/, '$1\\') : md.escapeLine(line)));
+	return editedVerbatim(node, md, escaped) ?? escaped(md.inline(node).split('\n')).join('\n');
 }
 
 export const paragraphMarkdown: MarkdownRules = {

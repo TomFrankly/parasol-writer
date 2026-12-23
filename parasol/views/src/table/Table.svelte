@@ -805,7 +805,7 @@
 	<GroupHeader label={g.label} hue={g.hue as Hue | undefined} count={rowCount(g)} measure={g.measure} collapsed={g.collapsed} ontoggle={() => vm.toggleGroup(g.key)} data-testid={testid}>
 		{#snippet actions()}
 			{#if vm.source.addRow}
-				<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="New row in {g.label}" onclick={() => (g.key ? vm.addRowIn(g.key) : vm.addRow())} data-testid="group-add" {@attach shellTooltip({ text: 'New row in this group' })}><ParasolIcon name="lucide:plus" class="size-4" /></Button>
+				<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="New {vm.words.row} in {g.label}" onclick={() => (g.key ? vm.addRowIn(g.key) : vm.addRow())} data-testid="group-add" {@attach shellTooltip({ text: `New ${vm.words.row} in this group` })}><ParasolIcon name="lucide:plus" class="size-4" /></Button>
 			{/if}
 		{/snippet}
 	</GroupHeader>
@@ -929,7 +929,7 @@
 			<!-- svelte-ignore a11y_interactive_supports_focus -->
 			<div class="dv-row dv-headrow" role="row" aria-rowindex="1" style:grid-template-columns={tpl} bind:this={headRow}>
 				<div class="dv-sticky dv-gut dv-all" class:bare={!gutterOn} role={vm.checkboxes ? 'columnheader' : 'gridcell'}>
-					{#if vm.checkboxes}<button type="button" class="dv-allbox" class:on={vm.sel.count > 0} role="checkbox" aria-checked={!vm.sel.count ? 'false' : allPicked ? 'true' : 'mixed'} aria-label="Select all rows" tabindex="-1" onclick={() => (allPicked ? vm.sel.clear() : vm.sel.selectAllRows())} data-testid="select-all"
+					{#if vm.checkboxes}<button type="button" class="dv-allbox" class:on={vm.sel.count > 0} role="checkbox" aria-checked={!vm.sel.count ? 'false' : allPicked ? 'true' : 'mixed'} aria-label="Select all {vm.words.rows}" tabindex="-1" onclick={() => (allPicked ? vm.sel.clear() : vm.sel.selectAllRows())} data-testid="select-all"
 						>{#if vm.sel.count}<svg viewBox="0 0 16 16" aria-hidden="true"><path d={allPicked ? 'M3.5 8.5l3 3 6-7' : 'M4 8h8'} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}</button
 					>{/if}
 				</div>
@@ -944,7 +944,7 @@
 						<DropdownMenu.Root>
 							<DropdownMenu.Trigger>
 								{#snippet child({ props })}
-									<Button {...props} variant="ghost" size="icon-sm" class={quietIcon} aria-label="Add a property" data-testid="add-property" {@attach shellTooltip({ text: 'Add a property' })}><ParasolIcon name="lucide:plus" class="size-4" /></Button>
+									<Button {...props} variant="ghost" size="icon-sm" class={quietIcon} aria-label="Add {vm.words.aProperty}" data-testid="add-property" {@attach shellTooltip({ text: `Add ${vm.words.aProperty}` })}><ParasolIcon name="lucide:plus" class="size-4" /></Button>
 								{/snippet}
 							</DropdownMenu.Trigger>
 							<DropdownMenu.Content align="end" class="min-w-44">
@@ -1023,7 +1023,7 @@
 			{#if vm.source.addRow}
 				<!-- A row of the grid of its own, so the button sits in a cell (a grid holds only rows). -->
 				<!-- A button of its own size (its fill on hover, not the row's), its + under the rows' boxes. -->
-				<div class="dv-newline" role="row"><div role="gridcell" class="dv-newcell"><span class="dv-sticky dv-newstick" style:left="0px"><Button variant="ghost" size="sm" class="dv-newrow gap-1.5 px-1.5 font-normal text-muted-foreground" onclick={() => vm.addRow()} data-testid="new-row"><ParasolIcon name="lucide:plus" class="size-3.5" />{vm.empty ? 'Add row' : 'New row'}</Button></span></div></div>
+				<div class="dv-newline" role="row"><div role="gridcell" class="dv-newcell"><span class="dv-sticky dv-newstick" style:left="0px"><Button variant="ghost" size="sm" class="dv-newrow gap-1.5 px-1.5 font-normal text-muted-foreground" onclick={() => vm.addRow()} data-testid="new-row"><ParasolIcon name="lucide:plus" class="size-3.5" />{vm.empty ? 'Add' : 'New'} {vm.words.row}</Button></span></div></div>
 			{/if}
 
 			<!-- The calculations row is a row of the grid, so its buttons sit in cells a screen reader can reach.

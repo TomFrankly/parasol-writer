@@ -11,6 +11,7 @@
  * `core/sql.ts` answers it from SQLite; `answerFromSource` answers it from a source that holds every
  * row, as the views would have shown them: the reference a server is tested against.
  */
+import { groupLimit } from './group-limit'
 import type { Hue } from '@parasolui/tokens/hues'
 import type { PictureValue } from './picture'
 import type { DataSource, Edit, Field, Value } from './model'
@@ -148,7 +149,7 @@ export function answerFromSource(source: DataSource, req: QueryRequest): QueryAn
 	}
 	const rowsIn = (key?: string) => (key === undefined ? r.rows : (r.groups?.find((g) => g.key === key)?.rows ?? []))
 	const windows = (req.windows ?? []).map((w) => ({ rows: rowsIn(w.group).slice(w.offset, w.offset + w.limit).map(rowOf) }))
-	const groupRows = req.perGroup && r.groups ? Object.fromEntries(r.groups.filter((g) => !req.perGroup!.skip?.includes(g.key)).map((g) => [g.key, g.rows.slice(0, req.perGroup!.limits?.[g.key] ?? req.perGroup!.limit).map(rowOf)])) : undefined
+	const groupRows = req.perGroup && r.groups ? Object.fromEntries(r.groups.filter((g) => !req.perGroup!.skip?.includes(g.key)).map((g) => [g.key, g.rows.slice(0, groupLimit(req.perGroup!, g.key)).map(rowOf)])) : undefined
 	const groups = r.groups && req.groups !== false ? r.groups.map((g) => ({ key: g.key, label: g.label, ...(g.hue ? { hue: g.hue } : {}), count: rowCount(g), ...(g.measure ? { measure: g.measure } : {}) })) : undefined
 	const summaries = req.summaries?.length
 		? Object.fromEntries(

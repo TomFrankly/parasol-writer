@@ -52,7 +52,7 @@
 	<Dialog.Content look="surface" size="md" growCard={false} {container} data-testid="trash-dialog">
 		<Dialog.Header>
 			<Dialog.Title>Trash</Dialog.Title>
-			<Dialog.Description>Rows deleted from this view. Restore puts one back where it was.</Dialog.Description>
+			<Dialog.Description>{vm.words.Rows} deleted from this view. Restore puts one back where it was.</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Body>
 			{#if rows.length}

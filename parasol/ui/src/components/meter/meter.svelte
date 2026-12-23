@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
 	import type { Hue } from '@parasolui/tokens/hues'
+	import { hueVar } from '../../css-value'
 
 	let {
 		value,
@@ -44,7 +45,7 @@
 	aria-valuemin={min}
 	aria-valuemax={max}
 	aria-valuetext={valueText ?? `${value} of ${max}`}
-	style:--meter-fill="var(--parasol-hue-{hue})"
+	style:--meter-fill={hueVar(hue)}
 >
 	<span class="parasol-meter-fill" style:transform="scaleX({share})"></span>
 </span>

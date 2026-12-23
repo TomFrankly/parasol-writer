@@ -540,3 +540,29 @@ describe('MemorySource change events name rows and fields', () => {
 		expect(seen.at(-1)).toEqual({ rows: ['a'], step: 'none', changes: [{ row: 'a', kind: 'update', fields: [], body: true }] })
 	})
 })
+
+describe('a source that reads its pages when they open', () => {
+	class LatePages extends MemorySource {
+		loadBody = async () => {}
+	}
+	class SaysLoaded extends MemorySource {
+		bodyLoaded = () => false
+	}
+	const late = [new LatePages(fields, seed()), new SaysLoaded(fields, seed())]
+
+	it('is refused before anything is read or saved, as a page not loaded would be saved as deleted', () => {
+		const storage = new MapStorage()
+		const kept = JSON.stringify({ v: 1, rows: seed(), fields, bodies: { a: { type: 'doc' } } })
+		storage.setItem('late', kept)
+		for (const source of late) {
+			expect(() => persistSource(source, { key: 'late', storage })).toThrow(/key "late".*reads its pages when they open/)
+			expect(() => persistSource(source, { key: 'late', storage, only: ['caught'] })).toThrow(/reads its pages/)
+			source.write([{ row: 'a', field: 'caught', value: true }])
+		}
+		expect(storage.getItem('late')).toBe(kept)
+	})
+
+	it("is taken with only: 'settings', which keeps no pages", () => {
+		for (const source of late) expect(() => persistSource(source, { key: 'late', storage: new MapStorage(), only: 'settings' })).not.toThrow()
+	})
+})

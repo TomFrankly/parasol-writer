@@ -28,6 +28,7 @@
  *     a `load` that always gives the same list is fine, but sees no other device's changes.)
  *   - A change made before `load` answered is put into its answer too, and so are views this browser had
  *     before the app had a `store`. The first visit's views, unchanged, give way to the store's.
+ *   - `refresh()` asks it again now, for an app that hears its store changed (another device's change came in).
  *   - Saves go one at a time, the newest views next. One that fails (`load` or `save`) is tried again by itself for as long
  *     as anything is unsaved, and `error` says so. This browser keeps the changes meanwhile, so a reload loses none.
  *   - `load` rejects only when the views can't be read (null when there are none yet). Nothing is sent while it
@@ -103,7 +104,12 @@ export type PersistedViews = SavedViews & {
 	readonly error?: string | null
 	/** Back to the starters. */
 	reset(): void
-	/** The store's views changed (another device's): asks it for them now, and joins them with changes made here. */
+	/**
+	 * Asks the store for its views again, for when the app hears they changed there (a sync brought in another
+	 * device's change): they join the ones here, with what isn't saved yet kept, as before each save. Settles
+	 * once they're shown and what was unsaved is sent; rejects when the store can't be read or takes no save.
+	 * Without a `store` it does nothing.
+	 */
 	refresh(): Promise<void>
 }
 
@@ -241,7 +247,7 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 	const opened = sameText(toStore())
 
 	let line: SaveLine | undefined
-	let refresh = async (): Promise<void> => {}
+	let refresh = async () => {}
 	if (store) {
 		/** The store's views that the ones here were made from. */
 		let had: ViewConfig[] = state.unsent ? ($state.snapshot(state.had) as ViewConfig[] | undefined) ?? [] : savedAll()
@@ -251,12 +257,17 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 		const seen = new Set<string>()
 		/** The views changed here, or the store hasn't what's here. */
 		let dirty = !!state.unsent
+		/** `refresh` was called: the store is asked even with nothing to save. */
+		let asked = false
+		/** Why the last `load` failed with nothing here to save, for `refresh`. */
+		let failed: { error: unknown } | null = null
 
-		const load = async () => {
+		/** `told`: the app says the store changed, so an answer it gave before (a view made elsewhere and deleted again) is news too. */
+		const load = async (told = false) => {
 			const kept = await store.load()
 			const list = Array.isArray(kept) ? kept : []
 			const text = sameText(list)
-			const [first, news] = [sent === null, text !== sent && !seen.has(text)]
+			const [first, news] = [sent === null, text !== sent && (told || !seen.has(text))]
 			if (first) sent = list.length ? text : ''
 			seen.add(text)
 			if (!list.length || !news) return
@@ -297,9 +308,20 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 		}
 		line = new SaveLine({
 			saveAfter,
-			waiting: () => dirty,
+			waiting: () => dirty || asked,
 			send: async () => {
-				await load()
+				// In turn with the saves: an answer from before one would take back what it saved.
+				const told = asked
+				asked = false
+				failed = null
+				try {
+					await load(told)
+				} catch (error) {
+					// With nothing unsaved there's nothing to try again for: `refresh` says it failed.
+					if (!dirty) return void (failed = { error })
+					asked = told
+					throw error
+				}
 				const all = JSON.parse(JSON.stringify(toStore())) as ViewConfig[]
 				const text = sameText(all)
 				if (text !== sent) {
@@ -313,15 +335,8 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 				settle()
 			},
 		})
-		refresh = async () => {
-			// What it says now is news even if it said the same before.
-			seen.clear()
-			await load()
-			settle()
-			if (dirty) line!.changed()
-		}
-		void Promise.resolve()
-			.then(load)
+		const opening = Promise.resolve()
+			.then(() => load())
 			.then(
 				() => {
 					settle()
@@ -333,6 +348,12 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 				},
 			)
 			.finally(() => (ready = true))
+		refresh = async () => {
+			await opening
+			asked = true
+			await line!.flush()
+			if (failed) throw failed.error
+		}
 		$effect.root(() => {
 			$effect(() => {
 				const text = sameText(toStore())
@@ -413,13 +434,13 @@ export function persistedViews(key: string, fields: () => Field[], starters: () 
 			if (state.saved) delete state.saved[v.id]
 			if (state.current === v.id) state.current = state.all[Math.max(0, at - 1)].id
 		},
-		refresh: () => refresh(),
 		reset() {
 			const fresh = first()
 			state.all = fresh.all
 			state.current = fresh.current
 			if (drafts) state.saved = Object.fromEntries(fresh.all.map((v) => [v.id, draftOf(v)]))
 		},
+		refresh: () => refresh(),
 	}
 	if (!drafts) return views
 	views.changed = changed

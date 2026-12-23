@@ -127,6 +127,7 @@ Anything else in the package is private and can move.
 - `type ViewMenuItem`
 - `ViewModel`
 - `type ViewMore`
+- `type ViewNouns`
 - `type ViewPanel`
 - `type ViewSelection`
 - `type ViewSettingsPage`
@@ -225,6 +226,7 @@ Anything else in the package is private and can move.
 - `type Abilities`
 - `type AutoKind`
 - `type BodyWrite`
+- `type CSVOptions`
 - `type CalendarPrefs`
 - `type CardPreview`
 - `type CellData`
@@ -345,6 +347,7 @@ Anything else in the package is private and can move.
 - `type Value`
 - `type ViewConfig`
 - `type ViewKind`
+- `type ViewNouns`
 - `WINDOW_MAX`
 - `type WriteAnswer`
 - `type WriteRequest`
@@ -374,6 +377,7 @@ Anything else in the package is private and can move.
 - `copyFilters`
 - `copySorts`
 - `copyValueText`
+- `csvText`
 - `dateGroup`
 - `dateGroupSpan`
 - `dateInputText`
@@ -494,6 +498,7 @@ Anything else in the package is private and can move.
 - `previewLength`
 - `primaryField`
 - `queryOfView`
+- `readCSVText`
 - `readNumber`
 - `readPageParams`
 - `readSpan`
@@ -566,6 +571,7 @@ Anything else in the package is private and can move.
 - `unitSpaced`
 - `viewForPage`
 - `viewQuery`
+- `viewWords`
 - `visibleRows`
 - `widthOf`
 - `withThisPage`

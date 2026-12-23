@@ -9,6 +9,12 @@ describe('plainText', () => {
 		expect(plainText('&#60;img src=x onerror=alert(1)&#62;')).toBe('‹img src=x onerror=alert(1)›')
 		expect(plainText('&#x1F600; &nbsp;ok')).toBe('😀 ok')
 	})
+	it('reads megabytes of broken tags once', () => {
+		const from = performance.now()
+		for (const bit of ['<', '<script ', '<script></script', '<style>', '&', '<script></script '])
+			plainText(bit.repeat(200_000))
+		expect(performance.now() - from).toBeLessThan(3000)
+	})
 	it('removes control, zero-width and text-direction characters', () => {
 		expect(plainText('invoice‮gpj.exe')).toBe('invoicegpj.exe')
 		expect(plainText('a​b⁦c⁩﻿\u0007d')).toBe('abcd')

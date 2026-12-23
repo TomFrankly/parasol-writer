@@ -448,3 +448,25 @@ describe('Teleprompter: Manual mode', () => {
 		expect(Number(dialog().style.getPropertyValue('--tp-guide-at'))).toBeCloseTo(1 / 3)
 	})
 })
+
+describe('readOnlyCopy of a page made to break out', () => {
+	const copy = (html: string) => {
+		const box = document.createElement('div')
+		box.append(readOnlyCopy(html))
+		return box
+	}
+	it('keeps no address or page-wide element that could act', () => {
+		const box = copy(
+			'<svg><a xlink:href="java\tscript:window.ran=1"><text>x</text><animate attributeName="href" values="javascript:window.ran=1"/></a><set attributeName="href"/></svg><math><mtext href="javascript:1">m</mtext></math><meta http-equiv="refresh" content="0;url=https://x.invalid"><link rel="stylesheet" href="https://x.invalid/a.css"><base href="https://x.invalid/"><p>text</p>',
+		)
+		expect(box.querySelector('meta, link, base, animate, set')).toBeNull()
+		for (const el of box.querySelectorAll('*')) for (const a of el.attributes) expect(a.name).not.toMatch(/href$/)
+		expect(box.textContent).toContain('text')
+	})
+	it('keeps how an HTML string’s text looks, not where it sits', () => {
+		const p = copy('<p style="text-align: center; color: red; position: fixed; inset: 0; background: url(https://x.invalid/p)">a</p>').querySelector('p')!
+		expect(p.style.textAlign).toBe('center')
+		expect(p.style.color).toBe('red')
+		expect(p.getAttribute('style')).not.toMatch(/position|inset|url/)
+	})
+})

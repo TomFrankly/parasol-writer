@@ -37,13 +37,15 @@ export function listLine(line: string): ListLine | null {
 /** A pipe table's delimiter row: `| --- | :-: |`. */
 export const isTableDelimiter = (line: string) => /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/.test(line) || /^\s*\|\s*:?-+:?\s*\|\s*$/.test(line);
 /** A `<details>` toggle's first line. */
-export const DETAILS_OPEN = /^\s*<details(\s[^>]*)?>/i;
+export const DETAILS_OPEN = /^[^\S\n]*<details(\s[^>]*)?>/i;
 
+// Spaces are matched within a line: a `\s*` that also takes line ends reads a run of blank lines
+// once from each of them, and a long run froze the page.
 const PATTERNS = [
-	/^\s*#{1,6}\s+.+$/m, // Headings
-	/^\s*>\s*.+$/m, // Quotes
-	/^\s*(```|~~~)/m, // Code fences
-	/^\s*([-*_])(\s*\1){2,}\s*$/m, // Rules
+	/^[^\S\n]*#{1,6}[^\S\n]+.+$/m, // Headings
+	/^[^\S\n]*>.+$/m, // Quotes
+	/^[^\S\n]*(```|~~~)/m, // Code fences
+	/^[^\S\n]*([-*_])([^\S\n]*\1){2,}[^\S\n]*$/m, // Rules
 	/\*\*[^*]+\*\*/, // Bold
 	/\*[^*\s][^*]*\*/, // Italic
 	/__[^_]+__/, // Bold (alt)

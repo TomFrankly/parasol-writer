@@ -115,9 +115,11 @@ describe('flourish registry', () => {
 		for (const [, p] of pieces) {
 			if (!p.css) continue
 			const css = readFileSync(resolve(dir, p.css), 'utf8')
-			expect(css, p.id).toContain(`@scope (:root:not([data-parasol-flourish-off~='${p.id}']))`)
-			// Every style rule sits inside the scope: nothing but @property/@keyframes/@supports and comments before it.
-			const before = css.slice(0, css.indexOf('@scope')).replace(/\/\*[\s\S]*?\*\//g, '')
+			expect(css, p.id).toContain(`:where(:root:not([data-parasol-flourish-off~='${p.id}'])) {`)
+			// `@scope` would do the same but restyle slowly in WebKit (flourishes/README.md).
+			expect(css, p.id).not.toContain('@scope')
+			// Every style rule is nested inside it: nothing but @property/@keyframes/@supports and comments before it.
+			const before = css.slice(0, css.indexOf(':where(:root')).replace(/\/\*[\s\S]*?\*\//g, '')
 			expect(before.replace(/@(property|keyframes)[^{]*\{(?:[^{}]|\{[^{}]*\})*\}/g, '').replace(/@supports[^{]*\{/, '').trim(), p.id).toBe('')
 		}
 	})

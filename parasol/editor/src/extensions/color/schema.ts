@@ -15,15 +15,18 @@ const read = (attr: string) => (dom: HTMLElement | string) => {
 	return isColor(color) ? { color } : false;
 };
 
+/** A mark's attributes in the page. Saved JSON can hold any color: one that isn't the palette's draws no style. */
+const drawn = (attr: string, color: unknown, style: (color: ColorName) => string): Record<string, string> => ({ [attr]: String(color), ...(isColor(color) && { style: style(color) }) });
+
 export const colorMarks: Record<string, MarkSpec> = {
 	textColor: {
 		attrs: { color: { validate: 'string' } },
 		parseDOM: [{ tag: 'span[data-text-color]', getAttrs: read('data-text-color') }],
-		toDOM: (mark) => ['span', { 'data-text-color': mark.attrs.color, style: `color: ${textColorVar(mark.attrs.color as ColorName)}` }, 0],
+		toDOM: (mark) => ['span', drawn('data-text-color', mark.attrs.color, (color) => `color: ${textColorVar(color)}`), 0],
 	},
 	highlight: {
 		attrs: { color: { validate: 'string' } },
 		parseDOM: [{ tag: 'mark[data-highlight]', getAttrs: read('data-highlight') }],
-		toDOM: (mark) => ['mark', { 'data-highlight': mark.attrs.color, style: `background-color: ${tintVar(mark.attrs.color as ColorName)}; color: inherit` }, 0],
+		toDOM: (mark) => ['mark', drawn('data-highlight', mark.attrs.color, (color) => `background-color: ${tintVar(color)}; color: inherit`), 0],
 	},
 };

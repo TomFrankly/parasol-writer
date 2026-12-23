@@ -485,6 +485,7 @@
 								class:section={isSection}
 								class:current={r.key === current}
 								class:drop-inside={dropOn?.key === r.key}
+								data-drop-inside={dropOn?.key === r.key ? '' : undefined}
 								data-tree-row={r.key}
 								style:--depth={Math.max(0, depth)}
 								onpointerdown={(e) => {

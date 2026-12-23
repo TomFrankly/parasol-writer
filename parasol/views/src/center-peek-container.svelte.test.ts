@@ -59,7 +59,7 @@ describe('ViewHost container: a center peek inside a box', () => {
 		expect(frame.parentElement).toBe(box)
 		expect(box.contains(frame.querySelector('[data-slot="dialog-overlay"]'))).toBe(true)
 		// Modal for the box only: the view behind is inert, the page around it is not.
-		expect(box.querySelector('[data-view-host-root]')!.hasAttribute('inert')).toBe(true)
+		expect(box.querySelector('.dv-view')!.closest('[inert]')).toBeTruthy()
 		expect(link.hasAttribute('inert')).toBe(false)
 	})
 
@@ -107,7 +107,7 @@ describe('ViewHost container: the dialogs a field opens', () => {
 			const dialog = await opened('parent', box, open, testid)
 			expect(box.contains(dialog)).toBe(true)
 			expect(dialog.closest('[data-slot="dialog-card-box"]')!.hasAttribute('data-contained')).toBe(true)
-			expect(box.querySelector('[data-view-host-root]')!.hasAttribute('inert')).toBe(true)
+			expect(box.querySelector('.dv-view')!.closest('[inert]')).toBeTruthy()
 			expect(link.hasAttribute('inert')).toBe(false)
 		})
 	}

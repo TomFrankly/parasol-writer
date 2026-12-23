@@ -89,3 +89,12 @@ describe('formula regex', () => {
 		expect(result.value).toEqual({ type: 'boolean', value: true })
 	})
 })
+
+it('a replacement that copies the whole text over and over stops at the text limit', () => {
+	const ran = run('replace(repeat("a", 90000) + "b", "b", repeat("$`", 45000))')
+	expect(ran.errors[0]?.message).toMatch(/longer than 100,000 characters/)
+})
+
+it('a group named like something every object has stays as written', () => {
+	expect(formulaLiteral(run('replace("abc", "(?P<x>a)", "$<constructor>")').value!)).toBe('"$<constructor>bc"')
+})

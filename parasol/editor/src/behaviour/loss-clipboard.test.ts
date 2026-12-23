@@ -238,7 +238,7 @@ describe('what HTML alone keeps of a block', () => {
 });
 
 describe('pasted from other apps', () => {
-	const png = new File(['x'], 'image.png', { type: 'image/png' });
+	const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'image.png', { type: 'image/png' });
 	const pasteFiles = (view: EditorView, html: string, text: string) => {
 		const items: Record<string, string> = { 'text/html': html, 'text/plain': text };
 		const event = new Event('paste', { bubbles: true, cancelable: true });

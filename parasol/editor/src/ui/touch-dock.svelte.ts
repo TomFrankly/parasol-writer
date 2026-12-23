@@ -27,7 +27,7 @@ type Area = { left: number; top: number; width: number; height: number };
 const read = (): Area => {
 	const vv = typeof window === 'undefined' ? null : window.visualViewport;
 	const full = globalThis.innerHeight ?? 0;
-	const covered = keyboardInset.current;
+	const covered = keyboardInset.current || overlay()?.boundingRect.height || 0;
 	// Where the visual viewport did shrink for the keyboard, the reported height isn't taken off again.
 	if (vv) return { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: covered && vv.height >= full - 1 ? Math.max(0, vv.height - covered) : vv.height };
 	return { left: 0, top: 0, width: globalThis.innerWidth ?? 0, height: Math.max(0, full - covered) };
@@ -48,10 +48,13 @@ export function visibleArea(active: () => boolean = () => true) {
 		vv?.addEventListener('resize', update);
 		vv?.addEventListener('scroll', update);
 		window.addEventListener('resize', update);
+		const keyboard = overlay();
+		keyboard?.addEventListener('geometrychange', update);
 		return () => {
 			vv?.removeEventListener('resize', update);
 			vv?.removeEventListener('scroll', update);
 			window.removeEventListener('resize', update);
+			keyboard?.removeEventListener('geometrychange', update);
 		};
 	});
 	return {
@@ -76,6 +79,12 @@ export function dockAboveKeyboard(area: Area, width: number, height: number) {
  * `env(keyboard-inset-height)` is its height. Safari and Firefox have no such API.
  */
 export function keyboardOverlaid(): boolean {
-	const nav = typeof navigator === 'undefined' ? null : (navigator as Navigator & { virtualKeyboard?: { overlaysContent?: boolean } });
-	return !!nav?.virtualKeyboard?.overlaysContent;
+	return !!overlay();
+}
+
+type VirtualKeyboard = EventTarget & { overlaysContent: boolean; boundingRect: DOMRect };
+/** The VirtualKeyboard API where the app has it cover the page, else null. */
+function overlay(): VirtualKeyboard | null {
+	const keyboard = typeof navigator === 'undefined' ? null : (navigator as Navigator & { virtualKeyboard?: VirtualKeyboard }).virtualKeyboard;
+	return keyboard?.overlaysContent ? keyboard : null;
 }

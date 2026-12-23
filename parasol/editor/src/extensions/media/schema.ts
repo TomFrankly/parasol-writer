@@ -4,6 +4,9 @@
  *
  * parseDOM and toDOM read the global media paths (setMediaPaths): a schema is shared by every
  * editor made from it, so an editor's own `services.mediaPaths` reaches its node views, not these.
+ *
+ * A picture from another site is asked for without a referrer, so that site doesn't learn which page
+ * shows it. A `video` has no such attribute: only the app's Referrer-Policy header reaches it.
  */
 import { DOMSerializer, type DOMOutputSpec, type Node as PMNode, type NodeSpec } from 'prosemirror-model';
 import type { NodeView } from 'prosemirror-view';
@@ -82,10 +85,11 @@ export const image: NodeSpec = {
 };
 
 /**
- * A picture as HTML: its `img` (with `img` as its attributes), in a `figure` when it has a width, a
+ * A picture as HTML: its `img` (with `img` as its attributes, and no referrer), in a `figure` when it has a width, a
  * caption or an attribute block (its side and its width in pixels: align.ts).
  */
 export function pictureDOM(node: PMNode, img: Record<string, string>): DOMOutputSpec {
+	img = { referrerpolicy: 'no-referrer', ...img };
 	const width = readWidth(node.attrs.width);
 	const caption = typeof node.attrs.caption === 'string' && node.attrs.caption ? node.attrs.caption : null;
 	const block = keptAttributes(node.attrs.attributes);
@@ -131,30 +135,32 @@ export const inlineImage: NodeSpec = {
 			},
 		},
 	],
-	toDOM(node) {
-		const block = keptAttributes(node.attrs.attributes);
-		const align = pictureAlign(node);
-		const px = picturePixels(node);
-		return [
-			'img',
-			{
-				class: 'ref-inline-image',
-				src: mediaUrl(node.attrs.src),
-				alt: node.attrs.alt,
-				'data-src': node.attrs.src,
-				...(node.attrs.title && { 'data-title': node.attrs.title }),
-				...(block && { 'data-attributes': block.trim() }),
-				...(align && { 'data-align': align }),
-				...(px !== null && { style: `width: ${px}px` }),
-			},
-		];
-	},
+	toDOM: (node) => inlineSpec(node, mediaUrl(node.attrs.src)),
 };
+
+function inlineSpec(node: PMNode, src: string): DOMOutputSpec {
+	const block = keptAttributes(node.attrs.attributes);
+	const align = pictureAlign(node);
+	const px = picturePixels(node);
+	return [
+		'img',
+		{
+			class: 'ref-inline-image',
+			referrerpolicy: 'no-referrer',
+			src,
+			alt: node.attrs.alt,
+			'data-src': node.attrs.src,
+			...(node.attrs.title && { 'data-title': node.attrs.title }),
+			...(block && { 'data-attributes': block.trim() }),
+			...(align && { 'data-align': align }),
+			...(px !== null && { style: `width: ${px}px` }),
+		},
+	];
+}
 
 /** The inline picture in an editor: its HTML, loaded through the editor's own media paths, lazily. */
 export function inlinePictureView(node: PMNode, paths: MediaPaths): NodeView {
-	const dom = DOMSerializer.renderSpec(document, inlineImage.toDOM!(node)).dom as HTMLImageElement;
-	dom.setAttribute('src', paths.url(String(node.attrs.src)));
+	const dom = DOMSerializer.renderSpec(document, inlineSpec(node, paths.url(String(node.attrs.src)))).dom as HTMLImageElement;
 	dom.setAttribute('loading', 'lazy');
 	dom.setAttribute('decoding', 'async');
 	return { dom };

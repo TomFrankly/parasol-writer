@@ -72,13 +72,13 @@
 	type Row = { id: Exclude<SettingsPage, 'root'>; label: string; icon: IconName; value: string; off?: string }
 	const rows = $derived<Row[]>([
 		{ id: 'layout', label: 'Layout', icon: layout.icon, value: layout.label },
-		{ id: 'fields', label: 'Properties', icon: 'lucide:list', value: `${shownCount} shown` },
+		{ id: 'fields', label: vm.words.Properties, icon: 'lucide:list', value: `${shownCount} shown` },
 		{ id: 'filter', label: 'Filter', icon: 'lucide:list-filter', value: filterText },
 		{ id: 'sort', label: 'Sort', icon: 'lucide:arrow-down-up', value: sortText },
 		// A paged source can't group (it holds only the rows near the screen): the row stays, off, and says why.
 		{ id: 'group', label: 'Group', icon: 'lucide:group', value: vm.canGroup ? groupText : 'Off', off: vm.canGroup ? undefined : PAGED_OFF },
 	])
-	const title = $derived(page === 'root' ? 'Customize view' : page === 'layout' ? `${layout.label} settings` : page === 'property' ? 'Edit property' : rows.find((r) => r.id === page)?.label)
+	const title = $derived(page === 'root' ? 'Customize view' : page === 'layout' ? `${layout.label} settings` : page === 'property' ? `Edit ${vm.words.property}` : rows.find((r) => r.id === page)?.label)
 	/** Where Back (and Esc) goes: a property's page goes back to Properties. */
 	const up = $derived<SettingsPage>(page === 'property' ? 'fields' : 'root')
 

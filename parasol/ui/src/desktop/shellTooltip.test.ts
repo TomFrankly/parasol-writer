@@ -192,6 +192,13 @@ describe('shellTooltip', () => {
 			await vi.advanceTimersByTimeAsync(TOOLTIP_DELAY_MS + 50)
 			expect(tip()).toBeNull()
 		})
+		it('keeps the tip of a button that folds a part of the page: expanded, with nothing over it', async () => {
+			render(Fixture)
+			screen.getByTestId('plain').setAttribute('aria-expanded', 'true')
+			await hover('plain')
+			await vi.advanceTimersByTimeAsync(TOOLTIP_DELAY_MS + 50)
+			expect(tip()?.textContent).toContain('Reload')
+		})
 		it('shows none after coming back to the window until the pointer moves', async () => {
 			render(Fixture)
 			await pointerAt(10, 10)

@@ -15,6 +15,16 @@ beforeEach(() => {
 	for (const n of parasolAttrs()) root.removeAttribute(n)
 })
 
+describe('look.css', () => {
+	const css = readFileSync(resolve(__dirname, '../styles/look.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+	it('names an attribute, a class or :root in every rule for a look root, so WebKit tries it on no other element', () => {
+		expect(css.match(/:scope\)?(:is\([^()]*\))?\s*[,{]/g)).toBeNull()
+	})
+	it('has :scope in every rule for a look root: without it a scoped rule skips the root itself', () => {
+		expect(css.match(/^\s*(:root|\[data-parasol-(look|layout)\b[^\]]*\])\s*[,{]/gm)).toBeNull()
+	})
+})
+
 describe('look', () => {
 	it('sets nothing for today’s look', () => {
 		applyLook(LOOK_DEFAULT)

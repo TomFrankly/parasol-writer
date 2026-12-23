@@ -107,7 +107,8 @@ outside the toolbar (a sidebar) deletes with `deleteView(views, view, toaster)`,
 toast too.
 `persistedViews` takes a fourth argument: `{ drafts: true }` keeps changes to what a view shows
 unsaved until Save, and `{ store: { load, save } }` keeps the views on the app's server as well as
-in the browser.
+in the browser. When the app hears that they changed there (a sync brought in another device's
+change), `views.refresh()` asks for them again and joins them with what isn't saved here yet.
 
 `starters` makes the views for a browser's first visit, and they're saved in localStorage then,
 before anyone changes them. Make them the same on every screen: starters picked by screen size (a
@@ -139,7 +140,10 @@ starters and let people pick it, or keep a phone's views under a key of their ow
   number's digits, a date's time zone, a choice's option and text's bold and links. Other apps get
   the text.
 - Export as CSV writes numbers with all their digits, dates as `2026-11-12` or with their time and
-  zone, and an option whose name has a comma in quotes. Bold and links in text are left out.
+  zone, and an option whose name has a comma in quotes. Bold and links in text are left out. Text a
+  spreadsheet would read as a formula (it starts with `=`, `+`, `-` or `@`) gets an apostrophe before
+  it, as do such names, unless Safe for spreadsheets is off (`exportCSV(…, { safe: false })`). An import
+  takes the apostrophe off, so text that began with one itself is exact too. Copying adds none.
 - A paste, an import and a change of type say how many values didn't fit. A paste leaves the old
   value where one didn't fit.
 - A link is copied as the thing it points at. As text it's the thing's name, which links again only
@@ -372,7 +376,8 @@ const actions = new ActionRegistry().register(
 
 The page's text is the row's body, not a property: `source.body(id)` and `source.setBody(id, doc)`.
 When the app is only loading a page into a `MemorySource`, `setBody(id, doc, { outside: true })`
-leaves the row's Last edited time as it was.
+leaves the row's Last edited time as it was. Use it to fill a source with pages: an import, a
+restore, the rows an app starts with. `put(rows)` keeps the Last edited time a row comes with.
 A source that reads a page's text only when its row opens also needs `loadBody(id)`: a promise that
 settles once `body(id)` has the text, and rejects when it can't be read. Duplicate waits for it, and
 makes no copy when it rejects. Without it, the copy of a row that was never opened has no text.

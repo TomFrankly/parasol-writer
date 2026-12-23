@@ -9,7 +9,10 @@
  *   import { JSDOM } from 'jsdom';
  *   setSvgWindow(new JSDOM('').window as unknown as SvgWindow);
  */
+import { cleanCss } from './css';
 import createDOMPurify, { type DOMPurify, type WindowLike } from 'dompurify';
+
+export { cleanCss } from './css';
 
 /** What `sanitizeSvg` needs from a window: what DOMPurify needs, and an `XMLSerializer`. */
 export type SvgWindow = WindowLike & { XMLSerializer: typeof XMLSerializer };
@@ -25,15 +28,8 @@ function safeHref(value: string, element: string): boolean {
 	return (element === 'image' || element === 'feimage') && RASTER_DATA.test(v);
 }
 
-/** `url(...)` only to a fragment; no `@import`, `expression()`, scripts or bindings. */
-export function cleanCss(css: string): string {
-	return css
-		.replace(/\/\*[\s\S]*?\*\//g, '')
-		.replace(/@import[^;]*;?/gi, '')
-		.replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi, (whole, _q, target: string) => (/^#[\w.:-]*$/.test(target.trim()) ? whole : 'none'))
-		.replace(/expression\s*\(|javascript:|vbscript:|-moz-binding|behavior\s*:/gi, '')
-		.replace(/[<>]/g, '');
-}
+/** An attribute's CSS that could load a file: `url()` or a function like it, spelled out or with escapes. */
+const MAY_LOAD = /\\|(?:url|src|image|image-set|expression)\(/i;
 
 let chosenWindow: SvgWindow | null = null;
 let purifier: { purify: DOMPurify; win: SvgWindow } | null = null;
@@ -75,7 +71,7 @@ function getPurifier(): { purify: DOMPurify; win: SvgWindow } {
 			data.keepAttr = false;
 			return;
 		}
-		if (/url\(/i.test(value)) data.attrValue = cleanCss(value);
+		if (value.includes('(') && MAY_LOAD.test(value)) data.attrValue = cleanCss(value);
 	});
 	purifier = { purify, win };
 	return purifier;
@@ -111,9 +107,46 @@ function fromRoot(input: string): string | null {
 	return /^<svg[\s/>]/i.test(src.slice(i, i + 5)) ? src.slice(i) : null;
 }
 
+/** The most elements an SVG's `<use>` copies may add up to: far past any sprite or map, before a browser stalls. */
+const COPIES_MAX = 200_000;
+/** How many copies deep one may go. */
+const COPY_DEPTH_MAX = 100;
+
+/**
+ * Whether drawing the SVG makes too many copies: a group that uses a group that uses a group, ten
+ * times each, is a few lines that draw billions of shapes and hang the tab that shows them.
+ */
+function copiesTooMany(root: Element): boolean {
+	const uses = root.getElementsByTagName('use');
+	if (!uses.length) return false;
+	const byId = new Map<string, Element>();
+	for (const el of root.querySelectorAll('[id]')) if (!byId.has(el.id)) byId.set(el.id, el);
+	const known = new Map<Element, number>();
+	const open = new Set<Element>();
+	/** The elements drawn for `el`: its own and its copies'. A copy of itself isn't drawn. */
+	const drawn = (el: Element, depth: number): number => {
+		const had = known.get(el);
+		if (had !== undefined) return had;
+		if (open.has(el)) return 0;
+		if (depth > COPY_DEPTH_MAX) return Infinity;
+		open.add(el);
+		let n = 1 + el.getElementsByTagName('*').length;
+		const inside = el.localName === 'use' ? [el] : [];
+		for (const use of [...inside, ...el.getElementsByTagName('use')]) {
+			const to = byId.get((use.getAttribute('href') ?? use.getAttribute('xlink:href') ?? '').slice(1));
+			if (to) n += drawn(to, depth + 1);
+			if (n > COPIES_MAX) break;
+		}
+		open.delete(el);
+		known.set(el, n);
+		return n;
+	};
+	return drawn(root, 0) > COPIES_MAX + root.getElementsByTagName('*').length;
+}
+
 /**
  * The SVG with only safe markup left, or null when the text isn't an SVG document (no `<svg>`
- * root). The result always declares the SVG namespace. Markup after the root is dropped.
+ * root) or its `<use>` copies would hang a browser. The result always declares the SVG namespace. Markup after the root is dropped.
  *
  * Needs a DOM: the global `window`, or one given to `setSvgWindow`. Throws without either.
  */
@@ -131,7 +164,7 @@ export function sanitizeSvg(input: string): string | null {
 		RETURN_DOM: true,
 	});
 	const root = body.firstElementChild;
-	if (!root || root.namespaceURI !== SVG_NS || root.localName !== 'svg') return null;
+	if (!root || root.namespaceURI !== SVG_NS || root.localName !== 'svg' || copiesTooMany(root)) return null;
 	// XMLSerializer writes well-formed XML (an SVG file, not HTML) and declares the namespace.
 	return new win.XMLSerializer().serializeToString(root);
 }

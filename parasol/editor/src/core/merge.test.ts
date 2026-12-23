@@ -6,6 +6,8 @@ import { readPage, schema } from '../presets/page';
 import { bullet, callout, column, columns, doc, h1, p, quote, summary, table, td, todo, toggle, tr } from '../testing/builders';
 import { randomPage, Rng } from '../testing/arbitrary';
 import { mergeDocs, nearest } from './merge';
+import { mergeDocs as published } from '@parasolui/editor/merge';
+import { docJSON, readDoc, schema as pageSchema } from '@parasolui/editor/schema';
 
 type Tagged = ReturnType<typeof doc>;
 /** A page with its ids, as an editor opened it. */
@@ -19,6 +21,14 @@ const edit = (d: Node, change: (json: any) => void): Node => {
 };
 const words = (t: string) => [{ type: 'text', text: t }];
 const line = (t: string) => ({ type: 'paragraph', content: words(t) });
+
+it('merges saved pages outside an editor, by the package’s own entries', () => {
+	const saved = (...lines: string[]) => ({ type: 'doc', content: lines.map((t, i) => ({ ...line(t), attrs: { id: `b${i}` } })) });
+	const read = (page: unknown) => readDoc(pageSchema, page).doc;
+	const { doc: d, conflicts } = published(read(saved('one', 'two', 'three')), read(saved('one, mine', 'two', 'three')), read(saved('one', 'two, theirs', 'three, theirs')));
+	expect((docJSON(d) as { content: { content: { text: string }[] }[] }).content.map((b) => b.content[0].text)).toEqual(['one, mine', 'two, theirs', 'three, theirs']);
+	expect(conflicts).toEqual([]);
+});
 
 describe('mergeDocs', () => {
 	const base = open(doc(p('one'), p('two'), p('three')));

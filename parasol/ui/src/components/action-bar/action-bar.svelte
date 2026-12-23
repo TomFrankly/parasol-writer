@@ -234,8 +234,9 @@
 	.parasol-action-bar-button {
 		display: grid;
 		place-items: center;
-		width: 1.5rem;
-		height: 1.5rem;
+		/* Under a finger, its target (DesktopShell). */
+		width: var(--parasol-finger, 1.5rem);
+		height: var(--parasol-finger, 1.5rem);
 		border-radius: var(--parasol-radius-6);
 		color: var(--muted-foreground);
 		cursor: pointer;

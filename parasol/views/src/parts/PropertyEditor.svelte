@@ -193,7 +193,7 @@
 			<Input
 				bind:value={name}
 				class="{panelField} dvpe-name-field min-w-0"
-				aria-label="Property name"
+				aria-label="{vm.words.Property} name"
 				placeholder="Name"
 				disabled={!can}
 				oninput={() => (typing = true)}
@@ -207,7 +207,7 @@
 
 		{#if canType}
 			<SettingRow size="sm" label="Type">
-				<PanelPick items={vm.addChoices} key={(c: AddChoice) => c.key} label={(c: AddChoice) => c.label} icon={(c: AddChoice) => c.icon} selected={typeIs} onSelect={pickType} search={false} listLabel="Property types" align="end" name="Type" value={typeLabel} valueIcon={typeIcon} testid="prop-type" itemTestid={(c: AddChoice) => `prop-type-${c.kind ? `kind-${c.kind.id}` : c.type}`} />
+				<PanelPick items={vm.addChoices} key={(c: AddChoice) => c.key} label={(c: AddChoice) => c.label} icon={(c: AddChoice) => c.icon} selected={typeIs} onSelect={pickType} search={false} listLabel="{vm.words.Property} types" align="end" name="Type" value={typeLabel} valueIcon={typeIcon} testid="prop-type" itemTestid={(c: AddChoice) => `prop-type-${c.kind ? `kind-${c.kind.id}` : c.type}`} />
 			</SettingRow>
 		{:else}
 			<SettingRow size="sm" label="Type"><span class="dvpe-value"><ParasolIcon name={typeIcon} class="size-3.5" />{typeLabel}</span></SettingRow>
@@ -225,7 +225,7 @@
 					id="dvpe-desc-{f.id}"
 					bind:value={description}
 					class={panelField}
-					placeholder="Describe this property’s purpose"
+					placeholder="Describe this {vm.words.property}’s purpose"
 					oninput={() => (typingDesc = true)}
 					onblur={commitDescription}
 					onkeydown={(e) => {
@@ -313,10 +313,10 @@
 		{#if can && ((s.duplicateField && !f.primary) || (s.removeField && !f.primary))}
 			<div class="dvpe-actions">
 				{#if s.duplicateField && !f.primary}
-					<button type="button" class="dvpe-row parasol-focus-inset" onclick={duplicate} data-testid="prop-duplicate"><ParasolIcon name="lucide:copy-plus" />Duplicate property</button>
+					<button type="button" class="dvpe-row parasol-focus-inset" onclick={duplicate} data-testid="prop-duplicate"><ParasolIcon name="lucide:copy-plus" />Duplicate {vm.words.property}</button>
 				{/if}
 				{#if s.removeField && !f.primary}
-					<button type="button" class="dvpe-row dvpe-danger parasol-focus-inset" onclick={remove} data-testid="prop-delete"><ParasolIcon name="lucide:trash-2" />Delete property</button>
+					<button type="button" class="dvpe-row dvpe-danger parasol-focus-inset" onclick={remove} data-testid="prop-delete"><ParasolIcon name="lucide:trash-2" />Delete {vm.words.property}</button>
 				{/if}
 			</div>
 		{/if}

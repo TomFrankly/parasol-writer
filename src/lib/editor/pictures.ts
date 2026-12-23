@@ -63,6 +63,8 @@ export function notePictures(session: () => NoteSession | null, trash?: (id: str
 		uploads: {
 			// Any other file is kept beside the pictures and linked by name; a PDF goes in as its viewer.
 			files: true,
+			// As it was dropped or pasted: `save` checks and cleans it itself, and names one that has no name.
+			raw: true,
 			fileNode: (file, src, schema) => pdfNode(file, src, schema) ?? audioNode(file, src, schema),
 			upload(file) {
 				const next = last.then(() => save(file))

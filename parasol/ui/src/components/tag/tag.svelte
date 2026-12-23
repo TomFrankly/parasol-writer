@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
 	import type { Hue } from '@parasolui/tokens/hues'
+	import { hueVar } from '../../css-value'
 	import { humanize } from '../../humanize'
 	import { shellTooltip } from '../../desktop/shellTooltip.svelte'
 
@@ -29,7 +30,7 @@
 	} = $props()
 </script>
 
-<span class="parasol-tag" data-size={size} style:--tag-text="var(--parasol-hue-{hue}-text)" style:--tag-tint="var(--parasol-hue-{hue}-tint)" {@attach shellTooltip({ text: slug ? humanize(label) : label, truncated: true })}>
+<span class="parasol-tag" data-size={size} style:--tag-text={hueVar(hue, 'text')} style:--tag-tint={hueVar(hue, 'tint')} {@attach shellTooltip({ text: slug ? humanize(label) : label, truncated: true })}>
 	{slug ? humanize(label) : label}
 </span>
 

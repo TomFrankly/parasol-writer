@@ -3,7 +3,8 @@
  * page's margin, the space below the last line, the gap between two blocks) and drag a box; every
  * top-level block it touches is selected, live, as the box changes. A list row takes its sub-rows
  * along. Near the top or bottom of a scrolling page the page scrolls and the box keeps growing
- * from where it began.
+ * from where it began. A press between two blocks that doesn't move puts the caret in the nearer
+ * one's line; one under the last starts a line there.
  *
  * With blocks selected: Backspace or Delete removes them (⌘Z brings them back, still selected),
  * ⌘C and ⌘X copy and cut them, ⌘Enter checks the to-dos among them, ↑ ↓ move the selection a

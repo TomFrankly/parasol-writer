@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, doc, editorWith, p } from '../../testing';
-import { scrollToElement, scrollToSpan, scrollerOf } from './scroll';
+import { scrollToElement, scrollToSpan, paneOf, scrollerOf, setCover } from './scroll';
 
 function box(el: Element, top: number, height: number) {
 	el.getBoundingClientRect = () => ({ top, bottom: top + height, height, left: 0, right: 0, width: 0, x: 0, y: top, toJSON() {} });
@@ -45,6 +45,33 @@ describe('scrollerOf', () => {
 	});
 });
 
+describe('paneOf', () => {
+	/** A box that may scroll and has nothing to scroll yet. */
+	const short = (height: number, around: Element = document.body) => {
+		const el = document.createElement('div');
+		el.style.overflowY = 'auto';
+		for (const key of ['scrollHeight', 'clientHeight']) Object.defineProperty(el, key, { value: height });
+		return around.appendChild(el);
+	};
+	const page = document.scrollingElement ?? document.documentElement;
+
+	it('finds the pane of a page too short to scroll, which scrollerOf leaves to the window', () => {
+		const sc = short(400);
+		expect(scrollerOf(sc)).toBe(page);
+		expect(paneOf(sc)).toBe(sc);
+	});
+
+	it('is what scrolls, when something does', () => {
+		const sc = pane();
+		expect(paneOf(short(100, sc))).toBe(sc);
+	});
+
+	it('isn’t a box as tall as a long page (one that scrolls sideways), nor anything when no box scrolls', () => {
+		expect(paneOf(short(window.innerHeight + 1))).toBe(page);
+		expect(paneOf(document.createElement('p'))).toBe(page);
+	});
+});
+
 describe('scrolling to things (reduced motion: jumps)', () => {
 	it('steps a block below the view into it with 48px to spare', () => {
 		const sc = pane();
@@ -79,5 +106,24 @@ describe('the plugin', () => {
 		const view = editorWith(doc(p('one<>')));
 		const taken = view.someProp('handleScrollToSelection', (f) => f(view));
 		expect(taken).toBe(true);
+	});
+});
+
+describe('setCover', () => {
+	it('ends the page above what covers its bottom, for the editor it is set on', () => {
+		const sc = pane();
+		const editor = document.createElement('div');
+		sc.append(editor);
+		const line = { top: 280, bottom: 300 };
+		expect(scrollToSpan(editor, line, line, { animate: false })).toBe(0);
+		expect(sc.scrollTop).toBe(0);
+		// A keyboard and its tools, their top at 200.
+		setCover(editor, () => 200);
+		scrollToSpan(editor, line, line, { animate: false });
+		expect(sc.scrollTop).toBeGreaterThanOrEqual(100);
+		const at = sc.scrollTop;
+		setCover(editor, null);
+		scrollToSpan(editor, line, line, { animate: false });
+		expect(sc.scrollTop).toBe(at);
 	});
 });

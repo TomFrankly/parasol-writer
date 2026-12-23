@@ -24,28 +24,61 @@ Each file:
 2. **Real type.** Read from the first bytes (`sniffType`), never from the name or the browser's
    type. A kind can also require extensions, for formats that share a type (a `.sketch` file is a zip).
 3. **Cleaned.** SVG goes through DOMPurify's SVG profile plus stricter link and CSS rules
-   (`sanitizeSvg`: no scripts, handlers, `foreignObject`, animations, outside links, CSS `url()`
-   or `@import` to other files, or doctype entities). JSON must parse. JPEG, PNG and
-   WebP lose metadata without re-encoding (`stripMetadata`): `location` (default) drops GPS, XMP,
-   IPTC and comments; `all` keeps only what drawing needs plus a JPEG's orientation.
-4. **Renamed.** No folders or unsafe characters, at most 120 characters, and the extension of
+   (`sanitizeSvg`: no scripts, handlers, `foreignObject`, animated links, outside links, doctype
+   entities, or CSS that loads another file, however it's written; an SVG whose `<use>` copies would
+   hang a browser is refused). JSON must parse. Photos and clips lose where they were made without
+   being encoded again; see [Metadata](#metadata). A picture's size in pixels isn't limited, so check it before
+   drawing one on a server.
+4. **Renamed.** No folders, unsafe characters or marks that don't show, at most 120 characters, and the extension of
    what the file really is (or another name for it: a `voice.m4a` that is an MP4 inside stays
    `.m4a`, as do `.m4b`, `.m4v`, `.opus`, `.oga`, `.ogv`, `.weba` and `.mkv`).
 
 Files fetched from the web go through `cleanFile(blob, name, rule)`.
 
+`cleanAny(blob, name, { metadata })` is for an app that decides for itself what it keeps. It cleans
+what can be cleaned and lets the rest through, whatever its kind or size: the page editor and the
+chat composer run every file through it before the app's own code gets it. It turns away only a file
+named as a picture, a clip or a PDF that is really text, an SVG that can't be cleaned, and a file
+that can't be read. Cleaning a file twice changes nothing.
+
 Built-in kinds: `image` (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO), `svg`, `psd`, `pdf`, `video`,
 `audio`, `font`, `json`, `text`, `zip`, `recording` (m4a, m4b, opus, oga, ogv, weba, mkv),
 `document` (zip-based office files, e-books and design files: docx, xlsx, pptx, odt, epub,
-pages, key, sketch, fig and more), `photo` (HEIC and TIFF, kept with their metadata) and
+pages, key, sketch, fig and more), `photo` (HEIC and TIFF) and
 `source` (code, logs, subtitles, and HTML or XML kept as plain text). An app adds its own as an
 `UploadKind` object.
 
 A rule turns away any file none of its kinds takes. With `others: 'keep'` it keeps it instead,
 as a folder of notes keeps any file dropped in: typed `application/octet-stream` (downloaded,
-never opened as a page), under a safe name, at most `OTHERS_MAX_BYTES` (2 GB, or the rule's
+never opened as a page), with only its metadata cleaned, under a safe name, at most `OTHERS_MAX_BYTES` (2 GB, or the rule's
 `maxBytes`). A file whose name claims a kind the checks know but whose bytes aren't that kind is
 still turned away: "“photo.png” isn’t really a PNG file".
+
+## Metadata
+
+A photo or a clip can say where it was made. A rule's `metadata` says what goes:
+
+| `metadata` | What goes |
+| --- | --- |
+| `location` (default) | GPS, XMP, IPTC, comments, and a track that records the place |
+| `all` | Everything but what drawing or playing it needs, and which way up it is |
+| `keep` | Nothing |
+
+JPEG, PNG, WebP, AVIF, HEIC, MP4, MOV, M4V and M4A are cleaned. The first three get shorter; the
+others keep their length, with the bytes blanked, since their tables point into them. A clip is
+read in slices (its index, never its pictures or sound), so its size doesn't matter. A TIFF, PSD,
+PDF or WebM keeps its metadata, as do captions with a place written in them.
+
+To keep it, for a photo map say:
+
+```ts
+const { files } = await takeFiles(event, { kinds: ['image', 'video'], metadata: 'keep' });
+```
+
+Anyone who can open the file can then read where it was made.
+
+`stripFile(blob, type, level)` does the same to one blob whose type you know, and
+`stripMetadata(bytes, type, level)` to its bytes.
 
 ## Showing a file
 

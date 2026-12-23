@@ -361,6 +361,8 @@ export class QuerySource implements DataSource {
 
 	/** Changes a property's settings here at once and sends them to `saveField`. Present only with it. */
 	updateField?: (id: string, patch: Partial<Omit<Field, 'id'>>) => void
+	/** What a photo says about itself that goes before it's stored (its location, unless set): `DataSource.pictureMetadata`. */
+	pictureMetadata?: 'location' | 'all' | 'keep'
 	/** Puts a picture in a row through the transport's `putImage`: shown at once unless it's a file to store first. Present only with it. */
 	putImage?: (row: string, field: string, file: Blob | PictureValue | null) => Promise<void>
 

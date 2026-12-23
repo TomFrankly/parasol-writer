@@ -21,10 +21,12 @@ A layer the **user** turns up or down on a theme (glow, CRT) isn't a flourish bu
 
 ## How a piece is on
 
-- **css**: `<id>.css` holds its rules inside
-  `@scope (:root:not([data-parasol-flourish-off~='<id>'])) { … }` (`@property` and `@keyframes` stay
-  outside). `../styles/flourishes.css` imports every piece that is on into `@layer flourish`
-  (declared in `parasol.css`, after Tailwind's layers), so every app on the kit gets it.
+- **css**: `<id>.css` holds its rules nested inside
+  `:where(:root:not([data-parasol-flourish-off~='<id>'])) { … }` (`@property` and `@keyframes` stay
+  outside). `:where` adds no specificity. Not `@scope`: WebKit finds an element's scope again for
+  every rule it tries, so a long page takes much longer to restyle. `../styles/flourishes.css`
+  imports every piece that is on into `@layer flourish` (declared in `parasol.css`, after
+  Tailwind's layers), so every app on the kit gets it.
 - **token-preset**: its values are the token sources themselves (`packages/tokens/tokens`), so the
   CSS, TS and native outputs all carry them. A preset may have a `css` file too, for the kit
   wiring that reads its tokens; that file is imported like a css piece.
@@ -33,7 +35,7 @@ A layer the **user** turns up or down on a theme (glow, CRT) isn't a flourish bu
   read the defaults from these files through `@parasolui/ui/vite` (`__PARASOL_FLOURISH_DEFAULTS__`).
 - `setFlourishFlags({ '<id>': false })` turns a piece off for the page while a host previews it:
   a behavior's `flag()` reads false, and a css piece's id goes into `<html data-parasol-flourish-off>`,
-  which its `@scope` leaves out. The catalog's examples use it for their on/off switch.
+  which its `:where` leaves out. The catalog's examples use it for their on/off switch.
 
 To turn a css piece on: set `"default": true` and add its line to `styles/flourishes.css`. To turn
 a token preset on: put its values in the token sources, run `npm run tokens:build`, set `"default":

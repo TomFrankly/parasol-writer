@@ -44,6 +44,7 @@
 
 <script lang="ts">
 	import { cn } from '../../utils.js'
+	import { cssColor } from '../../css-value'
 	import { clippedEnds } from '../../list-fade'
 	import { pointerIntent } from '../../pointer-intent'
 
@@ -275,7 +276,7 @@
 								onclick={() => pick(item)}>
 								<span
 									class="parasol-picture-browser-pic"
-									style:background={item.background}>
+									style:background={cssColor(item.background)}>
 									{#if item.picture}
 										{@render item.picture(item)}
 									{:else if item.image}

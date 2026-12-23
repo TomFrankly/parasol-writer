@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
 	import { cn } from '../../utils.js'
+	import { cssColor } from '../../css-value.js'
 	import { tooltipSurfaceClass } from '../tooltip/tooltip.variants.js'
 	import type { ChartTooltipRow } from './chart-scale.svelte.js'
 
@@ -47,7 +48,7 @@
 	<div class="font-medium">{title}</div>
 	{#each rows as r (r.name)}
 		<div class="parasol-chart-tip-row">
-			<i style:background={r.color ?? 'transparent'}></i>
+			<i style:background={cssColor(r.color) ?? 'transparent'}></i>
 			<span class="text-muted-foreground">{r.name}</span>
 			<b>{r.value}</b>
 		</div>

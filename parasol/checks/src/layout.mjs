@@ -41,7 +41,7 @@ export function lockedRoot(rel, text) {
 	const found = []
 	for (const { css, at } of styleOf(rel, text)) {
 		const body = css.replace(/\/\*[\s\S]*?\*\//g, blank)
-		const roots = [...body.matchAll(/([^{}@;]+)\{([^{}]*)\}/g)].filter((m) => ROOT_SELECTOR.test(m[1].trim()))
+		const roots = [...body.matchAll(/(?<![^{}@;])([^{}@;]+)\{([^{}]*)\}/g)].filter((m) => ROOT_SELECTOR.test(m[1].trim()))
 		const fill = roots.find((m) => FILLS.test(m[2]))
 		if (!fill) continue
 		const decls = roots.map((m) => m[2]).join(';')

@@ -1,7 +1,7 @@
 // The ways one action takes out more than it says: blocks hidden in a closed toggle, text a new
 // block type can't hold, a file still on its way when the page changes, a title over a page that
 // can't be edited, and Hemingway mode's refused keys.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { loadDoc } from '../core/create';
@@ -161,16 +161,18 @@ describe('Turn into', () => {
 });
 
 describe('a file on its way', () => {
-	const png = () => new File(['x'], 'shot.png', { type: 'image/png' });
+	const png = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'shot.png', { type: 'image/png' });
 	/** An editor whose uploads finish when told to. */
 	function uploading(page: TaggedDoc) {
 		let done!: (src: string) => void;
 		let fail!: (e: Error) => void;
 		const kept = new Promise<string>((r, j) => ((done = r), (fail = j)));
+		kept.catch(() => {}); // it can fail before the editor asks
 		const view = editorWith(page, { editor: { services: { uploads: { upload: () => kept } } } });
 		const errors: string[] = [];
 		insertFiles(view, [png()], null, (m) => errors.push(m));
-		const settle = () => new Promise((r) => setTimeout(r, 0));
+		// The file is checked first, then stored: until its marker is gone, or it said why not.
+		const settle = () => vi.waitFor(() => expect(errors.length > 0 || !view.dom.querySelector('.ref-uploading')).toBe(true));
 		return { view, errors, finish: async () => (done('m/shot.png'), await settle()), break: async () => (fail(new Error('No space left')), await settle()) };
 	}
 	const page = () => doc(p('one'), p('two<a>'), p('three'));

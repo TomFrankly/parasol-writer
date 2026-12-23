@@ -308,7 +308,7 @@ test('Download Backup saves a database workspace as a .parasol file, and Restore
 
 	// A file that isn't a backup is refused, and nothing is added.
 	await page.getByTestId('workspace-restore-file').setInputFiles({ name: 'Notes.parasol', mimeType: 'application/octet-stream', buffer: Buffer.from('not a database') })
-	await expect(page.getByText('isn’t a Parasol Writer backup')).toBeVisible()
+	await expect(page.locator('[data-toast-title]', { hasText: 'isn’t a Parasol Writer backup' })).toBeVisible()
 	await page.getByTestId('workspace-switcher').click()
 	await expect(page.getByTestId('workspace-item')).toHaveCount(2)
 	await page.keyboard.press('Escape')

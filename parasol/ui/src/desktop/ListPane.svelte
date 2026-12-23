@@ -9,7 +9,8 @@
   row peeking; ↵ opens the row (`onopen`, whose `via` is 'key'; a click's is 'click'). The list is
   one Tab stop. A search field drives it as a combobox: ListSearch with the same `listId`, and the ListPane bound as its `list`, so the arrows
   work while the caret stays in the field. The pointer takes the hover only after a real move
-  (rule 21), and a new `query` scrolls back to the top (rule 22).
+  (rule 21), and a new `query` scrolls back to the top (rule 22) and says how
+  many rows it left to a screen reader ("3 results", "No results").
 
   Row actions (a star, an archive) are `actions`, never a button inside the row: a row is an
   option, and an option can't hold one (row-actions.ts). ListPane draws them at the row's end for
@@ -40,6 +41,7 @@
 	import Skeleton from './Skeleton.svelte'
 	import ParasolIcon from '../icon.svelte'
 	import { formatKey, inField } from '../actions'
+	import { resultsAnnouncer } from '../announce'
 	import { kitHost } from '../host'
 	import { isMacOs } from '../shortcut-keys'
 	import { rowActionForKey, rowActionsDescription, type RowAction } from './row-actions'
@@ -135,6 +137,9 @@
 	const heads = $derived(heading ? items.map((item) => heading(item) || null) : null)
 	/** The items that are options (rows, not headings), by index in `items`. */
 	const options = $derived(heads ? items.flatMap((_, i) => (heads[i] === null ? [i] : [])) : items.map((_, i) => i))
+	// How many rows a search left, for a screen reader: the search field keeps the focus.
+	const sayResults = resultsAnnouncer()
+	$effect(() => sayResults(query?.trim() ?? '', options.length, { waiting: loading }))
 	/** An item's place among the options, -1 for a heading. */
 	const place = $derived.by(() => {
 		const at = new Map<number, number>()

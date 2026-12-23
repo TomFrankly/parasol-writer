@@ -52,5 +52,21 @@ export const toTSV = (grid: string[][]) => toDelimited(grid, '\t')
 export const parseCSV = (s: string) => parseDelimited(s.replace(/^\uFEFF/, ''), ',')
 export const toCSV = (grid: string[][]) => toDelimited(grid, ',')
 
+/**
+ * What a spreadsheet can read as a formula: text that starts with = + - or @ (their full-width
+ * forms too), after any spaces, or with a tab or a line break. An apostrophe before it makes it
+ * plain text, and more of them are the person's own.
+ */
+const FORMULA = /^'*(?:[\t\r\n]|[\s\p{Cc}\p{Cf}]*[=+\-@＝＋－＠])/u
+
+/**
+ * A text for a CSV cell. `safe` puts an apostrophe before one a spreadsheet could read as a formula.
+ * One that already has the apostrophe gets another either way, so `readCSVText` gives back exactly
+ * what was there.
+ */
+export const csvText = (text: string, safe = true) => ((safe || text.startsWith("'")) && FORMULA.test(text) ? `'${text}` : text)
+/** A CSV cell's text without the apostrophe `csvText` put before it. */
+export const readCSVText = (text: string) => (text.startsWith("'") && FORMULA.test(text) ? text.slice(1) : text)
+
 /** True when text is more than one value (it has a tab or a line break), so pasting spreads it. */
 export const isBlock = (s: string) => /[\t\n\r]/.test(s.replace(/\r?\n$/, ''))

@@ -17,7 +17,6 @@
 	import type { SlashState } from '../extensions/menus'
 	import { clamp, fixedAt, floating, windowArea } from './floating'
 	import { visibleArea } from './touch-dock.svelte'
-	import { scrollerOf } from '../extensions/scroll'
 
 	let {
 		slash,
@@ -28,6 +27,7 @@
 		near,
 		docked = false,
 		above = 0,
+		taken = $bindable(0),
 		onpick,
 		onmention,
 	}: {
@@ -45,6 +45,8 @@
 		docked?: boolean
 		/** With `docked`, how much room the keyboard toolbar takes at the bottom. */
 		above?: number
+		/** With `docked`, the room the open list takes above that, gap included (0 while it's closed): PageEditor keeps the line being typed above it. */
+		taken?: number
 		onpick: (item: SlashItem) => void
 		onmention: (hit: MentionHit) => void
 	} = $props()
@@ -84,15 +86,8 @@
 		const room = Math.max(120, Math.round((a.height - above) * 0.45))
 		return { a, room, top: a.top + a.height - above - GAP - Math.min(menuHeight, room) }
 	})
-	// The line being typed stays in sight above a docked list: the page scrolls it up once the list
-	// is measured (where the page can scroll that far), as Notion's app does.
-	let liftedFor: number | null = null
 	$effect(() => {
-		if (!slash || !dock || !menuHeight) return void (liftedFor = null)
-		if (liftedFor === slash.from) return
-		liftedFor = slash.from
-		const over = slash.box.bottom + GAP - dock.top
-		if (over > 0) scrollerOf(near).scrollBy({ top: over })
+		taken = openList && dock && menuHeight ? Math.min(menuHeight, dock.room) + GAP : 0
 	})
 	const style = $derived.by(() => {
 		if (!slash) return ''

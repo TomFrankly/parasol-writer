@@ -50,7 +50,7 @@ describe('a block copy', () => {
 	});
 	it('keeps a picture’s address, and code as it is', () => {
 		const out = blocksToClipboard([nodes.image.create({ src: 'https://example.com/a.webp', alt: 'A "cat"' }), nodes.code_block.create(null, schema.text('a < b'))]);
-		expect(out.html).toContain('<img src="https://example.com/a.webp" data-src="https://example.com/a.webp" alt="A &quot;cat&quot;">');
+		expect(out.html).toContain('<img src="https://example.com/a.webp" data-src="https://example.com/a.webp" alt="A &quot;cat&quot;" referrerpolicy="no-referrer">');
 		expect(out.html).toContain('<pre><code>a &lt; b</code></pre>');
 	});
 	it('writes a quote with its blocks inside', () => {

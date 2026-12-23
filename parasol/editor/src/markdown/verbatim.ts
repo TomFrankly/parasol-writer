@@ -6,14 +6,14 @@
  *
  * One is known by its text alone, when it's read and when it's written: a paragraph that would read
  * back as itself this way is written as it stands, whoever typed it; any other has its first
- * character escaped. In a container (a toggle, a column) a fence or a `<details …>` is written as it
+ * character escaped, and one edited out of it keeps its lines (`editedVerbatim`). In a container (a toggle, a column) a fence or a `<details …>` is written as it
  * stands only with the one that ends it beside it, so it never ends (or swallows) the container.
  */
 import type { Node, Schema } from 'prosemirror-model';
 import type { MarkdownBlockRule, MarkdownWriter } from '../core/markdown';
 import { depthOf } from '../model/depth';
 import { rulesOf } from './rules';
-import { unescape } from './syntax';
+import { escapeText, mathEnd, unescape } from './syntax';
 
 /** Tags whose lines run to their closing one, blank lines and all. */
 const RAW = /^<(pre|script|style|textarea)(?=[\s>]|$)/i;
@@ -28,6 +28,11 @@ const CONTAINER_CLOSE = /^ {0,3}:{3,}[ \t]*$/;
 /** A `<details>` or `</details>`, and one that ends on its own line. */
 const DETAILS = /^ {0,3}<details(?=[\s>])/i;
 const DETAILS_END = /<\/details>\s*$/i;
+
+/** True for words that read as nothing but text (no tag, address or escape), so keeping them as written hides no formatting. */
+const plainText = (text: string): boolean => !/[<$]|:\/\/|www\./i.test(text) && escapeText(text) === text;
+/** A line that starts with a tag or a comment. */
+const TAG_FIRST = /^\s*<[a-z!/?]/i;
 
 /** `[label]: address "title"`, a reference's address. The address must look like one, so `[Note]: call Ann` stays text. */
 const DEFINITION = /^ {0,3}\[(?!\^)((?:\\.|[^\\[\]])+)\]:[ \t]*(?:<([^<>]*)>|([^\s<]\S*))(?:[ \t]+("[^"]*"|'[^']*'|\([^()]*\)))?[ \t]*$/;
@@ -71,7 +76,12 @@ export function verbatimLines(lines: readonly string[], at: number): number {
 		if (own.length > 4 && own.endsWith('$$')) return own.indexOf('$$', 2) === own.length - 2 ? 1 : 0;
 		if (own.indexOf('$$', 2) >= 0) return 0;
 		const end = lineWith(lines, at + 1, (l) => !l.trim() || l.includes('$$'));
-		return end > 0 && /^[^$]*\$\$\s*$/.test(lines[end]) ? end - at + 1 : 0;
+		const closing = end > 0 ? /^[^$]*\$\$([^$]*)$/.exec(lines[end]) : null;
+		if (!closing) return 0;
+		// Words on the closing line (`$$ (1)`, or what's being typed there) are kept with it, unless a
+		// line between holds HTML, which only a formula with nothing after it keeps as written.
+		if (closing[1].trim() && (!plainText(closing[1]) || lines.slice(at, end + 1).some((l) => TAG_FIRST.test(l)))) return 0;
+		return end - at + 1;
 	}
 	if (c === '[') {
 		let n = 0;
@@ -189,6 +199,53 @@ export function writeVerbatim(node: Node, md: MarkdownWriter): string | null {
 	// A line further down that a container round it would take for a fence of its own.
 	if (lines.some((line, k) => k && /^ {0,3}(?:`{3}|~{3}|:{3}|<\/?details[\s>])/i.test(line))) return null;
 	return fenceOf(node) && !paired(md.parent).has(node) ? null : source;
+}
+
+/** A closing tag alone on its line, but for a container's own. */
+const CLOSING = /^ {0,3}<\/(?!details|summary)([a-z][\w-]*)\s*>\s*$/i;
+
+/** True when these lines open a tag of this name, as a tag and not as text (`\<div>`), and don't close it. */
+function opened(lines: readonly string[], name: string): boolean {
+	let open = 0;
+	for (const [tag, end, found] of lines.join('\n').matchAll(/\\?<(\/?)([a-z][\w-]*)/gi)) if (tag[0] !== '\\' && found.toLowerCase() === name.toLowerCase()) open += end ? -1 : 1;
+	return open > 0;
+}
+
+/**
+ * The lines of a paragraph that was raw HTML or math when it was read (each of its line breaks a new
+ * line alone) and was edited until it no longer reads as that (`Text<div>`): each on a line of its
+ * own, with no `\` at its end for another app to show. `escaped` gives lines as text. A formula that
+ * needs no escape is written as it stands, and a closing tag still closes the one before it; a tag
+ * that opens a line stays escaped, since the page can't tell one that was typed from one the file
+ * had. Null for any other paragraph, and where a new line alone reads as a space (`eachLine` off):
+ * without the `\`, the page would come back with these lines run together.
+ */
+export function editedVerbatim(node: Node, md: MarkdownWriter, escaped: (lines: string[]) => string[]): string | null {
+	const source = md.eachLine ? sourceOf(node) : null;
+	if (!source?.includes('\n') || !/\$\$|<\/?[a-z]/i.test(source)) return null;
+	for (let i = 0; i < node.childCount; i++) if (!node.child(i).isText && node.child(i).attrs.lineEnd !== '') return null;
+	const lines = source.split('\n');
+	// One that still reads as HTML or math was escaped for what it's in (`writeVerbatim`).
+	if (verbatimLines(lines, 0) === lines.length || lines.some((line) => !line.trim())) return null;
+	const at = source.indexOf('$$');
+	const formula = at >= 0 && source.split('$').length === 5 && mathEnd(lines.join(' '), at) > 0;
+	if (formula && lines.every((line, k) => line.trim() === line && md.escape(line) === line && escaped(lines)[k] === line)) return source;
+	if (!/<\/?[a-z]/i.test(source)) return null;
+	const written = md.inline(node).split('\n');
+	if (written.length !== lines.length) return null;
+	// Before a definition's line (`: what it means`) the writer ends a line with no `\`.
+	const text = written.map((line, k) => (k < lines.length - 1 && !lines[k + 1].startsWith(': ') ? line.replace(/\\$/, '') : line));
+	const out: string[] = [];
+	let closed = false;
+	for (const [k, line] of escaped(text).entries()) {
+		const name = CLOSING.exec(text[k])?.[1];
+		const closes = !!name && opened(out, name);
+		closed ||= closes;
+		out.push(closes ? text[k] : line);
+		// A closing tag starts HTML that runs to the next blank line, where an escape would show as a `\`.
+		if (closed && out[k] !== lines[k]) return null;
+	}
+	return out.join('\n');
 }
 
 /** The reference definitions among these blocks, by label. */

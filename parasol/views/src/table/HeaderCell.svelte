@@ -195,7 +195,7 @@
 				{#if editable}
 					<DropdownMenu.Separator />
 					<!-- After the menu has closed and handed focus back, so the popover keeps it. -->
-					<DropdownMenu.Item onSelect={() => setTimeout(() => vm.editProperty(f.id))} data-testid="edit-property-{f.id}"><ParasolIcon name="lucide:settings-2" />Edit property</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={() => setTimeout(() => vm.editProperty(f.id))} data-testid="edit-property-{f.id}"><ParasolIcon name="lucide:settings-2" />Edit {vm.words.property}</DropdownMenu.Item>
 					<DropdownMenu.Item onSelect={() => (renaming = true)}><ParasolIcon name="lucide:pencil" />Rename</DropdownMenu.Item>
 					{#if !f.readOnly && !f.primary}
 						<DropdownMenu.Sub>
@@ -237,7 +237,7 @@
 						</DropdownMenu.SubContent>
 					</DropdownMenu.Sub>
 					{#if !f.primary}
-						<DropdownMenu.Item variant="destructive" onSelect={() => vm.deleteProperty(f.id)} data-testid="delete-property-{f.id}"><ParasolIcon name="lucide:trash-2" />Delete property</DropdownMenu.Item>
+						<DropdownMenu.Item variant="destructive" onSelect={() => vm.deleteProperty(f.id)} data-testid="delete-property-{f.id}"><ParasolIcon name="lucide:trash-2" />Delete {vm.words.property}</DropdownMenu.Item>
 					{/if}
 				{/if}
 			</DropdownMenu.Content>

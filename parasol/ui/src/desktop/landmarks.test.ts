@@ -2,7 +2,7 @@
 // brings its own <main>, a "Skip to content" link is the first Tab stop and moves focus there, and
 // the popup layer is a region only while something is open in it.
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render } from '@testing-library/svelte'
+import { cleanup, fireEvent, render } from '@testing-library/svelte'
 import { createRawSnippet, flushSync, tick } from 'svelte'
 import DesktopShell from './DesktopShell.svelte'
 import RememberFixture from './ShellRememberFixture.test.svelte'
@@ -96,6 +96,8 @@ describe('DesktopShell landmarks', () => {
 describe('DesktopShell remember', () => {
 	const sidebarWidth = () => document.querySelector<HTMLElement>('.parasol-sidebar')?.style.getPropertyValue('--parasol-sidebar-w')
 	const stored = () => Object.keys(localStorage).filter((k) => k.includes('fixture')).sort()
+	const all = ['parasol-master-detail:fixture:width', 'parasol-sidebar:fixture:collapsed', 'parasol-sidebar:fixture:width', 'parasol:dock:fixture']
+	const layout = () => document.querySelector('[data-testid="layout"]')?.textContent
 	afterEach(() => localStorage.clear())
 
 	it('lets a Sidebar and a DockPane keep their layout by id', () => {
@@ -103,7 +105,27 @@ describe('DesktopShell remember', () => {
 		render(RememberFixture)
 		flushSync()
 		expect(sidebarWidth()).toBe('300px')
-		expect(stored()).toEqual(['parasol-sidebar:fixture:width', 'parasol:dock:fixture'])
+		expect(stored()).toEqual(all)
+	})
+	it('opens the list at its width and the sidebar collapsed, as they were left', async () => {
+		localStorage.setItem('parasol-sidebar:fixture:collapsed', 'true')
+		localStorage.setItem('parasol-master-detail:fixture:width', '410')
+		render(RememberFixture)
+		flushSync()
+		expect(layout()).toBe('hidden 410')
+		cleanup()
+		// An app that keeps the width itself passes it, and its value counts.
+		render(RememberFixture, { listWidth: 350 })
+		flushSync()
+		expect(layout()).toBe('hidden 350')
+		cleanup()
+		localStorage.clear()
+		render(RememberFixture)
+		flushSync()
+		expect(layout()).toBe('open 320')
+		await fireEvent.click(document.querySelector('.parasol-sidebar-toggle')!)
+		flushSync()
+		expect(localStorage.getItem('parasol-sidebar:fixture:collapsed')).toBe('true')
 	})
 	it('keeps nothing when embedded', () => {
 		localStorage.setItem('parasol-sidebar:fixture:width', '300')
@@ -116,6 +138,6 @@ describe('DesktopShell remember', () => {
 	it('keeps it when embedded and asked to remember', () => {
 		render(RememberFixture, { embedded: true, remember: true })
 		flushSync()
-		expect(stored()).toEqual(['parasol-sidebar:fixture:width', 'parasol:dock:fixture'])
+		expect(stored()).toEqual(all)
 	})
 })

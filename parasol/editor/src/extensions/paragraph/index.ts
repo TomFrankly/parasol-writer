@@ -10,6 +10,7 @@ import { insertParagraphAboveAtBlockStart, splitKeepingDepth } from './commands'
 
 export { insertBlock, insertParagraphAboveAtBlockStart, splitKeepingDepth } from './commands';
 export { isBlankLine, lineAtEnd, pressBelowLastBlock } from './click-below';
+export { lineBetween } from './click-between';
 
 export const paragraph: Extension = {
 	name: 'paragraph',

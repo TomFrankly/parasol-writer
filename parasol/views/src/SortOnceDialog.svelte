@@ -61,7 +61,7 @@
 						{#if f}
 							<li data-testid="sort-once-rule">
 								<span class="dv-then">{i ? 'then' : 'Sort by'}</span>
-								<PanelPick items={sortable.filter((g) => g.id === r.field || !rules.some((x) => x.field === g.id))} key={(g) => g.id} label={(g) => g.name} icon={vm.icon} selected={(g) => g.id === r.field} onSelect={(g) => (r.field = g.id)} listLabel="Properties">
+								<PanelPick items={sortable.filter((g) => g.id === r.field || !rules.some((x) => x.field === g.id))} key={(g) => g.id} label={(g) => g.name} icon={vm.icon} selected={(g) => g.id === r.field} onSelect={(g) => (r.field = g.id)} listLabel={vm.words.Properties} placeholder="Find {vm.words.aProperty}">
 									{#snippet button({ props })}
 										<Button {...props} variant="outline" class="min-w-0 flex-1 justify-start gap-1.5 font-normal" aria-label="Sort by: {f.name}" data-testid="sort-once-field"><ParasolIcon name={vm.icon(f)} class="size-3.5 opacity-60" />{f.name}</Button>
 									{/snippet}
@@ -76,7 +76,7 @@
 						{/if}
 					{/each}
 				</ul>
-				<PanelPick items={unused} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => rules.push({ field: f.id, dir: 'asc' })} listLabel="Properties">
+				<PanelPick items={unused} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => rules.push({ field: f.id, dir: 'asc' })} listLabel={vm.words.Properties} placeholder="Find {vm.words.aProperty}">
 					{#snippet button({ props })}
 						<Button {...props} variant="ghost" size="sm" class="{quiet} mt-1" disabled={!unused.length} data-testid="sort-once-add"><ParasolIcon name="lucide:plus" class="size-4" />Add a rule</Button>
 					{/snippet}

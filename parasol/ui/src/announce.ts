@@ -73,6 +73,37 @@ export function announce(text: string, { assertive = false, root }: AnnounceOpti
 	}, ANNOUNCE_DELAY_MS)
 }
 
+/** How long a search waits after the last key before its count is said. */
+export const RESULTS_DELAY_MS = 400
+
+/**
+ * Says how many results a search or filter left, once it settles: "3 results", "1 note",
+ * "No results". Call what it returns from an effect with the search as it is now (`''` for none),
+ * the count, and whether the results are still on their way; return its cleanup from the effect.
+ * What shows when the page opens isn't said, nor is a cleared search, nor a count that changes
+ * under the same search (a row deleted): only a new search is.
+ *
+ *   const say = resultsAnnouncer()
+ *   $effect(() => say(query, items.length, { waiting: loading }))
+ */
+export function resultsAnnouncer() {
+	let last: string | null = null
+	let due = false
+	return (query: string, count: number, { waiting = false, words = ['result', 'results'] }: { waiting?: boolean; words?: readonly [one: string, many: string] } = {}) => {
+		if (last === null) last = query
+		if (query !== last) {
+			last = query
+			due = !!query
+		}
+		if (!due || waiting) return
+		const t = setTimeout(() => {
+			due = false
+			announce(count ? `${count.toLocaleString()} ${count === 1 ? words[0] : words[1]}` : `No ${words[1]}`)
+		}, RESULTS_DELAY_MS)
+		return () => clearTimeout(t)
+	}
+}
+
 /** Empty both regions now (a screen change that makes the last message stale). */
 export function clearAnnouncements(root: Document | ShadowRoot = document): void {
 	const forRoot = regions.get(root)

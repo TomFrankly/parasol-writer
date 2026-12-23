@@ -66,14 +66,14 @@
 		</div>
 		{#each x.rules as r (r.id)}{@render item(r, level + 1)}{/each}
 		<span class="flex items-center gap-1 self-start">
-			<PanelPick items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilter(vm.view, f, x, vm.kinds)} listLabel="Properties" itemTestid={(f) => `group-rule-add-${f.id}`}>
+			<PanelPick items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilter(vm.view, f, x, vm.kinds)} listLabel={vm.words.Properties} placeholder="Find {vm.words.aProperty}" itemTestid={(f) => `group-rule-add-${f.id}`}>
 				{#snippet button({ props })}
 					<Button {...props} variant="ghost" size="xs" class={quiet} data-testid="group-add"><ParasolIcon name="lucide:plus" class="size-3" />Add a rule</Button>
 				{/snippet}
 			</PanelPick>
 			<!-- A group inside this one, while its rules would still sit within MAX_FILTER_DEPTH levels. -->
 			{#if level + 2 <= MAX_FILTER_DEPTH}
-				<PanelPick items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilterGroup(vm.view, f, x, vm.kinds)} listLabel="Properties" itemTestid={(f) => `group-group-add-${f.id}`}>
+				<PanelPick items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilterGroup(vm.view, f, x, vm.kinds)} listLabel={vm.words.Properties} placeholder="Find {vm.words.aProperty}" itemTestid={(f) => `group-group-add-${f.id}`}>
 					{#snippet button({ props })}
 						<Button {...props} variant="ghost" size="xs" class={quiet} data-testid="group-add-group"><ParasolIcon name="lucide:plus" class="size-3" />Add a group</Button>
 					{/snippet}
@@ -102,7 +102,7 @@
 		{#each vm.view.filters as x (x.id)}
 			{@render item(x, 1)}
 		{:else}
-			<p class="dvp-panel-empty">No filters. Every row shows.</p>
+			<p class="dvp-panel-empty">No filters. Every {vm.words.row} shows.</p>
 		{/each}
 		{/if}
 	</div>
@@ -110,13 +110,13 @@
 		{@const g = only}
 		<div class="dvp-panel-foot" {@attach barEdges()}>
 			<span class="flex items-center gap-1">
-				<PanelPick items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilter(vm.view, f, g, vm.kinds)} listLabel="Properties" itemTestid={(f) => `filter-add-${f.id}`}>
+				<PanelPick items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilter(vm.view, f, g, vm.kinds)} listLabel={vm.words.Properties} placeholder="Find {vm.words.aProperty}" itemTestid={(f) => `filter-add-${f.id}`}>
 					{#snippet button({ props })}
 						<Button {...props} variant="ghost" size="sm" class={quiet} data-testid="filter-add"><ParasolIcon name="lucide:plus" class="size-3.5" />Add a rule</Button>
 					{/snippet}
 				</PanelPick>
 				{#if 3 <= MAX_FILTER_DEPTH}
-					<PanelPick items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilterGroup(vm.view, f, g, vm.kinds)} listLabel="Properties" itemTestid={(f) => `group-add-${f.id}`}>
+					<PanelPick items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilterGroup(vm.view, f, g, vm.kinds)} listLabel={vm.words.Properties} placeholder="Find {vm.words.aProperty}" itemTestid={(f) => `group-add-${f.id}`}>
 						{#snippet button({ props })}
 							<Button {...props} variant="ghost" size="sm" class={quiet} data-testid="filter-add-group"><ParasolIcon name="lucide:plus" class="size-3.5" />Add a group</Button>
 						{/snippet}
@@ -128,12 +128,12 @@
 	{:else}
 	<div class="dvp-panel-foot" {@attach barEdges()}>
 		<span class="flex items-center gap-1">
-			<PanelPick bind:open={adding} items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilter(vm.view, f, undefined, vm.kinds)} listLabel="Properties" itemTestid={(f) => `filter-add-${f.id}`}>
+			<PanelPick bind:open={adding} items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilter(vm.view, f, undefined, vm.kinds)} listLabel={vm.words.Properties} placeholder="Find {vm.words.aProperty}" itemTestid={(f) => `filter-add-${f.id}`}>
 				{#snippet button({ props })}
 					<Button {...props} variant="ghost" size="sm" class={quiet} data-testid="filter-add"><ParasolIcon name="lucide:plus" class="size-3.5" />Add a rule</Button>
 				{/snippet}
 			</PanelPick>
-			<PanelPick items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilterGroup(vm.view, f, undefined, vm.kinds)} listLabel="Properties" itemTestid={(f) => `group-add-${f.id}`}>
+			<PanelPick items={filterable} key={(f) => f.id} label={(f) => f.name} icon={vm.icon} onSelect={(f) => addFilterGroup(vm.view, f, undefined, vm.kinds)} listLabel={vm.words.Properties} placeholder="Find {vm.words.aProperty}" itemTestid={(f) => `group-add-${f.id}`}>
 				{#snippet button({ props })}
 					<Button {...props} variant="ghost" size="sm" class={quiet} data-testid="filter-add-group"><ParasolIcon name="lucide:plus" class="size-3.5" />Add a group</Button>
 				{/snippet}

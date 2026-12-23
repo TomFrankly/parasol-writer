@@ -44,6 +44,7 @@
 	import { persisted } from '../../persisted.svelte'
 	import { untrack } from 'svelte'
 	import { PICTURE_VIEWS } from './views'
+	import type { MetadataLevel } from '@parasolui/uploads'
 	import { pictureUpload } from '../../source-browser/upload'
 	import type { ItemAction } from '../../source-browser/actions'
 
@@ -54,6 +55,7 @@
 		chosen = null,
 		onpick,
 		onupload,
+		metadata,
 		onaddsource,
 		label = 'Image',
 		columns = 2,
@@ -73,6 +75,8 @@
 		onpick: (picture: Picture) => void
 		/** A file from Upload (or pasted): the app stores it. Without it the picture is kept in the document as a data URL, so only a raster picture of at most 1 MB is taken (no SVG). */
 		onupload?: (file: File) => void
+		/** What a photo says about itself that goes when it's uploaded: where it was taken ('location'), everything but what drawing it needs ('all'), or nothing ('keep'). Default: 'location'. */
+		metadata?: MetadataLevel
 		/** "Add a source…" under the rail: the app's own sources list. Without it there's no such item. */
 		onaddsource?: () => void
 		/** What is being picked ("Cover"): the grid's name. */
@@ -119,7 +123,7 @@
 	/** Look closer: the lightbox over the picker, which stays open. */
 	function look(p: Picture, tile: HTMLElement | null) {
 		const img = tile?.querySelector('img')
-		openLightbox({ src: p.src, alt: p.title ?? '', fallbackSrc: p.thumb, sourceRect: img?.getBoundingClientRect() ?? null })
+		openLightbox({ src: p.src, alt: p.title ?? '', fallbackSrc: p.thumb, referrerPolicy: 'no-referrer', sourceRect: img?.getBoundingClientRect() ?? null })
 	}
 
 	/** A card's menu, beside Look closer, Select, "Open on <source>" and Copy attribution (SourceBrowser's). */
@@ -154,7 +158,7 @@
 	}
 
 	// Without onupload, kept in the document as a data URL (a small raster picture only): source-browser/upload.ts.
-	const upload = $derived(pictureUpload(onupload, (src, file) => onpick({ src, title: file.name, type: file.type, size: file.size })))
+	const upload = $derived(pictureUpload(onupload, (src, file) => onpick({ src, title: file.name, type: file.type, size: file.size }), metadata))
 	const link = {
 		use: async (address: string) => onpick(await pictureFromLink(address)),
 	}

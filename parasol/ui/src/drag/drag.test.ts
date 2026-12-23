@@ -292,6 +292,29 @@ describe('liftGhost and dropLine', () => {
 		expect(document.documentElement.classList.contains('parasol-dragging')).toBe(false)
 	})
 
+	it('steps clear of a small thing the drop goes inside, and comes back off it', async () => {
+		const row = document.body.appendChild(document.createElement('div'))
+		row.getBoundingClientRect = () => new DOMRect(300, 100, 200, 40)
+		const folder = document.body.appendChild(document.createElement('div'))
+		folder.getBoundingClientRect = () => new DOMRect(0, 200, 180, 30)
+		const ghost = liftGhost([row], pointer('pointerdown', 320, 120))
+		const el = document.querySelector<HTMLElement>('[data-testid="drag-ghost"]')!
+		const moveTo = async (x: number, y: number) => {
+			ghost.move(pointer('pointermove', x, y))
+			await new Promise((r) => requestAnimationFrame(r))
+		}
+		folder.setAttribute('data-drop-inside', '')
+		await moveTo(60, 215)
+		// The ghost's box was at 40, 195: it goes under the folder and past the pointer.
+		const [x, y] = el.style.translate.split(' ').map(parseFloat)
+		expect(195 + y).toBeGreaterThanOrEqual(230)
+		expect(40 + x).toBeGreaterThan(60)
+		folder.removeAttribute('data-drop-inside')
+		await moveTo(60, 216)
+		expect(el.style.translate).toBe('')
+		ghost.drop()
+	})
+
 	it('never takes the pointer, even where the copy had pointer-events: auto inline', () => {
 		const row = document.body.appendChild(document.createElement('div'))
 		const child = row.appendChild(document.createElement('span'))
