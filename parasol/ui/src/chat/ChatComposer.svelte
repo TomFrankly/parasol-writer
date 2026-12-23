@@ -492,7 +492,7 @@
 				aria-valuenow={Math.round(shown + chrome)}
 				data-chat-resize=""
 				data-dragging={dragging || undefined}
-				{@attach shellTooltip('Drag to resize, double-click to reset')}
+				{@attach shellTooltip({ text: 'Drag to resize, double-click to reset', slow: true })}
 				onpointerdown={grab}
 				onpointermove={drag}
 				ondblclick={resetHeight}

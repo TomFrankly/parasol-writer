@@ -577,7 +577,7 @@
 					onlostpointercapture={edgeUp}
 					ondblclick={() => onheight?.({})}
 					onkeydown={edgeKeys}
-					{@attach shellTooltip({ text: 'Drag to resize · double-click for Medium' })}></div>
+					{@attach shellTooltip({ text: 'Drag to resize · double-click for Medium', slow: true })}></div>
 			{/if}
 		{/if}
 	</div>

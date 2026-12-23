@@ -8,5 +8,7 @@
 	<button type="button" data-testid="plain" {@attach shellTooltip('Reload')}>Reload</button>
 	<button type="button" data-testid="keys" {@attach shellTooltip({ text: 'Fit everything', keys: '⇧1' })}>Fit</button>
 	<button type="button" data-testid="menu" aria-haspopup="menu" aria-expanded="false" {@attach shellTooltip('More actions')}>⋯</button>
+	<button type="button" data-testid="far" {@attach shellTooltip('Settings')}>Settings</button>
+	<div data-testid="grip" {@attach shellTooltip({ text: 'Drag to resize', slow: true })}></div>
 	<SidebarItem icon="lucide:search" label="Search commands" title={{ text: 'Search commands', keys: '⌘K' }} data-testid="sidebar-search" />
 </DesktopShell>

@@ -446,7 +446,7 @@
 			aria-valuemin={minWidth}
 			aria-valuemax={maxSize(limits)}
 			aria-valuenow={width}
-			{@attach shellTooltip('Drag to resize, double-click to reset')}
+			{@attach shellTooltip({ text: 'Drag to resize, double-click to reset', slow: true })}
 			onpointerdown={down}
 			onpointermove={move}
 			ondblclick={() => (width = clampSize(SIDEBAR_WIDTH, limits))}

@@ -231,6 +231,8 @@
 	})
 	// Undefined until their DockPanes read what was saved (open, at first).
 	let notesOpen = $state<boolean | undefined>()
+	/** What slides along when the side pane opens and closes: the page's column, and what's in the bars over and under it. */
+	const SIDE_SLIDES = '.dv-inner, .dv-hero, .dv-bar > *, .parasol-writing-status-row > *'
 	let sideOpen = $state<boolean | undefined>(viewport.compact ? false : undefined)
 	let paletteOpen = $state(false)
 	let paletteAt = $state<string | null>(null)
@@ -2211,7 +2213,7 @@
 						{#snippet end()}{#if !sideOpen}{@render sideToggle()}{/if}{/snippet}
 					</DocGroups>
 				</main>
-				<DockPane side="end" id="pw-side-pane" bind:open={sideOpen} collapse defaultSize={260} min={200} max={420} room={320} label="Side pane width">
+				<DockPane side="end" id="pw-side-pane" bind:open={sideOpen} collapse slide={SIDE_SLIDES} defaultSize={260} min={200} max={420} room={320} label="Side pane width">
 					<SidePane host={plugins} app={pluginApp} closeTip={tip('view.side')} onclose={() => (sideOpen = false)} />
 				</DockPane>
 			{:else if empty}
@@ -2270,7 +2272,7 @@
 						<WritingStatus words={words?.words ?? 0} selected={words?.selected ?? 0} bind:wpm={reading.current} timer={timerOn && timerSetting.current.statusBar ? timer : undefined} />
 					{/if}
 				</main>
-				<DockPane side="end" id="pw-side-pane" bind:open={sideOpen} collapse defaultSize={260} min={200} max={420} room={320} label="Side pane width">
+				<DockPane side="end" id="pw-side-pane" bind:open={sideOpen} collapse slide={SIDE_SLIDES} defaultSize={260} min={200} max={420} room={320} label="Side pane width">
 					<SidePane host={plugins} app={pluginApp} {files} closeTip={tip('view.side')} onclose={() => (sideOpen = false)} />
 				</DockPane>
 			{/if}

@@ -343,7 +343,7 @@
 						aria-valuemax={100}
 						aria-valuenow={Math.round((n.sizes[i - 1] / (n.sizes[i - 1] + n.sizes[i])) * 100)}
 						data-dragging={resizing?.split === n.id && resizing.i === i - 1 ? '' : undefined}
-						{@attach shellTooltip('Drag to resize, double-click to even them out')}
+						{@attach shellTooltip({ text: 'Drag to resize, double-click to even them out', slow: true })}
 						onpointerdown={(e) => divDown(e, n, i - 1)}
 						onpointermove={(e) => divMove(e, n)}
 						onpointerup={() => (resizing = null)}

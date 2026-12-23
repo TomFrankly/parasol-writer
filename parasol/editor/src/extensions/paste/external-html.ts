@@ -3,7 +3,8 @@
  * in a document of its own with no window, so its pictures don't load and its scripts don't run,
  * with script-like elements taken out and the text its own markup hides from a reader dropped
  * (a page can put words on the clipboard for an AI or a notes app to find, out of sight), and the
- * newlines its own style shows as line breaks made `<br>`s.
+ * newlines its own style shows as line breaks made `<br>`s. The look a page's CSS gave its headings,
+ * links and quotes isn't read as bold, underlined or italic text.
  *
  * There is no separate parser for the editor's own nodes (this schema has none a page couldn't
  * write anyway) and no removal log.
@@ -154,6 +155,48 @@ function plainTables(root: Element) {
 	}
 }
 
+/** Elements a page gives a look of their own (a heavy heading, an italic quote, an underlined link): that look isn't formatting on their words. */
+const STYLED = 'h1, h2, h3, h4, h5, h6, th, dt, caption, figcaption, summary, blockquote, a[href]';
+/** What the marks' rules read from a style, and the tags that say the same on purpose. */
+const LOOKS = [
+	{ props: ['font-weight'], tags: 'strong, b', off: /^(normal|lighter|[1-5]\d{2})$/ },
+	{ props: ['font-style'], tags: 'em, i', off: /^normal$/ },
+	{ props: ['text-decoration', 'text-decoration-line'], tags: 'u, s, strike, del', off: /^none\b/ },
+];
+const lookOf = (el: HTMLElement, props: string[]) => props.map((p) => el.style.getPropertyValue(p)).find(Boolean) ?? '';
+
+/**
+ * A look isn't formatting. A browser copying a page writes what the page's CSS gave each element
+ * into its style, so a plain `<h2>` arrives as `<h2 style="font-weight: 700">`, and the marks'
+ * rules would read its text as bold (a link's as underlined, a quote's as italic). Gone here:
+ *
+ * - the look of an element a page styles (STYLED), and of what's in it that only repeats it;
+ * - the look round a copy of part of a text: the browser wraps that in a span with every
+ *   inherited property written out, `orphans` and `widows` among them;
+ * - an underline inside a link (Google Docs puts it on a span there);
+ * - `<b>`, `<em>`, `<u>` and the like whose own style says they don't show as that.
+ *
+ * What's marked with a tag stays, and so does a style on a few words (Google Docs' bold).
+ */
+export function dropOwnLook(root: Element): void {
+	for (const { props, tags, off } of LOOKS) {
+		const drop = (el: HTMLElement) => props.forEach((p) => el.style.removeProperty(p));
+		for (const el of root.querySelectorAll<HTMLElement>(`:is(${tags})[style]`)) if (off.test(lookOf(el, props))) el.replaceWith(...el.childNodes);
+		for (const el of root.querySelectorAll<HTMLElement>('[style*="orphans"][style*="widows"]')) drop(el);
+		for (const el of root.querySelectorAll<HTMLElement>(STYLED)) {
+			const look = lookOf(el, props);
+			// A quote's look is often on the paragraphs in it.
+			const inner = el.tagName === 'BLOCKQUOTE' ? [...el.querySelectorAll<HTMLElement>('p[style], div[style]')] : [];
+			for (const own of [el, ...inner]) drop(own);
+			if (look) for (const c of el.querySelectorAll<HTMLElement>('[style]')) if (lookOf(c, props) === look) drop(c);
+		}
+	}
+	for (const el of root.querySelectorAll<HTMLElement>('a[href] [style*="underline"]')) {
+		el.style.removeProperty('text-decoration');
+		el.style.removeProperty('text-decoration-line');
+	}
+}
+
 /** The HTML in the body of a windowless document, cleaned: nothing in it loads or runs, nothing hidden stays. */
 export function externalHtmlBody(html: string): HTMLElement {
 	const doc = document.implementation.createHTMLDocument('');
@@ -162,6 +205,7 @@ export function externalHtmlBody(html: string): HTMLElement {
 	dropStaticHidden(doc.body);
 	for (const el of doc.body.querySelectorAll(DROP)) el.remove();
 	plainTables(doc.body);
+	dropOwnLook(doc.body);
 	keepStyledNewlines(doc.body);
 	return doc.body;
 }

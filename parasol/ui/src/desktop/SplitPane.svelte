@@ -147,7 +147,7 @@
 		aria-valuemin={collapsible ? 0 : min}
 		aria-valuemax={maxSize(limits)}
 		aria-valuenow={shown}
-		{@attach shellTooltip(collapsible ? 'Drag to resize or hide, double-click to reset' : 'Drag to resize, double-click to reset')}
+		{@attach shellTooltip({ text: collapsible ? 'Drag to resize or hide, double-click to reset' : 'Drag to resize, double-click to reset', slow: true })}
 		onpointerdown={down}
 		onpointermove={move}
 		ondblclick={() => set(clampSize(defaultSize, limits))}

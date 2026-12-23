@@ -15,9 +15,12 @@ import { TOOLTIP_SKIP_DELAY_MS } from '../components/tooltip/tooltip.variants'
  *
  * When (tooltip-rules.svelte.ts): never while the app's Show tooltips is off
  * (`tooltips.enabled`), while the trigger's own menu is open (`aria-haspopup` and `aria-expanded="true"`), during a
- * drag, or after coming back to the window until the pointer moves. The timing: the first
- * waits TOOLTIP_DELAY_MS (700ms); once one has shown, the next shows at once, until the pointer
- * has been off every tooltip control for TOOLTIP_SKIP_DELAY_MS (400ms).
+ * drag, or after coming back to the window until the pointer moves. The timing: a tip waits
+ * TOOLTIP_DELAY_MS (700ms). Once one has shown, the controls beside it (its toolbar, or the next
+ * button along) need only a pause: the pointer still for TOOLTIP_REST_MS (100ms). Going to a control
+ * anywhere else, or being off them all for TOOLTIP_SKIP_DELAY_MS (400ms), starts the wait again, so
+ * crossing the window never leaves a trail of tips. A cut-off name's tip and a resize handle's
+ * (`slow`) always wait in full, and never hurry the next.
  */
 
 export type ShellTip = {
@@ -28,6 +31,10 @@ export type ShellTip = {
 	truncated?: boolean
 	/** Shows over the element's other tips while it is attached (a disabled Button's reason over its name). */
 	over?: boolean
+	/** Always waits in full, whatever has just shown: for what the pointer crosses on its way elsewhere (a resize handle). A `truncated` tip does too. */
+	slow?: boolean
+	/** Shows without any wait: what a control just did (a copy's "Copied"). */
+	now?: boolean
 }
 
 export type ShellTipInput = string | ShellTip | null | undefined
@@ -104,25 +111,55 @@ export function quietShellTooltips(ms = 520) {
 	shellTooltipState.current = null
 }
 
+/** A tip that always waits in full. */
+const isSlow = (tip: ShellTip | null | undefined): boolean => !!(tip?.slow || tip?.truncated)
+
 /**
- * Warm: a tip has shown, and the pointer hasn't yet been off every tooltip control for
- * TOOLTIP_SKIP_DELAY_MS. While warm, the next tip shows at once (ShellTooltipHost).
+ * Warm: a tip has shown, and since then the pointer has only been on controls beside each other,
+ * never off them all for TOOLTIP_SKIP_DELAY_MS. While warm, the next tip needs only a pause
+ * (ShellTooltipHost).
  */
 let warm = false
+/** The control the warm spell is at: the next has to be beside it. */
+let warmAt: HTMLElement | null = null
+/** How far apart two controls of one group can be (px). */
+const BESIDE = 24
+/** Whether `b` belongs with `a`: in the same toolbar or tab strip, or next to it in a row or a column. */
+function beside(a: HTMLElement, b: HTMLElement): boolean {
+	const bar = a.closest('[role="toolbar"], [role="tablist"]')
+	if (bar?.contains(b)) return true
+	const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()]
+	const x = Math.max(p.left, q.left) - Math.min(p.right, q.right)
+	const y = Math.max(p.top, q.top) - Math.min(p.bottom, q.bottom)
+	return (x <= BESIDE && y < 0) || (y <= BESIDE && x < 0)
+}
+function chill() {
+	clearTimeout(coolTimer)
+	warm = false
+	warmAt = null
+}
+/** The pointer came onto a control: a warm spell goes on beside the last one, and ends anywhere else. */
+function warmTo(element: HTMLElement) {
+	if (!warm) return
+	if (warmAt === element || (warmAt?.isConnected && beside(warmAt, element))) warmAt = element
+	else chill()
+}
 let coolTimer: ReturnType<typeof setTimeout> | undefined
 /** The tooltip control under the pointer now, if any. */
 let under: HTMLElement | null = null
 function cool() {
 	clearTimeout(coolTimer)
-	if (warm) coolTimer = setTimeout(() => (warm = false), TOOLTIP_SKIP_DELAY_MS)
+	if (warm) coolTimer = setTimeout(chill, TOOLTIP_SKIP_DELAY_MS)
 }
-/** A tip is on screen (ShellTooltipHost calls it): the next shows at once. */
-export function noteShellTipShown(): void {
+/** `element`'s tip is on screen (ShellTooltipHost calls it): the controls beside it need only a pause. */
+export function noteShellTipShown(element: HTMLElement): void {
+	if (isSlow(tipFor(element))) return
 	warm = true
+	warmAt = element
 	clearTimeout(coolTimer)
 }
-/** Whether the next tip shows at once (see `warm`). */
-export const shellTipsWarm = (): boolean => warm
+/** Whether `element`'s tip needs only a pause of the pointer (see `warm`). */
+export const shellTipWarm = (element: HTMLElement): boolean => warm && !isSlow(tipFor(element)) && (warmAt === element || (!!warmAt?.isConnected && beside(warmAt, element)))
 
 const windows = new WeakSet<Window>()
 function watchWindow(win: Window | null) {
@@ -189,9 +226,10 @@ export function overrideShellTip(element: HTMLElement, text: string | null | und
 let confirmTimer: ReturnType<typeof setTimeout> | undefined
 export function confirmShellTip(element: HTMLElement, text: string, ms = 1200) {
 	warm = true
+	warmAt = element
 	clearTimeout(coolTimer)
 	clearTimeout(confirmTimer)
-	shellTooltipState.current = { tip: { text }, anchor: element }
+	shellTooltipState.current = { tip: { text, now: true }, anchor: element }
 	confirmTimer = setTimeout(() => {
 		if (shellTooltipState.current?.anchor !== element) return
 		const tip = tipFor(element)
@@ -235,13 +273,18 @@ function onMouseMove(event: MouseEvent) {
 	byKeys = false
 	if (fromTouch(event)) return
 	for (const element of tippedOn(event)) {
-		under = element
-		clearTimeout(coolTimer)
+		// A slow tip's element (a name, a resize handle) is no control: over it, a warm spell runs out as over the page.
+		const control = !isSlow(tipFor(element))
+		if (control) {
+			under = element
+			clearTimeout(coolTimer)
+		}
 		// Opens when the pointer moves over the element, not on mouseenter alone: when an overlay
 		// above it closes (the command palette it opened), the browser sends mouseenter to the
 		// element under a pointer that never moved, and the tip came back unasked.
 		if (moved.has(element) || event.buttons) continue
 		moved.add(element)
+		if (control) warmTo(element)
 		show(element)
 	}
 }

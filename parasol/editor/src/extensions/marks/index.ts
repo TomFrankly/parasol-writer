@@ -46,7 +46,8 @@ export const marks: Extension = {
 			parseDOM: [
 				{ tag: 'strong' },
 				{ tag: 'b', getAttrs: (dom) => (dom as HTMLElement).style.fontWeight !== 'normal' && null },
-				{ style: 'font-weight', getAttrs: (value: string | HTMLElement): false | null => /^(bold(er)?|[5-9]\d{2,})$/.test(value as string) && null },
+				// 500 is Medium, which many pages set all their text in.
+				{ style: 'font-weight', getAttrs: (value: string | HTMLElement): false | null => /^(bold(er)?|[6-9]\d{2,})$/.test(value as string) && null },
 			],
 			toDOM: () => ['strong', 0],
 		},

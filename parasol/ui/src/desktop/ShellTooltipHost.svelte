@@ -3,8 +3,9 @@
   shellTooltip() attachment. DesktopShell renders it once (inside its portal context, so the
   tooltip draws in the shell's layer with the density and theme); it stays mounted and moves
   between triggers. Same behaviour as the kit Tooltip, without a host overlay layer:
-  - opens after TOOLTIP_DELAY_MS; once one has shown, the next opens at once until the pointer
-    has been off every tooltip control for TOOLTIP_SKIP_DELAY_MS;
+  - opens after TOOLTIP_DELAY_MS; once one has shown, the controls beside it open theirs when the
+    pointer is still for TOOLTIP_REST_MS, until it goes elsewhere or has been off them all for
+    TOOLTIP_SKIP_DELAY_MS;
   - never while the app's Show tooltips is off, its trigger's menu is open, or right after
     coming back to the window (tooltip-rules.svelte.ts);
   - opens on keyboard focus too; Escape closes it, and only it;
@@ -19,10 +20,11 @@
 	import * as Tooltip from '../components/tooltip'
 	import {
 		TOOLTIP_DELAY_MS,
+		TOOLTIP_REST_MS,
 		tooltipKeysClass,
 	} from '../components/tooltip/tooltip.variants'
 	import { shortcutKeys } from '../shortcut-keys'
-	import { hideShellTooltip, noteShellTipShown, shellTipsWarm, shellTooltipState, type ShellTip } from './shellTooltip.svelte'
+	import { hideShellTooltip, noteShellTipShown, shellTipWarm, shellTooltipState, type ShellTip } from './shellTooltip.svelte'
 	import { tooltipAllowed } from '../components/tooltip/tooltip-rules.svelte'
 
 	let { root }: {
@@ -50,22 +52,34 @@
 			return
 		}
 		const wasOpen = untrack(() => open)
+		const before = untrack(() => shown)
 		shown = next
-		// The timing: once one has shown, the next opens at once until the pointer has been off
-		// every tooltip control for TOOLTIP_SKIP_DELAY_MS (shellTooltip's `warm`).
-		if (wasOpen || shellTipsWarm()) {
-			open = true
-			noteShellTipShown()
-			return
-		}
-		open = false
-		const timer = setTimeout(() => {
+		const show = () => {
 			// Its menu may have opened, or the switch gone off, while it waited.
 			if (!tooltipAllowed(next.anchor)) return
 			open = true
-			noteShellTipShown()
-		}, TOOLTIP_DELAY_MS)
-		return () => clearTimeout(timer)
+			noteShellTipShown(next.anchor)
+		}
+		// What the control just did (a copy's "Copied"), or the open tip's own words changing: at once.
+		if (next.tip.now || (wasOpen && before?.anchor === next.anchor)) return show()
+		open = false
+		// The timing: beside a control whose tip has just shown (shellTooltip's `warm`), a pause of the
+		// pointer is enough; anywhere else the full wait.
+		if (!shellTipWarm(next.anchor)) {
+			const timer = setTimeout(show, TOOLTIP_DELAY_MS)
+			return () => clearTimeout(timer)
+		}
+		let timer = setTimeout(show, TOOLTIP_REST_MS)
+		const rest = () => {
+			if (untrack(() => open)) return
+			clearTimeout(timer)
+			timer = setTimeout(show, TOOLTIP_REST_MS)
+		}
+		window.addEventListener('pointermove', rest, true)
+		return () => {
+			clearTimeout(timer)
+			window.removeEventListener('pointermove', rest, true)
+		}
 	})
 
 	// Its trigger's menu opening (aria-expanded) closes the tip: the menu is what you're looking at.

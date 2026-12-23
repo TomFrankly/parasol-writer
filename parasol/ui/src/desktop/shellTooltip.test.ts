@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import Fixture from './ShellTooltipFixture.test.svelte'
-import { TOOLTIP_DELAY_MS, TOOLTIP_SKIP_DELAY_MS } from '../components/tooltip/tooltip.variants'
+import { TOOLTIP_DELAY_MS, TOOLTIP_REST_MS, TOOLTIP_SKIP_DELAY_MS } from '../components/tooltip/tooltip.variants'
 import { resetTooltipWindow, tooltips } from '../components/tooltip/tooltip-rules.svelte'
-import { overrideShellTip, quietShellTooltips, shellTipOf, shellTipped } from './shellTooltip.svelte'
+import { confirmShellTip, overrideShellTip, quietShellTooltips, shellTipOf, shellTipped } from './shellTooltip.svelte'
 import { rememberFocus } from '../restore-focus'
 
 class StubObserver {
@@ -39,6 +39,11 @@ async function hover(testid: string) {
 	await tick()
 }
 
+/** jsdom lays nothing out: puts a control at `x`, in one row, 30px wide. */
+function at(testid: string, x: number): void {
+	screen.getByTestId(testid).getBoundingClientRect = () => new DOMRect(x, 10, 30, 30)
+}
+
 describe('shellTooltip', () => {
 	it('opens after the kit delay, not before', async () => {
 		render(Fixture)
@@ -58,8 +63,10 @@ describe('shellTooltip', () => {
 		expect([...(tip()?.querySelectorAll('kbd') ?? [])].map((k) => k.textContent)).toEqual(['⇧', '1'])
 	})
 
-	it('closes on leave and on Escape, and the next opens at once inside the skip delay', async () => {
+	it('closes on leave and on Escape, and the one beside it opens after a pause inside the skip delay', async () => {
 		render(Fixture)
+		at('plain', 0)
+		at('keys', 34)
 		await hover('plain')
 		await vi.advanceTimersByTimeAsync(TOOLTIP_DELAY_MS + 50)
 		expect(tip()).not.toBeNull()
@@ -67,7 +74,7 @@ describe('shellTooltip', () => {
 		await vi.advanceTimersByTimeAsync(100)
 		expect(tip()).toBeNull()
 		await hover('keys')
-		await vi.advanceTimersByTimeAsync(10)
+		await vi.advanceTimersByTimeAsync(TOOLTIP_REST_MS + 10)
 		expect(tip()?.textContent).toContain('Fit everything')
 	})
 
@@ -222,18 +229,32 @@ describe('shellTooltip', () => {
 			await vi.advanceTimersByTimeAsync(TOOLTIP_DELAY_MS + 50)
 			expect(tip()?.textContent).toContain('Reload')
 		})
-		it('once one has shown, the next shows at once until the pointer is off every tip for 400ms', async () => {
+		/** The tip on `plain` has shown, with `keys` beside it and `far` across the window. */
+		const warmed = async () => {
 			render(Fixture)
+			at('plain', 0)
+			at('keys', 34)
+			at('far', 600)
+			at('grip', 66)
 			await hover('plain')
 			await vi.advanceTimersByTimeAsync(TOOLTIP_DELAY_MS + 50)
-			expect(tip()).not.toBeNull()
+			expect(tip()?.textContent).toContain('Reload')
+		}
+		it('once one has shown, the control beside it needs only a pause, until the pointer is off every tip for 400ms', async () => {
+			await warmed()
 			// A click closes it, but the pointer is still on a tooltip control: still warm long after.
 			await fireEvent.pointerDown(screen.getByTestId('plain'))
 			await vi.advanceTimersByTimeAsync(TOOLTIP_SKIP_DELAY_MS * 3)
 			expect(tip()).toBeNull()
 			await leave('plain')
 			await hover('keys')
-			await vi.advanceTimersByTimeAsync(10)
+			// Still moving over it: nothing yet.
+			for (let i = 0; i < 5; i++) {
+				await vi.advanceTimersByTimeAsync(TOOLTIP_REST_MS - 20)
+				await pointerAt(40 + i, 20)
+			}
+			expect(tip()).toBeNull()
+			await vi.advanceTimersByTimeAsync(TOOLTIP_REST_MS + 10)
 			expect(tip()?.textContent).toContain('Fit everything')
 			// Off every tip for longer than 400ms: the next waits the full delay again.
 			await leave('keys')
@@ -243,6 +264,24 @@ describe('shellTooltip', () => {
 			expect(tip()).toBeNull()
 			await vi.advanceTimersByTimeAsync(100)
 			expect(tip()?.textContent).toContain('Reload')
+		})
+		it.each([
+			['a control elsewhere', 'far', 'Settings'],
+			['a resize handle right beside it', 'grip', 'Drag to resize'],
+		])('after one has shown, %s waits in full', async (_, testid, text) => {
+			await warmed()
+			await leave('plain')
+			await hover(testid)
+			await vi.advanceTimersByTimeAsync(TOOLTIP_DELAY_MS - 50)
+			expect(tip()?.textContent ?? '').not.toContain(text)
+			await vi.advanceTimersByTimeAsync(100)
+			expect(tip()?.textContent).toContain(text)
+		})
+		it('what a control just did shows without a wait', async () => {
+			render(Fixture)
+			confirmShellTip(screen.getByTestId('plain'), 'Copied')
+			await vi.advanceTimersByTimeAsync(10)
+			expect(tip()?.textContent).toContain('Copied')
 		})
 	})
 

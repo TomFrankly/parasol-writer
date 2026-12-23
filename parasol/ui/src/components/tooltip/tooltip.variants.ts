@@ -14,10 +14,17 @@
 export const TOOLTIP_DELAY_MS = 700
 
 /**
- * After a tooltip closes, the next one opens at once for this long (Bits UI's
- * `skipDelayDuration`), so moving along a toolbar doesn't wait at every button.
+ * After a tooltip closes, the next one skips its wait for this long (Bits UI's
+ * `skipDelayDuration`), so moving along a toolbar doesn't wait at every button. For shellTooltip
+ * only the controls beside it do, and they wait for a pause (TOOLTIP_REST_MS).
  */
 export const TOOLTIP_SKIP_DELAY_MS = 400
+
+/**
+ * How long the pointer has to be still on a control whose neighbor's tooltip has just shown before
+ * its own opens (shellTooltip): long enough that sweeping along a toolbar shows nothing.
+ */
+export const TOOLTIP_REST_MS = 100
 
 /** Gap between the trigger and the tooltip (shadcn's default, 0: the arrow's tip meets the trigger). */
 export const TOOLTIP_SIDE_OFFSET = 0
