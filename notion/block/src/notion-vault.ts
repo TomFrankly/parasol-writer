@@ -2,8 +2,8 @@
  * A Notes workspace kept in Notion, behind the calls Writer makes to its own vault (page-store.ts).
  * Writer's app runs unchanged over this: the build puts it where `openVault` is (vite.config.ts).
  *
- * - One Notion database holds every note. A folder is an option of its Folder property; what Notion
- *   has no place for (a folder's id, icon and place in the sidebar, views, a cover's framing) is kept
+ * - One Notion database holds every note. A folder is an option of its Folder property, or a page of
+ *   another database, and so are tags (layout.ts); what Notion has no place for (a folder's id, icon and place in the sidebar, views, a cover's framing) is kept
  *   under `writer-notion:` in storage, which settings-sync.ts keeps in the Preferences database.
  * - A note's row in Writer has the page's id, but for one made (or moved to another folder) here,
  *   which keeps the id Writer gave it, in this browser.
@@ -16,17 +16,19 @@ import type { DbChange, OpenedDb, PeekedDb, RecordCopy, RowText, StoredPage, Tra
 import type { SearchOptions, SearchResult } from '../../../src/lib/blocks/search-index'
 import { around, queryWords } from '../../../src/lib/workspace/note-search'
 import type { Cache } from './cache'
+import { PLAIN, type Layout } from './layout'
 import { fileOf, NoteTexts } from './note-texts'
 import type { NoteSettings } from './note-settings'
-import type { Bodies, NoteRow, Rows, RowsState } from './types'
+import type { Bodies, NoteRow, Place, Rows, RowsState, Tag } from './types'
 
 type Values = Record<string, unknown>
 type Field = { id: string; options?: { id: string; label: string; hue?: string }[]; [key: string]: unknown }
 type Picture = { src: string; [key: string]: unknown }
-/** A folder's option in Notion: its name (null for the notes that have none), and names it had whose notes may not have followed yet. */
+/** What a folder is in Notion: its option's name, or its page's id (null for the notes that have none), and names it had whose notes may not have followed yet. */
 type Option = { name: string | null; was?: string[] }
-type Folders = { nodes: StoredPage[]; options: Record<string, Option> }
-type Tags = { id: string; label: string; hue?: string }[]
+type Folders = { nodes: StoredPage[]; options: Record<string, Option>; /** Folders are pages. */ pages?: boolean }
+/** `key`: the tag's page, when tags are pages. */
+type Tags = { id: string; label: string; hue?: string; key?: string }[]
 type Trashed = { page: string; row: string; db: string; title: string; at: number; note: NoteRow }
 
 const KEYS = { folders: 'writer-notion:folders', views: 'writer-notion:views', properties: 'writer-notion:properties', tags: 'writer-notion:tags', covers: 'writer-notion:covers', ids: 'writer-notion:ids', trash: 'writer-notion:trash', setting: 'writer-notion:setting:' }
@@ -59,6 +61,9 @@ const createdOf = (n: NoteRow) => {
 	return new Date((Number.isFinite(at) ? Math.floor(at / 60_000) * 60_000 : 0) + (id % 60_000)).toISOString()
 }
 
+/** What tells two of a note's tags apart in Notion. */
+const tagKey = (t: Pick<Tag, 'label' | 'key'>) => t.key ?? t.label
+
 export type Connection = { rows: Rows; bodies: Bodies }
 
 export class NotionVault {
@@ -78,15 +83,25 @@ export class NotionVault {
 	readonly texts: NoteTexts
 	#connection: Promise<Connection>
 	#stopped = false
+	#pages: { folders: boolean; tags: boolean }
+	/** The folders' pages, by id. */
+	#places = new Map<string, Place>()
+	/** Folders' and tags' pages being made: until each has its id, one Notion lists may be one of them. */
+	#making = 0
+	/** The tags Writer has been given for each folder: one it then leaves out was deleted, not just never there. */
+	#given = new Map<string, Set<string>>()
+	#listed: Pick<RowsState, 'folders' | 'tags' | 'morePlaces'> | null = null
 
 	constructor(
 		connection: Promise<Connection>,
 		private cache: Cache,
 		private storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
 		private onsync: (keys: string[]) => void,
-		tell: (message: string) => void = () => {},
+		private tell: (message: string) => void = () => {},
 		private settings?: NoteSettings,
+		private layout: Layout = PLAIN,
 	) {
+		this.#pages = { folders: layout.folders !== 'select', tags: layout.tags !== 'select' }
 		this.#connection = connection
 		// The texts are asked for before Notion has answered: each call waits for it.
 		const later = new Proxy({} as Bodies, { get: (_, op: keyof Bodies) => async (...args: unknown[]) => ((await connection).bodies[op] as (...a: unknown[]) => unknown)(...args) })
@@ -113,16 +128,23 @@ export class NotionVault {
 		this.#ids = this.#read(KEYS.ids, {})
 		for (const [row, page] of Object.entries(this.#ids)) this.#rows.set(page, row)
 		this.#trash = this.#read(KEYS.trash, [])
-		const [kept] = await Promise.all([this.cache.state<NoteRow[]>('notes'), this.texts.start()])
-		this.#folders = this.#read(KEYS.folders, { nodes: [], options: {} })
-		if (kept) this.#take(kept)
+		// What an earlier build kept with folders or tags another way is no use to this one.
+		const as = this.#pages.folders || this.#pages.tags ? `:${this.layout.folders}:${this.layout.tags}` : ''
+		const [kept, places] = await Promise.all([this.cache.state<NoteRow[]>(`notes${as}`), this.cache.state<Pick<RowsState, 'folders' | 'tags'>>(`places${as}`), this.texts.start()])
+		this.#folders = this.#readFolders()
+		if (kept) {
+			if (places) this.#takePlaces(places)
+			this.#take(kept)
+		}
 		const first = new Promise<void>((done, fail) => {
 			void this.#connection.then(({ rows }) => {
 				rows.watch((s) => {
 					if (this.#stopped || s.status === 'loading') return
 					if (s.status === 'error') return fail(new Error(s.error ?? 'The notes couldn’t be read from Notion.'))
+					this.#takePlaces(s, true)
 					this.#take(s.rows, s)
-					this.cache.keepState('notes', s.rows)
+					this.cache.keepState(`notes${as}`, s.rows)
+					if (as) this.cache.keepState(`places${as}`, { folders: s.folders, tags: s.tags })
 					done()
 				})
 			}, fail)
@@ -137,6 +159,60 @@ export class NotionVault {
 
 	// ── Folders ──
 
+	#readFolders(): Folders {
+		const kept = this.#read<Folders>(KEYS.folders, { nodes: [], options: {} })
+		if (!!kept.pages === this.#pages.folders) return kept
+		return { nodes: kept.nodes.filter((n) => n.kind === 'all-notes'), options: {}, ...(this.#pages.folders && { pages: true }) }
+	}
+	/** Where folders and tags are pages: the ones there are, their names, and which folder a folder is in. */
+	#takePlaces({ folders, tags, morePlaces }: Pick<RowsState, 'folders' | 'tags' | 'morePlaces'>, sure = false) {
+		if (sure) this.#listed = { folders, tags, morePlaces }
+		const byName = (a: Place, b: Place) => a.title.localeCompare(b.title)
+		if (folders) {
+			this.#places = new Map(folders.map((f) => [f.key, f]))
+			const was = new Map(this.#folders.nodes.map((n) => [n.id, n]))
+			const known = (key: string) => Object.entries(this.#folders.options).find(([, o]) => o.name === key)?.[0]
+			for (const f of [...folders].sort(byName)) if (known(f.key) || !this.#making) this.#folderOf(f.key)
+			this.#folders.nodes = this.#folders.nodes.flatMap((n) => {
+				const key = this.#folders.options[n.id]?.name
+				if (!key) return [n]
+				const f = this.#places.get(key)
+				if (!f) {
+					if (!sure || morePlaces || this.#making) return [n]
+					delete this.#folders.options[n.id]
+					return []
+				}
+				const to = { title: f.title, ...(f.parent !== undefined && { parent: (f.parent && known(f.parent)) || null }), ...(f.emoji && n.icon === undefined && { icon: { type: 'emoji', emoji: f.emoji } }) }
+				return [Object.entries(to).every(([k, v]) => same(n[k as keyof StoredPage], v)) ? n : { ...n, ...to }]
+			})
+			const now = new Map(this.#folders.nodes.map((n) => [n.id, n]))
+			const changed = [...new Set([...was.keys(), ...now.keys()])].filter((id) => was.get(id) !== now.get(id))
+			if (changed.length) {
+				this.#folderKeep()
+				this.onsync(changed.map((id) => `page:${id}`))
+			}
+		}
+		if (tags) {
+			const [have, listed] = [this.#tags(), new Map(tags.map((t) => [t.key, t]))]
+			const next: Tags = have.filter((t) => listed.has(t.key!) || !sure || morePlaces || this.#making).map((t) => ({ ...t, label: listed.get(t.key!)?.title ?? t.label }))
+			if (!this.#making) for (const t of [...tags].sort(byName)) if (!have.some((x) => x.key === t.key)) next.push({ id: t.key, key: t.key, label: t.title, hue: 'gray' })
+			if (!same(have, next)) {
+				this.#keep(KEYS.tags, next)
+				this.#fieldsChanged()
+			}
+		}
+	}
+	/** Makes a page for a folder or tag. What Notion listed meanwhile is looked at once it has its id. */
+	async #makePage<T>(run: () => Promise<T>, then: (made: T) => void) {
+		this.#making++
+		try {
+			then(await run())
+		} finally {
+			this.#making--
+			if (!this.#making && this.#listed) queueMicrotask(() => this.#listed && this.#takePlaces(this.#listed))
+		}
+	}
+
 	#folderKeep() {
 		this.#keep(KEYS.folders, this.#folders)
 	}
@@ -146,7 +222,7 @@ export class NotionVault {
 		const have = all.find(([, o]) => o.name === option) ?? (option === null ? undefined : all.find(([, o]) => o.was?.includes(option)))
 		if (have) return have[0]
 		const id = idFor(`folder:${option ?? ''}`)
-		this.#addNode({ id, kind: 'database', title: option ?? NO_FOLDER, folder: true } as Partial<StoredPage>)
+		this.#addNode({ id, kind: 'database', title: option === null ? NO_FOLDER : this.#pages.folders ? (this.#places.get(option)?.title ?? 'Untitled') : option, folder: true } as Partial<StoredPage>)
 		this.#folders.options[id] = { name: option }
 		made?.push(id)
 		return id
@@ -162,7 +238,7 @@ export class NotionVault {
 			this.#folderKeep()
 		}
 		if (!this.#folders.nodes.some((n) => n.kind === 'database' && !n.trashed)) {
-			this.#folderOf('Notes')
+			this.#folderOf(this.#pages.folders ? null : 'Notes')
 			this.#folderKeep()
 		}
 		return this.#folders.nodes
@@ -171,7 +247,8 @@ export class NotionVault {
 	refresh(key: string) {
 		if (key === KEYS.folders) {
 			const was = this.#folders
-			this.#folders = this.#read(KEYS.folders, { nodes: [], options: {} })
+			this.#folders = this.#readFolders()
+			if (this.#listed) this.#takePlaces(this.#listed)
 			this.#nodes()
 			const ids = new Set([...was.nodes, ...this.#folders.nodes].map((n) => n.id))
 			this.onsync([...ids].filter((id) => !same(was.nodes.find((n) => n.id === id), this.#folders.nodes.find((n) => n.id === id))).map((id) => `page:${id}`))
@@ -183,7 +260,54 @@ export class NotionVault {
 	#dbs = () => Object.keys(this.#folders.options)
 	#fieldsChanged = () => this.onsync(this.#dbs().map((db) => `db:${db}`))
 
+	/** A folder that's a page: made, renamed, or put in another folder there first, so what fails is sent again. */
+	async #putPage(p: StoredPage) {
+		const o = this.#folders.options[p.id]
+		if (o?.name === null && p.title === NO_FOLDER) return
+		const { rows } = await this.#connection
+		const title = p.title.trim() || 'Untitled Folder'
+		const parent = (p.parent && this.#folders.options[p.parent]?.name) || null
+		if (!o?.name) {
+			const wasNone = o?.name === null
+			await this.#makePage(
+				() => rows.folderPages!.make(title, parent),
+				(key) => {
+					this.#folders.options[p.id] = { name: key }
+					this.#places.set(key, { key, title, ...(this.layout.parents && { parent }) })
+				},
+			)
+			const key = this.#folders.options[p.id].name
+			if (wasNone)
+				for (const n of [...this.#notes.values()])
+					if (n.folder === null) {
+						this.#set(n.id, 'folder', key)
+						await rows.move(n.id, key)
+					}
+			return
+		}
+		const was = this.#folders.nodes.find((n) => n.id === p.id)
+		const to = { ...(title !== was?.title && { title }), ...(this.layout.parents && was && (was.parent ?? null) !== (p.parent ?? null) && { parent }) }
+		if (!Object.keys(to).length) return
+		await rows.folderPages!.change(o.name, to)
+		this.#places.set(o.name, { ...this.#places.get(o.name)!, ...to })
+	}
+	async #putPages(pages: StoredPage[]) {
+		// A folder is there before the ones inside it.
+		const line = [...pages]
+		for (let p = line.shift(), left = line.length; p; p = line.shift(), left--) {
+			if (left > 0 && line.some((x) => x.id === p!.parent) && p.kind === 'database') {
+				line.push(p)
+				continue
+			}
+			if (p.kind === 'database') await this.#putPage(p)
+			const { created: _c, modified: _m, ...node } = p
+			this.#folders.nodes = [...this.#folders.nodes.filter((n) => n.id !== p!.id), node as StoredPage]
+			this.#folderKeep()
+		}
+	}
+
 	async #put(pages: StoredPage[]) {
+		if (this.#pages.folders) return this.#putPages(pages)
 		const renamed: string[] = []
 		for (const p of pages) {
 			const { created: _c, modified: _m, ...node } = p
@@ -221,14 +345,24 @@ export class NotionVault {
 	}
 	/** A folder deleted for good: its notes go to Notion's trash. */
 	async #dropFolders(ids: string[]) {
-		const { bodies } = await this.#connection
+		const { bodies, rows } = await this.#connection
 		for (const id of ids) {
 			const notes = [...this.#notes.values()].filter((n) => this.#folderOf(n.folder) === id)
 			for (const n of notes) {
+				// One that's in another folder too stays there.
+				const other = n.also?.find((key) => key !== n.folder)
+				if (other) {
+					this.#set(n.id, 'folder', other)
+					await rows.move(n.id, other)
+					continue
+				}
 				await bodies.trash(n.id, true)
 				this.#notes.delete(n.id)
 				this.#told.delete(n.id)
 			}
+			const key = this.#folders.options[id]?.name
+			const title = this.#folders.nodes.find((n) => n.id === id)?.title
+			if (this.#pages.folders && key) await rows.folderPages!.archive(key).catch((e: Error) => (console.error('A folder’s page couldn’t be archived', e), this.tell(`“${title}” is still a page in Notion: ${e.message}`)))
 			this.#folders.nodes = this.#folders.nodes.filter((n) => n.id !== id)
 			delete this.#folders.options[id]
 		}
@@ -261,13 +395,13 @@ export class NotionVault {
 		this.#mine.set(page, mine)
 	}
 
-	#tags = (): Tags => this.#read<Tags>(KEYS.tags, [])
-	#tagId = (label: string, tags: Tags) => tags.find((t) => t.label === label)?.id ?? label
+	#tags = (): Tags => this.#read<Tags>(KEYS.tags, []).filter((t) => !!t.key === this.#pages.tags)
+	#tagId = (tag: Tag, tags: Tags) => tags.find((t) => tagKey(t) === tagKey(tag))?.id ?? tagKey(tag)
 	#values(n: NoteRow, tags = this.#tags(), covers = this.#read<Record<string, Picture>>(KEYS.covers, {})): Values {
 		const framed = covers[n.id]
 		return {
 			name: n.title,
-			tags: n.tags.map((t) => this.#tagId(t.label, tags)),
+			tags: n.tags.map((t) => this.#tagId(t, tags)),
 			created: this.#created.get(n.id) ?? createdOf(n),
 			edited: n.edited ?? createdOf(n),
 			...(n.icon && { icon: n.icon }),
@@ -303,7 +437,7 @@ export class NotionVault {
 			}
 			let n = said
 			for (const [key, m] of this.#mine.get(said.id) ?? []) {
-				const there = key === 'cover' && said.cover && m.value ? bare(said.cover) === bare(String(m.value)) : key === 'tags' ? same(said.tags.map((x) => x.label), (m.value as NoteRow['tags']).map((x) => x.label)) : same(said[key], m.value)
+				const there = key === 'cover' && said.cover && m.value ? bare(said.cover) === bare(String(m.value)) : key === 'tags' ? same(said.tags.map(tagKey), (m.value as Tag[]).map(tagKey)) : same(said[key], m.value)
 				if (there || (now > m.until && from)) this.#mine.get(said.id)!.delete(key)
 				else n = { ...n, [key]: m.value }
 			}
@@ -319,7 +453,7 @@ export class NotionVault {
 		this.#notes = next
 
 		const tags = this.#tags()
-		const fresh = [...new Map([...next.values()].flatMap((n) => n.tags).map((t) => [t.label, t])).values()].filter((t) => !tags.some((x) => x.label === t.label))
+		const fresh = this.#pages.tags ? [] : [...new Map([...next.values()].flatMap((n) => n.tags).map((t) => [t.label, t])).values()].filter((t) => !tags.some((x) => x.label === t.label))
 		if (fresh.length) {
 			this.#keep(KEYS.tags, [...tags, ...fresh.map((t) => ({ id: t.label, label: t.label, hue: t.hue }))])
 			this.#dbs().forEach((db) => keys.add(`db:${db}`))
@@ -391,6 +525,7 @@ export class NotionVault {
 	#fields(db: string): Field[] {
 		const kept = this.#read<Record<string, Field[]>>(KEYS.properties, {})[db] ?? []
 		const own = NOTE_FIELDS() as unknown as Field[]
+		this.#given.set(db, new Set(this.#tags().map((t) => t.id)))
 		const at = (f: Field) => kept.findIndex((k) => k.id === f.id)
 		const all = own.map((f) => ({ ...f, ...kept.find((k) => k.id === f.id), ...(f.id === 'tags' && { options: this.#tags() }) }) as Field)
 		return kept.length ? all.sort((a, b) => (at(a) + 1 || 99) - (at(b) + 1 || 99)) : all
@@ -457,6 +592,7 @@ export class NotionVault {
 	async #changeRow(db: string, row: NonNullable<DbChange['rows']>[number], labels: Map<string, string>, rows: Rows, bodies: Bodies, out: Record<string, { rev: number; size: number }>) {
 		const v = row.values
 		const title = String(v.name ?? '')
+		if (this.#pages.folders && !this.#folders.options[db]) throw new Error('This folder isn’t in Notion yet.')
 		const option = this.#folders.options[db]?.name ?? null
 		let page = this.#page(row.id)
 		if (!page) {
@@ -484,11 +620,15 @@ export class NotionVault {
 			await rows.rename(page, title)
 			this.#set(page, 'title', title)
 		}
-		const tags = (Array.isArray(v.tags) ? v.tags : []).map((id) => labels.get(String(id)) ?? String(id))
-		if (!same([...tags].sort(), n().tags.map((t) => t.label).sort())) {
-			await rows.tag(page, tags)
-			const hues = this.#tags()
-			this.#set(page, 'tags', tags.map((label) => ({ label, hue: hues.find((t) => t.label === label)?.hue ?? 'gray' })))
+		const known = this.#tags()
+		const tags = (Array.isArray(v.tags) ? v.tags : []).flatMap((id): Tag[] => {
+			const label = labels.get(String(id)) ?? String(id)
+			const t = known.find((x) => (this.#pages.tags ? x.id === id : x.label === label))
+			return this.#pages.tags && !t ? [] : [{ label, hue: t?.hue ?? 'gray', ...(t?.key && { key: t.key }) }]
+		})
+		if (!same(tags.map(tagKey).sort(), n().tags.map(tagKey).sort())) {
+			await rows.tag(page, tags.map(tagKey))
+			this.#set(page, 'tags', tags)
 		}
 		const icon = iconOf(v.icon)
 		if (!same(icon, n().icon) && !(icon?.type === 'picture' && n().icon?.type === 'picture' && bare(icon.src) === bare((n().icon as { src: string }).src))) {
@@ -528,6 +668,7 @@ export class NotionVault {
 		if (!same(all[db], kept)) this.#keep(KEYS.properties, { ...all, [db]: kept })
 		const options = fields.find((f) => f.id === 'tags')?.options
 		if (!options) return
+		if (this.#pages.tags) return this.#changeTagPages(db, options, labels)
 		const tags = this.#tags()
 		const renamed: [string, string][] = []
 		const next = [...options.map((o) => ({ id: o.id, label: optionName(o.label), ...(o.hue && { hue: o.hue }) }))]
@@ -550,6 +691,34 @@ export class NotionVault {
 			this.#set(n.id, 'tags', to)
 			await rows.tag(n.id, to.map((t) => t.label))
 		}
+	}
+
+	/** Tags that are pages: a new one is made, and a renamed one renamed. */
+	async #changeTagPages(db: string, options: NonNullable<Field['options']>, labels: Map<string, string>) {
+		const { rows } = await this.#connection
+		const before = this.#tags()
+		for (const o of options) {
+			const label = o.label.trim() || 'Untitled'
+			labels.set(o.id, label)
+			const was = this.#tags().find((t) => t.id === o.id)
+			const put = (key: string) => this.#keep(KEYS.tags, [...this.#tags().filter((t) => t.id !== o.id), { id: o.id, key, label, ...(o.hue && { hue: o.hue }) }])
+			if (!was) await this.#makePage(() => rows.tagPages!.make(label), put)
+			else {
+				if (was.label !== label) await rows.tagPages!.change(was.key!, { title: label })
+				if (was.label !== label || was.hue !== o.hue) put(was.key!)
+			}
+		}
+		const now = this.#tags()
+		// In the order Writer has them.
+		const at = (t: Tags[number]) => options.findIndex((o) => o.id === t.id) + 1 || Infinity
+		const next = [...now].sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)))
+		if (!same(now, next)) this.#keep(KEYS.tags, next)
+		// A tag's page has a life of its own in Notion, so it isn't deleted from here.
+		const off = before.filter((t) => this.#given.get(db)?.has(t.id) && !options.some((o) => o.id === t.id))
+		this.#given.set(db, new Set(options.map((o) => o.id)))
+		if (off.length) this.tell(`${off.map((t) => `“${t.label}”`).join(', ')} ${off.length > 1 ? 'are' : 'is'} still in your tags database. Delete ${off.length > 1 ? 'the pages' : 'the page'} in Notion.`)
+		if (!same(before, next)) for (const n of this.#notes.values()) if (n.tags.some((t) => next.find((x) => x.key === t.key)?.label !== t.label)) this.#notes.set(n.id, { ...n, tags: n.tags.map((t) => ({ ...t, label: next.find((x) => x.key === t.key)?.label ?? t.label })) })
+		if (!same(before, next) || next.some((t) => !options.some((o) => o.id === t.id))) setTimeout(() => this.#fieldsChanged())
 	}
 
 	// ── Trash: Notion's own, with a list here of what went to it from this browser ──

@@ -4,6 +4,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -20,9 +21,11 @@ cpSync(resolve(here, 'block/dist'), resolve(out, 'page'), { recursive: true })
 const project = /\tpath: '\.\/block',\n\tcommand: .*\n\toutput: .*\n/
 const source = readFileSync(resolve(here, 'src/index.ts'), 'utf8')
 if (!project.test(source)) throw new Error('src/index.ts no longer says where the block is the way pack.mjs expects')
-writeFileSync(resolve(out, 'src/index.ts'), source.replace(project, "\ttype: 'static',\n\tpath: './page',\n"))
+const env = "JSON.parse(process.env.WRITER_LAYOUT || '{}')"
+if (!source.includes(env)) throw new Error('src/index.ts no longer reads the layout the way pack.mjs expects')
+writeFileSync(resolve(out, 'src/index.ts'), stripTypeScriptTypes(source).replace(project, "\ttype: 'static',\n\tpath: './page',\n").replace(env, () => process.env.WRITER_LAYOUT || '{}'))
 
-// index.ts is plain JavaScript, so building it is a copy: nothing else to install over there.
+// Without its types index.ts is plain JavaScript, so building it is a copy: nothing else to install over there.
 const { dependencies } = JSON.parse(readFileSync(resolve(here, 'package.json'), 'utf8'))
 writeFileSync(
 	resolve(out, 'package.json'),

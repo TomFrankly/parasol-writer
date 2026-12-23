@@ -1,5 +1,36 @@
 /** The Worker that publishes the block. It runs nothing itself: Notion serves the built page. */
-import { Worker } from '@notionhq/workers'
+import { Worker, type CustomBlockConfiguration } from '@notionhq/workers'
+
+type Sources = NonNullable<CustomBlockConfiguration['dataSources']>
+type Properties = NonNullable<Sources[string]['properties']>
+type Layout = { folders: 'select' | 'database' | 'tags'; tags: 'select' | 'database'; tagType?: string | null; parents: boolean; archived: string[] }
+
+/** Where folders and tags are kept (block/src/layout.ts). pack.mjs writes in the one that's being deployed. */
+const layout: Layout = { folders: 'select', tags: 'select', parents: false, archived: [], ...JSON.parse(process.env.WRITER_LAYOUT || '{}') }
+
+const title = { name: 'Name', type: 'title' } as const
+const archived = (where: string): Properties => (layout.archived.includes(where) ? { archived: { name: 'Archived', type: 'checkbox' } } : {})
+const parent: Properties = layout.parents ? { parent: { name: 'Parent', type: 'relation' } } : {}
+
+const dataSources: Sources = {
+	notes: {
+		name: 'Notes',
+		properties: {
+			title,
+			...(layout.folders !== 'tags' && { folder: { name: 'Folder', type: layout.folders === 'database' ? 'relation' : 'select' } }),
+			tags: { name: 'Tags', type: layout.tags === 'database' ? 'relation' : 'multi_select' },
+			settings: { name: 'Writer Settings', type: 'rich_text' },
+			created: { name: 'Created', type: 'created_time' },
+			...archived('notes'),
+		},
+	},
+	preferences: { name: 'Preferences', properties: { name: title, value: { name: 'Value', type: 'rich_text' } } },
+	...(layout.tags === 'database' && {
+		tags: { name: 'Tags', properties: { title, ...((layout.folders === 'tags' || layout.tagType) && { type: { name: 'Type', type: 'select' } }), ...(layout.folders === 'tags' && parent), ...archived('tags') } },
+	}),
+	...(layout.folders === 'database' && { folders: { name: 'Folders', properties: { title, ...parent, ...archived('folders') } } }),
+}
+const foldersIn = { select: null, tags: 'tags', database: 'folders' }[layout.folders]
 
 const worker = new Worker()
 export default worker
@@ -11,31 +42,11 @@ worker.customBlock('writer', {
 	command: 'npx vite build',
 	output: 'dist',
 	slashCommand: 'writer',
-	dataSources: {
-		notes: {
-			name: 'Notes',
-			properties: {
-				title: { name: 'Name', type: 'title' },
-				folder: { name: 'Folder', type: 'select' },
-				tags: { name: 'Tags', type: 'multi_select' },
-				settings: { name: 'Writer Settings', type: 'rich_text' },
-			},
-		},
-		preferences: {
-			name: 'Preferences',
-			properties: {
-				name: { name: 'Name', type: 'title' },
-				value: { name: 'Value', type: 'rich_text' },
-			},
-		},
-	},
+	dataSources,
 	grants: [
-		{ action: 'page.read', resource: 'data_source:notes' },
-		{ action: 'page.insert', resource: 'data_source:notes' },
-		{ action: 'page.update', resource: 'data_source:notes' },
-		{ action: 'page.read', resource: 'data_source:preferences' },
-		{ action: 'page.insert', resource: 'data_source:preferences' },
-		{ action: 'page.update', resource: 'data_source:preferences' },
+		...Object.keys(dataSources).flatMap((key) => ['page.read', 'page.insert', 'page.update'].map((action) => ({ action, resource: `data_source:${key}` }))),
+		// A folder deleted for good has its page archived.
+		...(foldersIn ? [{ action: 'page.archive', resource: `data_source:${foldersIn}` }] : []),
 		// Covers and paper backgrounds from Wikimedia Commons: its search, and its pictures.
 		{ action: 'network.fetch', resource: 'https://commons.wikimedia.org' },
 		{ action: 'network.fetch', resource: 'https://upload.wikimedia.org' },

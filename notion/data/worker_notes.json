@@ -5,11 +5,12 @@
 		"title": { "name": "Name", "type": "title" },
 		"folder": { "name": "Folder", "type": "select", "options": [{ "id": "notes", "name": "Notes" }, { "id": "projects", "name": "Projects" }] },
 		"tags": { "name": "Tags", "type": "multi_select", "options": [{ "id": "test", "name": "test" }, { "id": "travel", "name": "travel" }] },
-		"settings": { "name": "Writer Settings", "type": "rich_text" }
+		"settings": { "name": "Writer Settings", "type": "rich_text" },
+		"created": { "name": "Created", "type": "created_time" }
 	},
 	"rows": [
-		{ "id": "note-1", "title": "Everyday formatting", "folder": "Notes", "tags": ["test"] },
-		{ "id": "note-2", "title": "Trip plan", "folder": "Projects", "tags": ["travel"] },
-		{ "id": "note-3", "title": "Loose thought", "tags": [] }
+		{ "id": "note-1", "created": "2026-12-01T10:00:00.000Z", "title": "Everyday formatting", "folder": "Notes", "tags": ["test"] },
+		{ "id": "note-2", "created": "2026-12-02T10:00:00.000Z", "title": "Trip plan", "folder": "Projects", "tags": ["travel"] },
+		{ "id": "note-3", "created": "2026-12-03T10:00:00.000Z", "title": "Loose thought", "tags": [] }
 	]
 }

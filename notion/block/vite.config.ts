@@ -79,6 +79,8 @@ export default defineConfig({
 	root: here('.'),
 	base: './',
 	publicDir: false,
+	// Where folders and tags are kept (src/layout.ts): deploy.mjs says, or whoever runs the dev server.
+	define: { __NOTION_LAYOUT__: process.env.WRITER_LAYOUT || '{}' },
 	plugins: [swaps(), svelte(), tailwindcss(), parasol({ icons: writer('src/app-icons.ts') }), early()],
 	css: { postcss: { plugins: [hoverMedia()] } },
 	optimizeDeps: { entries: ['index.html'] },

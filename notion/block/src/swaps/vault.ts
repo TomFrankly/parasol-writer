@@ -3,6 +3,7 @@ import type { SqliteFS } from '../../../../src/lib/fs/sqlite-fs'
 import type { Vault } from '../../../../src/lib/fs/sqlite-vault'
 import { toaster } from '../../../../src/toaster'
 import { cache, connection } from '../connection'
+import { layout } from '../layout'
 import { noteSettings } from '../note-screen'
 import { NoteSettings } from '../note-settings'
 import { NotionVault } from '../notion-vault'
@@ -31,7 +32,7 @@ export async function openVault(_file: string, _onchange: () => void, _kind?: st
 	const wait = (): void => (blockTree.status === 'loading' ? void setTimeout(wait, 50) : send([]))
 	const settings = new NoteSettings(localStorage, noteSettings, async (page, json) => (await connection).rows.setSettings(page, json), (message) => toaster.error(message))
 	settings.follow()
-	const vault = new NotionVault(connection, cache, localStorage, send, (message) => toaster.info(message), settings)
+	const vault = new NotionVault(connection, cache, localStorage, send, (message) => toaster.info(message), settings, layout)
 	await vault.open()
 	open.vault = vault
 	return {

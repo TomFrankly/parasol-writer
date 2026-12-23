@@ -1,5 +1,7 @@
 /** Stand-ins for Notion, for running the block in a plain browser tab. They answer as slowly as a server would. */
-import { ApiError, type Bodies, type Body, type NoteRow, type Rows, type RowsState, type SavedSetting, type SettingsStore } from './types'
+import { layout as built, type Layout } from './layout'
+import { rowsOver, type LinkPage, type NoteSet, type RawNote, type RawState, type Tables, type Where } from './related'
+import { ApiError, type Bodies, type Body, type Rows, type SavedSetting, type SettingsStore } from './types'
 
 const wait = (ms = 180) => new Promise((r) => setTimeout(r, ms))
 
@@ -14,13 +16,36 @@ const SAMPLES: [string, string | null, string[], string][] = [
 const SAVED = 'writer-notion:fake-settings'
 const saved = () => JSON.parse(localStorage.getItem(SAVED) ?? '[]') as SavedSetting[]
 
-export function fakeNotion(): { rows: Rows; bodies: Bodies; settings: SettingsStore } {
-	let rows: NoteRow[] = SAMPLES.map(([title, folder, tags], i): NoteRow => ({ id: `fake-${i}`, title, folder, tags: tags.map((label) => ({ label, hue: 'blue' })), icon: i === 2 ? { type: 'emoji', emoji: '🚆' } : null, cover: null, settings: '', created: `2026-12-0${i + 1}T10:00:00.000Z`, edited: new Date(Date.now() - i * 3_600_000).toISOString() }))
+const blue = (label: string) => ({ label, hue: 'blue' })
+const idOf = (title: string) => `page-${title.toLowerCase().replace(/\W+/g, '-')}`
+
+export function fakeNotion(layout: Layout = built): { rows: Rows; bodies: Bodies; settings: SettingsStore; tables: Tables; pages: Record<Where, LinkPage[]> } {
+	const names = (from: (string | null)[]) => [...new Set(from.filter((x) => x !== null))]
+	const page = (title: string, type?: string): LinkPage => ({ id: idOf(title), title, ...(type && { type }), parent: null })
+	const folders = names(SAMPLES.map((s) => s[1])).map((t) => page(t, layout.folderTypes[0]))
+	const tagPages = names(SAMPLES.flatMap((s) => s[2])).map((t) => page(t, layout.tagType ?? undefined))
+	const pages: Record<Where, LinkPage[]> = { folders: layout.folders === 'database' ? folders : [], tags: [...(layout.folders === 'tags' ? folders : []), ...(layout.tags === 'database' ? tagPages : [])] }
+	let rows: RawNote[] = SAMPLES.map(([title, folder, tags], i): RawNote => {
+		const at = folder ? [idOf(folder)] : []
+		return {
+			id: `fake-${i}`,
+			title,
+			folder: layout.folders === 'select' ? folder : null,
+			tags: layout.tags === 'select' ? tags.map(blue) : [],
+			...(layout.folders === 'database' && { folderLinks: { ids: at } }),
+			...(layout.tags === 'database' && { tagLinks: { ids: [...tags.map(idOf), ...(layout.folders === 'tags' ? at : [])] } }),
+			icon: i === 2 ? { type: 'emoji', emoji: '🚆' } : null,
+			cover: null,
+			settings: '',
+			created: `2026-12-0${i + 1}T10:00:00.000Z`,
+			edited: new Date(Date.now() - i * 3_600_000).toISOString(),
+		}
+	})
 	const text = new Map(SAMPLES.map(([, , , body], i) => [`fake-${i}`, body]))
-	const trashed = new Map<string, NoteRow>()
-	const watching = new Set<(s: RowsState) => void>()
-	const tell = () => watching.forEach((fn) => fn({ status: 'ready', rows, more: false }))
-	const touch = (id: string, more: Partial<NoteRow> = {}) => {
+	const trashed = new Map<string, RawNote>()
+	const watching = new Set<(s: RawState) => void>()
+	const tell = () => watching.forEach((fn) => fn({ status: 'ready', notes: rows, tags: [...pages.tags], folders: [...pages.folders], more: false }))
+	const touch = (id: string, more: Partial<RawNote> = {}) => {
 		rows = rows.map((r) => (r.id === id ? { ...r, ...more, edited: new Date().toISOString() } : r))
 		tell()
 	}
@@ -64,30 +89,56 @@ export function fakeNotion(): { rows: Rows; bodies: Bodies; settings: SettingsSt
 			tell()
 		},
 	}
+	const put = (s: NoteSet): Partial<RawNote> => ({
+		...(s.title !== undefined && { title: s.title }),
+		...(s.settings !== undefined && { settings: s.settings }),
+		...(s.folder !== undefined && { folder: s.folder }),
+		...(s.tags && { tags: s.tags.map(blue) }),
+		...(s.folderLinks && { folderLinks: { ids: s.folderLinks } }),
+		...(s.tagLinks && { tagLinks: { ids: s.tagLinks } }),
+	})
+	const tables: Tables = {
+		watch: (fn) => {
+			watching.add(fn)
+			fn({ status: 'loading', notes: [], tags: [], folders: [], more: false })
+			void wait().then(tell)
+			return () => void watching.delete(fn)
+		},
+		create: async (s) => {
+			await wait()
+			const id = `fake-${Date.now()}`
+			const now = new Date().toISOString()
+			rows = [{ id, title: '', folder: null, tags: [], icon: null, cover: null, settings: '', created: now, edited: now, ...put(s) }, ...rows]
+			tell()
+			return id
+		},
+		update: async (id, s) => (await wait(), touch(id, put(s))),
+		createPage: async (where, p) => {
+			await wait()
+			const id = `page-${crypto.randomUUID()}`
+			pages[where].push({ id, ...p })
+			tell()
+			return id
+		},
+		updatePage: async (where, id, p) => {
+			await wait()
+			pages[where] = pages[where].map((x) => (x.id === id ? { ...x, ...p } : x))
+			tell()
+		},
+		archivePage: async (where, id) => {
+			await wait()
+			pages[where] = pages[where].map((x) => (x.id === id ? { ...x, archived: true } : x))
+			tell()
+		},
+		open: async () => {},
+	}
 	// For tests by hand: someone else changing a note's text, as in Notion.
 	Object.assign(globalThis, { notionEdit: (id: string, markdown: string) => (text.set(id, markdown), touch(id)) })
 	return {
 		bodies,
-		rows: {
-			watch: (fn) => {
-				watching.add(fn)
-				fn({ status: 'loading', rows: [], more: false })
-				void wait().then(tell)
-				return () => void watching.delete(fn)
-			},
-			create: async (title, folder) => {
-				await wait()
-				const id = `fake-${Date.now()}`
-				rows = [{ id, title, folder, tags: [], icon: null, cover: null, settings: '', created: new Date().toISOString(), edited: new Date().toISOString() }, ...rows]
-				tell()
-				return id
-			},
-			rename: async (id, title) => (await wait(), touch(id, { title })),
-			move: async (id, folder) => (await wait(), touch(id, { folder })),
-			tag: async (id, tags) => (await wait(), touch(id, { tags: tags.map((label) => ({ label, hue: 'blue' })) })),
-			setSettings: async (id, json) => (await wait(), touch(id, { settings: json })),
-			open: async () => {},
-		},
+		tables,
+		pages,
+		rows: rowsOver(tables, layout),
 		settings: {
 			load: async () => (await wait(), saved()),
 			save: async (name, value, id) => {

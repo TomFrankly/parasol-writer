@@ -6,13 +6,17 @@
 import type { IconValue } from '@parasolui/ui/icon-value'
 
 /** A tag: its name, and its color in Notion. */
-export type Tag = { label: string; hue: string }
+export type Tag = { label: string; hue: string; /** Its page, when tags are pages. */ key?: string }
+/** A folder or tag that is a page in Notion. `parent` is there when the database says which folder a folder is in. */
+export type Place = { key: string; title: string; emoji?: string; parent?: string | null }
 
 export type NoteRow = {
 	id: string
 	title: string
-	/** The Folder property's option; null for a note in none. */
+	/** The Folder property's option, or the folder's page; null for a note in none. */
 	folder: string | null
+	/** Other folders' pages it's in. */
+	also?: string[]
 	tags: Tag[]
 	icon: IconValue | null
 	/** The cover's address; one Notion keeps for the page is signed, and runs out. */
@@ -25,7 +29,7 @@ export type NoteRow = {
 	edited: string | null
 }
 
-export type RowsState = { status: 'loading' | 'ready' | 'error'; rows: NoteRow[]; more: boolean; error?: string }
+export type RowsState = { status: 'loading' | 'ready' | 'error'; rows: NoteRow[]; more: boolean; error?: string; /** Every folder and tag, where those are pages. */ folders?: Place[]; tags?: Place[]; /** There are more of them than these. */ morePlaces?: boolean }
 
 export interface Rows {
 	/** Follows the database's rows. Returns a function that stops. */
@@ -34,12 +38,16 @@ export interface Rows {
 	create(title: string, folder: string | null): Promise<string>
 	rename(id: string, title: string): Promise<void>
 	move(id: string, folder: string | null): Promise<void>
-	/** Sets the note's tags, by name. */
+	/** Sets the note's tags, by name (by page, when tags are pages). */
 	tag(id: string, tags: string[]): Promise<void>
 	/** Sets the Writer Settings property's text. */
 	setSettings(id: string, json: string): Promise<void>
 	/** Shows the note's own page in Notion, beside the block. */
 	open(id: string): Promise<void>
+	/** There when folders are pages. */
+	folderPages?: { make(title: string, parent: string | null): Promise<string>; change(key: string, to: { title?: string; parent?: string | null }): Promise<void>; archive(key: string): Promise<void> }
+	/** There when tags are pages. */
+	tagPages?: { make(title: string): Promise<string>; change(key: string, to: { title: string }): Promise<void> }
 }
 
 /** Where Writer's settings are kept between visits: one row each, a name and its value. */

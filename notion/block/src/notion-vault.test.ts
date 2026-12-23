@@ -5,6 +5,7 @@ import { Cache } from './cache'
 import { fakeNotion } from './fake'
 import type { Json } from './notion-text'
 import { idFor, NotionVault } from './notion-vault'
+import { PLAIN } from './layout'
 import type { NoteRow } from './types'
 
 const p = (text: string): Json => ({ type: 'paragraph', content: [{ type: 'text', text }] })
@@ -15,7 +16,7 @@ beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-22T12:00:00Z') }
 afterEach(() => void vi.useRealTimers())
 
 /** Writer's own databases over the vault, over a stand-in for Notion. */
-async function writer(notion = fakeNotion(), kept = new Map<string, string>()) {
+async function writer(notion = fakeNotion(PLAIN), kept = new Map<string, string>(), layout = PLAIN) {
 	const told: string[] = []
 	const said: string[] = []
 	const calls: string[] = []
@@ -31,7 +32,7 @@ async function writer(notion = fakeNotion(), kept = new Map<string, string>()) {
 			if (m) rows.set(m[2], [...(rows.get(m[2]) ?? []), ...(m[3] ? [m[3]] : [])])
 		}
 		for (const [db, ids] of rows) void dbs?.take(db, ids)
-	}, (m) => said.push(m))
+	}, (m) => said.push(m), undefined, layout)
 	const opening = vault.open()
 	await later(1000)
 	await opening

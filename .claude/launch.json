@@ -28,6 +28,13 @@
 			"runtimeArgs": ["notion/node_modules/@notionhq/custom-blocks-dev-shell/bin/cli.js", "--worker", "notion", "--port", "9873"],
 			"port": 9873,
 			"autoPort": false
+		},
+		{
+			"name": "writer-notion-shell-related",
+			"runtimeExecutable": "env",
+			"runtimeArgs": ["WRITER_LAYOUT={\"folders\":\"tags\",\"tags\":\"database\",\"folderTypes\":[\"Area\"],\"tagType\":\"Resource\",\"parents\":true,\"archived\":[\"notes\",\"tags\"]}", "node", "notion/node_modules/@notionhq/custom-blocks-dev-shell/bin/cli.js", "--worker", "notion", "--port", "9874", "--bind-data-source", "writer.notes=related_notes.json"],
+			"port": 9874,
+			"autoPort": false
 		}
 	]
 }

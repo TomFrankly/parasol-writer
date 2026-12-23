@@ -1428,5 +1428,6 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **A Notion custom block** in `notion/`: the same app over a Notion database, set up with one command ([notion.md](notion.md)). The build swaps eleven of Writer's modules and one of the kit's, and Writer's own code doesn't know about it.
 - **`npm test` runs its tests too**, and two of them fail when Writer changes something it relies on (`notion/block/src/keeps-up.test.ts`).
 - **A note's own settings** (Paper Mode and the like) are kept by note in the browser. In Notion they go in a property on the note, and stay when it moves to another folder.
+- **Folders and tags can be pages of related databases** there, not only options of a property, and a notes database someone already has can be used, with its tags database (Ultimate Brain's two, say).
 - **setup problem** Notion takes no `.md` or audio files with a block, so the Writing Timer's sounds are in the code there.
 - **setup problem** Notion's Markdown can't name an uploaded file: a picture goes in with a placeholder address, and its block is then given the file.

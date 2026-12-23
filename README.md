@@ -43,8 +43,8 @@ For a copy only you can open, behind Cloudflare Access: [Your own private copy](
 
 ## Put it in Notion
 
-Writer also runs inside Notion, as a full page over a Notion database of notes. You can ask your coding agent to
-set it up: see [Writer in your Notion](docs/notion.md).
+Writer also runs inside Notion, as a full page over a Notion database of notes: a new one, or one you have, with its
+tags database if it's related to one. You can ask your coding agent to set it up: see [Writer in your Notion](docs/notion.md).
 
 ## How it's put together
 

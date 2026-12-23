@@ -1,0 +1,92 @@
+{
+	"type": "worker",
+	"name": "Notes with related tags",
+	"schema": {
+		"title": {
+			"name": "Name",
+			"type": "title"
+		},
+		"tags": {
+			"name": "Tag",
+			"type": "relation",
+			"targetFile": "worker_tags.json"
+		},
+		"settings": {
+			"name": "Writer Settings",
+			"type": "rich_text"
+		},
+		"created": {
+			"name": "Created",
+			"type": "created_time"
+		},
+		"archived": {
+			"name": "Archived",
+			"type": "checkbox"
+		}
+	},
+	"rows": [
+		{
+			"id": "related-note-1",
+			"title": "Quarterly review",
+			"tags": [
+				{
+					"id": "tag-work",
+					"table": "block"
+				},
+				{
+					"id": "tag-planning",
+					"table": "block"
+				}
+			],
+			"created": "2026-12-01T10:00:00.000Z",
+			"archived": false
+		},
+		{
+			"id": "related-note-2",
+			"title": "Sourdough",
+			"tags": [
+				{
+					"id": "tag-home",
+					"table": "block"
+				},
+				{
+					"id": "tag-recipes",
+					"table": "block"
+				}
+			],
+			"created": "2026-12-02T10:00:00.000Z",
+			"archived": false
+		},
+		{
+			"id": "related-note-3",
+			"title": "Hiring plan",
+			"tags": [
+				{
+					"id": "tag-hiring",
+					"table": "block"
+				}
+			],
+			"created": "2026-12-03T10:00:00.000Z",
+			"archived": false
+		},
+		{
+			"id": "related-note-4",
+			"title": "Put away",
+			"tags": [
+				{
+					"id": "tag-work",
+					"table": "block"
+				}
+			],
+			"created": "2026-12-04T10:00:00.000Z",
+			"archived": true
+		},
+		{
+			"id": "related-note-5",
+			"title": "Loose thought",
+			"tags": [],
+			"created": "2026-12-05T10:00:00.000Z",
+			"archived": false
+		}
+	]
+}

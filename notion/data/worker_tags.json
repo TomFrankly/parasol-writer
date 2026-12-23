@@ -1,0 +1,82 @@
+{
+	"type": "worker",
+	"name": "Tags",
+	"schema": {
+		"title": {
+			"name": "Name",
+			"type": "title"
+		},
+		"type": {
+			"name": "Type",
+			"type": "select",
+			"options": [
+				{
+					"id": "area",
+					"name": "Area"
+				},
+				{
+					"id": "resource",
+					"name": "Resource"
+				}
+			]
+		},
+		"parent": {
+			"name": "Parent Tag",
+			"type": "relation",
+			"targetFile": "worker_tags.json"
+		},
+		"archived": {
+			"name": "Archived",
+			"type": "checkbox"
+		}
+	},
+	"rows": [
+		{
+			"id": "tag-work",
+			"title": "Work",
+			"type": "Area",
+			"parent": [],
+			"archived": false
+		},
+		{
+			"id": "tag-hiring",
+			"title": "Hiring",
+			"type": "Area",
+			"parent": [
+				{
+					"id": "tag-work",
+					"table": "block"
+				}
+			],
+			"archived": false
+		},
+		{
+			"id": "tag-home",
+			"title": "Home",
+			"type": "Area",
+			"parent": [],
+			"archived": false
+		},
+		{
+			"id": "tag-old job",
+			"title": "Old job",
+			"type": "Area",
+			"parent": [],
+			"archived": true
+		},
+		{
+			"id": "tag-planning",
+			"title": "Planning",
+			"type": "Resource",
+			"parent": [],
+			"archived": false
+		},
+		{
+			"id": "tag-recipes",
+			"title": "Recipes",
+			"type": "Resource",
+			"parent": [],
+			"archived": false
+		}
+	]
+}
