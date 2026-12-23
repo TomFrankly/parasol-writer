@@ -61,16 +61,19 @@ function followKeyboard() {
 		const by = Math.min(under, over)
 		if (by > 0) scroller.scrollBy({ top: by, behavior: smooth && !reducedMotion() ? 'smooth' : 'instant' })
 	}
+	/** The keyboard is coming up: the line pops into place, now and for whatever iOS moves in the next moment. */
+	let raisedAt = -Infinity
 	const reveal = () => {
+		raisedAt = performance.now()
 		const field = document.activeElement
 		if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) return field.scrollIntoView({ block: 'nearest' })
-		caretUp(true)
+		caretUp(false)
 	}
 	window.addEventListener('keyboardWillShow', (e) => {
 		set((e as Event & { keyboardHeight?: number }).keyboardHeight ?? 0)
 		requestAnimationFrame(reveal)
 	})
-	// And as you type or move the caret. Typing keeps up with the keys; a tap's move is eased.
+	// And as you type or move the caret. Typing keeps up with the keys; a tap's move with the keyboard already up is eased.
 	let frame = 0
 	let typedAt = -Infinity
 	document.addEventListener('beforeinput', () => (typedAt = performance.now()), true)
@@ -78,7 +81,8 @@ function followKeyboard() {
 		if (frame || !document.documentElement.hasAttribute('data-keyboard')) return
 		frame = requestAnimationFrame(() => {
 			frame = 0
-			caretUp(performance.now() - typedAt > 150)
+			const now = performance.now()
+			caretUp(now - typedAt > 150 && now - raisedAt > 500)
 		})
 	})
 	window.addEventListener('keyboardDidShow', reveal)

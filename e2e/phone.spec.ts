@@ -1004,7 +1004,20 @@ test.describe('a Notes workspace', () => {
 		await page.touchscreen.tap(150, page.viewportSize()!.height - 60)
 		await expect(text).toBeFocused()
 		const KEYBOARD = 300
-		await page.evaluate((height) => window.dispatchEvent(Object.assign(new Event('keyboardWillShow'), { keyboardHeight: height })), KEYBOARD)
+		// It pops into place: three frames on, the note is where it stays.
+		const [soon, later] = await page.evaluate(async (height) => {
+			const scroller = document.querySelector('[data-testid="phone-note"] .dv-scroll')!
+			const frame = () => new Promise((done) => requestAnimationFrame(done))
+			const before = scroller.scrollTop
+			window.dispatchEvent(Object.assign(new Event('keyboardWillShow'), { keyboardHeight: height }))
+			for (let i = 0; i < 3; i++) await frame()
+			const soon = scroller.scrollTop - before
+			window.dispatchEvent(Object.assign(new Event('keyboardDidShow'), { keyboardHeight: height }))
+			await new Promise((done) => setTimeout(done, 700))
+			return [soon, scroller.scrollTop - before]
+		}, KEYBOARD)
+		expect(soon).toBeGreaterThan(50)
+		expect(later).toBe(soon)
 		const room = () =>
 			page.evaluate((keyboard) => {
 				const at = getSelection()!
