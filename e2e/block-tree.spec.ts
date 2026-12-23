@@ -421,6 +421,39 @@ test('a Block Tree opens database rows in tabs, links databases with relations, 
 	expect(errors).toEqual([])
 })
 
+test('Add icon and Add cover show over the top of the page, down to the title, not over its text', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 })
+	await page.goto('/')
+	await page.getByTestId('welcome-private').click()
+	await page.getByTestId('workspace-switcher').click()
+	await page.getByTestId('workspace-new').click()
+	const dialog = page.getByTestId('workspace-dialog')
+	await dialog.getByTestId('workspace-name').fill('Wiki')
+	await dialog.getByTestId('workspace-kind-blocks').click()
+	await dialog.getByTestId('workspace-done').click()
+	await expect(body(page)).toContainText('block tree')
+	const shell = page.getByTestId('block-page')
+	const adds = shell.locator('.dv-page-add')
+	const pane = (await shell.locator('.dv-scroll').boundingBox())!
+	const title = (await shell.getByTestId('page-title').boundingBox())!
+	const at = async (x: number, y: number, opacity: '0' | '1') => {
+		await page.mouse.move(x, y)
+		await expect(adds).toHaveCSS('opacity', opacity)
+	}
+	const middle = title.x + title.width / 2
+	const end = title.y + title.height
+	await at(middle, end + 60, '0') // The text.
+	await at(middle, title.y + title.height / 2, '1') // The title.
+	await at(pane.x + 8, end + 60, '0') // Beside the text.
+	await at(pane.x + 8, title.y + 4, '1') // Beside the title, at the pane's edge.
+	await at(middle, pane.y + 3, '1') // Right under the bar.
+	await at(middle, pane.y - 12, '0') // The bar.
+	// The button stays while its picker is open, wherever the pointer goes.
+	await page.getByTestId('page-add-cover').click()
+	await expect(page.getByTestId('page-hero-picker')).toBeVisible()
+	await at(pane.x + 8, pane.y + pane.height - 20, '1')
+})
+
 test('an inset cover keeps its paper all round while it collapses and expands', async ({ page }) => {
 	const errors: string[] = []
 	page.on('pageerror', (e) => errors.push(e.message))

@@ -1438,3 +1438,7 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **Folders and tags can be pages of related databases** there, not only options of a property, and a notes database someone already has can be used, with its tags database (Ultimate Brain's two, say).
 - **setup problem** Notion takes no `.md` or audio files with a block, so the Writing Timer's sounds are in the code there.
 - **setup problem** Notion's Markdown can't name an uploaded file: a picture goes in with a placeholder address, and its block is then given the file.
+
+### Add icon and Add cover, only over the top of the page
+
+- **kit gap** The two buttons showed whenever the pointer was anywhere over the page. They now show from under the bar to the end of the title, across the whole pane, as in Notion, and stay while their picker is open. On touch they always show, as before. It is a kit rule, so it is patched in Writer's copy (`parasol/views/src/page/PageShell.svelte`), and every kind of page and Writer in Notion get it. Item 232.

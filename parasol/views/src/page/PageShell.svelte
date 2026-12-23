@@ -16,7 +16,7 @@
 
   The icon is a value (@parasolui/ui/icon-value: a set's icon in its colour, an emoji, a picture; or a
   string such as "lucide:house"), drawn by the kit's Icon as the sidebar, breadcrumbs and data views
-  draw it. With `onicon`, pointing at a page with none shows Add icon over the title (as Notion's),
+  draw it. With `onicon`, pointing at the top of a page with none (down to the title) shows Add icon over the title (as Notion's),
   and a click on the icon opens the IconPicker (`iconSources`, else the app's) to change or remove it.
   An app's menus open the same pickers and Reposition with `sendPageCommand` (page-command.ts),
   finding the page by `page`.
@@ -251,6 +251,14 @@
 	let pickingIcon = $state(false)
 	let addIcon = $state<HTMLElement | null>(null)
 	const adds = $derived((!!onicon && !hasIcon) || (coverEditable && !cover))
+	/** The pointer is in the page's top: anywhere across the pane, from under the bar to the end of the title, as in Notion. */
+	let atTop = $state(false)
+	const pointAt = (e: PointerEvent) => {
+		if (!adds) return
+		// With the title hidden, the row of buttons is the top's end.
+		const end = titleEl ?? column?.querySelector('.dv-page-add')
+		atTop = !!end && e.clientY <= end.getBoundingClientRect().bottom
+	}
 
 	// Switching between beside the view and a whole page draws the page anew, and focus falls to the
 	// document: it comes to the page, so Escape and the keys still work.
@@ -348,7 +356,7 @@
 	<!-- The text's variables go on the scroll, not the page: Focus mode's bar sets the page's own inline style.
 	     data-pm-page: Hemingway mode's room above the text goes above the cover and title, not under the title. -->
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the text takes the keys itself; this is a click beside it) -->
-	<div class="dv-scroll" onclick={(e) => (e.target as HTMLElement).matches('.dv-scroll, .dv-inner') && onblank?.(e)} data-pm-page data-box-select-area data-print-page bind:this={scroll} {@attach gutterVariable('--parasol-end-gutter', article)} data-parasol-paper={paperOn ? '' : undefined} data-empty={empty ? '' : undefined} style={textStyle}>
+	<div class="dv-scroll" onclick={(e) => (e.target as HTMLElement).matches('.dv-scroll, .dv-inner') && onblank?.(e)} onpointermove={pointAt} onpointerleave={() => (atTop = false)} data-pm-page data-box-select-area data-print-page bind:this={scroll} {@attach gutterVariable('--parasol-end-gutter', article)} data-parasol-paper={paperOn ? '' : undefined} data-empty={empty ? '' : undefined} style={textStyle}>
 		{#if empty}
 			{@render empty()}
 		{:else}
@@ -359,8 +367,8 @@
 			{/if}
 			<div class="dv-inner" class:iconed={hasIcon && !!cover} bind:this={column} data-parasol-paper-sheet={paperOn ? '' : undefined} data-parasol-paper-tone={paperOn ? desk.tone : undefined} data-parasol-paper-menus={paperOn ? paperMenus : undefined}>
 				{#if adds}
-					<!-- Notion's Add icon and Add cover: over the title, shown while the page is pointed at (always on touch). -->
-					<div class="dv-page-add" data-print="hide">
+					<!-- Notion's Add icon and Add cover: over the title, shown while the page's top is pointed at or one's picker is open (always on touch). -->
+					<div class="dv-page-add" class:shown={atTop || pickingIcon || pickingCover} data-print="hide">
 						{#if onicon && !hasIcon}<span bind:this={addIcon}><Button variant="ghost" size="sm" onclick={() => (pickingIcon = true)} data-testid="page-add-icon"><ParasolIcon name="lucide:smile-plus" />Add icon</Button></span>{/if}
 						{#if coverEditable && !cover}<span bind:this={addCover}><Button variant="ghost" size="sm" onclick={() => (pickingCover = true)} data-testid="page-add-cover"><ParasolIcon name="lucide:image" />Add cover</Button></span>{/if}
 					</div>
@@ -625,7 +633,7 @@
 	.full .dv-scroll > :global(.dv-hero) {
 		--parasol-cover-height: calc(var(--parasol-space-12) * 6);
 	}
-	/* Add icon and Add cover sit over the title, out of the way until the page is pointed at or one has focus. */
+	/* Add icon and Add cover sit over the title, out of the way until the page's top is pointed at or one has focus. */
 	/* Pulled out by a small button's inset (its 10px padding and 1px border), so Add icon's glyph
 	   starts at the title's left edge, as the tabs' icons do: the fills hang out, the content lines up. */
 	.dv-page-add {
@@ -635,7 +643,7 @@
 		opacity: 0;
 		transition: opacity var(--parasol-duration-fast, 0.12s) ease-out;
 	}
-	.dv-scroll:hover .dv-page-add,
+	.dv-page-add.shown,
 	.dv-page-add:focus-within {
 		opacity: 1;
 	}
