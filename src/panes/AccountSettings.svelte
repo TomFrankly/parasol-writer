@@ -1,5 +1,5 @@
 <!--
-  Settings › Account: who is signed in to your own private copy of Writer (docs/private-copy.md),
+  Settings › Account: who is signed in to your own private copy of Writer (docs/sync.md),
   and what syncs with it (SyncSettings). In the phone app you sign in here: the sign-in page is
   iOS's own sheet, and this has the address and a check that the copy can be reached. In a browser
   the private copy has asked for a sign-in before the app opens.

@@ -157,6 +157,8 @@
 	const blocks = isBlocks()
 	/** A Notes workspace: the same store, as folders of notes (New Note in place of New Page). */
 	const notesShape = isNotes()
+	/** The source, linked from the sidebar. */
+	const REPO = 'https://github.com/TomFrankly/parasol-writer'
 	const newPage = () => (notesShape ? blockTree.newNote() : void blockTree.add(null))
 	let pageTrashOpen = $state(false)
 	/** A database workspace whose vault didn't open (open in another tab): what its screen says. */
@@ -2577,6 +2579,9 @@
 		<ThemeMenu {theme} {look} bind:open={themeOpen} bind:page={themePage} side="right" align="end">
 			{#snippet trigger(props)}<SidebarItem {...props} icon="lucide:palette" label="Theme" push={false} />{/snippet}
 		</ThemeMenu>
+		<SidebarItem icon="lucide:github" label="GitHub" push={false} href={REPO} target="_blank" rel="noopener" data-testid="github">
+			{#snippet trailing()}<ParasolIcon name="lucide:external-link" class="size-3.5 text-muted-foreground" />{/snippet}
+		</SidebarItem>
 		{#if DEV}
 			<!-- Dev builds only: the Dev group's commands, as a flyout. -->
 			<DropdownMenu.Root>

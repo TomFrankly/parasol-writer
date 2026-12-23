@@ -7,7 +7,7 @@ import { WRITING_SECTION_PAGES } from '@parasolui/ui/writing'
 import { canSync } from './lib/sync/sync.svelte'
 
 const MODES = 'Writing Modes'
-/** The phone app, and a private copy in a browser (docs/private-copy.md): the public site has no accounts. */
+/** The phone app, and a private copy in a browser (docs/sync.md): the public site has no accounts. */
 const ACCOUNT: SettingsPage = { id: 'account', label: 'Account', icon: 'lucide:circle-user', keywords: ['Sign In', 'Sign Out', 'Log in', 'Private copy', 'Cloudflare', 'Passkey', 'Sync', 'Sync Now', 'Devices', 'Download workspace'] }
 export const SETTINGS_PAGES: SettingsPage[] = [
 	{ id: 'general', label: 'General', icon: 'lucide:settings', keywords: ['Default folder', 'New notes', 'Subfolders', 'Show notes in sidebar', 'Folder tree', 'File tree', 'Files', 'Tooltips', 'Reduce motion', 'Animation', 'Import', 'Export', 'Download', 'Backup', 'Zip', 'Storage', 'Kept on this device'] },

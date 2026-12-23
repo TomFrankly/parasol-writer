@@ -1,11 +1,9 @@
 /** The open note's headings and what a press on one does, for the side pane's tab and the phone's card. */
 import { tick } from 'svelte'
-import { pageSchemaWith } from '@parasolui/editor'
 import type { PluginApp } from '../../lib/plugins/plugin.svelte'
 import { blockTree, rowOf } from '../../lib/blocks/block-tree.svelte'
+import { pageSchema } from '../../lib/blocks/page-schema'
 import { headingsOf, pathTo, shownHeading, type Heading } from '../headings/headings'
-
-const schema = pageSchemaWith({ footnotes: true })
 
 /** The headings, read from the note's row (and again after an edit, where that is tracked). */
 export function headsNow(): Heading[] {
@@ -16,7 +14,7 @@ export function headsNow(): Heading[] {
 	for (const f of db.source.fields) if (f.auto) void db.source.cell(row.row, f.id)
 	try {
 		const doc = db.loaded ? db.source.body(row.row) : null
-		return doc ? headingsOf(schema.nodeFromJSON(doc)) : []
+		return doc ? headingsOf(pageSchema.nodeFromJSON(doc)) : []
 	} catch {
 		return []
 	}

@@ -5,25 +5,18 @@
 import { HandleFS, canPickFolders, permitted, privateRoot } from '../fs/handle-fs'
 import { forgetRoot, saveRoot, savedRoots, type SavedRoot } from '../fs/handles-db'
 import { MemoryFS } from '../fs/memory-fs'
+import type { RootFS } from '../fs/types'
 import { storage } from './storage.svelte'
 import { FIRST, workspaces } from './workspaces.svelte'
 import type { Root, Workspace } from './workspace.svelte'
-import { keptHere } from '../place'
 
-const WELCOME = `---
-tags: [welcome]
----
-Your notes are plain Markdown files. Everything you write here is saved as you type.
-
-- Make a note with **New Note** (⌥⌘N), a folder with **New Folder**.
-- Drag notes onto folders, and folders into each other.
-- Tag a note in **Note Info**, in the side pane.
-
-Delete this note whenever you like.
-`
-
-/** A database workspace's first note. */
-const WELCOME_DB = WELCOME.replace('Your notes are plain Markdown files.', `Your notes are kept in a database ${keptHere()}. No account needed.`)
+/** A new workspace's first notes (starter/index.ts). */
+const starter = async (fs: RootFS, kept: 'folder' | 'private' | 'session') => (await import('../starter')).writeStarter(fs, kept)
+/** A workspace that was given them opens on Welcome. */
+const openWelcome = (ws: Workspace, root: string) => {
+	const id = ws.notes.find((n) => n.id === `${root}:Welcome.md`)?.id
+	if (id) ws.note = id
+}
 
 /** The handles of picked folders, so a locked one can ask for leave again from a click. */
 const handles = new Map<string, FileSystemDirectoryHandle>()
@@ -128,11 +121,13 @@ async function openDatabase(ws: Workspace) {
 	const vault = await openVault(vaultFile(workspaces.current), () => vaultChanged())
 	openVaultNow = vault
 	void storage.request()
-	if (!(await vault.fs.list('')).length) await vault.fs.write('Welcome.md', WELCOME_DB)
+	const fresh = !(await vault.fs.list('')).length
+	if (fresh) await starter(vault.fs, 'private')
 	const root: Root = { id: `db-${workspaces.current}`, name: workspaces.info.name, kind: 'database', fs: vault.fs }
 	ws.addRoot(root)
 	await ws.refresh(root.id)
 	ws.pickFolder(`${root.id}:`)
+	if (fresh) openWelcome(ws, root.id)
 }
 
 /**
@@ -186,9 +181,13 @@ export async function openFolder(ws: Workspace): Promise<Root | null> {
 	const saved: SavedRoot = { id: newId(), name: handle.name, kind: 'folder', handle, workspace: workspaces.current }
 	await saveRoot(saved).catch(() => {})
 	const root = await rootFrom(saved)
+	// A folder with nothing in it (hidden files aside) gets the first notes too; one with anything in it is left as it is.
+	const fresh = !!root.fs && (await root.fs.list('')).every((e) => e.name.startsWith('.'))
+	if (root.fs && fresh) await starter(root.fs, 'folder')
 	ws.addRoot(root)
 	await ws.refresh(root.id)
 	ws.pickFolder(`${root.id}:`)
+	if (fresh) openWelcome(ws, root.id)
 	return root
 }
 
@@ -216,10 +215,12 @@ export async function openPrivate(ws: Workspace): Promise<Root> {
 	const saved: SavedRoot = first ? { id: 'private', name: 'On This Device', kind: 'private' } : { id: `private-${workspaces.current}`, name: 'On This Device', kind: 'private', workspace: workspaces.current, dir }
 	await saveRoot(saved).catch(() => {})
 	const root = await rootFrom(saved)
-	if (!(await root.fs!.list('')).length) await root.fs!.write('Welcome.md', WELCOME)
+	const fresh = !(await root.fs!.list('')).length
+	if (fresh) await starter(root.fs!, 'private')
 	ws.addRoot(root)
 	await ws.refresh(root.id)
 	ws.pickFolder(`${root.id}:`)
+	if (fresh) openWelcome(ws, root.id)
 	return root
 }
 
@@ -230,10 +231,13 @@ export async function openPrivate(ws: Workspace): Promise<Root> {
 export async function openSession(ws: Workspace): Promise<Root> {
 	const had = ws.roots.find((r) => r.kind === 'session')
 	if (had) return had
-	const root: Root = { id: 'session', name: 'Temporary Notes', kind: 'session', fs: new MemoryFS({ 'Welcome.md': WELCOME }, { now: Date.now }) }
+	const fs = new MemoryFS({}, { now: Date.now })
+	await starter(fs, 'session')
+	const root: Root = { id: 'session', name: 'Temporary Notes', kind: 'session', fs }
 	ws.addRoot(root)
 	await ws.refresh(root.id)
 	ws.pickFolder(`${root.id}:`)
+	openWelcome(ws, root.id)
 	// Closing the window loses them: the browser asks first.
 	addEventListener('beforeunload', (e) => {
 		if (ws.roots.some((r) => r.id === root.id)) e.preventDefault()

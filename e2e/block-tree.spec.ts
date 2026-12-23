@@ -388,6 +388,10 @@ test('a Block Tree opens database rows in tabs, links databases with relations, 
 	await expect(history.getByTestId('page-version')).toHaveCount(2)
 
 	// A press on a to-do's first letter is the text's, not the box's.
+	await body(page).getByText('Delete these pages whenever you like.').click()
+	await page.keyboard.press('End')
+	await page.keyboard.press('Enter')
+	await page.keyboard.type('[] Water the plants')
 	const todo = body(page).locator('.flat-list-item[data-kind="todo"]').first()
 	const was = await todo.getAttribute('data-checked')
 	await todo.click({ position: { x: 26, y: 10 } })

@@ -1,4 +1,4 @@
-// Your own private copy of Parasol Writer, behind Cloudflare Access (docs/private-copy.md).
+// Your own private copy of Parasol Writer, behind Cloudflare Access (docs/sync.md).
 // Copy this to wrangler.private.jsonc, which stays out of the repository, and fill in the three values.
 // Make the Access application first: until then the address would be open.
 {

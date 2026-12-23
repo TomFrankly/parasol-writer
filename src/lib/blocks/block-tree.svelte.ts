@@ -218,7 +218,7 @@ class BlockTree {
 				)
 			})
 			keepTabs(this.tabs, TABS, globalThis.localStorage)
-			if (this.notes && !pages.length) this.plantNotes()
+			if (this.notes && !pages.length) await this.plantNotes()
 			if (this.notes) await this.bringNotes()
 			this.prune()
 			if (!this.tabs.has) {
@@ -239,12 +239,14 @@ class BlockTree {
 
 	/** A Notes workspace: folders of notes, no pages inside pages. Set when the vault opens. */
 	notes = $state(false)
-	/** A new Notes workspace: All Notes, and a first folder with a welcome note. */
-	private plantNotes() {
-		this.tree.create({ id: newPageId(), title: 'All Notes', kind: 'all-notes', icon: 'lucide:files' }, { parent: null })
+	/** A new Notes workspace: All Notes, and a first folder with Welcome and Block Examples in it. */
+	private async plantNotes() {
 		const id = newPageId()
+		const { starterDocs } = await import('../starter')
+		const docs = await starterDocs('notes', `page:${rowKey(id, 'examples')}`, (file) => this.saveFile(file))
+		this.tree.create({ id: newPageId(), title: 'All Notes', kind: 'all-notes', icon: 'lucide:files' }, { parent: null })
 		this.tree.create({ id, title: 'Notes', kind: 'database', folder: true }, { parent: null })
-		this.dbs.get(id, firstFolder(), 'list').views.all
+		this.dbs.get(id, firstFolder(docs), 'list').views.all
 		this.shown.current = id
 		this.tabs.show(rowKey(id, 'welcome'))
 	}
@@ -454,7 +456,7 @@ class BlockTree {
 
 	/** The first pages of a new Block Tree: a welcome page with one page inside it. */
 	private async plant(): Promise<StoredPage[]> {
-		const { pages, docs } = firstPages(newPageId)
+		const { pages, docs } = await firstPages(newPageId, (file) => this.saveFile(file))
 		await this.vault!.call('put', pages)
 		for (const [id, doc] of docs) await this.vault!.call('setDoc', id, doc, blocksOf(doc))
 		return pages

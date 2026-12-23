@@ -20,7 +20,7 @@ test('the palette’s note search previews the highlighted note', async ({ page 
 	await page.keyboard.type('drag')
 	const preview = page.locator('.parasol-palette-preview')
 	await expect(preview).toContainText('Welcome')
-	await expect(preview).toContainText('Drag notes onto folders')
+	await expect(preview).toContainText('Drag a note onto one to move its file')
 	expect((await palette.boundingBox())!.width).toBe(width)
 	expect(errors).toEqual([])
 })

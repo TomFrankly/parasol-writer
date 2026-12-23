@@ -1,5 +1,5 @@
 /**
- * How the app reaches the private copy (docs/private-copy.md). In a browser the app is on the same
+ * How the app reaches the private copy (docs/sync.md). In a browser the app is on the same
  * address, and its sign-in cookie goes along. The phone app's requests are made by iOS, which has
  * the sign-in (phone/account.ts).
  */

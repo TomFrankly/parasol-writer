@@ -1,6 +1,6 @@
 /**
  * The private copy of Writer: the same built app, behind Cloudflare Access at an address of your own
- * (docs/private-copy.md). Every request, the app's files too, needs a token this Worker has checked.
+ * (docs/sync.md). Every request, the app's files too, needs a token this Worker has checked.
  * What it keeps is under `/api/` (server/api.ts).
  */
 import { AccessCheck } from './access'
@@ -30,7 +30,7 @@ function accessFor(team: string, aud: string) {
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		// Not set up yet: answer nothing, rather than everything.
-		if (!env.ACCESS_TEAM || !env.ACCESS_AUD) return say(503, { error: 'Set ACCESS_TEAM and ACCESS_AUD first (docs/private-copy.md).' })
+		if (!env.ACCESS_TEAM || !env.ACCESS_AUD) return say(503, { error: 'Set ACCESS_TEAM and ACCESS_AUD first (docs/sync.md).' })
 		const email = await accessFor(env.ACCESS_TEAM, env.ACCESS_AUD).email(request.headers.get('Cf-Access-Jwt-Assertion'))
 		if (!email) return say(403, { error: 'Not signed in.' })
 

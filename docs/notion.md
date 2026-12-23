@@ -1,8 +1,8 @@
 # Writer in your Notion
 
-Writer can run inside Notion as a full page, over a Notion database of notes. It's the same app, built from the same code, as a [custom block](https://developers.notion.com/custom-blocks/quickstart). A note is a page in the database, so you can open it in Notion as well.
+You can run Writer inside Notion, as a full page that works on one of your Notion databases. Each note is a page in that database, so you can open the same note in Notion whenever you want. It's the same app, built from the same code, as a [custom block](https://developers.notion.com/custom-blocks/quickstart).
 
-You can ask a coding agent to set it up. Open this repo in it and say:
+The setup is one command, plus a few clicks in Notion. If you use a coding agent, it can do most of this for you. Open this repo in it and say:
 
 > Put Parasol Writer in my Notion, following docs/notion.md. The page to use is <link to a Notion page>.
 
@@ -18,9 +18,11 @@ If you already keep notes in Notion, add: *Use my notes database, <link>. Look a
 
 Steps 2 and 4 are for a person: they sign in and handle a token. **Agents: stop there and ask. Never ask for the token in chat, and never put it in a file.**
 
-1. Install Writer, and Notion's tools (pinned to the versions this was made with):
+1. Get the code, then install Writer and Notion's tools. The tools are pinned to the versions this was made with.
 
    ```sh
+   git clone https://github.com/TomFrankly/parasol-writer.git
+   cd parasol-writer
    npm install
    npm run notion:install
    ```
@@ -45,6 +47,8 @@ Steps 2 and 4 are for a person: they sign in and handle a token. **Agents: stop 
    1. In Notion's [Developer portal](https://app.notion.com/developers/connections), select **New connection**, and let it read, update and insert content.
    2. In its **Content access** tab, give it your notes database and nothing else. Folders and tags don't need it, even in databases of their own.
    3. Open Writer's page in Notion, approve the addresses it asks for, and paste the connection's token there. It stays in that browser, so you paste it once on each device.
+
+When you open Writer's page now, you'll see your notes in the list. Make one, and it shows up as a page in your Notes database.
 
 The addresses are `api.notion.com` (your notes' text) and three of Wikimedia's (covers and paper backgrounds). If Notion won't let you approve them, a workspace owner can, in **Settings › Workers › Workspace-approved domains**.
 

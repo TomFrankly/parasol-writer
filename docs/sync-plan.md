@@ -1,6 +1,6 @@
 # Sync and sign-in for database workspaces: the plan
 
-Status: sign-in is live, and sync is built for **Notes workspaces** ([setting it up](private-copy.md)). Block Tree workspaces come next. Markdown workspaces never sync through Writer: their folders are files that other apps (Obsidian, iCloud Drive, Dropbox, git) already sync.
+Status: sign-in is live, and sync is built for **Notes workspaces** ([setting it up](sync.md)). Block Tree workspaces come next. Markdown workspaces never sync through Writer: their folders are files that other apps (Obsidian, iCloud Drive, Dropbox, git) already sync.
 
 ## What a person sees
 

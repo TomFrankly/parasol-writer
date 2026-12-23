@@ -4,7 +4,7 @@ import CryptoKit
 import Foundation
 import Security
 
-// Signing in to a private copy of Writer (docs/private-copy.md). The page in the web view isn't on
+// Signing in to a private copy of Writer (docs/sync.md). The page in the web view isn't on
 // that address, so it has no sign-in cookie to use. This is Cloudflare Access's OAuth for apps
 // instead: the sign-in page opens in iOS's own sheet, where passkeys work as they do in Safari, and
 // the app gets a token that lasts minutes and another that gets the next one. The tokens stay on this

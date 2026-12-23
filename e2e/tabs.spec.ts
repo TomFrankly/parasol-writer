@@ -200,8 +200,8 @@ test.describe('one note in two panes, in Plain Text Mode', () => {
 		await page.keyboard.press('Meta+Alt+S')
 		const [left, right] = [page.locator('[data-dgroup]').nth(0), page.locator('[data-dgroup]').nth(1)]
 		const [l, r] = [left.getByTestId('plain-text').locator('.cm-content'), right.getByTestId('plain-text').locator('.cm-content')]
-		await expect(l).toContainText('Delete this note whenever you like.')
-		await expect(r).toContainText('Delete this note whenever you like.')
+		await expect(l).toContainText('Everything you write here is saved as you type.')
+		await expect(r).toContainText('Everything you write here is saved as you type.')
 		return { l, r }
 	}
 
@@ -210,8 +210,8 @@ test.describe('one note in two panes, in Plain Text Mode', () => {
 		const errors = await start(page)
 		const { l, r } = await split(page)
 		const before = (await writes(page, 'Welcome.md')).length
-		// The left pane types in the last paragraph: its caret is just after "[left]".
-		await l.getByText('Delete this note whenever you like.').click()
+		// The left pane types in the first paragraph: its caret is just after "[left]".
+		await l.getByText('Everything you write here is saved as you type.').click()
 		await page.keyboard.type('[left]')
 		await expect(r).toContainText('[left]')
 		// The right pane types above it, at the very top.
@@ -238,20 +238,20 @@ test.describe('one note in two panes, in Plain Text Mode', () => {
 		const errors = await start(page)
 		const { l, r } = await split(page)
 		// The line's end: it can wrap in a pane this narrow, and End goes to the end of the row clicked.
-		const b = (await l.getByText('Delete this note whenever you like.').boundingBox())!
+		const b = (await l.getByText('Everything you write here is saved as you type.').boundingBox())!
 		await page.mouse.click(b.x + b.width - 2, b.y + b.height - 4)
 		await page.keyboard.press('End')
 		await page.keyboard.type(' Left.')
-		await r.getByText('Delete this note whenever you like.').click()
+		await r.getByText('Everything you write here is saved as you type.').click()
 		await page.keyboard.press(`${mod}+ArrowUp`)
 		await page.keyboard.type('Right. ')
 		await expect(l).toContainText('Right. ')
 		await page.keyboard.press(`${mod}+z`)
 		await expect(r).not.toContainText('Right. ')
 		await expect(l).not.toContainText('Right. ')
-		await expect(l).toContainText('like. Left.')
-		await expect(r).toContainText('like. Left.')
-		await expect.poll(() => fileText(page, 'Welcome.md'), { timeout: 5000 }).toContain('like. Left.')
+		await expect(l).toContainText('type. Left.')
+		await expect(r).toContainText('type. Left.')
+		await expect.poll(() => fileText(page, 'Welcome.md'), { timeout: 5000 }).toContain('type. Left.')
 		await page.waitForTimeout(1000)
 		expect(await fileText(page, 'Welcome.md')).not.toContain('Right. ')
 		// Redo brings it back in both.

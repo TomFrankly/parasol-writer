@@ -5,18 +5,18 @@
 -->
 <script lang="ts">
 	import { DetailFields, EmptyState, type DetailField } from '@parasolui/ui/desktop'
-	import { countWords, pageSchemaWith } from '@parasolui/editor'
+	import { countWords } from '@parasolui/editor'
 	import { readingText } from '@parasolui/ui/writing'
 	import { reading } from '../../lib/reading.svelte'
 	import { shortDate } from '../../lib/dates'
 	import type { PluginApp } from '../../lib/plugins/plugin.svelte'
 	import { PageProperties, ViewModel } from '@parasolui/views'
 	import { blockTree, rowOf } from '../../lib/blocks/block-tree.svelte'
+	import { pageSchema } from '../../lib/blocks/page-schema'
 	import { factsOfRow } from './facts'
 
 	// The app's state for plugins is the notes'; a Block Tree's pages come from its own tree.
 	let { app: _app }: { app: PluginApp } = $props()
-	const schema = pageSchemaWith({ footnotes: true })
 	const node = $derived(blockTree.active ? (blockTree.get(blockTree.active) ?? null) : null)
 	/** A database row's page in front (opened in a tab): its database and its text's counts. */
 	const row = $derived(blockTree.active ? null : rowOf(blockTree.current))
@@ -36,7 +36,7 @@
 		void blockTree.doc(id).then((doc) => {
 			if (stale) return
 			try {
-				const page = doc ? schema.nodeFromJSON(doc) : null
+				const page = doc ? pageSchema.nodeFromJSON(doc) : null
 				counts = { words: page ? countWords(page) : 0, characters: page ? page.textBetween(0, page.content.size, '\n', ' ').length : 0 }
 			} catch {
 				counts = { words: 0, characters: 0 }

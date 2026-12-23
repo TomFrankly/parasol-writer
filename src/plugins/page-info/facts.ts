@@ -1,18 +1,17 @@
 /** What Page Info says about the open note or row besides its properties, for the side pane's tab and the phone's card. */
 import type { DetailField } from '@parasolui/ui/desktop'
-import { countWords, pageSchemaWith } from '@parasolui/editor'
+import { countWords } from '@parasolui/editor'
 import { readingText } from '@parasolui/ui/writing'
 import { reading } from '../../lib/reading.svelte'
 import { blockTree, rowOf } from '../../lib/blocks/block-tree.svelte'
-
-const schema = pageSchemaWith({ footnotes: true })
+import { pageSchema } from '../../lib/blocks/page-schema'
 
 function counts(row: { db: string; row: string }): { words: number; characters: number } {
 	const db = blockTree.dbs.get(row.db)
 	void db.source.cell(row.row, db.source.fields[0]?.id ?? '') // read again after an edit
 	try {
 		const doc = db.loaded ? db.source.body(row.row) : null
-		const page = doc ? schema.nodeFromJSON(doc) : null
+		const page = doc ? pageSchema.nodeFromJSON(doc) : null
 		return { words: page ? countWords(page) : 0, characters: page ? page.textBetween(0, page.content.size, '\n', ' ').length : 0 }
 	} catch {
 		return { words: 0, characters: 0 }

@@ -1,5 +1,5 @@
 /**
- * The phone app's sign-in to a private copy of Writer (docs/private-copy.md). iOS does all of it and
+ * The phone app's sign-in to a private copy of Writer (docs/sync.md). iOS does all of it and
  * keeps the tokens (ios/App/App/Account.swift); the page only hears who is signed in, and where.
  */
 export type Account = { address: string; email: string }

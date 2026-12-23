@@ -47,7 +47,7 @@ async function answer(request: Request, env: ApiEnv, email: string): Promise<Res
 	const { WORKSPACES, ACCOUNTS, MEDIA } = env
 	if (top === 'me' && id === undefined) return say(200, { email, sync: !!(WORKSPACES && ACCOUNTS && MEDIA) })
 	if (top !== 'workspaces' || rest.length) return say(404, { error: 'Nothing here.' })
-	if (!WORKSPACES || !ACCOUNTS || !MEDIA) return say(503, { error: 'This copy isn’t set up to sync (docs/private-copy.md).' })
+	if (!WORKSPACES || !ACCOUNTS || !MEDIA) return say(503, { error: 'This copy isn’t set up to sync (docs/sync.md).' })
 
 	const account = ACCOUNTS.get(ACCOUNTS.idFromName(email))
 	const inAccount = (method: string, path = '', body?: object) => account.fetch(new Request(`https://account/${path}`, { method, body: body && JSON.stringify(body) }))
