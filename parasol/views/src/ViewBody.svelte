@@ -24,6 +24,7 @@
 		views,
 		lead,
 		end,
+		settingsButton,
 		onnew,
 		newLabel,
 		searchPlaceholder,
@@ -42,6 +43,8 @@
 		lead?: Snippet
 		/** Drawn at the toolbar's end, after ⋯. */
 		end?: Snippet
+		/** Drawn in place of the toolbar's Settings button. */
+		settingsButton?: Snippet
 		/** The toolbar's New button (last in it), and its label ('New'). */
 		onnew?: () => void
 		/** The New button's label. Default: 'New'. */
@@ -65,7 +68,7 @@
 	const Layout = $derived(layoutOf(vm.layout).component)
 </script>
 
-<Toolbar {vm} {views} {lead} {end} {onnew} {newLabel} {searchPlaceholder} {toolbar} {tabs} {sidebarToggle} />
+<Toolbar {vm} {views} {lead} {end} {settingsButton} {onnew} {newLabel} {searchPlaceholder} {toolbar} {tabs} {sidebarToggle} />
 <div class="dv-body">
 	<div class="dv-main">
 		<div class="dv-layout" aria-busy={busy || undefined}>

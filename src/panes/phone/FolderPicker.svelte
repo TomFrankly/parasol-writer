@@ -2,11 +2,13 @@
 <script lang="ts">
 	import * as Drawer from '@parasolui/ui/drawer'
 	import { ParasolIcon } from '@parasolui/ui/icon'
+	import { Icon } from '@parasolui/ui/icon-picker'
+	import { iconOf } from '@parasolui/ui/icon-value'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
 	import { phoneHome } from '../../lib/phone/capture.svelte'
 
 	let { open = $bindable(false) }: { open?: boolean } = $props()
-	const folders = $derived(open ? blockTree.folders().map((f) => ({ id: f.id, label: blockTree.folderPath(f.id), inbox: f.title?.trim().toLowerCase() === 'inbox' })) : [])
+	const folders = $derived(open ? blockTree.folders().map((f) => ({ id: f.id, label: blockTree.folderPath(f.id), icon: iconOf(f.icon) ?? (f.title?.trim().toLowerCase() === 'inbox' ? 'lucide:inbox' : 'lucide:folder') })) : [])
 	const now = $derived(phoneHome.folder)
 </script>
 
@@ -20,7 +22,7 @@
 			{#each folders as f (f.id)}
 				<!-- button-ok: a sheet's row is the whole tap target, with its check at the end -->
 				<button type="button" class="pw-folder-row parasol-focus-inset" aria-pressed={f.id === now} onclick={() => ((phoneHome.folder = f.id), (open = false))} data-testid="capture-folder-row">
-					<ParasolIcon name={f.inbox ? 'lucide:inbox' : 'lucide:folder'} class="size-4.5 text-muted-foreground" />
+					<Icon value={f.icon} size="1.125rem" class="text-muted-foreground" />
 					<span class="pw-folder-name">{f.label}</span>
 					{#if f.id === now}<ParasolIcon name="lucide:check" class="size-4.5 text-primary" />{/if}
 				</button>

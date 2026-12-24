@@ -1463,3 +1463,12 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **A note with audio in it had no headings in the side pane, and 0 words in Note Info.** Both read the note with a schema that didn't know the audio block. They use the editor's own blocks now (`src/lib/blocks/page-schema.ts`).
 - **[Sync your notes](sync.md)** is the way to set up a private copy, from the code to the second device. It replaces `private-copy.md`. The README is written again around the three workspace types.
 - **GitHub** is in the sidebar, under Theme.
+
+### Notes and Block Tree catch up with Markdown Files (Dec 24)
+
+- **Icons on tiles.** Folders, tags, All Notes and Bookmarks in a Notes workspace, and pages in a Block Tree, sit on their color's tile, and an emoji takes a background (`src/panes/sidebar-rows.css`, one stylesheet for both sidebars). Change Icon is in every row's menu, and the notes list's own icon is a button. Tags in a Notes workspace have icons now, kept in the workspace, so they're in its backups and its sync.
+- **One set of list tools.** Sort, Search and View Options are the same icons in the same places in both, over a hairline. View Options is the short panel Markdown Files had (`ViewOptions.svelte`). In a Notes workspace it sets the folder's own view (`src/lib/blocks/view-look.ts`), and More Options… opens the views' full settings: filters, groups and every property.
+- **A Notes list starts with the look of a Markdown one:** the date above the title, and two lines of the note. A list nobody had set up takes it too. A phone keeps its two-line rows. All Notes reads its previews from each note's folder.
+- **Import Notes…** works in a Notes workspace, from a folder's menu, Settings and the command bar: Markdown files or a zip, with its folders, tags and images. F2 renames a folder or page.
+- **kit gap** The views' compact bar couldn't hold an app's own View Options in place of Settings. Patched (`settingsButton`), item 237. The kit has no icon tile for the picker's Background, item 238.
+- Still only in Markdown Files: notes inside the folder tree, with its sorting options. A Block Tree has no import.

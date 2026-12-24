@@ -627,11 +627,11 @@ test.describe('a Notes workspace', () => {
 		expect((await row.boundingBox())!.height).toBe((await welcome.boundingBox())!.height)
 		await fits(page)
 		await shot(page, 'notes-rows')
-		// A wide window shows both dates in full, under a header of its own.
+		// A wide window has the list's own look (the date over the name, the note's opening words), under a header of its own.
 		await page.setViewportSize({ width: 1280, height: 800 })
 		await expect(page.getByTestId('notes-list').locator('.parasol-list-header')).toHaveCount(1)
-		await expect(row.locator('[data-field="created"]')).toBeVisible()
-		await expect(row.locator('[data-field="edited"]')).toContainText(/\d{4}/)
+		await expect(row.locator('[data-field="edited"]')).toHaveCount(0)
+		await expect(welcome).toContainText('Your notes are kept')
 		expect(errors).toEqual([])
 	})
 

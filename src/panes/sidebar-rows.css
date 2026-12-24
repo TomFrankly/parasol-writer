@@ -1,0 +1,44 @@
+/* The sidebar's rows, in every kind of workspace: FolderNav (Markdown) and PageTree (Notes, Block Tree). */
+/* A roomier tree than the kit's default: taller rows, the icon on a tile with room round it,
+   and the label at the notes list's inset, so the two panes line up. */
+.pw-nav .pw-row.parasol-sidebar-item {
+	height: calc(var(--parasol-row-h) + var(--parasol-space-1));
+	gap: var(--parasol-space-3);
+	/* Room for the tile's ring inside the row (the tree indents with its lists, not this). */
+	padding-inline-start: var(--parasol-space-3);
+}
+.parasol-sidebar[data-mode='rail'] .pw-nav .pw-row.parasol-sidebar-item {
+	padding-inline-start: revert-layer;
+}
+/* A folder's chevron (shown on hover in place of its icon) sits in a box the size of the icon's
+   tile and right over it, so it's centered where the icon was. */
+.pw-nav .parasol-sidebar-li:has(> .pw-row) > .parasol-sidebar-disclose {
+	inset-inline-start: calc(var(--parasol-space-3) - var(--parasol-space-1));
+	width: calc(var(--parasol-icon-md) + 2 * var(--parasol-space-1));
+	height: calc(var(--parasol-row-h) + var(--parasol-space-1));
+}
+/* Open Folder… reads as an action under the folders, not one of them. */
+.pw-nav .pw-row.pw-add {
+	color: var(--muted-foreground);
+}
+/* The tile is drawn round the icon (a fill and a ring of the same color), so the icon keeps the
+   kit's column and the label its inset. */
+/* workaround: the kit has no icon tile outside the palette, so this draws one on its icon's classes. */
+/* A folder's or tag's icon on a tile of its color's tint, in the hue's text color (the command
+   palette's tiles). An emoji or a picture has no tile. */
+.pw-nav .pw-row > .parasol-sidebar-icon[data-icon-type='icon'] {
+	border-radius: var(--parasol-radius-2);
+	background: var(--pw-tile, var(--parasol-tint-hover));
+	box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile, var(--parasol-tint-hover));
+	color: var(--pw-tile-ink, var(--muted-foreground));
+}
+/* An emoji with a background picked for it (the picker's Background) sits on that tint's tile. */
+.pw-nav .pw-row > .parasol-sidebar-icon[data-icon-type='emoji'] {
+	border-radius: var(--parasol-radius-2);
+	background: var(--pw-tile, transparent);
+	box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile, transparent);
+}
+/* A note's or a file's row in the tree: a plain icon, no tile (the folders' tiles mark the folders). */
+.pw-nav .pw-row.pw-leaf > .parasol-sidebar-icon {
+	color: var(--muted-foreground);
+}

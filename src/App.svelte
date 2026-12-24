@@ -1733,7 +1733,7 @@
 		{ id: 'page.exportAll', label: notesShape ? 'Export All Notes' : 'Export All Pages', group: 'Pages', icon: 'lucide:archive', aliases: ['Download', 'Markdown', 'Zip'], enabled: () => blocks && blockTree.status === 'ready', run: () => void (notesShape ? blockTree.exportNotes(null) : blockTree.exportMarkdown(null)) },
 		{ id: 'page.trash', label: 'Move Page to Trash', group: 'Pages', icon: 'lucide:trash-2', enabled: () => blocks && !!blockTree.currentPage, run: () => blockTree.currentPage && blockTree.trash(blockTree.currentPage) },
 		{ id: 'note.export', label: 'Export Note', group: 'Notes', icon: 'lucide:download', aliases: ['Download', 'Markdown', 'Save as'], enabled: () => !!ws.note, run: () => void exportNote() },
-		{ id: 'note.import', label: 'Import Notes…', group: 'Notes', icon: 'lucide:file-up', aliases: ['Upload', 'Markdown', 'Zip', 'Open file'], enabled: () => ws.roots.some((r) => r.fs), run: () => void importNow(ws) },
+		{ id: 'note.import', label: 'Import Notes…', group: 'Notes', icon: 'lucide:file-up', aliases: ['Upload', 'Markdown', 'Zip', 'Open file'], enabled: () => (notesShape ? blockTree.status === 'ready' : ws.roots.some((r) => r.fs)), run: () => void (notesShape ? blockTree.importNotes() : importNow(ws)) },
 		{ id: 'note.exportAll', label: 'Export All Notes', group: 'Notes', icon: 'lucide:archive', aliases: ['Download', 'Zip', 'Backup'], enabled: () => ws.roots.some((r) => r.fs), run: () => void exportAllNotes() },
 		{
 			id: 'note.open',
@@ -1758,10 +1758,10 @@
 			enabled: () => (notesShape ? !!noteRow() : !!note && writable(note.id)),
 			page: (): Item[] => {
 				const key = noteRow()
-				if (key) return blockTree.folders().filter((f) => f.id !== rowOf(key)?.db).map((f) => ({ id: f.id, label: f.title || 'Untitled', icon: 'lucide:folder', hint: blockTree.path(f.id).slice(0, -1).map((n) => n.title || 'Untitled').join(' › '), run: () => void blockTree.moveNote(key, f.id) }))
+				if (key) return blockTree.folders().filter((f) => f.id !== rowOf(key)?.db).map((f) => ({ id: f.id, label: f.title || 'Untitled', icon: blockTree.iconOf(f), hint: blockTree.path(f.id).slice(0, -1).map((n) => n.title || 'Untitled').join(' › '), run: () => void blockTree.moveNote(key, f.id) }))
 				return ws.folders
 					.filter((f) => note && f.root === note.root && f.id !== note.folder)
-					.map((f) => ({ id: f.id, label: f.name, icon: 'lucide:folder', hint: ws.pathTo(f.parent).map((x) => x.name).join(' › '), run: () => note && void moveNote(note.id, f.id) }))
+					.map((f) => ({ id: f.id, label: f.name, icon: folderIcon(ws, f), hint: ws.pathTo(f.parent).map((x) => x.name).join(' › '), run: () => note && void moveNote(note.id, f.id) }))
 			},
 			pageSearched: false,
 			run: () => ((paletteAt = 'note.move'), (paletteOpen = true)),
@@ -1831,8 +1831,8 @@
 			enabled: () => !blocks || notesShape,
 			page: (): Item[] =>
 				notesShape
-					? blockTree.folders().map((f) => ({ id: f.id, label: f.title || 'Untitled', icon: 'lucide:folder', hint: blockTree.path(f.id).slice(0, -1).map((n) => n.title || 'Untitled').join(' › '), current: f.id === blockTree.listShown(), run: () => blockTree.go(f.id) }))
-					: ws.folders.map((f) => ({ id: f.id, label: f.name, icon: 'lucide:folder', hint: ws.pathTo(f.parent).map((x) => x.name).join(' › '), current: f.id === ws.folder, run: () => goToFolder(f.id) })),
+					? blockTree.folders().map((f) => ({ id: f.id, label: f.title || 'Untitled', icon: blockTree.iconOf(f), hint: blockTree.path(f.id).slice(0, -1).map((n) => n.title || 'Untitled').join(' › '), current: f.id === blockTree.listShown(), run: () => blockTree.go(f.id) }))
+					: ws.folders.map((f) => ({ id: f.id, label: f.name, icon: folderIcon(ws, f), hint: ws.pathTo(f.parent).map((x) => x.name).join(' › '), current: f.id === ws.folder, run: () => goToFolder(f.id) })),
 			run: () => ((paletteAt = 'folder.go'), (paletteOpen = true)),
 		},
 		{
@@ -1843,8 +1843,8 @@
 			enabled: () => (notesShape ? blockTree.tags().length > 0 : ws.tags.length > 0),
 			page: (): Item[] =>
 				notesShape
-					? blockTree.tags().map((t) => ({ id: t.id, label: t.label, icon: 'lucide:hash', current: TAG + t.id === blockTree.listShown(), run: () => blockTree.go(TAG + t.id) }))
-					: ws.tags.map((t) => ({ id: t.id, label: t.label, icon: 'lucide:hash', current: t.id === ws.tag, run: () => pickTag(t.id) })),
+					? blockTree.tags().map((t) => ({ id: t.id, label: t.label, icon: blockTree.tagIcon(t.id), current: TAG + t.id === blockTree.listShown(), run: () => blockTree.go(TAG + t.id) }))
+					: ws.tags.map((t) => ({ id: t.id, label: t.label, icon: icons.tag(t.id), current: t.id === ws.tag, run: () => pickTag(t.id) })),
 			run: () => ((paletteAt = 'tag.go'), (paletteOpen = true)),
 		},
 		{
@@ -2003,7 +2003,7 @@
 				<PhoneHome copy={homeCopy} {captures} switcher={welcomeSwitcher} tools={homeTools} onopen={(key) => openPhoneNote(key, 'home')} onlist={openHomeList} oncapture={(kind) => capture(kind)} onfolder={() => void pickCaptureFolder()} onsearch={openSearch} />
 			{:else if blocks}
 				<Sidebar id="pw-sidebar" label="Parasol Writer" buttons={sideButtons} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={480}>
-					{#if blockTree.status === 'ready'}<PageTree rail={sidebarMode !== 'open' && !narrow} />{/if}
+					{#if blockTree.status === 'ready'}<PageTree rail={sidebarMode !== 'open' && !narrow} onimport={commands.get('note.import') ? (id) => void blockTree.importNotes(id) : undefined} />{/if}
 				</Sidebar>
 			{:else if !empty}
 				<Sidebar id="pw-sidebar" label="Parasol Writer" buttons={sideButtons} toggleAt="start" bind:mode={sidebarMode} footer={foot} minWidth={180} maxWidth={app.treeNotes ? 1000 : 360}>
@@ -2119,7 +2119,7 @@
 			{#if blocks && formulaAsk.field}{@const field = formulaAsk.field}{#await import('./panes/blocks/DbFormula.svelte') then { default: DbFormula }}<DbFormula {field} close={() => (formulaAsk.field = null)} />{/await}{/if}
 			{#if trashSeen}{#if blocks}{#await import('./panes/blocks/PageTrash.svelte') then { default: PageTrash }}<PageTrash bind:open={pageTrashOpen} />{/await}{:else}{#await import('./panes/TrashDialog.svelte') then { default: TrashDialog }}<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />{/await}{/if}{/if}
 			<SpellMenu {speller} onsettings={() => openSettings('spelling')} />
-			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} look={narrow ? undefined : look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void (blocks ? (notesShape ? blockTree.exportNotes(blockTree.current) : blockTree.exportMarkdown(blockTree.currentPage)) : exportNote())} onexportall={() => void (blocks ? (notesShape ? blockTree.exportNotes(null) : blockTree.exportMarkdown(null)) : exportAllNotes())} onimport={() => void importNow(ws)} onbackup={() => void downloadBackup()} onrestored={(id) => void switchWorkspace(id)} />{/await}{/if}
+			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} look={narrow ? undefined : look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void (blocks ? (notesShape ? blockTree.exportNotes(blockTree.current) : blockTree.exportMarkdown(blockTree.currentPage)) : exportNote())} onexportall={() => void (blocks ? (notesShape ? blockTree.exportNotes(null) : blockTree.exportMarkdown(null)) : exportAllNotes())} onimport={commands.get('note.import') ? () => void commands.run('note.import') : undefined} onbackup={() => void downloadBackup()} onrestored={(id) => void switchWorkspace(id)} />{/await}{/if}
 			{#if DEV}<MarkupMode app="Parasol Writer" />{/if}
 			{#if timerOn}<FloatingTimer {timer} paper={paperOn} />{/if}
 			{#if narrow}

@@ -13,6 +13,7 @@ import { persisted } from '@parasolui/ui/persisted'
 import { isNativeApp } from '../native'
 import type { SectionStep } from '@parasolui/editor'
 import type { Picture } from '@parasolui/ui/picture'
+import { iconOf, type IconValue } from '@parasolui/ui/icon-value'
 import type { CoverHeight } from '@parasolui/ui/cover'
 import { pagesService, type NodeIcon, type PagesService, type TreeNode } from '@parasolui/tree'
 import { ReactiveTree } from '@parasolui/tree/svelte'
@@ -24,6 +25,7 @@ import { blocksOf, type PageVersion, type StoredFile, type StoredPage } from './
 import { firstPages } from './first-pages'
 import { firstFolder, folderSeed } from './notes'
 import { Databases, type DbSeed } from './databases.svelte'
+import type { MemoryRow } from '@parasolui/views'
 import { setFormulaCell, setKeepChars, setRelationEditor } from './db-source.svelte'
 import FormulaCell from '../../panes/blocks/FormulaCell.svelte'
 import RelationPicker from '../../panes/blocks/RelationPicker.svelte'
@@ -71,12 +73,29 @@ export const rowOf = (key: string | null | undefined) => (key && key.length > 37
 /** The tree's node for a tab's document: the page itself, or a row's database. */
 const nodeOf = (key: string) => rowOf(key)?.db ?? key
 
+/** The path a note in `dir` means by a relative address ("../img/a%20b.png"). */
+function within(dir: string, src: string): string {
+	let path = src
+	try {
+		path = decodeURIComponent(src)
+	} catch {
+		// Not encoded: as written.
+	}
+	const out = path.startsWith('/') ? [] : dir.split('/').filter(Boolean)
+	for (const part of path.split('/')) {
+		if (part === '..') out.pop()
+		else if (part && part !== '.') out.push(part)
+	}
+	return out.join('/')
+}
+
 /** What a block stores for a file kept in the workspace (`files` in the vault), before its id. */
 const ATTACHMENT = 'attachment:'
 const TABS = workspaceKey('parasol-writer:page-tabs')
 /** What a Notes workspace's list pane shows besides a folder or All Notes. */
 export const BOOKMARKS = 'bookmarks'
 export const TAG = 'tag:'
+const TAG_ICON: IconValue = { type: 'icon', name: 'lucide:hash' }
 /** Typing keeps a version of a page at most this often. */
 const VERSION_EVERY = 10 * 60_000
 
@@ -220,6 +239,7 @@ class BlockTree {
 			keepTabs(this.tabs, TABS, globalThis.localStorage)
 			if (this.notes && !pages.length) await this.plantNotes()
 			if (this.notes) await this.bringNotes()
+			if (this.notes) await this.readTagIcons()
 			this.prune()
 			if (!this.tabs.has) {
 				const last = this.saved.current.last
@@ -515,6 +535,7 @@ class BlockTree {
 		}
 		await Promise.all([...rows].map(([db, ids]) => this.dbs.take(db, [...ids])))
 		await Promise.all(views.map((db) => this.dbs.takeViews(db)))
+		if (keys.includes('setting:tag-icons')) await this.readTagIcons()
 		if (keys.some((k) => k.startsWith('rec:'))) this.dbs.trashRev++
 		if (keys.some((k) => k.startsWith('ver:'))) this.versionsRev++
 		redrawLinks()
@@ -678,6 +699,24 @@ class BlockTree {
 
 	rename(id: string, title: string) {
 		this.tree.rename(id, title)
+	}
+	/** A folder's, page's or database's icon: its own, else what kind of thing it is. */
+	iconOf(n: PageNode): IconValue {
+		return iconOf(n.icon) ?? { type: 'icon', name: n.kind === 'all-notes' ? 'lucide:files' : n.kind !== 'database' ? 'lucide:file-text' : n.folder ? 'lucide:folder' : 'lucide:database' }
+	}
+	/** Tags' own icons, by tag id (its name, lower case): one of the workspace's settings, so in its backups and its sync. */
+	private tagIcons = $state.raw<Record<string, IconValue>>({})
+	tagIcon(id: string): IconValue {
+		return this.tagIcons[id] ?? TAG_ICON
+	}
+	setTagIcon(id: string, icon: IconValue | null) {
+		const { [id]: _, ...rest } = this.tagIcons
+		this.tagIcons = icon ? { ...rest, [id]: icon } : rest
+		void this.setSetting('tag-icons', this.tagIcons)
+	}
+	private async readTagIcons() {
+		const kept = await this.setting('tag-icons')
+		this.tagIcons = kept && typeof kept === 'object' ? (kept as Record<string, IconValue>) : {}
 	}
 	setIcon(id: string, icon: NodeIcon | null) {
 		this.tree.update(id, { icon: icon ?? undefined })
@@ -855,6 +894,41 @@ class BlockTree {
 	private async bringNotes() {
 		const old = (await this.vault!.call<{ path: string; text: string; created: number; modified: number }[]>('oldNotes')).filter((n) => !n.path.split('/').some((part) => part.startsWith('.')))
 		if (!old.length) return
+		await this.bring(old)
+		toaster.success(old.length === 1 ? 'Brought in 1 note from this workspace’s Markdown files' : `Brought in ${old.length} notes from this workspace’s Markdown files`)
+	}
+
+	/**
+	 * Import Notes…: Markdown files, or zips of them (an Export's, another app's), into a folder, a
+	 * zip's folders inside it. An image goes in the note's own text, and any other file a note shows
+	 * is kept in the workspace, as when they're added by hand.
+	 */
+	async importNotes(into: string | null = null): Promise<void> {
+		const { incoming, pickFiles } = await import('../export/import')
+		const picked = await pickFiles()
+		if (!picked.length) return
+		try {
+			const text = new TextDecoder()
+			const now = Date.now()
+			const all = await incoming(picked)
+			const isNote = (path: string) => /\.(md|markdown|txt)$/i.test(path)
+			const notes = all.filter((f) => isNote(f.path)).map((f) => ({ path: f.path, text: typeof f.data === 'string' ? f.data : text.decode(f.data), created: now, modified: now }))
+			if (!notes.length) return void toaster.error('There were no notes in that file.')
+			const files = new Map(all.filter((f) => !isNote(f.path)).map((f) => [f.path, f.data]))
+			const shown = this.listShown()
+			const folder = into ?? (shown && this.tree.get(shown)?.folder ? shown : null) ?? this.folders()[0]?.id ?? this.newFolder('Notes')
+			await this.bring(notes, folder, files)
+			// Folders that came with them show.
+			if (this.hasChildren(folder)) this.setOpen(folder, true)
+			this.go(folder)
+			toaster.success(`Imported ${notes.length} ${notes.length === 1 ? 'note' : 'notes'} into ${this.title(folder) || 'Untitled'}`)
+		} catch (e) {
+			toaster.error(e instanceof Error ? e.message : String(e))
+		}
+	}
+
+	/** Markdown files as notes, each in a folder named for the file's own (inside `into`, when given), with the files they show (`files`, by path). */
+	private async bring(old: { path: string; text: string; created: number; modified: number }[], into: string | null = null, files: Map<string, Uint8Array | string> = new Map()) {
 		const [{ readNote }, { docJSON, pageSchemaWith }, { tagsOf }, { NOTE_FIELDS, folderViews }] = await Promise.all([import('../markdown/note-file'), import('@parasolui/editor'), import('../workspace/tags'), import('./notes')])
 		const schema = pageSchemaWith({ footnotes: true })
 		const byFolder = new Map<string, typeof old>()
@@ -865,7 +939,7 @@ class BlockTree {
 		const made = new Map<string, string>()
 		const fresh = new Set<string>()
 		const folderFor = (dir: string): string | null => {
-			if (!dir) return null
+			if (!dir) return into
 			if (made.has(dir)) return made.get(dir)!
 			const parts = dir.split('/')
 			const parent = folderFor(parts.slice(0, -1).join('/'))
@@ -878,7 +952,8 @@ class BlockTree {
 		for (const [dir, notes] of byFolder) {
 			const tags = new Map<string, { id: string; label: string; hue: 'gray' }>()
 			const bodies: Record<string, unknown> = {}
-			const rows = notes.map((n) => {
+			const rows: MemoryRow[] = []
+			for (const n of notes) {
 				const id = crypto.randomUUID()
 				let doc: unknown = null
 				try {
@@ -886,12 +961,12 @@ class BlockTree {
 				} catch {
 					doc = { type: 'doc', content: [{ type: 'paragraph', content: n.text ? [{ type: 'text', text: n.text }] : [] }] }
 				}
-				bodies[id] = doc
+				bodies[id] = files.size ? await this.withFiles(doc, dir, files) : doc
 				const named = tagsOf(n.text)
 				for (const t of named) if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), { id: t.toLowerCase(), label: t, hue: 'gray' })
 				const at = (ms: number) => new Date(ms || Date.now()).toISOString()
-				return { id, values: { name: n.path.split('/').pop()!.replace(/\.md$/i, ''), tags: named.map((t) => t.toLowerCase()), created: at(n.created), edited: at(n.modified || n.created) } }
-			})
+				rows.push({ id, values: { name: n.path.split('/').pop()!.replace(/\.(md|markdown|txt)$/i, ''), tags: named.map((t) => t.toLowerCase()), created: at(n.created), edited: at(n.modified || n.created) } })
+			}
 			const folder = folderFor(dir) ?? this.tree.children(null).find((n) => n.folder)?.id ?? this.newFolder('Notes')
 			const seedFields = NOTE_FIELDS().map((f) => (f.id === 'tags' ? { ...f, options: [...tags.values()] } : f))
 			const db = fresh.has(folder) ? this.dbs.get(folder, { fields: seedFields, rows, bodies, views: folderViews }, 'list') : this.dbs.get(folder)
@@ -910,7 +985,22 @@ class BlockTree {
 			db.views.all
 			await db.save()
 		}
-		toaster.success(old.length === 1 ? 'Brought in 1 note from this workspace’s Markdown files' : `Brought in ${old.length} notes from this workspace’s Markdown files`)
+	}
+	/** A note's document with the files beside it brought along: an image inside the text, any other file kept in the workspace. */
+	private async withFiles(doc: unknown, dir: string, files: Map<string, Uint8Array | string>): Promise<unknown> {
+		type Json = { attrs?: Record<string, unknown>; content?: Json[] }
+		const { dataUrl } = await import('../starter')
+		const { mimeOf } = await import('../export/import')
+		const walk = async (n: Json): Promise<Json> => {
+			const content = n.content && (await Promise.all(n.content.map(walk)))
+			const src = n.attrs?.src
+			const path = typeof src === 'string' && !/^[a-z][a-z0-9+.-]*:/i.test(src) ? within(dir, src) : null
+			const data = path === null ? undefined : files.get(path)
+			if (data === undefined) return content ? { ...n, content } : n
+			const file = new File([data as BlobPart], path!.split('/').pop()!, { type: mimeOf(path!) })
+			return { ...n, ...(content && { content }), attrs: { ...n.attrs, src: file.type.startsWith('image/') ? await dataUrl(file) : await this.saveFile(file) } }
+		}
+		return walk(doc as Json)
 	}
 
 	/**

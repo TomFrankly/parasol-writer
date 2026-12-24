@@ -13,12 +13,36 @@
 	import { persisted } from '@parasolui/ui/persisted'
 	import { SidebarItem, SidebarSection, shellTooltip, sidebarTree } from '@parasolui/ui/desktop'
 	import { BOOKMARKS, TAG, blockTree } from '../../lib/blocks/block-tree.svelte'
+	import { tileStyle } from '../../lib/workspace/icons.svelte'
+	import '../sidebar-rows.css'
+	import RowIconPicker from '../RowIconPicker.svelte'
 	import PageTreeRow from './PageTreeRow.svelte'
 
-	let { rail = false, onpick }: { rail?: boolean; /** A page was picked (a phone closes the sidebar). */ onpick?: () => void } = $props()
+	let { rail = false, onpick, onimport }: { rail?: boolean; /** Import Notes… from a folder's menu. */ onimport?: (folder: string) => void; /** A page was picked (a phone closes the sidebar). */ onpick?: () => void } = $props()
 
 	let renaming = $state<string | null>(null)
 	let menuFor = $state<string | undefined>()
+	const tags = $derived(blockTree.notes ? blockTree.tags() : [])
+	let tagMenuFor = $state<string | undefined>()
+	const tagFor = $derived(tags.find((t) => t.id === tagMenuFor))
+
+	let box = $state<HTMLElement | null>(null)
+	let iconPicker = $state<RowIconPicker | null>(null)
+	/** Change Icon from a row's menu: the picker beside its row (under Pages or Folders, else wherever the page is listed). */
+	function changeIcon(id: string) {
+		const node = blockTree.get(id)
+		const row = () => box?.querySelector<HTMLElement>(`[data-page-row="${CSS.escape(id)}"]`) ?? null
+		if (node) iconPicker?.pick({ label: node.folder ? 'Folder icon' : node.kind === 'database' ? 'Database icon' : 'Page icon', row, value: () => blockTree.iconOf(blockTree.get(id) ?? node), set: (icon) => blockTree.setIcon(id, icon), done: () => row()?.focus() })
+	}
+	function changeTagIcon(id: string) {
+		const row = () => box?.querySelector<HTMLElement>(`[data-tag-row="${CSS.escape(id)}"]`) ?? null
+		iconPicker?.pick({ label: 'Tag icon', row, value: () => blockTree.tagIcon(id), set: (icon) => blockTree.setTagIcon(id, icon), done: () => row()?.focus() })
+	}
+	$effect(() => {
+		if (menuFor !== undefined || tagMenuFor !== undefined) iconPicker?.preload()
+	})
+	const ALL = { type: 'icon', name: 'lucide:files' } as const
+	const MARKED = { type: 'icon', name: 'lucide:bookmark' } as const
 
 	// The open page's row stays in sight: opened from a link or a breadcrumb, the sidebar scrolls to it.
 	$effect(() => {
@@ -41,7 +65,6 @@
 		if (parent) renaming = id
 		else setTimeout(() => (renaming = id), 50)
 	}
-	const tags = $derived(blockTree.notes ? blockTree.tags() : [])
 	const pick = (fn: () => void) => () => {
 		fn()
 		onpick?.()
@@ -49,7 +72,7 @@
 </script>
 
 <ContextMenu.Root bind:value={() => menuFor, (v) => (menuFor = v as string | undefined)}>
-	<div class="contents" {@attach sidebarTree({ drop: (id, to, zone) => blockTree.move(id, to, zone), open: (id) => blockTree.setOpen(id, true) })} data-testid="page-tree">
+	<div class="pw-nav contents" bind:this={box} {@attach sidebarTree({ drop: (id, to, zone) => blockTree.move(id, to, zone), open: (id) => blockTree.setOpen(id, true) })} data-testid="page-tree">
 		{#if favorites.length}
 			<SidebarSection label="Favorites" collapsible bind:open={() => !shut.current.includes('favorites'), (o) => fold('favorites', o)}>
 				{#each favorites as page (page.id)}
@@ -68,8 +91,8 @@
 			{@const all = blockTree.allNotes()}
 			<!-- One section, so the two rows sit as close as a section's rows do. -->
 			<SidebarSection>
-				{#if all}<SidebarItem icon="lucide:files" label="All Notes" active={blockTree.listShown() === all} onclick={pick(() => blockTree.go(all))} data-testid="notes-all" />{/if}
-				<SidebarItem icon="lucide:bookmark" label="Bookmarks" active={blockTree.listShown() === BOOKMARKS} onclick={pick(() => blockTree.go(BOOKMARKS))} data-note-drop={BOOKMARKS} data-testid="notes-bookmarks" />
+				{#if all}<SidebarItem icon={ALL} class="pw-row" style={tileStyle(ALL)} label="All Notes" active={blockTree.listShown() === all} onclick={pick(() => blockTree.go(all))} data-testid="notes-all" />{/if}
+				<SidebarItem icon={MARKED} class="pw-row" style={tileStyle(MARKED)} label="Bookmarks" active={blockTree.listShown() === BOOKMARKS} onclick={pick(() => blockTree.go(BOOKMARKS))} data-note-drop={BOOKMARKS} data-testid="notes-bookmarks" />
 			</SidebarSection>
 			<SidebarSection label="Folders" collapsible bind:open={() => !shut.current.includes('folders'), (o) => fold('folders', o)}>
 				{#snippet actions()}
@@ -100,11 +123,23 @@
 			</SidebarSection>
 			{/if}
 			{#if tags.length}
-				<SidebarSection label="Tags" collapsible bind:open={() => !shut.current.includes('tags'), (o) => fold('tags', o)}>
-					{#each tags as t (t.id)}
-						<SidebarItem icon="lucide:tag" label={t.label} count={t.count} active={blockTree.listShown() === TAG + t.id} onclick={pick(() => blockTree.go(TAG + t.id))} data-testid="notes-tag" />
-					{/each}
-				</SidebarSection>
+				<ContextMenu.Root bind:value={() => tagMenuFor, (v) => (tagMenuFor = v as string | undefined)}>
+					<SidebarSection label="Tags" collapsible bind:open={() => !shut.current.includes('tags'), (o) => fold('tags', o)}>
+						{#each tags as t (t.id)}
+							<ContextMenu.Trigger value={t.id}>
+								{#snippet child({ props })}
+									<SidebarItem {...props} icon={blockTree.tagIcon(t.id)} class="pw-row" style={tileStyle(blockTree.tagIcon(t.id))} label={t.label} count={t.count} active={blockTree.listShown() === TAG + t.id} onclick={pick(() => blockTree.go(TAG + t.id))} data-tag-row={t.id} data-testid="notes-tag" />
+								{/snippet}
+							</ContextMenu.Trigger>
+						{/each}
+					</SidebarSection>
+					<ContextMenu.Content class="min-w-48">
+						{#if tagFor}
+							<ContextMenu.Item onSelect={pick(() => blockTree.go(TAG + tagFor.id))}><ParasolIcon name="lucide:hash" />Show Notes</ContextMenu.Item>
+							<ContextMenu.Item onSelect={() => changeTagIcon(tagFor.id)} data-testid="tag-menu-icon"><ParasolIcon name="lucide:smile" />Change Icon</ContextMenu.Item>
+						{/if}
+					</ContextMenu.Content>
+				</ContextMenu.Root>
 			{/if}
 		{:else}
 		<SidebarSection label="Pages" collapsible bind:open={() => !shut.current.includes('pages'), (o) => fold('pages', o)}>
@@ -133,6 +168,7 @@
 			{@const folder = !!blockTree.get(menuFor)?.folder}
 			{#if folder}
 				<ContextMenu.Item onSelect={() => menuFor && newFolder(menuFor)} data-testid="page-menu-folder-inside"><ParasolIcon name="lucide:folder-plus" />New Folder Inside</ContextMenu.Item>
+				{#if onimport}<ContextMenu.Item onSelect={() => menuFor && onimport(menuFor)} data-testid="page-menu-import-notes"><ParasolIcon name="lucide:file-up" />Import Notes…</ContextMenu.Item>{/if}
 				<ContextMenu.Item onSelect={() => menuFor && void blockTree.exportNotes(menuFor)} data-testid="page-menu-export-notes"><ParasolIcon name="lucide:download" />Export as Markdown</ContextMenu.Item>
 			{/if}
 			{#if NOTES_DATABASES && !blockTree.get(menuFor)?.parent && !blockTree.hasChildren(menuFor)}
@@ -142,7 +178,8 @@
 		{#if !(menuFor && blockTree.notes && blockTree.isDatabase(menuFor))}
 			<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.go(menuFor, { newTab: true }))} data-testid="page-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</ContextMenu.Item>
 		{/if}
-		<ContextMenu.Item onSelect={() => menuFor && (renaming = menuFor)} data-testid="page-menu-rename"><ParasolIcon name="lucide:pencil" />Rename</ContextMenu.Item>
+		<ContextMenu.Item onSelect={() => menuFor && (renaming = menuFor)} data-testid="page-menu-rename"><ParasolIcon name="lucide:pencil" />Rename<ContextMenu.Shortcut keys="F2" /></ContextMenu.Item>
+		<ContextMenu.Item onSelect={() => menuFor && changeIcon(menuFor)} data-testid="page-menu-icon"><ParasolIcon name="lucide:smile" />Change Icon</ContextMenu.Item>
 		<ContextMenu.Item onSelect={() => menuFor && blockTree.duplicate(menuFor)} data-testid="page-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</ContextMenu.Item>
 		{#if !blockTree.notes}
 			<ContextMenu.Item onSelect={() => menuFor && blockTree.setFavorite(menuFor, !blockTree.isFavorite(menuFor))} data-testid="page-menu-favorite"><ParasolIcon name="lucide:star" />{menuFor && blockTree.isFavorite(menuFor) ? 'Remove from Favorites' : 'Add to Favorites'}</ContextMenu.Item>
@@ -157,3 +194,4 @@
 		<ContextMenu.Item onSelect={() => menuFor && blockTree.trash(menuFor)} data-testid="page-menu-trash"><ParasolIcon name="lucide:trash-2" />Move to Trash</ContextMenu.Item>
 	</ContextMenu.Content>
 </ContextMenu.Root>
+<RowIconPicker bind:this={iconPicker} />

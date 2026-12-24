@@ -140,7 +140,7 @@ export async function writeStarter(fs: RootFS, kept: 'folder' | 'private' | 'ses
 
 type Json = { type: string; attrs?: Record<string, unknown>; content?: Json[]; text?: string }
 
-const dataUrl = (file: File) =>
+export const dataUrl = (file: File) =>
 	new Promise<string>((resolve, reject) => {
 		const r = new FileReader()
 		r.onload = () => resolve(String(r.result))

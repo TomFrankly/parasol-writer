@@ -44,10 +44,6 @@ export function setListLook(change: Partial<ListLook>) {
 	}
 }
 
-export function setGalleryLook(change: Partial<GalleryLook>) {
-	setListLook({ gallery: { ...listLook.current.gallery, ...change } })
-}
-
 /** Shows or hides one of the Table's columns. */
 export function showColumn(id: TableColumnId, shown: boolean) {
 	const hidden = listLook.current.table.hidden.filter((c) => c !== id)
@@ -68,4 +64,29 @@ export function rowHeightOf(look: ListLook, searching = false): string {
 	const lines = cardLines(look) + (searching && look.preview === 0 ? 1 : 0)
 	const date = look.dateAbove ? ' + var(--parasol-leading-caption) + var(--parasol-space-1)' : ''
 	return `calc(var(--parasol-space-5)${date} + ${lines} * var(--parasol-leading-body) + ${lines - 1} * var(--parasol-space-1))`
+}
+
+/** What View Options (ViewOptions.svelte) reads and sets. `layout` is null for one it doesn't offer (a board). */
+export type LookControl = {
+	look: Omit<ListLook, 'layout' | 'table'> & { layout: Layout | null; table: { hidden: string[] } }
+	set: (change: Partial<Omit<ListLook, 'table'>>) => void
+	/** The Table's columns a person can hide. */
+	columns: { id: string; label: string; description?: string }[]
+	showColumn: (id: string, shown: boolean) => void
+	/** Opens the rest of the list's settings, where it has more. */
+	more?: () => void
+}
+/** A Markdown workspace's: one look for every folder. */
+export const appLook: LookControl = {
+	get look() {
+		return listLook.current
+	},
+	set: setListLook,
+	columns: [
+		{ id: 'modified', label: 'Modified' },
+		{ id: 'created', label: 'Created' },
+		{ id: 'tags', label: 'Tags' },
+		{ id: 'folder', label: 'Folder', description: 'In All Notes, Bookmarks and tags' },
+	],
+	showColumn: (id, shown) => showColumn(id as TableColumnId, shown),
 }

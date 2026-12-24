@@ -404,6 +404,7 @@
 		onretry,
 		lead,
 		end,
+		settingsButton,
 		header,
 		onnew,
 		newRow,
@@ -538,6 +539,8 @@
 		lead?: Snippet
 		/** Drawn at the toolbar's end, after its ⋯ menu: the app's own buttons for the view (Upload). */
 		end?: Snippet
+		/** Drawn in place of the toolbar's Settings button: the app's own. The settings panel still opens with `vm.settings`. */
+		settingsButton?: Snippet
 		/** Drawn above the toolbar, in the view's column (a summary of what the view lists: totals, the last run). An open row's side pane sits beside it. */
 		header?: Snippet
 		/** The toolbar's New button, last in it as Notion's is: the app's own way to add a row (a dialog that asks for what a new one needs). Without it there's no button. */
@@ -1358,7 +1361,7 @@
 		<!-- A page in place of the view hides the view rather than closing it, so it comes back as it was. -->
 		<div class="dv-view" class:away={covered} inert={covered} {@attach searchMarks(() => vm.view.search)}>
 			{#if header}<div class="dv-header" data-testid="view-header">{@render header()}</div>{/if}
-			<ViewBody {vm} {views} lead={(onmenu && viewport.phone) || lead ? start : undefined} {end} onnew={newHandler} {newLabel} {searchPlaceholder} {toolbar} {tabs} {sidebarToggle} {busy} {settingsDocked}>
+			<ViewBody {vm} {views} lead={(onmenu && viewport.phone) || lead ? start : undefined} {end} {settingsButton} onnew={newHandler} {newLabel} {searchPlaceholder} {toolbar} {tabs} {sidebarToggle} {busy} {settingsDocked}>
 				{#if failed && !vm.source.rows.length}<div class="dv-empty-state" data-testid="view-error" {@attach markScrolls()}>
 						<EmptyState icon="lucide:cloud-off" title="Couldn't load these {vm.words.rows}" description={failed}>
 							{#snippet actions()}{#if retry}<Button variant="outline" size="sm" onclick={retry} data-testid="view-retry">Retry</Button>{/if}{/snippet}

@@ -17,6 +17,13 @@ export type Imported = { notes: number; files: number }
 
 type Incoming = { path: string; data: Uint8Array | string }
 
+const MIME: Record<string, string> = {
+	png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml', heic: 'image/heic',
+	mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', webm: 'audio/webm', mp4: 'video/mp4', mov: 'video/quicktime', pdf: 'application/pdf',
+}
+/** A file's type by its name: a zip doesn't say. */
+export const mimeOf = (path: string): string => MIME[path.slice(path.lastIndexOf('.') + 1).toLowerCase()] ?? 'application/octet-stream'
+
 const skipped = (path: string) => path.split('/').some((p) => !p || p.startsWith('.') || p === '__MACOSX')
 const isZip = (f: File) => /\.zip$/i.test(f.name) || f.type === 'application/zip' || f.type === 'application/x-zip-compressed'
 const noteExt = (name: string) => /\.(md|markdown|txt)$/i.exec(name)?.[0].toLowerCase() ?? null

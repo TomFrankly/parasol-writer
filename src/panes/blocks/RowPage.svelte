@@ -9,6 +9,7 @@
 	import { ViewHost, type PageEditorOptions, type PageWriting } from '@parasolui/views'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
+	import { Icon } from '@parasolui/ui/icon-picker'
 	import { iconOf } from '@parasolui/ui/icon-value'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { TableOfContentsMenu } from '@parasolui/ui/table-of-contents'
@@ -206,7 +207,7 @@
 						<DropdownMenu.SubTrigger data-testid="row-move"><ParasolIcon name="lucide:folder-input" />Move to</DropdownMenu.SubTrigger>
 						<DropdownMenu.SubContent class="max-h-80 min-w-48 overflow-y-auto">
 							{#each to as f (f.id)}
-								<DropdownMenu.Item onSelect={() => void blockTree.moveNote(id, f.id)} data-testid="row-move-to"><ParasolIcon name="lucide:folder" />{blockTree.folderPath(f.id)}</DropdownMenu.Item>
+								<DropdownMenu.Item onSelect={() => void blockTree.moveNote(id, f.id)} data-testid="row-move-to"><Icon value={blockTree.iconOf(f)} size="1rem" />{blockTree.folderPath(f.id)}</DropdownMenu.Item>
 							{/each}
 						</DropdownMenu.SubContent>
 					</DropdownMenu.Sub>

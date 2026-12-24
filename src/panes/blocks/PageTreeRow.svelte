@@ -9,8 +9,8 @@
 	import * as ContextMenu from '@parasolui/ui/context-menu'
 	import { InlineEdit } from '@parasolui/ui/inline-edit'
 	import { SidebarItem } from '@parasolui/ui/desktop'
-	import { iconOf } from '@parasolui/ui/icon-value'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
+	import { tileStyle } from '../../lib/workspace/icons.svelte'
 	import Self from './PageTreeRow.svelte'
 
 	let {
@@ -37,6 +37,7 @@
 	/** In a Notes workspace a folder opens only while it has folders inside, and a database never: its rows are in the list pane. */
 	const leaf = $derived(blockTree.notes && node?.kind === 'database' && !(node.folder && parent))
 	const label = $derived(node?.title || 'Untitled')
+	const icon = $derived(node && blockTree.iconOf(node))
 
 	function rename(title: string) {
 		renaming = null
@@ -50,7 +51,7 @@
 	{/each}
 {/snippet}
 
-{#if node}
+{#if node && icon}
 	{#if renaming === id && listed}
 		<li>
 			<InlineEdit editing value={node.title} label="Name of {label}" placeholder="Untitled" fieldClass="m-0 h-7 w-full px-2 py-0" oncommit={rename} oncancel={() => (renaming = null)} data-testid="page-rename" />
@@ -60,10 +61,13 @@
 			{#snippet child({ props })}
 				<SidebarItem
 					{...props}
-					icon={iconOf(node.icon) ?? (node.kind === 'database' ? (node.folder ? 'lucide:folder' : 'lucide:database') : 'lucide:file-text')}
+					{icon}
+					class="pw-row"
+					style={tileStyle(icon)}
 					{label}
 					active={(blockTree.current === id || blockTree.listShown() === id) && (listed || top)}
 					onclick={(e) => (blockTree.go(id, { newTab: e.metaKey || e.ctrlKey }), onpick?.())}
+					onkeydown={(e: KeyboardEvent) => ((props.onkeydown as ((e: KeyboardEvent) => void) | undefined)?.(e), e.key === 'F2' && listed && (e.preventDefault(), (renaming = id)))}
 					onauxclick={(e: MouseEvent) => e.button === 1 && (e.preventDefault(), blockTree.go(id, { newTab: true, background: true }))}
 					bind:expanded={() => (listed ? blockTree.isOpen(id) : openHere), (on) => (listed ? blockTree.setOpen(id, on) : (openHere = on))}
 					children={parent && !leaf ? inside : undefined}

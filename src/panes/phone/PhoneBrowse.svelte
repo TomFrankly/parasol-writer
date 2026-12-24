@@ -18,7 +18,7 @@
 	let { kind, onback, onpick }: { kind: 'folders' | 'tags'; onback: () => void; /** A folder's id, or a tag's list (`tag:<name>`). */ onpick: (list: string) => void } = $props()
 
 	const folders = $derived(blockTree.folders().map((f) => ({ id: f.id, label: blockTree.folderPath(f.id), icon: iconOf(f.icon) ?? (f.title?.trim().toLowerCase() === 'inbox' ? 'lucide:inbox' : 'lucide:folder'), count: phoneHome.folderCount(f.id) })))
-	const tags = $derived(blockTree.tags().map((t) => ({ id: TAG + t.id, label: t.label, icon: 'lucide:tag', count: t.count as number | undefined })))
+	const tags = $derived(blockTree.tags().map((t) => ({ id: TAG + t.id, label: t.label, icon: blockTree.tagIcon(t.id), count: t.count as number | undefined })))
 	const rows = $derived(kind === 'folders' ? folders : tags)
 
 	let naming = $state(false)

@@ -9,18 +9,23 @@
 	import { ViewHost, type RowMenuFor } from '@parasolui/views'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
-	import { iconOf } from '@parasolui/ui/icon-value'
-	import { Icon } from '@parasolui/ui/icon-picker'
+	import type { IconValue } from '@parasolui/ui/icon-value'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { ListHeader, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
-	import { PanelButton } from '@parasolui/ui/panel-button'
-	import { SortPanel, type ViewModel } from '@parasolui/views'
+	import type { ViewModel } from '@parasolui/views'
+	import { filterCount } from '@parasolui/views/core'
 	import { BOOKMARKS, TAG, blockTree, rowKey, rowOf } from '../../lib/blocks/block-tree.svelte'
 	import { AllNotes } from '../../lib/blocks/all-notes.svelte'
 	import { toaster } from '../../toaster'
 	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
 	import { dragNotesOut } from '../../lib/blocks/note-drag'
+	import { firstLook, phoneView, viewLook } from '../../lib/blocks/view-look'
 	import PhoneBack from '../phone/PhoneBack.svelte'
+	import { Icon } from '@parasolui/ui/icon-picker'
+	import HeaderIcon from '../HeaderIcon.svelte'
+	import SortButton from '../SortButton.svelte'
+	import ViewOptions from '../ViewOptions.svelte'
+	import ViewOptionsButton from '../ViewOptionsButton.svelte'
 
 	let {
 		newTip,
@@ -43,9 +48,11 @@
 	const tag = $derived(shown?.startsWith(TAG) ? shown.slice(TAG.length) : null)
 	const marked = $derived(shown === BOOKMARKS)
 	const everything = $derived(node?.kind === 'all-notes' || tag !== null || marked)
-	const head = $derived(
-		marked ? { title: 'Bookmarks', icon: 'lucide:bookmark' } : tag !== null ? { title: blockTree.tags().find((t) => t.id === tag)?.label ?? tag, icon: 'lucide:tag' } : { title: node?.title || 'Untitled', icon: iconOf(node?.icon) ?? (everything ? 'lucide:files' : node?.folder ? 'lucide:folder' : 'lucide:database') },
-	)
+	const head = $derived.by((): { title: string; icon: IconValue; set?: (icon: IconValue | null) => void } => {
+		if (marked) return { title: 'Bookmarks', icon: { type: 'icon', name: 'lucide:bookmark' } }
+		if (tag !== null) return { title: blockTree.tags().find((t) => t.id === tag)?.label ?? tag, icon: blockTree.tagIcon(tag), set: (icon) => blockTree.setTagIcon(tag, icon) }
+		return { title: node?.title || 'Untitled', icon: node ? blockTree.iconOf(node) : { type: 'icon', name: 'lucide:folder' }, set: node && !everything ? (icon) => blockTree.setIcon(node.id, icon) : undefined }
+	})
 	const db = $derived(shown && node?.kind === 'database' ? blockTree.dbs.get(shown) : null)
 	/** A database such as Tasks (not a folder of notes): its rows aren't notes, and its views are its own. */
 	const custom = $derived(node?.kind === 'database' && !node.folder)
@@ -87,6 +94,16 @@
 	const keyOf = (row: string) => (everything ? row : rowKey(shown!, row))
 	/** A phone's list of notes has one bar: the view's own, led by the list's name and ended by New Note. A database such as Tasks keeps its header, as its bar holds its views' tabs. */
 	const oneBar = $derived(phone && !custom)
+	/** The list as it's drawn: a phone's rows are its own. */
+	const folderView = $derived(db && (oneBar ? phoneView(db.views.view) : db.views.view))
+	const allView = $derived(oneBar ? phoneView(all.views.view) : all.views.view)
+	// A list made before View Options, and never set up, takes the look a new one starts with.
+	$effect(() => {
+		const view = custom ? null : everything ? all.views.view : db?.loaded ? db.views.view : null
+		if (view && view.kind === 'list' && !view.list) untrack(() => firstLook(view))
+	})
+	let optionsOpen = $state(false)
+	const look = $derived(vm && viewLook(vm, () => (optionsOpen = false)))
 	/** The one date a phone's row shows: Created when the list is sorted by it, else Last edited. */
 	const rowDate = $derived(vm?.view.sorts[0]?.field === 'created' ? 'created' : 'edited')
 	/** The folders a note can move to: every one but its own. */
@@ -149,19 +166,12 @@
 {/snippet}
 
 {#snippet sort()}
-	{#if oneBar}
-		<!-- A phone: the list's name leads the view's bar, in place of a header row of its own. -->
-		<span class="pw-notes-list-name">
-			<span class="pw-notes-list-icon"><Icon value={head.icon} size="1rem" /></span>
-			<h1 class="pw-notes-list-title">{head.title}</h1>
-			{#if count !== undefined}<span class="pw-notes-list-count">{count}</span>{/if}
-		</span>
-	{/if}
-	{#if vm}
-		<!-- As a Markdown workspace's notes list: Sort beside the list's search, with how many sorts are on. -->
-		<PanelButton icon="lucide:arrow-down-up" label="Sort" labels="hide" count={vm.view.sorts.length} countText={(n) => (n === 1 ? '1 sort' : `${n} sorts`)} align="start" class="w-80" data-testid="sort-notes">
-			<SortPanel {vm} />
-		</PanelButton>
+	{#if vm}<SortButton {vm} />{/if}
+{/snippet}
+
+{#snippet options()}
+	{#if vm && look}
+		<ViewOptionsButton bind:open={optionsOpen} count={filterCount(vm.view, vm.source.fields)}><ViewOptions control={look} /></ViewOptionsButton>
 	{/if}
 {/snippet}
 
@@ -178,7 +188,7 @@
 			<DropdownMenu.SubTrigger data-testid="row-menu-move"><ParasolIcon name="lucide:folder-input" />Move to</DropdownMenu.SubTrigger>
 			<DropdownMenu.SubContent class="max-h-80 min-w-48 overflow-y-auto">
 				{#each to as f (f.id)}
-					<DropdownMenu.Item onSelect={() => m.rows.forEach((r) => void blockTree.moveNote(keyOf(r), f.id))} data-testid="row-menu-move-to"><ParasolIcon name="lucide:folder" />{blockTree.folderPath(f.id)}</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={() => m.rows.forEach((r) => void blockTree.moveNote(keyOf(r), f.id))} data-testid="row-menu-move-to"><Icon value={blockTree.iconOf(f)} size="1rem" />{blockTree.folderPath(f.id)}</DropdownMenu.Item>
 				{/each}
 			</DropdownMenu.SubContent>
 		</DropdownMenu.Sub>
@@ -209,7 +219,7 @@
 	{:else}
 	<ListHeader title={head.title} count={count === undefined ? undefined : String(count)} sidebarToggle={phone}>
 		{#snippet leading()}
-			<span class="pw-notes-list-icon"><Icon value={head.icon} size="1rem" /></span>
+			<HeaderIcon icon={head.icon} label={tag !== null ? 'Tag icon' : custom ? 'Database icon' : 'Folder icon'} onchange={head.set} />
 		{/snippet}
 		{#snippet actions()}
 			<!-- A list wants a narrow pane, a table or a board a wide one: each list keeps its own. A phone's is the screen. -->
@@ -222,10 +232,10 @@
 	{/if}
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if everything}
-			<ViewHost bind:this={allHost} source={all.source} view={all.views.view} views={all.views} edgeFade={oneBar} rowIn="app" toolbar="compact" lead={sort} end={oneBar ? newNote : undefined} readOnly bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" {toaster} />
+			<ViewHost bind:this={allHost} source={all.source} view={allView} views={all.views} edgeFade={oneBar} rowIn="app" toolbar="compact" lead={sort} settingsButton={options} end={oneBar ? newNote : undefined} readOnly bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" {toaster} />
 		{:else if db && shown}
 			{#key shown}
-				<ViewHost bind:this={host} source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} edgeFade={oneBar} rowIn="app" toolbar="compact" tabs={custom} lead={sort} end={oneBar ? newNote : undefined} bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder={custom ? 'Search' : 'Find notes'} formulaEditor={dbFormulaEditor} {toaster} />
+				<ViewHost bind:this={host} source={db.source} loading={!db.loaded} view={folderView!} views={db.views} edgeFade={oneBar} rowIn="app" toolbar="compact" tabs={custom} settingsButton={custom ? undefined : options} lead={sort} end={oneBar ? newNote : undefined} bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder={custom ? 'Search' : 'Find notes'} formulaEditor={dbFormulaEditor} {toaster} />
 			{/key}
 		{/if}
 	</div>
@@ -235,23 +245,6 @@
 	/* A phone's list with a header of its own (a database such as Tasks): Back to home is in the header, so the view's toolbar doesn't show a second one. */
 	.pw-notes-list[data-phone]:not([data-one-bar]) :global(.dv-toolbar .parasol-sidebar-show) {
 		display: none;
-	}
-	/* A phone: the list's name in the view's bar, as the header draws it. It shortens, with an ellipsis, before the tools would leave the bar. */
-	.pw-notes-list-name {
-		display: flex;
-		align-items: center;
-		gap: var(--parasol-space-2);
-		min-width: 0;
-	}
-	.pw-notes-list-title {
-		min-width: 0;
-		margin: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-size: var(--parasol-type-title);
-		font-weight: var(--parasol-font-weight-semibold);
-		color: var(--foreground-strong);
 	}
 	/* A phone's list of notes: Back on a row of its own, then the list's name, large, as a menu. The view's own bar isn't shown: Sort and View Options are in that menu, Search and New on the bar under the list. */
 	.pw-notes-list-top {
@@ -330,11 +323,5 @@
 	.pw-notes-list[data-row-date='edited'] :global(.dv-list .dv-field[data-field='created']),
 	.pw-notes-list[data-row-date='created'] :global(.dv-list .dv-field[data-field='edited']) {
 		display: none;
-	}
-	.pw-notes-list-icon {
-		display: grid;
-		flex: none;
-		place-items: center;
-		color: var(--muted-foreground);
 	}
 </style>

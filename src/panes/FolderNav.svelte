@@ -15,9 +15,9 @@
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { InlineEdit } from '@parasolui/ui/inline-edit'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
-	import { sameIcon, type IconValue } from '@parasolui/ui/icon-value'
-	import { picker } from '@parasolui/ui/icon-picker/picker'
-	import * as Popover from '@parasolui/ui/popover'
+	import type { IconValue } from '@parasolui/ui/icon-value'
+	import './sidebar-rows.css'
+	import RowIconPicker from './RowIconPicker.svelte'
 	import { folderIcon, icons, tileStyle } from '../lib/workspace/icons.svelte'
 	import { splitId, type Folder, type Tag, type Workspace } from '../lib/workspace/workspace.svelte'
 	import { NOTE_DRAG } from './drag'
@@ -159,35 +159,21 @@
 
 	const iconOf = (f: Folder): IconValue => folderIcon(ws, f, true)
 
-	// workaround: IconPicker opens only from its own button, so a row's menu anchors one in a Popover.
 	// Change Icon from a folder's or a tag's menu: the picker beside its row.
-	let picking = $state<{ kind: 'folder' | 'tag'; id: string } | null>(null)
+	let iconPicker = $state<RowIconPicker | null>(null)
 	function changeIcon(kind: 'folder' | 'tag', id: string) {
-		// After the menu has closed and put focus back on its row, so the picker's search keeps it,
-		// and once the picker's code is in (its own chunk, fetched when a menu opens).
-		const loaded = picker.load()
-		requestAnimationFrame(() => requestAnimationFrame(() => void loaded.then((ok) => ok && (picking = { kind, id }))))
+		const key = kind === 'tag' ? `tag:${id}` : id
+		iconPicker?.pick({
+			label: kind === 'tag' ? 'Tag icon' : 'Folder icon',
+			row: () => row(key),
+			value: () => (kind === 'tag' ? icons.tag(id) : iconOf(ws.folders.find((f) => f.id === id) ?? ws.folders[0])),
+			set: (icon) => (kind === 'tag' ? icons.setTag(id, icon) : icons.setFolder(id, icon)),
+			done: () => void focusRow(key),
+		})
 	}
-	// A row's menu has Change Icon: the picker's code starts coming as the menu opens.
 	$effect(() => {
-		if (folderMenuOpen || tagMenuFor !== undefined) picker.preload()
+		if (folderMenuOpen || tagMenuFor !== undefined) iconPicker?.preload()
 	})
-	function picked(icon: IconValue | null) {
-		const was = picking && (picking.kind === 'tag' ? icons.tag(picking.id) : iconOf(ws.folders.find((f) => f.id === picking?.id) ?? ws.folders[0]))
-		if (picking?.kind === 'folder') icons.setFolder(picking.id, icon)
-		else if (picking) icons.setTag(picking.id, icon)
-		// Color recolors the icon shown, and Background gives an emoji its tile: the picker stays open
-		// for the icon itself (as EditableIcon's).
-		if (icon && was && sameIcon(icon, was)) return
-		const id = picking && (picking.kind === 'tag' ? `tag:${picking.id}` : picking.id)
-		picking = null
-		void tick().then(() => focusRow(id))
-	}
-	/** The picker opened from a menu: its search takes focus (not the popover's first button). */
-	function pickerFocus(e: Event) {
-		e.preventDefault()
-		requestAnimationFrame(() => box?.ownerDocument.querySelector<HTMLInputElement>('[role="dialog"][data-testid="icon-picker"] input')?.focus())
-	}
 	const row = (id: string | null) => (id ? box?.querySelector<HTMLElement>(`[data-tree-node="${CSS.escape(id)}"]`) : null)
 	const isRoot = (id: string) => splitId(id).path === ''
 	const noteOf = (id: string) => ws.notes.find((n) => n.id === id)
@@ -449,14 +435,7 @@
 			</ContextMenu.Content>
 		</ContextMenu.Root>
 	{/if}
-	<Popover.Root bind:open={() => !!picking, (v) => !v && (picking = null)}>
-		<Popover.Content customAnchor={picking ? row(picking.kind === 'tag' ? `tag:${picking.id}` : picking.id) : null} side="right" align="start" class="h-[min(26rem,70vh)] w-[min(24rem,calc(100vw-1rem))] p-0" trapFocus={false} onOpenAutoFocus={pickerFocus} aria-label={picking?.kind === 'tag' ? 'Change the tag icon' : 'Change the folder icon'} data-testid="icon-picker">
-			{#if picking && picker.current}
-				{@const IconPicker = picker.current}
-				<IconPicker value={picking.kind === 'tag' ? icons.tag(picking.id) : iconOf(ws.folders.find((f) => f.id === picking?.id) ?? ws.folders[0])} label={picking.kind === 'tag' ? 'Tag icon' : 'Folder icon'} backgrounds onpick={(icon) => picked(icon)} onremove={() => picked(null)} />
-			{/if}
-		</Popover.Content>
-	</Popover.Root>
+	<RowIconPicker bind:this={iconPicker} />
 </div>
 
 <Dialog.Root bind:open={() => !!deleting, (v) => !v && (deleting = null)}>
@@ -593,49 +572,6 @@
 {/snippet}
 
 <style>
-	/* A roomier tree than the kit's default: taller rows, the icon on a tile with room round it,
-	   and the label at the notes list's inset, so the two panes line up. */
-	.pw-nav :global(.pw-row.parasol-sidebar-item) {
-		height: calc(var(--parasol-row-h) + var(--parasol-space-1));
-		gap: var(--parasol-space-3);
-		/* Room for the tile's ring inside the row (the tree indents with its lists, not this). */
-		padding-inline-start: var(--parasol-space-3);
-	}
-	:global(.parasol-sidebar[data-mode='rail']) .pw-nav :global(.pw-row.parasol-sidebar-item) {
-		padding-inline-start: revert-layer;
-	}
-	/* A folder's chevron (shown on hover in place of its icon) sits in a box the size of the icon's
-	   tile and right over it, so it's centered where the icon was. */
-	.pw-nav :global(.parasol-sidebar-li:has(> .pw-row) > .parasol-sidebar-disclose) {
-		inset-inline-start: calc(var(--parasol-space-3) - var(--parasol-space-1));
-		width: calc(var(--parasol-icon-md) + 2 * var(--parasol-space-1));
-		height: calc(var(--parasol-row-h) + var(--parasol-space-1));
-	}
-	/* Open Folder… reads as an action under the folders, not one of them. */
-	.pw-nav :global(.pw-row.pw-add) {
-		color: var(--muted-foreground);
-	}
-	/* The tile is drawn round the icon (a fill and a ring of the same color), so the icon keeps the
-	   kit's column and the label its inset. */
-	/* workaround: the kit has no icon tile outside the palette, so this draws one on its icon's classes. */
-	/* A folder's or tag's icon on a tile of its color's tint, in the hue's text color (the command
-	   palette's tiles). An emoji or a picture has no tile. */
-	.pw-nav :global(.pw-row > .parasol-sidebar-icon[data-icon-type='icon']) {
-		border-radius: var(--parasol-radius-2);
-		background: var(--pw-tile, var(--parasol-tint-hover));
-		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile, var(--parasol-tint-hover));
-		color: var(--pw-tile-ink, var(--muted-foreground));
-	}
-	/* An emoji with a background picked for it (the picker's Background) sits on that tint's tile. */
-	.pw-nav :global(.pw-row > .parasol-sidebar-icon[data-icon-type='emoji']) {
-		border-radius: var(--parasol-radius-2);
-		background: var(--pw-tile, transparent);
-		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile, transparent);
-	}
-	/* A note's or a file's row in the tree: a plain icon, no tile (the folders' tiles mark the folders). */
-	.pw-nav :global(.pw-row.pw-leaf > .parasol-sidebar-icon) {
-		color: var(--muted-foreground);
-	}
 	/* A folder a note is dragged over: ringed, as the tree's own drop inside. */
 	.pw-nav :global(.pw-row.pw-drop) {
 		background: var(--parasol-tint-hover);

@@ -172,9 +172,9 @@
 			{/if}
 			<section class="pw-settings-section" aria-labelledby="pw-settings-export">
 				<h2 class="pw-settings-heading" id="pw-settings-export">Import and Export</h2>
-				{#if onimport && !inDatabase}
+				{#if onimport && (!inDatabase || blockTree.notes)}
 					<SettingRow label="Import notes" description="Markdown files, or a zip of them, into the folder shown.">
-						<Button variant="outline" size="sm" disabled={!ws.roots.some((r) => r.fs)} onclick={onimport} data-testid="settings-import">Import…</Button>
+						<Button variant="outline" size="sm" disabled={!inDatabase && !ws.roots.some((r) => r.fs)} onclick={onimport} data-testid="settings-import">Import…</Button>
 					</SettingRow>
 				{/if}
 				<!-- A phone's Settings opens from Home, where no note is open: a note's own menu has Export. -->

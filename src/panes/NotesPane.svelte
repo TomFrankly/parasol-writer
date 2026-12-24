@@ -19,19 +19,20 @@
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import * as Popover from '@parasolui/ui/popover'
 	import { TagPicker } from '@parasolui/ui/tag-picker'
-	import { CellValue, SortPanel, dropSpot, fieldIcon } from '@parasolui/views'
+	import { CellValue, dropSpot, fieldIcon } from '@parasolui/views'
 	import { NoteSort } from '../lib/workspace/note-sort.svelte'
 	import type { NoteTags } from '../lib/workspace/note-tags.svelte'
-	import { EditableIcon } from '@parasolui/ui/icon-picker'
+	import HeaderIcon from './HeaderIcon.svelte'
 	import type { IconValue } from '@parasolui/ui/icon-value'
-	import { folderIcon, icons, tileStyle } from '../lib/workspace/icons.svelte'
+	import { folderIcon, icons } from '../lib/workspace/icons.svelte'
 	import type { Note, Workspace } from '../lib/workspace/workspace.svelte'
 	import { shortDate } from '../lib/dates'
 	import { NOTE_DRAG } from './drag'
 	import { bookmarks } from '../lib/workspace/bookmarks.svelte'
 	import { dragFrom, dropLine, holdsTouch, liftGhost, LIFTED, type DropLine, type Ghost } from '@parasolui/ui/drag'
-	import { PanelButton } from '@parasolui/ui/panel-button'
 	import ViewOptions from './ViewOptions.svelte'
+	import SortButton from './SortButton.svelte'
+	import ViewOptionsButton from './ViewOptionsButton.svelte'
 	import { cardLines, listLook, rowHeightOf, showsEmpty } from '../lib/workspace/list-look.svelte'
 	import * as Dialog from '@parasolui/ui/dialog'
 	import { copyAttachmentLink } from '../lib/editor/attachment-links'
@@ -447,14 +448,12 @@
 	{/if}
 {/snippet}
 
-{#snippet tools(icons: boolean)}
+{#snippet sort()}
 	<!-- With sorts, the count and the primary color, as a database's Sort button (no sorts is Manual). -->
-	<PanelButton icon="lucide:arrow-down-up" label="Sort" count={sorter.vm.view.sorts.length} countText={(n) => (n === 1 ? '1 sort' : `${n} sorts`)} labels={icons ? 'hide' : 'show'} align={phone ? 'end' : 'start'} class="w-80" data-testid="sort-notes">
-		<SortPanel vm={sorter.vm} />
-	</PanelButton>
-	<PanelButton icon="lucide:sliders-horizontal" label="View Options" labels={icons ? 'hide' : 'show'} align={phone ? 'end' : 'start'} class="w-72" data-testid="view-options">
-		<ViewOptions />
-	</PanelButton>
+	<SortButton vm={sorter.vm} align={phone ? 'end' : 'start'} />
+{/snippet}
+{#snippet options()}
+	<ViewOptionsButton align="end"><ViewOptions /></ViewOptionsButton>
 {/snippet}
 {#snippet search()}
 	<Button variant="ghost" size="icon-sm" aria-label="Search Notes" aria-pressed={searching} onclick={toggleSearch} data-testid="search-notes" {@attach shellTooltip({ text: special ? `Search ${special.title}` : tag ? 'Search this tag’s notes' : 'Search this folder' })}>
@@ -465,17 +464,11 @@
 <section class="pw-notes flex h-full min-h-0 min-w-0 flex-1 flex-col" data-layout={look.layout} data-phone={phone || undefined} aria-label="Notes">
 	<ListHeader title={headTitle} count={special || tag || folder ? String(notes.length + shownFiles.length) : undefined} sidebarToggle={phone}>
 		{#snippet leading()}
-			{#if headIcon && special}
-				<span class="pw-header-icon" style={tileStyle(headIcon)}><span class="pw-header-fixed"><ParasolIcon name={special.icon} class="size-4" /></span></span>
-			{:else if headIcon}
-				<span class="pw-header-icon" style={tileStyle(headIcon)}>
-					<EditableIcon value={headIcon} label={tag ? 'Tag icon' : 'Folder icon'} tip="Change Icon" backgrounds onchange={setHeadIcon} data-testid="header-icon" />
-				</span>
-			{/if}
+			{#if headIcon}<HeaderIcon icon={headIcon} label={tag ? 'Tag icon' : 'Folder icon'} onchange={special ? undefined : setHeadIcon} />{/if}
 		{/snippet}
 		{#snippet actions()}
 			<!-- A phone: the list's tools are in its header, as icons, so the notes start a row higher. -->
-			{#if phone}{@render tools(true)}{@render search()}{/if}
+			{#if phone}{@render sort()}{@render search()}{@render options()}{/if}
 			<Button size="icon-sm" aria-label="New Note" disabled={!cannew} onclick={onnew} data-testid="new-note" {@attach shellTooltip(newTip)}>
 				<ParasolIcon name="lucide:plus" class="size-4" />
 			</Button>
@@ -484,8 +477,8 @@
 	{#if !phone}
 	<!-- The list's tools on a line of their own under its name, so a long folder name still shows. -->
 	<ListToolbar label="Notes tools">
-		{#snippet children(step)}{@render tools(step >= 2)}{/snippet}
-		{#snippet end()}{@render search()}{/snippet}
+		{@render sort()}
+		{#snippet end()}{@render search()}{@render options()}{/snippet}
 	</ListToolbar>
 	{/if}
 	{#if searching}
@@ -735,38 +728,13 @@
 		color: var(--foreground);
 		background: var(--accent);
 	}
-	/* workaround: the kit has no icon tile outside the palette, so this draws one on its icon's classes. */
-	/* The header's icon at its full 1rem on a tile of its color's tint, 0.25rem round it (the palette
-	   tile's size and corner). */
-	.pw-header-icon {
-		display: flex;
-		flex: none;
-		align-items: center;
-		padding-inline: var(--parasol-space-1);
+	/* The list's tools as a Notes workspace's (the views' own bar): one height, over a hairline. */
+	.pw-notes :global(.parasol-list-toolbar) {
+		height: calc(var(--parasol-control-h-md) + var(--parasol-inset));
+		padding-block: 0;
+		border-bottom: 1px solid var(--border-subtle);
 	}
-	.pw-header-fixed {
-		display: flex;
-		border-radius: var(--parasol-radius-2);
-		background: var(--pw-tile);
-		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile);
-		color: var(--pw-tile-ink);
-	}
-	.pw-header-icon :global(.parasol-icon-value[data-icon-type='emoji']) {
-		border-radius: var(--parasol-radius-2);
-		background: var(--pw-tile, transparent);
-		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile, transparent);
-	}
-	.pw-header-icon :global(.parasol-icon-value[data-icon-type='icon']) {
-		border-radius: var(--parasol-radius-2);
-		background: var(--pw-tile);
-		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile);
-		color: var(--pw-tile-ink);
-	}
-	/* workaround: EditableIcon can't be given its shape, so its fill hides under the tile: pointed at
-	   or focused, the tile itself deepens. */
-	.pw-header-icon :global(.parasol-editable-icon:is(:hover, :focus-visible, [aria-expanded='true']) .parasol-icon-value[data-icon-type='icon']) {
-		--pw-tile-hover: color-mix(in oklch, var(--pw-tile), var(--pw-tile-ink) 18%);
-		background: var(--pw-tile-hover);
-		box-shadow: 0 0 0 var(--parasol-space-1) var(--pw-tile-hover);
+	.pw-notes :global(.parasol-list-toolbar-end) {
+		gap: var(--parasol-space-0-5);
 	}
 </style>

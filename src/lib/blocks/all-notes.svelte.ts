@@ -8,6 +8,7 @@ import { makeView, primaryField, type Field } from '@parasolui/views/core'
 type Option = NonNullable<Field['options']>[number]
 import { workspaceKey } from '../workspace/workspaces.svelte'
 import type { Db } from './databases.svelte'
+import { firstLook } from './view-look'
 
 export type NoteFolder = { id: string; name: string; db: Db }
 
@@ -20,14 +21,23 @@ const fields = (folders: NoteFolder[], tags: Option[]): Field[] => [
 	{ id: 'icon', name: 'Icon', type: 'text', pageIcon: true, readOnly: true },
 ]
 
+/** The gathered rows, whose previews are read from the folder each note is in. */
+class Gathered extends MemorySource {
+	folders = new Map<string, Db>()
+	previewBody(key: string): unknown {
+		const at = key.indexOf('/')
+		return this.folders.get(key.slice(0, at))?.source.previewBody(key.slice(at + 1)) ?? null
+	}
+}
+
 export class AllNotes {
-	readonly source = new MemorySource(fields([], []), [])
+	readonly source = new Gathered(fields([], []), [])
 	readonly views: PersistedViews
 	constructor() {
 		this.views = persistedViews(
 			workspaceKey('parasol-writer:all-notes-views'),
 			() => this.source.fields,
-			() => [makeView(this.source.fields, { name: 'All Notes', kind: 'list', sorts: [{ field: 'edited', dir: 'desc' }] })],
+			() => [firstLook(makeView(this.source.fields, { name: 'All Notes', kind: 'list', sorts: [{ field: 'edited', dir: 'desc' }] }))],
 		)
 	}
 	#last = ''
@@ -35,6 +45,7 @@ export class AllNotes {
 	collect(folders: NoteFolder[], keep?: (key: string, tags: string[]) => boolean): { rows: MemoryRow[]; fields: Field[] } {
 		const tags = new Map<string, Option>()
 		const rows: MemoryRow[] = []
+		this.source.folders = new Map(folders.map((f) => [f.id, f.db]))
 		for (const f of folders) {
 			if (!f.db.loaded) continue
 			const s = f.db.source

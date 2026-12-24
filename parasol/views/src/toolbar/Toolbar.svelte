@@ -61,6 +61,7 @@
 		views,
 		lead,
 		end,
+		settingsButton,
 		onnew,
 		newLabel = 'New',
 		searchPlaceholder,
@@ -74,6 +75,8 @@
 		lead?: Snippet
 		/** Drawn at the bar's end, after ⋯ (an app's own buttons: Upload). */
 		end?: Snippet
+		/** Drawn in place of the Settings button: the app's own (a short panel of its own, which can open the full one with `vm.settings`). */
+		settingsButton?: Snippet
 		/** The bar's New button, last in it (Notion's): the app's own way to add one (a dialog). Without it there's no button. */
 		onnew?: () => void
 		/** New's label, its tooltip once the bar is narrow and it is an icon. */
@@ -390,6 +393,8 @@
 		{:else if vm.canSearch}<div class={['dv-search', (searchOpen || !!vm.view.search) && 'open', (searchOpen || !!vm.view.search) && (step >= 2 ? 'w-28' : step >= 1 ? 'w-36' : 'w-48')]}><SearchField collapsible bind:this={search} bind:open={searchOpen} bind:value={vm.view.search} placeholder={findLabel} label="Search this view" testid="search-button" /></div>{/if}
 		{#if !vm.viewSettings}
 			<!-- No Settings either (ViewHost's viewSettings). -->
+		{:else if settingsButton}
+			{@render settingsButton()}
 		{:else if compact}
 			<!-- Compact: Settings holds the panels, so it counts the rules and sorts and takes the colour while any are on, as the folded button does. -->
 			<Button variant="ghost" size={counted ? 'sm' : 'icon-sm'} class={[counted ? quiet : quietIcon, (vm.settings || counted > 0 || !!vm.view.group) && 'text-primary hover:text-primary', 'dv-settings']} aria-label="Settings" aria-pressed={!!vm.settings} onclick={toggleSettings} data-testid="settings-toggle" {@attach shellTooltip({ text: vm.settings ? 'Close settings' : `Layout, ${vm.words.properties}, filter, sort and group` })}><ParasolIcon name="lucide:settings-2" class="size-4" />{#if counted}<span class="font-semibold tabular-nums" data-testid="settings-count"><NumberRoll value={counted} /></span>{/if}</Button>
