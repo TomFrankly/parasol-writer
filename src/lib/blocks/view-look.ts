@@ -64,11 +64,15 @@ export function viewLook(vm: ViewModel, done?: () => void): LookControl {
 		},
 		set({ layout, gallery, ...rows }) {
 			if (layout) {
-				const first = layout === 'gallery' && !view.layouts?.gallery
+				const first = layout === 'gallery' && view.kind !== 'gallery' && !view.layouts?.gallery
 				switchKind(vm, layout)
 				firstLook(view)
-				// Its first cards show the note's opening words, as a Markdown workspace's do.
-				if (first && cardPreview(view).kind === 'none') view.gallery.preview = 'content'
+				// Its first cards show the note's opening words, as a Markdown workspace's do. A new view starts
+				// with the Cover property as its preview, which leaves a note with no cover an empty box.
+				if (first && !view.gallery.preview) {
+					view.gallery.cover = null
+					view.gallery.preview = 'content'
+				}
 			}
 			if (gallery) {
 				view.gallery.size = SIZE_OF[gallery.size]

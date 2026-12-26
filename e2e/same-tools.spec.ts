@@ -87,7 +87,15 @@ test('View Options is the same short panel in a Notes workspace, for each folder
 	await expect(panel.getByTestId('view-column-created')).toBeVisible()
 	await panel.getByTestId('view-layout').getByText('Gallery').click()
 	await expect(panel.getByTestId('view-card-preview')).toBeVisible()
-	await expect(list(page).locator('.dv-card, [data-testid="card"]').first()).toBeVisible()
+	// A note with no cover shows its opening words, as a Markdown workspace's card does.
+	const card = list(page).locator('[data-testid="card"][data-row-id="welcome"]')
+	await expect(card.locator('.dv-content')).toContainText('Your notes are kept', { timeout: 15000 })
+	// Off and on again, and picking Gallery again, keep it.
+	await panel.getByTestId('view-card-preview').click()
+	await expect(card.locator('.dv-content')).toHaveCount(0)
+	await panel.getByTestId('view-card-preview').click()
+	await panel.getByTestId('view-layout').getByText('Gallery').click()
+	await expect(card.locator('.dv-content')).toContainText('Your notes are kept')
 	await panel.getByTestId('view-layout').getByText('List').click()
 	// It came back as it was left.
 	await expect(row).not.toContainText('Your notes are kept')
