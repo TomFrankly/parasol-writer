@@ -6,6 +6,7 @@ import { fakeNotion } from './fake'
 import type { Json } from './notion-text'
 import { idFor, NotionVault } from './notion-vault'
 import { PLAIN } from './layout'
+import { SETTINGS } from './settings-sync'
 import type { NoteRow } from './types'
 
 const p = (text: string): Json => ({ type: 'paragraph', content: [{ type: 'text', text }] })
@@ -221,6 +222,18 @@ it('keeps a cover’s framing, and finds notes by title, tag and text', async ()
 	expect(await find('trip')).toEqual(['Trip plan'])
 	expect(await find('book train')).toEqual(['Trip plan'])
 	expect(await find('travel')).toEqual(['Trip plan'])
+})
+
+it('reads tags’ icons again after another device changed them', async () => {
+	const w = await writer()
+	await w.vault.call('setSetting', 'tag-icons', '{"test":{"type":"icon","name":"lucide:rocket"}}')
+	const key = SETTINGS['Tag icons']
+	expect(w.kept.get(key)).toContain('rocket')
+	w.kept.set(key, '{"test":{"type":"icon","name":"lucide:star"}}')
+	w.told.length = 0
+	w.vault.refresh(key)
+	expect(w.told).toEqual(['setting:tag-icons'])
+	expect(await w.vault.call('setting', 'tag-icons')).toContain('star')
 })
 
 it('gives a name the same id every time', () => expect(idFor('folder:Notes')).toBe(idFor('folder:Notes')))

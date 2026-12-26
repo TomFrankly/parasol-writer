@@ -22,6 +22,7 @@ export const SETTINGS: Record<string, string> = {
 	Properties: 'writer-notion:properties',
 	Tags: 'writer-notion:tags',
 	Covers: 'writer-notion:covers',
+	'Tag icons': 'writer-notion:setting:tag-icons',
 }
 const SENT = 'writer-notion:sent'
 const EVERY = 1000

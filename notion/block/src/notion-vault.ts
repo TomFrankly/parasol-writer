@@ -256,6 +256,7 @@ export class NotionVault {
 		} else if (key === KEYS.views) this.onsync(Object.keys(this.#read<Record<string, unknown>>(KEYS.views, {})).map((db) => `kept:views:${db}`))
 		else if (key === KEYS.properties || key === KEYS.tags) this.#fieldsChanged()
 		else if (key === KEYS.covers) this.#take([...this.#notes.values()])
+		else if (key.startsWith(KEYS.setting)) this.onsync([`setting:${key.slice(KEYS.setting.length)}`])
 	}
 	#dbs = () => Object.keys(this.#folders.options)
 	#fieldsChanged = () => this.onsync(this.#dbs().map((db) => `db:${db}`))
