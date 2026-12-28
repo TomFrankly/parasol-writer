@@ -16,6 +16,7 @@ async function layout(page: Page, name: 'List' | 'Gallery' | 'Table') {
 	await page.waitForTimeout(300) // past its opening motion
 	await page.getByTestId('view-layout').getByRole('radio', { name }).click()
 	await page.keyboard.press('Escape')
+	await expect(page.getByTestId('view-options-panel')).toHaveCount(0) // it covers the first cards until it's gone
 }
 /** Sets the notes pane's width from its edge (a separator: ← → step 16px from 280, End is 420). */
 async function paneWidth(page: Page, px: number) {
