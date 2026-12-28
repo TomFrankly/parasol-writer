@@ -126,7 +126,7 @@ test('Import Notes brings a zip’s folders, tags and pictures into a Notes work
 	]).arrayBuffer()
 	await page.getByTestId('page-row').first().click({ button: 'right' })
 	const asked = page.waitForEvent('filechooser')
-	await page.getByTestId('page-menu-import-notes').click()
+	await page.getByTestId('page-menu-import').click()
 	await (await asked).setFiles({ name: 'notes.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) })
 	await expect(page.getByRole('status').filter({ hasText: 'Imported 2 notes into Notes' })).toBeVisible()
 	const trip = list(page).locator('[data-row-id]').filter({ hasText: 'Trip' })

@@ -21,7 +21,8 @@
 	import { dragNotesOut } from '../../lib/blocks/note-drag'
 	import { firstLook, phoneView, viewLook } from '../../lib/blocks/view-look'
 	import PhoneBack from '../phone/PhoneBack.svelte'
-	import { Icon } from '@parasolui/ui/icon-picker'
+	import { TRASH_WORDS, noteRows } from '../../lib/menus/rows'
+	import MenuRows from '../menus/MenuRows.svelte'
 	import HeaderIcon from '../HeaderIcon.svelte'
 	import SortButton from '../SortButton.svelte'
 	import ViewOptions from '../ViewOptions.svelte'
@@ -106,8 +107,6 @@
 	const look = $derived(vm && viewLook(vm, () => (optionsOpen = false)))
 	/** The one date a phone's row shows: Created when the list is sorted by it, else Last edited. */
 	const rowDate = $derived(vm?.view.sorts[0]?.field === 'created' ? 'created' : 'edited')
-	/** The folders a note can move to: every one but its own. */
-	const targets = (row: string) => blockTree.folders().filter((f) => f.id !== rowOf(keyOf(row))?.db)
 	/** A note pressed in the list (a list's row, a card): dragged onto a sidebar folder it moves there, onto Bookmarks it's bookmarked. The selected notes go together. */
 	function dragOut(e: PointerEvent) {
 		const t = e.target as Element
@@ -176,23 +175,17 @@
 {/snippet}
 
 {#snippet rowMenu(m: RowMenuFor)}
-	{#if !phone}<DropdownMenu.Item onSelect={() => m.rows.forEach((r, i) => blockTree.go(keyOf(r), { newTab: true, background: i > 0 }))} data-testid="row-menu-new-tab"><ParasolIcon name="lucide:external-link" />Open in New Tab</DropdownMenu.Item>{/if}
-	{#if m.rows.length === 1}
-		{@const key = keyOf(m.rows[0]!)}
-		{@const on = blockTree.isBookmarked(key)}
-		{#if !custom}<DropdownMenu.Item onSelect={() => blockTree.toggleBookmark(key)} data-testid="row-menu-bookmark"><ParasolIcon name={on ? 'lucide:bookmark-minus' : 'lucide:bookmark'} />{on ? 'Remove Bookmark' : 'Bookmark'}</DropdownMenu.Item>{/if}
-	{/if}
-	{@const to = custom ? [] : targets(m.rows[0]!)}
-	{#if to.length}
-		<DropdownMenu.Sub>
-			<DropdownMenu.SubTrigger data-testid="row-menu-move"><ParasolIcon name="lucide:folder-input" />Move to</DropdownMenu.SubTrigger>
-			<DropdownMenu.SubContent class="max-h-80 min-w-48 overflow-y-auto">
-				{#each to as f (f.id)}
-					<DropdownMenu.Item onSelect={() => m.rows.forEach((r) => void blockTree.moveNote(keyOf(r), f.id))} data-testid="row-menu-move-to"><Icon value={blockTree.iconOf(f)} size="1rem" />{blockTree.folderPath(f.id)}</DropdownMenu.Item>
-				{/each}
-			</DropdownMenu.SubContent>
-		</DropdownMenu.Sub>
-	{/if}
+	{@const keys = m.rows.map(keyOf)}
+	{@const key = keys[0]!}
+	<MenuRows
+		testid="row-menu"
+		rows={noteRows({
+			newTab: phone ? undefined : () => keys.forEach((k, i) => blockTree.go(k, { newTab: true, background: i > 0 })),
+			...(!custom && { bookmark: keys.length === 1 ? { on: blockTree.isBookmarked(key), toggle: () => blockTree.toggleBookmark(key) } : undefined, moveTo: blockTree.movesOf(keys) }),
+			// A folder's own list has these in the view's menu; All Notes, Bookmarks and a tag's list are drawn read-only.
+			...(everything && { duplicate: () => void Promise.all(keys.map((k) => blockTree.duplicateRow(k, keys.length === 1))), trash: () => blockTree.trashNotes(keys) }),
+		})}
+	/>
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (a press on a note here may drag it to the sidebar, and a phone's tap on the open note shows it: the rows' own presses and keys are the view's) -->
@@ -235,7 +228,7 @@
 			<ViewHost bind:this={allHost} source={all.source} view={allView} views={all.views} edgeFade={oneBar} rowIn="app" toolbar="compact" lead={sort} settingsButton={options} end={oneBar ? newNote : undefined} readOnly bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" {toaster} />
 		{:else if db && shown}
 			{#key shown}
-				<ViewHost bind:this={host} source={db.source} loading={!db.loaded} view={folderView!} views={db.views} edgeFade={oneBar} rowIn="app" toolbar="compact" tabs={custom} settingsButton={custom ? undefined : options} lead={sort} end={oneBar ? newNote : undefined} bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder={custom ? 'Search' : 'Find notes'} formulaEditor={dbFormulaEditor} {toaster} />
+				<ViewHost bind:this={host} deleteWords={TRASH_WORDS} source={db.source} loading={!db.loaded} view={folderView!} views={db.views} edgeFade={oneBar} rowIn="app" toolbar="compact" tabs={custom} settingsButton={custom ? undefined : options} lead={sort} end={oneBar ? newNote : undefined} bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder={custom ? 'Search' : 'Find notes'} formulaEditor={dbFormulaEditor} {toaster} />
 			{/key}
 		{/if}
 	</div>

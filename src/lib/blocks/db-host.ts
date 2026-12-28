@@ -5,6 +5,7 @@
 import type { DatabaseBlockHost } from '@parasolui/views/embed'
 import { openIn } from '@parasolui/views/core'
 import { blockTree } from './block-tree.svelte'
+import { TRASH_WORDS } from '../menus/rows'
 import { toaster } from '../../toaster'
 import { dbFormulaEditor } from '../../panes/blocks/DbFormulaSnippet.svelte'
 
@@ -38,6 +39,7 @@ export const databaseHost: DatabaseBlockHost = {
 			},
 			canEdit: true,
 			formulaEditor: dbFormulaEditor,
+			deleteWords: TRASH_WORDS,
 		}
 	},
 	// A database made from a page's `/` menu is an inline one of that page.

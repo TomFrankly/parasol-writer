@@ -13,6 +13,7 @@ import { persisted } from '@parasolui/ui/persisted'
 import { isNativeApp } from '../native'
 import type { SectionStep } from '@parasolui/editor'
 import type { Picture } from '@parasolui/ui/picture'
+import type { MoveTo } from '../menus/rows'
 import { iconOf, type IconValue } from '@parasolui/ui/icon-value'
 import type { CoverHeight } from '@parasolui/ui/cover'
 import { pagesService, type NodeIcon, type PagesService, type TreeNode } from '@parasolui/tree'
@@ -1258,6 +1259,40 @@ class BlockTree {
 		this.prune()
 		toaster.success(`Moved “${title}” to the Trash`, { action: { label: 'Undo', undo: true, onClick: () => void this.restoreRow(db, row).then(() => open && this.go(key)) } })
 	}
+	/** Moves notes to the Trash together, with one Undo for them all. */
+	trashNotes(keys: string[]) {
+		const all = keys.map((k) => rowOf(k)).filter((r) => r !== null)
+		if (all.length === 1) return this.removeRow(all[0]!.db, all[0]!.row)
+		for (const r of all) this.dbs.get(r.db).source.removeRows([r.row])
+		this.prune()
+		toaster.success(`Moved ${all.length} notes to the Trash`, { action: { label: 'Undo', undo: true, onClick: () => void Promise.all(all.map((r) => this.restoreRow(r.db, r.row))) } })
+	}
+	/** A copy of a row right after it, with its values and its page, as the view's own Duplicate makes one. Opens it unless told not to. */
+	async duplicateRow(key: string, open = true): Promise<string | null> {
+		const at = rowOf(key)
+		if (!at) return null
+		const db = this.dbs.get(at.db)
+		await db.ready
+		const { source } = db
+		if (!hasRow(source, at.row)) return null
+		const body = await source.readText(at.row)
+		const row = source.addRow(source.rows.indexOf(at.row) + 1)
+		if (!row) return null
+		const edits = source.fields.flatMap((f) => {
+			const c = source.cell(at.row, f.id)
+			return f.auto || c.origin !== 'typed' ? [] : [{ row, field: f.id, value: c.value }]
+		})
+		source.write(edits, 'Duplicate')
+		if (body) source.setBody(row, structuredClone(body))
+		const copy = rowKey(at.db, row)
+		if (open) this.go(copy)
+		return copy
+	}
+	/** The folders notes can move to: every one but the one they're all in. */
+	movesOf = (keys: string[]): MoveTo[] =>
+		this.folders()
+			.filter((f) => keys.some((k) => rowOf(k)?.db !== f.id))
+			.map((f) => ({ id: f.id, label: this.folderPath(f.id), icon: this.iconOf(f), run: () => keys.forEach((k) => void this.moveNote(k, f.id)) }))
 	/** Deletes a row for good, saying nothing: a new note left with nothing in it. */
 	async discardRow(db: string, row: string) {
 		this.dbs.get(db).source.removeRows([row])

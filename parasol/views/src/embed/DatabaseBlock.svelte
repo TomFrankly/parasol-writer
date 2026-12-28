@@ -170,6 +170,7 @@
 					toaster={host.toaster}
 					fieldMenu={handle.fieldMenu}
 					formulaEditor={handle.formulaEditor}
+					deleteWords={handle.deleteWords}
 					onopen={(row) => host.openRow?.(props.database, view, row)}
 				/>
 			{:else if handle && !view}

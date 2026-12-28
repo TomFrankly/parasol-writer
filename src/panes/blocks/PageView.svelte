@@ -11,7 +11,7 @@
 </script>
 
 {#if id && rowOf(id)}
-	<RowPage {id} active={props.active} toggle={props.toggle} onside={props.onside} tip={props.tip} modes={props.modes} lead={props.lead} />
+	<RowPage {id} active={props.active} toggle={props.toggle} onside={props.onside} tip={props.tip} lead={props.lead} />
 {:else if id && blockTree.isDatabase(id) && !blockTree.tree.isTrashed(id)}
 	<DatabasePage {...props} {id} />
 {:else}

@@ -17,6 +17,9 @@
 	import * as ContextMenu from '@parasolui/ui/context-menu'
 	import type { IconValue } from '@parasolui/ui/icon-value'
 	import './sidebar-rows.css'
+	import { fileRows, noteRows, tagRows, treeRows } from '../lib/menus/rows'
+	import { movesOf } from '../lib/menus/moves'
+	import MenuRows from './menus/MenuRows.svelte'
 	import RowIconPicker from './RowIconPicker.svelte'
 	import { folderIcon, icons, tileStyle } from '../lib/workspace/icons.svelte'
 	import { splitId, type Folder, type Tag, type Workspace } from '../lib/workspace/workspace.svelte'
@@ -290,7 +293,6 @@
 	const menuNote = $derived(showNotes ? ws.notes.find((n) => n.id === folderMenuFor) : undefined)
 	const menuFile = $derived(showNotes && typeof folderMenuFor === 'string' ? treeFiles?.file(folderMenuFor) : null)
 	const writable = (id: string) => !!ws.rootOf(id)?.fs
-	const placeOf = (id: string) => ws.pathTo(id).map((f) => f.name).join(' › ')
 	/** The note whose title is being typed in its row (Rename, F2). */
 	let renamingNote = $state<string | null>(null)
 	async function noteRenamed(id: string, text: string | null) {
@@ -362,62 +364,48 @@
 		</div>
 		<ContextMenu.Content class="min-w-48" data-testid="folder-menu">
 			{#if target}
-				<ContextMenu.Item onSelect={() => onnewfolder(target.id)} data-testid="folder-menu-new"><ParasolIcon name="lucide:folder-plus" />New Folder</ContextMenu.Item>
-				<ContextMenu.Item onSelect={() => changeIcon('folder', target.id)} data-testid="folder-menu-icon"><ParasolIcon name="lucide:smile" />Change Icon</ContextMenu.Item>
-				{#if target.parent !== null}
-					<ContextMenu.Item onSelect={() => (renaming = target.id)}><ParasolIcon name="lucide:pencil" />Rename<ContextMenu.Shortcut keys="F2" /></ContextMenu.Item>
-				{/if}
-				{#if (onimport || onexport) && ws.rootOf(target.id)?.fs}
-					<!-- A phone's way to bring notes in and take them out (it can't open a folder). -->
-					<ContextMenu.Separator />
-					{#if onimport}<ContextMenu.Item onSelect={() => onimport(target.id)} data-testid="folder-menu-import"><ParasolIcon name="lucide:file-up" />Import Notes…</ContextMenu.Item>{/if}
-					{#if onexport}<ContextMenu.Item onSelect={() => onexport(target.id)} data-testid="folder-menu-export"><ParasolIcon name="lucide:archive" />Export Folder</ContextMenu.Item>{/if}
-				{/if}
-				{#if target.parent !== null}
-					<ContextMenu.Separator />
-					<ContextMenu.Item onSelect={() => ondelete(target.id)} data-testid="folder-menu-delete"><ParasolIcon name="lucide:trash-2" />Move to Trash</ContextMenu.Item>
-				{:else if targetRoot}
-					{#if !targetRoot.fs}
-						<ContextMenu.Item onSelect={() => onunlock(targetRoot.id)}><ParasolIcon name="lucide:lock" />Allow Editing…</ContextMenu.Item>
-					{/if}
-					<!-- A database workspace's vault is the workspace: it isn't closed, only switched away from. -->
-					{#if targetRoot.kind !== 'database'}
-						<ContextMenu.Separator />
-						<ContextMenu.Item onSelect={() => onclose(targetRoot.id)}><ParasolIcon name="lucide:x" />Close Folder</ContextMenu.Item>
-					{/if}
-				{/if}
+				{@const id = target.id}
+				{@const inner = target.parent !== null}
+				<MenuRows
+					testid="folder-menu"
+					rows={treeRows({
+						open: () => onpick(id, false),
+						newFolder: () => onnewfolder(id),
+						rename: inner ? () => void (renaming = id) : undefined,
+						icon: () => changeIcon('folder', id),
+						...(ws.rootOf(id)?.fs && { importNotes: onimport && (() => onimport(id)), exportNotes: onexport && (() => onexport(id)) }),
+						unlock: targetRoot && !targetRoot.fs ? () => onunlock(targetRoot.id) : undefined,
+						// A database workspace's vault is the workspace: it isn't closed, only switched away from.
+						close: targetRoot && targetRoot.kind !== 'database' ? () => onclose(targetRoot.id) : undefined,
+						trash: inner ? () => ondelete(id) : undefined,
+					})}
+				/>
 			{:else if menuNote && noteActions}
 				{@const n = menuNote}
-				{@const moves = ws.folders.filter((f) => f.root === n.root && f.id !== n.folder)}
-				{#if noteActions.opennew}
-					<ContextMenu.Item onSelect={() => noteActions.opennew?.(n.id)} data-testid="tree-note-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</ContextMenu.Item>
-					<ContextMenu.Separator />
-				{/if}
-				<ContextMenu.Item onSelect={() => bookmarks.toggle(n.id)} data-testid="tree-note-menu-bookmark"><ParasolIcon name={bookmarks.has(n.id) ? 'lucide:bookmark-minus' : 'lucide:bookmark'} />{bookmarks.has(n.id) ? 'Remove Bookmark' : 'Bookmark'}</ContextMenu.Item>
-				<ContextMenu.Item disabled={!writable(n.id)} onSelect={() => (renamingNote = n.id)} data-testid="tree-note-menu-rename"><ParasolIcon name="lucide:pencil" />Rename<ContextMenu.Shortcut keys="F2" /></ContextMenu.Item>
-				<ContextMenu.Item disabled={!writable(n.id)} onSelect={() => noteActions.duplicate(n.id)} data-testid="tree-note-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</ContextMenu.Item>
-				<ContextMenu.Separator />
-				<DropdownMenu.Sub>
-					<DropdownMenu.SubTrigger disabled={!moves.length}><ParasolIcon name="lucide:folder-input" />Move to</DropdownMenu.SubTrigger>
-					<DropdownMenu.SubContent class="min-w-48">
-						{#each moves as f (f.id)}
-							<DropdownMenu.Item onSelect={() => noteActions.move(n.id, f.id)}><ParasolIcon name="lucide:folder" /><DropdownMenu.ItemText text={placeOf(f.id)} /></DropdownMenu.Item>
-						{/each}
-					</DropdownMenu.SubContent>
-				</DropdownMenu.Sub>
-				<ContextMenu.Separator />
-				<ContextMenu.Item onSelect={() => noteActions.trash(n.id)} data-testid="tree-note-menu-delete"><ParasolIcon name="lucide:trash-2" />Move to Trash</ContextMenu.Item>
+				<MenuRows
+					testid="tree-note-menu"
+					rows={noteRows({
+						newTab: noteActions.opennew && (() => noteActions.opennew?.(n.id)),
+						bookmark: { on: bookmarks.has(n.id), toggle: () => bookmarks.toggle(n.id) },
+						rename: () => void (renamingNote = n.id),
+						duplicate: () => noteActions.duplicate(n.id),
+						moveTo: movesOf(ws, n, (to) => noteActions.move(n.id, to)),
+						trash: () => noteActions.trash(n.id),
+						locked: !writable(n.id),
+					})}
+				/>
 			{:else if menuFile}
 				{@const f = menuFile}
-				{#if noteActions?.opennewfile}
-					<ContextMenu.Item onSelect={() => noteActions.opennewfile?.(f)} data-testid="tree-file-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</ContextMenu.Item>
-				{/if}
-				<ContextMenu.Item onSelect={() => void copyLink(f)} data-testid="tree-file-menu-copy-link"><ParasolIcon name="lucide:link" />Copy Link</ContextMenu.Item>
-				{#if files}
-					<ContextMenu.Item onSelect={() => void files.download(f)} data-testid="tree-file-menu-download"><ParasolIcon name="lucide:download" />Download</ContextMenu.Item>
-					<ContextMenu.Separator />
-					<ContextMenu.Item variant="destructive" disabled={!writable(f.id)} onSelect={() => ((deleteError = null), (deleting = f))} data-testid="tree-file-menu-delete"><ParasolIcon name="lucide:trash-2" />Delete…</ContextMenu.Item>
-				{/if}
+				<MenuRows
+					testid="tree-file-menu"
+					rows={fileRows({
+						newTab: noteActions?.opennewfile && (() => noteActions.opennewfile?.(f)),
+						copyLink: () => void copyLink(f),
+						download: files && (() => void files.download(f)),
+						remove: files && (() => ((deleteError = null), (deleting = f))),
+						locked: !writable(f.id),
+					})}
+				/>
 			{/if}
 		</ContextMenu.Content>
 	</ContextMenu.Root>
@@ -428,10 +416,7 @@
 				{#each ws.tags as t (t.id)}{@render tagRow(t)}{/each}
 			</SidebarSection>
 			<ContextMenu.Content class="min-w-48">
-				{#if tagFor}
-					<ContextMenu.Item onSelect={() => ontag(tagFor.id, false)}><ParasolIcon name="lucide:hash" />Show Notes</ContextMenu.Item>
-					<ContextMenu.Item onSelect={() => changeIcon('tag', tagFor.id)} data-testid="tag-menu-icon"><ParasolIcon name="lucide:smile" />Change Icon</ContextMenu.Item>
-				{/if}
+				{#if tagFor}<MenuRows testid="tag-menu" rows={tagRows({ show: () => ontag(tagFor.id, false), icon: () => changeIcon('tag', tagFor.id) })} />{/if}
 			</ContextMenu.Content>
 		</ContextMenu.Root>
 	{/if}

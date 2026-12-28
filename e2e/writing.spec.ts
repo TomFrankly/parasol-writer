@@ -43,7 +43,7 @@ test('Focus Mode puts the panes away and brings them back', async ({ page }) => 
 
 test('Paper Mode and Hemingway Mode turn on from the note menu', async ({ page }) => {
 	const { ed } = await start(page)
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	// No Writing submenu: the modes are in the menu itself, Paper's options under it once it's on.
 	await expect(page.getByTestId('paper-options')).toHaveCount(0)
 	await page.getByTestId('writing-paper').click()

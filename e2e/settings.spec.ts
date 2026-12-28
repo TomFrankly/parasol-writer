@@ -17,7 +17,7 @@ const editor = (page: Page) => page.locator('[data-testid="page"] .ProseMirror')
 
 test('Text Width in a note’s menu is one setting for every note', async ({ page }) => {
 	const { errors } = await start(page)
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByTestId('page-text-width').click()
 	await expect(page.getByTestId('page-text-width-default')).toHaveCount(0)
 	await page.getByTestId('page-text-width-full').click()
@@ -175,7 +175,7 @@ test('Default Paper Background is picked in the picture picker; a note can pick 
 test('a note picks its own Paper Background from the ⋯ menu', async ({ page }) => {
 	const { errors } = await start(page)
 	// Paper Mode on, then ⋯ › Paper Mode Options › Paper Background.
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByTestId('writing-paper').click()
 	await page.getByTestId('paper-options').click()
 	await expect(page.getByTestId('writing-paper-desk')).toContainText('Default')
@@ -187,7 +187,7 @@ test('a note picks its own Paper Background from the ⋯ menu', async ({ page })
 	await expect(page.locator('[data-parasol-paper-desk]')).toHaveAttribute('style', /#384a5c/)
 	expect(Object.values(await page.evaluate(() => JSON.parse(localStorage.getItem('parasol:writing-page-desk') ?? '{}')))).toEqual([{ color: '#384a5c', image: null }])
 	// Again: it shows the pick, and Use Default.
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByTestId('paper-options').click()
 	await expect(page.getByTestId('writing-paper-desk')).toContainText('Slate')
 	await page.getByTestId('writing-paper-desk').click()
@@ -199,7 +199,7 @@ test('a note picks its own Paper Background from the ⋯ menu', async ({ page })
 	await page.getByTestId('desk-picker').getByRole('option', { name: 'Sky', exact: true }).click()
 	await expect(page.getByTestId('desk-dialog')).toHaveCount(0)
 	expect(Object.values(await page.evaluate(() => JSON.parse(localStorage.getItem('parasol:writing-page-desk') ?? '{}')))).toEqual([{ color: '#a8bcd4', image: null }])
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByTestId('paper-options').click()
 	await page.getByTestId('writing-paper-desk').click()
 	await page.getByTestId('desk-default').click()
@@ -236,7 +236,7 @@ async function fakeUnsplash(page: Page) {
 test('Unsplash photos are three to a row, credited on each card, and a pick is reported to Unsplash', async ({ page }) => {
 	const { errors } = await start(page)
 	const downloads = await fakeUnsplash(page)
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByTestId('writing-paper').click()
 	await page.getByTestId('paper-options').click()
 	await page.getByTestId('writing-paper-desk').click()
@@ -273,7 +273,7 @@ test('Unsplash photos are three to a row, credited on each card, and a pick is r
 
 test('an uploaded Paper Background is kept on the device, and lasts a reload', async ({ page }) => {
 	const { errors } = await start(page)
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByTestId('writing-paper').click()
 	await page.getByTestId('paper-options').click()
 	await page.getByTestId('writing-paper-desk').click()
@@ -287,7 +287,7 @@ test('an uploaded Paper Background is kept on the device, and lasts a reload', a
 	await expect.poll(async () => (await saved())[0]?.image ?? '').toMatch(/^upload:/)
 	await page.reload()
 	await expect(page.locator('[data-parasol-paper-desk] [data-active=true]')).toHaveAttribute('style', /blob:/)
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByTestId('paper-options').click()
 	await expect(page.getByTestId('writing-paper-desk')).toContainText('My desk')
 	// It's picked again from Uploads (where the picker opens, the desk being an upload), not Paintings.
@@ -335,7 +335,7 @@ test('the Teleprompter’s Settings drawer changes it as it plays', async ({ pag
 
 test('a source clicked in the Paper Background picker has its search ready to type in', async ({ page }) => {
 	const { errors } = await start(page)
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByTestId('writing-paper').click()
 	await page.getByTestId('paper-options').click()
 	await page.getByTestId('writing-paper-desk').click()
@@ -358,7 +358,7 @@ test('a source clicked in the Paper Background picker has its search ready to ty
 
 test('Space runs Look closer from a picture’s ⋯ menu, wherever the pointer is', async ({ page }) => {
 	await start(page)
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByTestId('writing-paper').click()
 	await page.getByTestId('paper-options').click()
 	await page.getByTestId('writing-paper-desk').click()
@@ -376,7 +376,7 @@ test('Space runs Look closer from a picture’s ⋯ menu, wherever the pointer i
 
 test('Paper Mode’s desk has a right-click menu: Change Background, Reposition, Turn Off', async ({ page }) => {
 	const { errors } = await start(page)
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByTestId('writing-paper').click()
 	await page.keyboard.press('Escape')
 	await expect(page.locator('[role="menu"]')).toHaveCount(0)
@@ -433,7 +433,7 @@ test('Paper Mode’s desk has a right-click menu: Change Background, Reposition,
 
 test('The background picker’s View Options lay the pictures out as cards of a shape, or Masonry', async ({ page }) => {
 	const { errors } = await start(page)
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByTestId('writing-paper').click()
 	await page.getByTestId('paper-options').click()
 	await page.getByTestId('writing-paper-desk').click()
@@ -457,7 +457,7 @@ test('The background picker’s View Options lay the pictures out as cards of a 
 	// Kept for the next time it opens.
 	await page.keyboard.press('Escape')
 	await expect(page.getByTestId('desk-dialog')).toHaveCount(0)
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByTestId('paper-options').click()
 	await page.getByTestId('writing-paper-desk').click()
 	await p.getByRole('tab', { name: 'Paintings' }).click()

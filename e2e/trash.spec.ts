@@ -15,7 +15,7 @@ test('a note moved to the Trash comes back from the Trash', async ({ page }) => 
 	const notes = page.getByTestId('note')
 	const before = await notes.count()
 	const title = (await page.getByTestId('crumbs-item').last().textContent())!.trim()
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByRole('menuitem', { name: 'Move to Trash' }).click()
 	await expect(notes).toHaveCount(before - 1)
 	await page.getByTestId('trash').click()
@@ -30,7 +30,7 @@ test('a note moved to the Trash comes back from the Trash', async ({ page }) => 
 
 test('Delete Forever asks first', async ({ page }) => {
 	const { errors } = await start(page)
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByRole('menuitem', { name: 'Move to Trash' }).click()
 	await page.getByTestId('trash').click()
 	await page.getByTestId('trash-purge').first().click()

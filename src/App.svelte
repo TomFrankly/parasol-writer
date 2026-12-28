@@ -55,7 +55,7 @@
 	import { codeSettings } from './plugins/code/settings'
 	import { fullScreen } from './lib/fullscreen.svelte'
 	import { Attachments, KIND_ICON, kindOf, type Attachment, type ListItem } from './lib/workspace/attachments.svelte'
-	import { FloatingTimer, FocusExitButton, TextMenu, pageDesk, pageText, PaperMenu, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
+	import { FloatingTimer, FocusExitButton, pageDesk, pageText, WritingStatus, focusWindow, setPaper, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import type { WordCount } from '@parasolui/editor'
 	import { PluginHost, type PluginApp } from './lib/plugins/plugin.svelte'
 	import { BLOCK_PLUGINS, BUILT_IN, NOTES_PLUGINS } from './plugins'
@@ -99,9 +99,12 @@
 	import { pageDeskUi } from './lib/blocks/desk.svelte'
 	import { statusTimer } from './lib/blocks/status-timer.svelte'
 	import { shownVersion } from './lib/blocks/shown-version.svelte'
-	import { bookmarkRow, modeRows, pageMenu, paperRows, textRows, timerRows } from './lib/phone/page-card.svelte'
+	import { pageMenu, paperRows } from './lib/phone/page-card.svelte'
 	import { NOTES_DATABASES } from './lib/blocks/features'
-	import TimerMenu from './panes/TimerMenu.svelte'
+	import PageMenu from './panes/menus/PageMenu.svelte'
+	import { pageTools } from './lib/menus/page-rows'
+	import { movesOf } from './lib/menus/moves'
+	import type { MenuRow } from './lib/phone/native-cards'
 	import { useWorkspaceStore } from './lib/sources/settings.svelte'
 	import { refreshSources } from './picture-sources'
 	import { blocksOf } from './lib/blocks/page-store'
@@ -1166,8 +1169,10 @@
 	const paperOn = $derived(!!paperId && writingModes.on(paperId, 'paper'))
 	const hemingwayOn = $derived(!!paperId && writingModes.on(paperId, 'hemingway'))
 	/** The active pane's page (in a split, each pane has one). */
-	/** A Notes workspace's open row, as its page is drawn (the tab in front). */
-	const rowPage = () => (notesShape && rowOf(blockTree.current) ? (root?.querySelector<HTMLElement>(`[data-pw-row="${CSS.escape(blockTree.current!)}"]`) ?? null) : null)
+	/** The open note or page of a Notes workspace or a Block Tree (not a database), by its key. */
+	const openPage = $derived(blocks && blockTree.current && (rowOf(blockTree.current) || blockTree.currentPage) ? blockTree.current : null)
+	/** It, as it is drawn. */
+	const pageOf = (id: string | null) => (id ? (root?.querySelector<HTMLElement>(`[data-pw-row="${CSS.escape(id)}"]`) ?? null) : null)
 	/** A Notes workspace's open note (a folder's row), by its key. */
 	const noteRow = () => (notesShape && blockTree.isNote(blockTree.current) ? blockTree.current : null)
 	function deleteRow() {
@@ -1178,11 +1183,10 @@
 	// workaround: the writing modes' default keys aren't exported, so they're repeated here (as the Notes demo does).
 	// The Teleprompter: the open note's page, read-only, scrolling over the whole window.
 	let prompter = $state<{ content: HTMLElement; title: string } | null>(null)
-	function openPrompter() {
-		const row = rowPage()
-		if (row) {
-			const text = row.querySelector<HTMLElement>('.ProseMirror')
-			if (text) prompter = { content: text, title: blockTree.title(blockTree.current!) }
+	function openPrompter(id = openPage) {
+		if (blocks) {
+			const text = pageOf(id)?.querySelector<HTMLElement>('.ProseMirror')
+			if (id && text) prompter = { content: text, title: blockTree.title(id) }
 			return
 		}
 		const page = activePage()?.querySelector<HTMLElement>('.ProseMirror')
@@ -1195,38 +1199,24 @@
 		else if (mode === 'paper') void setPaper(s.id, on)
 		else writingModes.set(s.id, mode, on)
 	}
-	/** The modes in a page's menu card on a phone (pageModes, below, is the web menu's). */
-	const cardModes = (id: string, background: () => void) => {
+	/** The writing modes in a page's ⋯ menu. A phone has no Focus Mode, and the app already has the whole screen there. */
+	function modeRows(id: string, phone: boolean): MenuRow[] {
 		const paper = writingModes.on(id, 'paper')
+		const plain = !blocks && plainOn
 		return [
-			{ id: 'hemingway', label: 'Hemingway Mode', icon: 'feather', group: 'modes', on: writingModes.on(id, 'hemingway'), run: () => setMode('hemingway', !writingModes.on(id, 'hemingway'), { id }) },
-			{ id: 'paper', label: 'Paper Mode', icon: 'file-text', group: 'modes', on: paper, run: () => setMode('paper', !writingModes.on(id, 'paper'), { id }) },
-			...(paper ? [{ id: 'paper-options', label: 'Paper Mode Options', icon: 'sliders-horizontal', group: 'modes', items: paperRows(id, background) }] : []),
+			...(phone ? [] : [{ id: 'focus', testid: 'writing-focus', label: 'Focus Mode', icon: 'focus', group: 'modes', on: writingModes.focus, run: () => setMode('focus', !writingModes.focus) }]),
+			{ id: 'hemingway', testid: 'writing-hemingway', label: 'Hemingway Mode', icon: 'feather', group: 'modes', on: !plain && writingModes.on(id, 'hemingway'), disabled: plain, run: () => setMode('hemingway', !writingModes.on(id, 'hemingway'), { id }) },
+			{ id: 'paper', testid: 'writing-paper', label: 'Paper Mode', icon: 'file-text', group: 'modes', on: paper, run: () => setMode('paper', !writingModes.on(id, 'paper'), { id }) },
+			...(paper ? [{ id: 'paper-options', label: 'Paper Mode Options', icon: 'sliders-horizontal', group: 'modes', items: paperRows(id, () => pageTools.paperBackground(id)) }] : []),
+			// Only a Markdown file has text to show as it is written.
+			...(blocks ? [] : [{ id: 'plain', testid: 'mode-plain', label: 'Plain Text Mode', icon: 'code', group: 'modes', on: plainOn, run: () => setPlain(!plainOn) }]),
+			...(phone || !fullScreen.can ? [] : [{ id: 'full-screen', testid: 'full-screen', label: fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen', icon: fullScreen.on ? 'minimize' : 'maximize', group: 'modes', shortcut: bindingKeys(MODE_KEYS.fullScreen, mac), run: (): void => void fullScreen.toggle() }]),
 		]
 	}
-	modeRows.of = (id) => cardModes(id, () => ((deskFor = id), (deskOpen = true)))
-	/** The pane whose note menu is open. */
-	let noteMenuFor = $state<string | null>(null)
-	/** The open note's menu as a card. */
-	const noteMenu = pageMenu(
-		() => note?.title || 'Untitled',
-		() => {
-			const id = session?.id
-			if (!id) return []
-			return [
-				bookmarkRow(bookmarks.has(id), () => bookmarks.toggle(id)),
-				...textRows(id, undefined, true),
-				...cardModes(id, () => (deskOpen = true)).map((row) => (row.id === 'hemingway' && plainOn ? { ...row, on: false, disabled: true } : row)),
-				{ id: 'plain', label: 'Plain Text Mode', icon: 'code', group: 'modes', on: plainOn, run: () => setPlain(!plainOn) },
-				{ id: 'teleprompter', label: 'Teleprompter', icon: 'presentation', group: 'timer', run: () => openPrompter() },
-				...timerRows(),
-				{ id: 'export', label: 'Export Note', icon: 'download', group: 'note', run: () => void exportNote() },
-				{ id: 'print', label: 'Print…', icon: 'printer', group: 'note', run: () => void printNote() },
-				{ id: 'move', label: 'Move to…', icon: 'folder-input', group: 'note', run: () => commands.run('note.move') },
-				{ id: 'trash', label: 'Move to Trash', icon: 'trash-2', group: 'trash', destructive: true, run: () => commands.run('note.delete') },
-			]
-		},
-	)
+	pageTools.modes = modeRows
+	pageTools.teleprompter = { run: (id) => openPrompter(id), shortcut: bindingKeys(MODE_KEYS.teleprompter, mac) }
+	pageTools.print = (id) => void printNote(id)
+	pageTools.paperBackground = (id) => ((deskFor = id), (deskOpen = true))
 	/** The open note's word count, from the editor. */
 	const words = $derived<WordCount | null>(view?.words ?? null)
 	// A phone has no status bar: the counts are in Note Info and the timer in the three-dot menu.
@@ -1488,19 +1478,19 @@
 		await exportFolderNow(ws, id)
 	}
 	/** Print / Save as PDF: the note's page alone (the kit's printPage), with its word count and reading time at the end. */
-	async function printNote() {
-		const row = rowPage()
-		if (row) {
-			await printPage({ host: row.querySelector<HTMLElement>('[data-print-page]') ?? undefined, footer: null })
+	async function printNote(id = openPage) {
+		if (blocks) {
+			const page = pageOf(id)
+			if (page) await printPage({ host: page.querySelector<HTMLElement>('[data-print-page]') ?? undefined, footer: null })
 			return
 		}
 		await saveNow()
 		const page = activePage()
 		await printPage({ host: page?.querySelector<HTMLElement>('[data-print-page]') ?? undefined, footer: words ? { words: words.words, wpm: reading.current } : null })
 	}
-	async function exportNote() {
+	async function exportNote(id = ws.note) {
 		await saveNow()
-		await exportNoteNow(ws, ws.note)
+		await exportNoteNow(ws, id)
 	}
 	async function exportAllNotes() {
 		await saveNow()
@@ -1787,7 +1777,7 @@
 		{ id: 'edit.redo', label: 'Redo', labelNow: () => history.redoLabel, group: 'Edit', icon: 'lucide:redo-2', keys: ['Mod+Shift+Z'], enabled: () => history.canRedo, run: () => history.redo() },
 		{ id: 'note.back', label: 'Back', group: 'Notes', icon: 'lucide:arrow-left', aliases: ['Previous note', 'History'], keys: ['Mod+['], inFields: true, enabled: () => nav.canBack(noteExists), run: () => walk('back') },
 		{ id: 'note.forward', label: 'Forward', group: 'Notes', icon: 'lucide:arrow-right', aliases: ['Next note', 'History'], keys: ['Mod+]'], inFields: true, enabled: () => nav.canForward(noteExists), run: () => walk('forward') },
-		{ id: 'note.print', label: 'Print…', group: 'Notes', icon: 'lucide:printer', aliases: ['Save as PDF', 'PDF', 'Export PDF'], enabled: () => !!session || (notesShape && !!rowOf(blockTree.current)), run: () => void printNote() },
+		{ id: 'note.print', label: 'Print…', group: 'Notes', icon: 'lucide:printer', aliases: ['Save as PDF', 'PDF', 'Export PDF'], enabled: () => !!session || !!openPage, run: () => void printNote() },
 		{ id: 'note.snapshot', label: 'Save Snapshot', group: 'Notes', icon: 'lucide:camera', aliases: ['Version', 'Checkpoint', 'History'], enabled: () => !!session || (notesShape && !!rowOf(blockTree.current)), run: () => void saveSnapshot() },
 		{ id: 'note.save', label: 'Save', group: 'Notes', icon: 'lucide:save', keys: ['Mod+S'], inFields: true, enabled: () => !!session, run: () => void saveNow() },
 		{
@@ -1821,7 +1811,7 @@
 				deskOpen = true
 			},
 		},
-		{ id: 'mode.teleprompter', label: 'Teleprompter', group: 'Writing', icon: 'lucide:presentation', aliases: ['read aloud', 'script', 'autocue'], keys: [MODE_KEYS.teleprompter], inFields: true, enabled: () => !!session || (notesShape && !!rowOf(blockTree.current)), run: () => openPrompter() },
+		{ id: 'mode.teleprompter', label: 'Teleprompter', group: 'Writing', icon: 'lucide:presentation', aliases: ['read aloud', 'script', 'autocue'], keys: [MODE_KEYS.teleprompter], inFields: true, enabled: () => !!session || !!openPage, run: () => openPrompter() },
 		{ id: 'note.delete', label: 'Move Note to Trash', group: 'Notes', icon: 'lucide:trash-2', noRecent: true, enabled: () => (notesShape ? !!rowOf(blockTree.current) : !!note && writable(note.id)), run: () => (notesShape ? deleteRow() : note && void trashNote(note.id)) },
 		{ id: 'folder.new', label: 'New Folder', group: 'Folders', icon: 'lucide:folder-plus', keys: ['Mod+Alt+Shift+N'], inFields: true, enabled: () => (notesShape ? blockTree.status === 'ready' : writable(ws.folder)), run: () => (notesShape ? blockTree.go(blockTree.newFolder()) : void newFolder()) },
 		{ id: 'note.bookmark', label: 'Bookmark', labelNow: () => ((notesShape ? blockTree.isBookmarked(noteRow()) : bookmarks.has(note?.id)) ? 'Remove Bookmark' : 'Bookmark'), group: 'Notes', icon: 'lucide:bookmark', aliases: ['favorite', 'star', 'pin'], enabled: () => (notesShape ? !!noteRow() : !!note), run: () => (notesShape ? noteRow() && blockTree.toggleBookmark(noteRow()!) : note && bookmarks.toggle(note.id)) },
@@ -2197,7 +2187,7 @@
 								<main class="pw-phone-row flex min-h-0 min-w-0 flex-1 flex-col" data-testid="phone-note">
 									{#if rowOf(blockTree.current)}
 										{#key blockTree.current}
-											<PageGroup id={blockTree.current!} group={blockTree.tabs.layout.activeId} active toggle={false} {tip} modes={pageModes} lead={phoneLead} onside={openSide} onadd={newPage} />
+											<PageGroup id={blockTree.current!} group={blockTree.tabs.layout.activeId} active toggle={false} {tip} lead={phoneLead} onside={openSide} onadd={newPage} />
 										{/key}
 									{:else}
 										<EmptyState icon="lucide:file-text" title="No note open" description="Pick a note in the list." />
@@ -2217,7 +2207,7 @@
 					<!-- One page shows no tab bar; a second tab (⌘-click, Open in New Tab, ⌘T) or a split brings it. -->
 					<DocGroups layout={blockTree.tabs.layout} item={pageTab} label="Open pages" hideSingle splitKey={false} canClose={blockTree.tabs.canClose} minWidth={320} onadd={() => blockTree.newTab()} addLabel="New Tab" testid="page-tabs">
 						{#snippet children({ doc, group, active })}
-							<PageGroup id={doc} group={group.id} {active} toggle={!pageTabBar} {tip} modes={pageModes} onside={!sideOpen && !pageTabBar ? () => (sideOpen = true) : undefined} onadd={newPage} />
+							<PageGroup id={doc} group={group.id} {active} toggle={!pageTabBar} {tip} onside={!sideOpen && !pageTabBar ? () => (sideOpen = true) : undefined} onadd={newPage} />
 						{/snippet}
 						{#snippet empty()}
 							{#if notesShape}
@@ -2446,34 +2436,6 @@
 {/snippet}
 
 <!-- The writing modes in a Block Tree page's ⋯ menu, as a note's. -->
-{#snippet pageModes(id: string)}
-	{@const paperHere = writingModes.on(id, 'paper')}
-	<DropdownMenu.Separator />
-	{#if !narrow}<DropdownMenu.CheckboxItem bind:checked={() => writingModes.focus, (on) => setMode('focus', on)} data-testid="writing-focus">
-		<ParasolIcon name="lucide:focus" />Focus Mode
-	</DropdownMenu.CheckboxItem>{/if}
-	<DropdownMenu.CheckboxItem bind:checked={() => writingModes.on(id, 'hemingway'), (on) => setMode('hemingway', on, { id })} data-testid="writing-hemingway">
-		<ParasolIcon name="lucide:feather" />Hemingway Mode
-	</DropdownMenu.CheckboxItem>
-	<DropdownMenu.CheckboxItem bind:checked={() => paperHere, (on) => setMode('paper', on, { id })} data-testid="writing-paper">
-		<ParasolIcon name="lucide:file-text" />Paper Mode
-	</DropdownMenu.CheckboxItem>
-	{#if paperHere}
-		<DropdownMenu.Sub>
-			<DropdownMenu.SubTrigger data-testid="paper-options"><ParasolIcon name="lucide:sliders-horizontal" />Paper Mode Options</DropdownMenu.SubTrigger>
-			<DropdownMenu.SubContent class="min-w-60">
-				<PaperMenu page={id} onmore={() => ((deskFor = id), (deskOpen = true))} />
-			</DropdownMenu.SubContent>
-		</DropdownMenu.Sub>
-	{/if}
-	<!-- Not on a phone: the app already has the whole screen there. -->
-	{#if fullScreen.can && !narrow}
-		<DropdownMenu.Item onSelect={() => void fullScreen.toggle()} data-testid="full-screen">
-			<ParasolIcon name={fullScreen.on ? 'lucide:minimize' : 'lucide:maximize'} />{fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen'}<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.fullScreen, mac)} />
-		</DropdownMenu.Item>
-	{/if}
-{/snippet}
-
 {#snippet pageBar(v: NoteView, vn: Note | null)}
 	<!-- With no tab bar, the notes list's button leads the page's bar and the side pane's ends it (with tabs, they're in the tab bar). -->
 	{#if narrow}{@render back()}{:else if !tabBar && v.group === corners.first}{@render notesToggle()}{/if}
@@ -2483,9 +2445,6 @@
 	</div>
 	{#if v.shown}
 		{@const session = v.shown}
-		{@const paperHere = writingModes.on(session.id, 'paper')}
-		{@const hemingwayHere = writingModes.on(session.id, 'hemingway')}
-		{@const plainHere = plainText.current}
 		<span class="pw-save" data-state={session.state} data-testid="save-state">
 			{#if session.state === 'unsaved'}Edited{:else if session.state === 'saving'}Saving…{:else if session.state === 'error'}Couldn’t save{/if}
 		</span>
@@ -2512,58 +2471,18 @@
 			</Button>
 		{/if}
 		{/if}
-		<DropdownMenu.Root bind:open={() => noteMenuFor === v.group, (on) => (on && narrow && isNativeApp() ? (noteMenu.open = true) : (noteMenuFor = on ? v.group : null))}>
-			<DropdownMenu.Trigger>
-				{#snippet child({ props })}
-					<Button {...props} variant="ghost" size="icon-sm" aria-label="Note menu" data-testid="note-menu-button" {@attach shellTooltip('Note menu')}>
-						<ParasolIcon name="lucide:ellipsis" class="size-4" />
-					</Button>
-				{/snippet}
-			</DropdownMenu.Trigger>
-			<DropdownMenu.Content align="end" class="min-w-60">
-				{#if narrow}
-					<DropdownMenu.Item onSelect={() => bookmarks.toggle(session.id)} data-testid="note-bookmark"><ParasolIcon name={marked ? 'lucide:bookmark-x' : 'lucide:bookmark'} />{marked ? 'Remove Bookmark' : 'Bookmark'}</DropdownMenu.Item>
-					<DropdownMenu.Separator />
-				{/if}
-				<!-- Text, then the writing modes (Paper's options under it while it's on), the Teleprompter, then the file. -->
-				<TextMenu id={session.id} appWidth />
-				<DropdownMenu.Separator />
-				<!-- A row that shows a check carries no shortcut (the check and the keys would share the row's end); the keys still work and show in the command palette. -->
-				<DropdownMenu.CheckboxItem bind:checked={() => hemingwayHere && !plainHere, (on) => setMode('hemingway', on, session)} disabled={plainHere} data-testid="writing-hemingway">
-					<ParasolIcon name="lucide:feather" />Hemingway Mode
-				</DropdownMenu.CheckboxItem>
-				<DropdownMenu.CheckboxItem bind:checked={() => paperHere, (on) => setMode('paper', on, session)} data-testid="writing-paper">
-					<ParasolIcon name="lucide:file-text" />Paper Mode
-				</DropdownMenu.CheckboxItem>
-				{#if paperHere}
-					<DropdownMenu.Sub>
-						<DropdownMenu.SubTrigger data-testid="paper-options"><ParasolIcon name="lucide:sliders-horizontal" />Paper Mode Options</DropdownMenu.SubTrigger>
-						<DropdownMenu.SubContent class="min-w-60">
-							<PaperMenu page={session.id} onmore={() => (deskOpen = true)} />
-						</DropdownMenu.SubContent>
-					</DropdownMenu.Sub>
-				{/if}
-				<DropdownMenu.CheckboxItem bind:checked={() => plainHere, (on) => setPlain(on)} data-testid="mode-plain">
-					<ParasolIcon name="lucide:code" />Plain Text Mode
-				</DropdownMenu.CheckboxItem>
-				<!-- Not on a phone: the app already has the whole screen there. -->
-				{#if fullScreen.can && !narrow}
-					<DropdownMenu.Item onSelect={() => void fullScreen.toggle()} data-testid="full-screen">
-						<ParasolIcon name={fullScreen.on ? 'lucide:minimize' : 'lucide:maximize'} />{fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen'}<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.fullScreen, mac)} />
-					</DropdownMenu.Item>
-				{/if}
-				<DropdownMenu.Separator />
-				<DropdownMenu.Item onSelect={() => openPrompter()} data-testid="writing-teleprompter">
-					<ParasolIcon name="lucide:presentation" />Teleprompter<DropdownMenu.Shortcut keys={bindingKeys(MODE_KEYS.teleprompter, mac)} />
-				</DropdownMenu.Item>
-				<DropdownMenu.Separator />
-				<TimerMenu />
-				<DropdownMenu.Item onSelect={() => void exportNote()} data-testid="note-export"><ParasolIcon name="lucide:download" />Export Note</DropdownMenu.Item>
-				<DropdownMenu.Item onSelect={() => void printNote()} data-testid="note-print"><ParasolIcon name="lucide:printer" />Print…</DropdownMenu.Item>
-				<DropdownMenu.Item onSelect={() => commands.run('note.move')}><ParasolIcon name="lucide:folder-input" />Move to…</DropdownMenu.Item>
-				<DropdownMenu.Item onSelect={() => commands.run('note.delete')}><ParasolIcon name="lucide:trash-2" />Move to Trash</DropdownMenu.Item>
-			</DropdownMenu.Content>
-		</DropdownMenu.Root>
+		{#if vn}
+			<PageMenu
+				title={vn.title || 'Untitled'}
+				actions={{
+					id: session.id,
+					appWidth: true,
+					bookmark: { on: bookmarks.has(session.id), toggle: () => bookmarks.toggle(session.id) },
+					exportPage: () => void exportNote(vn.id),
+					...(writable(vn.id) && { duplicate: () => void duplicateNote(vn.id), moveTo: movesOf(ws, vn, (to) => void moveNote(vn.id, to)), trash: () => void trashNote(vn.id) }),
+				}}
+			/>
+		{/if}
 	{/if}
 	{#if narrow}
 		{@render sideButton()}

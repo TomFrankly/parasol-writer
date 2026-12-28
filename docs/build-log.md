@@ -1494,3 +1494,17 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 
 - **The folder's chip** in All Notes, Bookmarks and a tag's list takes the color of the folder's icon tile (an emoji's background; gray where there's none). Both list types get it from `chipHue` in `icons.svelte.ts`. A Markdown Files list had the folder's name as plain text in its list, cards and table; it has the same chip now. A Block Tree has no list of notes from many folders.
 - **One UI for every type of workspace** is a rule now, in `CONTRIBUTING.md`: each change is checked against all three, and shared.
+
+### The installed app's title strip moves the window (Dec 28)
+
+- **kit bug** Installed with the window controls overlay, the app couldn't be dragged by its top bar. Each card dialog's box covers the window and stays in the page while the dialog is shut, and the kit's rule for layers made it `app-region: no-drag`, which cancels the strip under it. Patched in `parasol/ui/styles/app.css`, item 241. The new test in `e2e/window-controls.spec.ts` works out what a press on the strip does, in each type of workspace.
+
+### One set of menus (Dec 28)
+
+- **Every menu's rows are in `src/lib/menus/`:** a note's, a folder's or page's, a file's, a tag's, and a page's ⋯ menu. Each type of workspace passes what it can do, and a row with nothing to do isn't there. `MenuRows.svelte` and `PageMenu.svelte` draw them, and the phone app's cards take the same rows.
+- **Notes and Block Tree get** Teleprompter and Print for a Block Tree's page, Duplicate in a note's ⋯ menu, and Duplicate and Move to Trash in All Notes, Bookmarks and a tag's list.
+- **Markdown Files get** Duplicate, a Move to submenu and the page's table of contents in the ⋯ menu.
+- **One word for each thing:** Move to Trash (never Delete, for what goes to the Trash), Export as Markdown, New Folder.
+- **kit gap** A database in a page couldn't say Move to Trash. Patched (`DatabaseHandle.deleteWords`), item 242.
+- Left out: Plain Text Mode outside Markdown Files (the others have no text file), Duplicate for a folder on disk, and Rename in All Notes in a Notes workspace (that list is read-only). A Block Tree's Move to… asks where, since a page can go inside any other. The rows Open, Copy and Hide in a Notes list are the views' own.
+- `e2e/menus.spec.ts` reads each menu in every type.

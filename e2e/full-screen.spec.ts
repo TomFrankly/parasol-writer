@@ -7,12 +7,12 @@ test('Full Screen in the note menu puts the whole app on the screen, and takes i
 	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
 	const full = () => page.evaluate(() => document.fullscreenElement === document.documentElement)
 
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await expect(page.getByTestId('full-screen')).toHaveText(/Enter Full Screen/)
 	await page.getByTestId('full-screen').click()
 	await expect.poll(full).toBe(true)
 
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await expect(page.getByTestId('full-screen')).toHaveText(/Exit Full Screen/)
 	await page.getByTestId('full-screen').click()
 	await expect.poll(full).toBe(false)

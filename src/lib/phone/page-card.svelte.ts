@@ -9,9 +9,6 @@ import { isNativeApp } from '../native'
 import { statusTimer } from '../blocks/status-timer.svelte'
 import { menuOnCard, type MenuRow } from './native-cards'
 
-/** The writing modes' rows for a page. The app sets it (it owns the modes); each page's menu reads it. */
-export const modeRows: { of: (id: string) => MenuRow[] } = { of: () => [] }
-
 export function pageMenu(title: () => string, rows: () => MenuRow[]) {
 	let open = $state(false)
 	return {
@@ -98,19 +95,16 @@ export function paperRows(id: string, onbackground: () => void): MenuRow[] {
 	]
 }
 
-/** The writing timer, as TimerMenu has it. */
+/** The writing timer, on a phone, where a note has no status bar: Start, Pause or Resume with the time left, and Stop while a session is going. */
 export function timerRows(): MenuRow[] {
 	const timer = statusTimer.menu
 	if (!timer) return []
 	const state = timer.state
 	return [
-		{ id: 'timer', label: state === 'running' ? 'Pause Timer' : state === 'paused' ? 'Resume Timer' : 'Start Timer', icon: state === 'running' ? 'pause' : 'timer', value: formatDuration(state === 'idle' ? timer.duration : timer.remaining), group: 'timer', stays: true, run: () => timer.toggle() },
-		...(state === 'idle' ? [] : [{ id: 'timer-stop', label: 'Stop Timer', icon: 'square', group: 'timer', stays: true, run: () => timer.stop() }]),
+		{ id: 'timer', testid: 'menu-timer', label: state === 'running' ? 'Pause Timer' : state === 'paused' ? 'Resume Timer' : 'Start Timer', icon: state === 'running' ? 'pause' : 'timer', value: formatDuration(state === 'idle' ? timer.duration : timer.remaining), group: 'timer', stays: true, run: () => timer.toggle() },
+		...(state === 'idle' ? [] : [{ id: 'timer-stop', testid: 'menu-timer-stop', label: 'Stop Timer', icon: 'square', group: 'timer', stays: true, run: () => timer.stop() }]),
 	]
 }
-
-/** Bookmark, first in a note's card: a phone's bar has no button for it. */
-export const bookmarkRow = (marked: boolean, run: () => void): MenuRow => ({ id: 'bookmark', label: marked ? 'Remove Bookmark' : 'Bookmark', icon: marked ? 'bookmark-x' : 'bookmark', group: 'bookmark', run })
 
 export const contentsRow = (group: string): MenuRow =>
 	choices({ id: 'toc', label: 'Table of contents', icon: 'list', value: TOC_PLACEMENTS.find((p) => p.value === tocSetting.placement)?.label, group }, TOC_PLACEMENTS.map((p) => ({ id: p.value, label: p.label })), tocSetting.placement, (v) => (tocSetting.placement = v as typeof tocSetting.placement))

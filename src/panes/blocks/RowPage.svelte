@@ -9,23 +9,19 @@
 	import { ViewHost, type PageEditorOptions, type PageWriting } from '@parasolui/views'
 	import { Button } from '@parasolui/ui/button'
 	import { ParasolIcon } from '@parasolui/ui/icon'
-	import { Icon } from '@parasolui/ui/icon-picker'
 	import { iconOf } from '@parasolui/ui/icon-value'
-	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
-	import { TableOfContentsMenu } from '@parasolui/ui/table-of-contents'
 	import { Breadcrumbs, EmptyState, PrevNext, SidebarToggle, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
 	import { formatOf } from '@parasolui/ui/text'
 	import { hasRow, orderAt } from '@parasolui/views/core'
-	import TimerMenu from '../TimerMenu.svelte'
 	import { statusTimer } from '../../lib/blocks/status-timer.svelte'
-	import { FocusExitButton, TextMenu, WritingStatus, pageDesk, writingModes, writingSetting } from '@parasolui/ui/writing'
+	import { FocusExitButton, WritingStatus, pageDesk, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import { reading } from '../../lib/reading.svelte'
 	import { pageDeskUi } from '../../lib/blocks/desk.svelte'
 	import { blockTree, rowKey, rowOf } from '../../lib/blocks/block-tree.svelte'
 	import { toaster } from '../../toaster'
 	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
-	import type { MenuRow } from '../../lib/phone/native-cards'
-	import { bookmarkRow, contentsRow, modeRows, pageMenu, textRows, timerRows } from '../../lib/phone/page-card.svelte'
+	import { TRASH_WORDS } from '../../lib/menus/rows'
+	import PageMenu from '../menus/PageMenu.svelte'
 	import { pageAudio, rowEditors, spellCheck, textItems } from '../../lib/blocks/page-editing'
 
 	let {
@@ -34,7 +30,6 @@
 		toggle = true,
 		onside,
 		tip,
-		modes,
 		lead,
 	}: {
 		/** The tab's document: a row's key (rowKey). */
@@ -43,7 +38,6 @@
 		toggle?: boolean
 		onside?: () => void
 		tip?: (command: string) => ShellTip
-		modes?: Snippet<[string]>
 		lead?: Snippet
 	} = $props()
 
@@ -111,25 +105,6 @@
 		desk: (row) => pageDesk.desk(key(row)),
 		deskRepositioning: { on: (row) => pageDeskUi.edit === key(row), set: (row, on) => (pageDeskUi.edit = on ? key(row) : null) },
 	}
-	/** The ⋯ menu; on a phone, a card with the same rows. */
-	const menu = pageMenu(
-		() => blockTree.title(id),
-		(): MenuRow[] => {
-			const to = note ? blockTree.folders().filter((f) => f.id !== at.db) : []
-			return [
-				...(note ? [bookmarkRow(blockTree.isBookmarked(id), () => blockTree.toggleBookmark(id))] : []),
-				...textRows(id, blockTree.text),
-				...modeRows.of(id),
-				...timerRows(),
-				...(to.length ? [{ id: 'move', label: 'Move to', icon: 'folder-input', group: 'page', items: to.map((f) => ({ id: `move:${f.id}`, label: blockTree.folderPath(f.id), icon: 'folder', run: (): void => void blockTree.moveNote(id, f.id) })) }] : []),
-				note
-					? { id: 'export', label: 'Export as Markdown', icon: 'download', group: 'page', run: () => void blockTree.exportNotes(id) }
-					: { id: 'database', label: 'Open Database', icon: 'database', group: 'page', run: () => void blockTree.go(at.db) },
-				contentsRow('page'),
-				{ id: 'trash', label: 'Move to Trash', icon: 'trash-2', group: 'trash', destructive: true, run: () => void blockTree.removeRow(at.db, at.row) },
-			]
-		},
-	)
 	/** A right-click on Paper Mode's desk, outside the sheet, opens the desk's menu (the app's). */
 	function deskMenu(e: MouseEvent) {
 		const t = e.target as HTMLElement | null
@@ -184,43 +159,18 @@
 		{#if here}<PrevNext position={here.index >= 0 ? formatOf(here.index + 1, here.count) : undefined} onprev={here.prev} onnext={here.next} testid="row" />{/if}
 		{#if writingModes.focus}<FocusExitButton shortcut="Mod+Shift+M" />{/if}
 	{/if}
-	<DropdownMenu.Root bind:open={menu.open}>
-		<DropdownMenu.Trigger>
-			{#snippet child({ props })}
-				<Button {...props} variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Page menu" data-testid="block-page-menu" {@attach shellTooltip('Page menu')}><ParasolIcon name="lucide:ellipsis" /></Button>
-			{/snippet}
-		</DropdownMenu.Trigger>
-		<DropdownMenu.Content align="end" class="min-w-56">
-			{#if lead && note}
-				{@const marked = blockTree.isBookmarked(id)}
-				<DropdownMenu.Item onSelect={() => blockTree.toggleBookmark(id)} data-testid="row-bookmark"><ParasolIcon name={marked ? 'lucide:bookmark-x' : 'lucide:bookmark'} />{marked ? 'Remove Bookmark' : 'Bookmark'}</DropdownMenu.Item>
-				<DropdownMenu.Separator />
-			{/if}
-			<TextMenu {id} store={blockTree.text} />
-			{#if modes}{@render modes(id)}{/if}
-			<DropdownMenu.Separator />
-			<TimerMenu />
-			{#if note}
-				{@const to = blockTree.folders().filter((f) => f.id !== at.db)}
-				{#if to.length}
-					<DropdownMenu.Sub>
-						<DropdownMenu.SubTrigger data-testid="row-move"><ParasolIcon name="lucide:folder-input" />Move to</DropdownMenu.SubTrigger>
-						<DropdownMenu.SubContent class="max-h-80 min-w-48 overflow-y-auto">
-							{#each to as f (f.id)}
-								<DropdownMenu.Item onSelect={() => void blockTree.moveNote(id, f.id)} data-testid="row-move-to"><Icon value={blockTree.iconOf(f)} size="1rem" />{blockTree.folderPath(f.id)}</DropdownMenu.Item>
-							{/each}
-						</DropdownMenu.SubContent>
-					</DropdownMenu.Sub>
-				{/if}
-				<DropdownMenu.Item onSelect={() => void blockTree.exportNotes(id)} data-testid="row-export"><ParasolIcon name="lucide:download" />Export as Markdown</DropdownMenu.Item>
-			{:else}
-				<DropdownMenu.Item onSelect={() => blockTree.go(at.db)} data-testid="row-open-database"><ParasolIcon name="lucide:database" />Open Database</DropdownMenu.Item>
-			{/if}
-			<TableOfContentsMenu />
-			<DropdownMenu.Separator />
-			<DropdownMenu.Item onSelect={() => blockTree.removeRow(at.db, at.row)} data-testid="row-delete"><ParasolIcon name="lucide:trash-2" />Move to Trash</DropdownMenu.Item>
-		</DropdownMenu.Content>
-	</DropdownMenu.Root>
+	<PageMenu
+		title={blockTree.title(id)}
+		actions={{
+			id,
+			store: blockTree.text,
+			duplicate: () => void blockTree.duplicateRow(id),
+			trash: () => blockTree.removeRow(at.db, at.row),
+			...(note
+				? { bookmark: { on: blockTree.isBookmarked(id), toggle: () => blockTree.toggleBookmark(id) }, moveTo: blockTree.movesOf([id]), exportPage: () => void blockTree.exportNotes(id) }
+				: { openDatabase: () => blockTree.go(at.db) }),
+		}}
+	/>
 	{#if onside && sideTip}
 		<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label={sideTip.text} onclick={onside} data-testid="side-open" {@attach shellTooltip(sideTip)}><ParasolIcon name="lucide:panel-right" /></Button>
 	{/if}
@@ -251,6 +201,7 @@
 				{writing}
 				pageParts={{ bar, propertiesHere: () => !blockTree.notes }}
 				formulaEditor={dbFormulaEditor}
+				deleteWords={TRASH_WORDS}
 				{toaster}
 			/>
 		{/key}

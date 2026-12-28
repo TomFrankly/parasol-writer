@@ -185,7 +185,7 @@ test('a Notes workspace keeps notes as records in folders: a notes list pane bes
 
 	// A folder inside a folder.
 	await page.getByTestId('page-tree').getByText('Ideas').click({ button: 'right' })
-	await page.getByTestId('page-menu-folder-inside').click()
+	await page.getByTestId('page-menu-new-folder').click()
 	await page.getByRole('textbox', { name: /^Name of/ }).fill('Later')
 	await page.keyboard.press('Enter')
 	await expect(page.getByTestId('page-tree').getByText('Later')).toBeVisible()

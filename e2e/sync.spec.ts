@@ -111,8 +111,8 @@ test('a workspace syncs to another browser, and what’s typed shows there in an
 	// The Trash.
 	await listed(a.page).filter({ hasText: 'From B' }).click()
 	await expect(note(a.page)).toContainText('Hello from B')
-	await a.page.getByTestId('block-page-menu').click()
-	await a.page.getByTestId('row-delete').click()
+	await a.page.getByTestId('page-more').click()
+	await a.page.getByTestId('more-trash').click()
 	await expect(listed(b.page).filter({ hasText: 'From B' })).toHaveCount(0, { timeout: 15_000 })
 	expect([a.errors, b.errors]).toEqual([[], []])
 })

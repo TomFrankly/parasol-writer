@@ -41,7 +41,7 @@ test('⌘Z outside the page undoes file actions and typing, newest first', async
 	await typeLine(page, ' Added.')
 	await expect.poll(() => fileText(page, 'Welcome.md')).toContain('Added.')
 	await page.getByTestId('note').first().click({ button: 'right' })
-	await page.getByTestId('note-menu-delete').click()
+	await page.getByTestId('note-menu-trash').click()
 	await expect(page.getByTestId('note')).toHaveCount(0)
 	// Focus on the page body: the undo router sends ⌘Z to the app's history.
 	await page.locator('body').click({ position: { x: 5, y: 5 } })

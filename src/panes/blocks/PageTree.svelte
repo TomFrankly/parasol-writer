@@ -15,6 +15,9 @@
 	import { BOOKMARKS, TAG, blockTree } from '../../lib/blocks/block-tree.svelte'
 	import { tileStyle } from '../../lib/workspace/icons.svelte'
 	import '../sidebar-rows.css'
+	import { tagRows, treeRows } from '../../lib/menus/rows'
+	import type { MenuRow } from '../../lib/phone/native-cards'
+	import MenuRows from '../menus/MenuRows.svelte'
 	import RowIconPicker from '../RowIconPicker.svelte'
 	import PageTreeRow from './PageTreeRow.svelte'
 
@@ -68,6 +71,26 @@
 	const pick = (fn: () => void) => () => {
 		fn()
 		onpick?.()
+	}
+	/** The menu of a row: a folder (or a database) in a Notes workspace, a page or a database in a Block Tree. */
+	function rowsOf(id: string): MenuRow[] {
+		const node = blockTree.get(id)
+		const all = { open: pick(() => blockTree.go(id)), rename: (): void => void (renaming = id), icon: () => changeIcon(id), duplicate: (): void => void blockTree.duplicate(id), trash: (): void => void blockTree.trash(id) }
+		if (!blockTree.notes)
+			return treeRows({
+				...all,
+				newTab: pick(() => blockTree.go(id, { newTab: true })),
+				favorite: { on: blockTree.isFavorite(id), toggle: () => blockTree.setFavorite(id, !blockTree.isFavorite(id)) },
+				askMove: () => blockTree.askMove(id),
+				exportNotes: () => void blockTree.exportMarkdown(id),
+			})
+		const folder = !!node?.folder
+		const swaps = NOTES_DATABASES && !node?.parent && !blockTree.hasChildren(id)
+		return treeRows({
+			...all,
+			...(folder && { newFolder: () => newFolder(id), importNotes: onimport && (() => onimport(id)), exportNotes: () => void blockTree.exportNotes(id) }),
+			more: swaps ? [{ id: 'folder', label: folder ? 'Move to Databases' : 'Move to Folders', icon: folder ? 'database' : 'folder', group: 'edit', run: () => void blockTree.tree.update(id, { folder: folder ? undefined : true }) }] : [],
+		})
 	}
 </script>
 
@@ -134,10 +157,7 @@
 						{/each}
 					</SidebarSection>
 					<ContextMenu.Content class="min-w-48">
-						{#if tagFor}
-							<ContextMenu.Item onSelect={pick(() => blockTree.go(TAG + tagFor.id))}><ParasolIcon name="lucide:hash" />Show Notes</ContextMenu.Item>
-							<ContextMenu.Item onSelect={() => changeTagIcon(tagFor.id)} data-testid="tag-menu-icon"><ParasolIcon name="lucide:smile" />Change Icon</ContextMenu.Item>
-						{/if}
+						{#if tagFor}<MenuRows testid="tag-menu" rows={tagRows({ show: pick(() => blockTree.go(TAG + tagFor.id)), icon: () => changeTagIcon(tagFor.id) })} />{/if}
 					</ContextMenu.Content>
 				</ContextMenu.Root>
 			{/if}
@@ -163,35 +183,7 @@
 		{/if}
 	</div>
 	<ContextMenu.Content class="min-w-52" data-testid="page-menu">
-		<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.go(menuFor))}><ParasolIcon name="lucide:file-text" />Open</ContextMenu.Item>
-		{#if menuFor && blockTree.notes && blockTree.isDatabase(menuFor)}
-			{@const folder = !!blockTree.get(menuFor)?.folder}
-			{#if folder}
-				<ContextMenu.Item onSelect={() => menuFor && newFolder(menuFor)} data-testid="page-menu-folder-inside"><ParasolIcon name="lucide:folder-plus" />New Folder Inside</ContextMenu.Item>
-				{#if onimport}<ContextMenu.Item onSelect={() => menuFor && onimport(menuFor)} data-testid="page-menu-import-notes"><ParasolIcon name="lucide:file-up" />Import Notes…</ContextMenu.Item>{/if}
-				<ContextMenu.Item onSelect={() => menuFor && void blockTree.exportNotes(menuFor)} data-testid="page-menu-export-notes"><ParasolIcon name="lucide:download" />Export as Markdown</ContextMenu.Item>
-			{/if}
-			{#if NOTES_DATABASES && !blockTree.get(menuFor)?.parent && !blockTree.hasChildren(menuFor)}
-			<ContextMenu.Item onSelect={() => menuFor && blockTree.tree.update(menuFor, { folder: folder ? undefined : true })} data-testid="page-menu-folder"><ParasolIcon name={folder ? 'lucide:database' : 'lucide:folder'} />{folder ? 'Move to Databases' : 'Move to Folders'}</ContextMenu.Item>
-			{/if}
-		{/if}
-		{#if !(menuFor && blockTree.notes && blockTree.isDatabase(menuFor))}
-			<ContextMenu.Item onSelect={pick(() => menuFor && blockTree.go(menuFor, { newTab: true }))} data-testid="page-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</ContextMenu.Item>
-		{/if}
-		<ContextMenu.Item onSelect={() => menuFor && (renaming = menuFor)} data-testid="page-menu-rename"><ParasolIcon name="lucide:pencil" />Rename<ContextMenu.Shortcut keys="F2" /></ContextMenu.Item>
-		<ContextMenu.Item onSelect={() => menuFor && changeIcon(menuFor)} data-testid="page-menu-icon"><ParasolIcon name="lucide:smile" />Change Icon</ContextMenu.Item>
-		<ContextMenu.Item onSelect={() => menuFor && blockTree.duplicate(menuFor)} data-testid="page-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</ContextMenu.Item>
-		{#if !blockTree.notes}
-			<ContextMenu.Item onSelect={() => menuFor && blockTree.setFavorite(menuFor, !blockTree.isFavorite(menuFor))} data-testid="page-menu-favorite"><ParasolIcon name="lucide:star" />{menuFor && blockTree.isFavorite(menuFor) ? 'Remove from Favorites' : 'Add to Favorites'}</ContextMenu.Item>
-		{/if}
-		{#if !blockTree.notes}
-			<ContextMenu.Item onSelect={() => menuFor && blockTree.askMove(menuFor)} data-testid="page-menu-move"><ParasolIcon name="lucide:corner-up-right" />Move to…</ContextMenu.Item>
-		{/if}
-		{#if !blockTree.notes}
-			<ContextMenu.Item onSelect={() => menuFor && void blockTree.exportMarkdown(menuFor)} data-testid="page-menu-export"><ParasolIcon name="lucide:download" />Export as Markdown</ContextMenu.Item>
-		{/if}
-		<ContextMenu.Separator />
-		<ContextMenu.Item onSelect={() => menuFor && blockTree.trash(menuFor)} data-testid="page-menu-trash"><ParasolIcon name="lucide:trash-2" />Move to Trash</ContextMenu.Item>
+		{#if menuFor}<MenuRows testid="page-menu" rows={rowsOf(menuFor)} />{/if}
 	</ContextMenu.Content>
 </ContextMenu.Root>
 <RowIconPicker bind:this={iconPicker} />

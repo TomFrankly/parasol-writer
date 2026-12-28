@@ -13,6 +13,8 @@
 	import { InlineEdit } from '@parasolui/ui/inline-edit'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import { Breadcrumbs, SidebarToggle, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
+	import { TRASH_WORDS, newTabRow, treeRows } from '../../lib/menus/rows'
+	import MenuRows from '../menus/MenuRows.svelte'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
 	import { toaster } from '../../toaster'
 	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
@@ -63,7 +65,7 @@
 </script>
 
 {#snippet rowMenu(m: RowMenuFor)}
-	<DropdownMenu.Item onSelect={() => m.rows.forEach((r, i) => blockTree.goRow(id, r, { newTab: true, background: i > 0 }))} data-testid="row-menu-new-tab"><ParasolIcon name="lucide:external-link" />Open in New Tab</DropdownMenu.Item>
+	<MenuRows testid="row-menu" rows={newTabRow(() => m.rows.forEach((r, i) => blockTree.goRow(id, r, { newTab: true, background: i > 0 })))} />
 {/snippet}
 
 <section class="pw-db flex min-h-0 min-w-0 flex-1 flex-col" aria-label="{node?.title || 'Untitled'} database" data-testid={peeked ? `${as}-peek-database` : 'database-page'} data-pw-db={id}>
@@ -94,12 +96,16 @@
 					{/snippet}
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="end" class="min-w-56">
-					{#if peeked}<DropdownMenu.Item onSelect={() => blockTree.go(id, { newTab: true })}><ParasolIcon name="lucide:app-window" />Open in New Tab</DropdownMenu.Item>{/if}
-					<DropdownMenu.Item onSelect={() => (renaming = true)} data-testid="database-menu-rename"><ParasolIcon name="lucide:pencil" />Rename</DropdownMenu.Item>
-					<DropdownMenu.Item onSelect={() => blockTree.duplicate(id)} data-testid="database-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</DropdownMenu.Item>
-					<DropdownMenu.Item onSelect={() => blockTree.askMove(id)}><ParasolIcon name="lucide:corner-up-right" />Move to…</DropdownMenu.Item>
-					<DropdownMenu.Separator />
-					<DropdownMenu.Item onSelect={() => blockTree.trash(id)} data-testid="database-menu-trash"><ParasolIcon name="lucide:trash-2" />Move to Trash</DropdownMenu.Item>
+					<MenuRows
+						testid="database-menu"
+						rows={treeRows({
+							newTab: peeked ? () => blockTree.go(id, { newTab: true }) : undefined,
+							rename: () => (renaming = true),
+							duplicate: () => void blockTree.duplicate(id),
+							askMove: () => blockTree.askMove(id),
+							trash: () => void blockTree.trash(id),
+						})}
+					/>
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
 		{/if}
@@ -109,7 +115,7 @@
 	</div>
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="database-view">
 		{#key id}
-			<ViewHost source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} bind:opened onopen={rowOpened} menu={rowMenu} stackBelow={peeked ? 100000 : 720} history="none" paneId="pw-db-row" strayKeys={false} formulaEditor={dbFormulaEditor} {toaster} />
+			<ViewHost deleteWords={TRASH_WORDS} source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} bind:opened onopen={rowOpened} menu={rowMenu} stackBelow={peeked ? 100000 : 720} history="none" paneId="pw-db-row" strayKeys={false} formulaEditor={dbFormulaEditor} {toaster} />
 		{/key}
 	</div>
 </section>

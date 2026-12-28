@@ -10,7 +10,7 @@ test('Masonry in the background picker holds still when the list only just overf
 	await expect(page.locator('[data-testid="page"] .ProseMirror')).toBeVisible()
 	await page.addStyleTag({ content: '::-webkit-scrollbar{width:12px;background:#333}::-webkit-scrollbar-thumb{background:#888}' })
 	await page.evaluate(() => localStorage.setItem('parasol:paper-picker-view', '"masonry"'))
-	await page.getByTestId('note-menu-button').click()
+	await page.getByTestId('page-more').click()
 	await page.getByTestId('writing-paper').click()
 	await page.getByTestId('paper-options').click()
 	await page.getByTestId('writing-paper-desk').click()

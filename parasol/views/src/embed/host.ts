@@ -9,7 +9,7 @@ import type { ViewConfig, ViewKind } from '../core/view'
 import type { BlockTabsDb } from './block-views.svelte'
 import type { ToasterStore } from '@parasolui/ui/toast'
 import type { Snippet } from 'svelte'
-import type { FieldMenuItem, FormulaEditorFor } from '../view-model.svelte'
+import type { DeleteWords, FieldMenuItem, FormulaEditorFor } from '../view-model.svelte'
 import type { Field } from '../core/model'
 import type { ActionRegistry } from '@parasolui/ui/actions'
 import type { Within } from '@parasolui/ui/context-menu'
@@ -58,6 +58,8 @@ export type DatabaseHandle = BlockTabsDb & {
 	/** ViewHost's own extras for this database (its formula editor, its column menu items). */
 	fieldMenu?: (field: Field) => FieldMenuItem[]
 	formulaEditor?: Snippet<[FormulaEditorFor]>
+	/** The app's words for deleting rows, where they go to a Trash (ViewHost's `deleteWords`). */
+	deleteWords?: DeleteWords
 }
 
 export type DatabaseBlockHost = {

@@ -49,7 +49,7 @@ test('a note dragged onto a folder moves there, and Undo brings it back', async 
 test('Move to Trash, then Undo', async ({ page }) => {
 	await start(page)
 	await page.getByTestId('note').first().click({ button: 'right' })
-	await page.getByTestId('note-menu-delete').click()
+	await page.getByTestId('note-menu-trash').click()
 	await expect(page.getByTestId('note')).toHaveCount(0)
 	await page.getByRole('button', { name: 'Undo' }).click()
 	await expect(page.getByTestId('note')).toHaveCount(1)

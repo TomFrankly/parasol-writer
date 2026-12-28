@@ -5,17 +5,15 @@
   pages service). `@` and `[[` find other pages, notes and rows (page-links.ts); a chip opens its page.
 -->
 <script lang="ts">
-	import { contentsRow, modeRows, pageMenu, textRows } from '../../lib/phone/page-card.svelte'
+	import PageMenu from '../menus/PageMenu.svelte'
 	import { untrack, type Snippet } from 'svelte'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
-	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
-	import { TableOfContentsMenu } from '@parasolui/ui/table-of-contents'
 	import { Breadcrumbs, EmptyState, SidebarToggle, shellTooltip, type ShellTip } from '@parasolui/ui/desktop'
 	import { iconSources } from '@parasolui/ui/icon-value'
 	import PageEditor from '@parasolui/editor/page-editor'
 	import { PageShell } from '@parasolui/views'
-	import { FocusExitButton, TextMenu, pageDesk, writingModes, writingSetting } from '@parasolui/ui/writing'
+	import { FocusExitButton, pageDesk, writingModes, writingSetting } from '@parasolui/ui/writing'
 	import { blockTree } from '../../lib/blocks/block-tree.svelte'
 	import { databaseBlocks } from '@parasolui/views/embed'
 	import { databaseHost } from '../../lib/blocks/db-host'
@@ -30,7 +28,6 @@
 		toggle = true,
 		onside,
 		tip,
-		modes,
 		lead,
 	}: {
 		/** Add a Page when there's none (every page in the trash). */
@@ -47,8 +44,6 @@
 		onside?: () => void
 		/** A command's tooltip (its name and keys), for the bar's buttons. */
 		tip?: (command: string) => ShellTip
-		/** The writing modes' rows for the page's ⋯ menu (the app's: Hemingway, Paper, Focus, Full Screen), for the page given. */
-		modes?: Snippet<[string]>
 		/** After the sidebar's button in the bar. */
 		lead?: Snippet
 	} = $props()
@@ -74,23 +69,6 @@
 		e.preventDefault()
 		pageDeskUi.menu = { id: node.id, x: e.clientX, y: e.clientY }
 	}
-	/** The ⋯ menu; on a phone, a card with the same rows. */
-	const menu = pageMenu(
-		() => node?.title || 'Untitled',
-		() => {
-			const id = node?.id
-			if (!id) return []
-			return [
-				...textRows(id, blockTree.text),
-				...(peeked ? [] : modeRows.of(id)),
-				{ id: 'duplicate', label: 'Duplicate', icon: 'copy', group: 'page', run: () => void blockTree.duplicate(id) },
-				{ id: 'move', label: 'Move to…', icon: 'corner-up-right', group: 'page', run: () => blockTree.askMove(id) },
-				{ id: 'export', label: 'Export as Markdown', icon: 'download', group: 'page', run: () => void blockTree.exportMarkdown(id) },
-				contentsRow('page'),
-				{ id: 'trash', label: 'Move to Trash', icon: 'trash-2', group: 'trash', destructive: true, run: () => void blockTree.trash(id) },
-			]
-		},
-	)
 	const icons = iconSources()
 	const crumbs = $derived(node ? blockTree.path(node.id).map((n) => ({ id: n.id, label: n.title || 'Untitled', icon: n.icon ?? 'lucide:file-text' })) : [])
 
@@ -117,7 +95,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (the desk's right-click menu: the page's own menus are its blocks') -->
-<div class="flex min-h-0 min-w-0 flex-1 flex-col" oncontextmenu={deskMenu} onfocusin={() => (blockTree.focused = peeked ? (node?.id ?? null) : null)}>
+<div class="flex min-h-0 min-w-0 flex-1 flex-col" data-pw-row={peeked ? undefined : node?.id} oncontextmenu={deskMenu} onfocusin={() => (blockTree.focused = peeked ? (node?.id ?? null) : null)}>
 	<PageShell
 		full
 		cover={node?.picture ?? null}
@@ -160,25 +138,19 @@
 				{@const fav = blockTree.isFavorite(node.id)}
 				{#if writingModes.focus && !peeked}<FocusExitButton shortcut="Mod+Shift+M" />{/if}
 				<Button variant="ghost" size="icon-sm" class={fav ? 'pw-bp-fav' : 'text-muted-foreground'} aria-label={fav ? 'Remove from Favorites' : 'Add to Favorites'} aria-pressed={fav} onclick={() => blockTree.setFavorite(node.id, !fav)} data-testid="page-favorite" {@attach shellTooltip(fav ? 'Remove from Favorites' : 'Add to Favorites')}><ParasolIcon name="lucide:star" /></Button>
-				<DropdownMenu.Root bind:open={menu.open}>
-					<DropdownMenu.Trigger>
-						{#snippet child({ props })}
-							<Button {...props} variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Page menu" data-testid="block-page-menu" {@attach shellTooltip('Page menu')}><ParasolIcon name="lucide:ellipsis" /></Button>
-						{/snippet}
-					</DropdownMenu.Trigger>
-					<DropdownMenu.Content align="end" class="min-w-56">
-						{#if peeked}<DropdownMenu.Item onSelect={() => blockTree.go(node.id, { newTab: true })} data-testid="block-page-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</DropdownMenu.Item>{/if}
-						<TextMenu id={node.id} store={blockTree.text} />
-						{#if modes && !peeked}{@render modes(node.id)}{/if}
-						<DropdownMenu.Separator />
-						<DropdownMenu.Item onSelect={() => blockTree.duplicate(node.id)}><ParasolIcon name="lucide:copy" />Duplicate</DropdownMenu.Item>
-						<DropdownMenu.Item onSelect={() => blockTree.askMove(node.id)} data-testid="block-page-move"><ParasolIcon name="lucide:corner-up-right" />Move to…</DropdownMenu.Item>
-						<DropdownMenu.Item onSelect={() => void blockTree.exportMarkdown(node.id)} data-testid="block-page-export"><ParasolIcon name="lucide:download" />Export as Markdown</DropdownMenu.Item>
-						<TableOfContentsMenu />
-						<DropdownMenu.Separator />
-						<DropdownMenu.Item onSelect={() => blockTree.trash(node.id)} data-testid="block-page-trash"><ParasolIcon name="lucide:trash-2" />Move to Trash</DropdownMenu.Item>
-					</DropdownMenu.Content>
-				</DropdownMenu.Root>
+				<PageMenu
+					title={node.title || 'Untitled'}
+					actions={{
+						id: node.id,
+						store: blockTree.text,
+						peek: peeked,
+						newTab: peeked ? () => blockTree.go(node.id, { newTab: true }) : undefined,
+						duplicate: () => void blockTree.duplicate(node.id),
+						askMove: () => blockTree.askMove(node.id),
+						exportPage: () => void blockTree.exportMarkdown(node.id),
+						trash: () => void blockTree.trash(node.id),
+					}}
+				/>
 			{/if}
 			{#if onside && sideTip && !peeked}
 				<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label={sideTip.text} onclick={onside} data-testid="side-open" {@attach shellTooltip(sideTip)}><ParasolIcon name="lucide:panel-right" /></Button>

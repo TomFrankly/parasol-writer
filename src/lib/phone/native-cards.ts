@@ -3,6 +3,7 @@
  * one of a few things, a page's menu, and the search bar (ios/App/App/PhoneCards.swift). In a browser neither is
  * there, and the page draws its own.
  */
+import type { IconValue } from '@parasolui/ui/icon-value'
 import type { KeyboardCardItem } from '@parasolui/editor/keyboard'
 import { cardColors, isNativeApp } from '../native'
 
@@ -21,6 +22,10 @@ export type MenuRow = {
 	pressed?: boolean
 	disabled?: boolean
 	destructive?: boolean
+	/** On a computer: its keys, an icon of the thing itself (a folder's), and its test id when it isn't the menu's and the row's. */
+	shortcut?: string | string[]
+	picture?: IconValue
+	testid?: string
 	/** A CSS font stack its name is drawn in. */
 	font?: string
 	stays?: boolean
@@ -38,7 +43,7 @@ export type MenuRow = {
 }
 /** A tab of a card, with its own rows. */
 export type CardTab = { id: string; label: string; icon: string; /** Said when it has no rows. */ empty: string; rows: MenuRow[] }
-type SentRow = Omit<MenuRow, 'run' | 'items' | 'more' | 'remove' | 'ask'> & { items?: SentRow[]; fact?: boolean; more?: object; remove?: object; ask?: object }
+type SentRow = Omit<MenuRow, 'run' | 'items' | 'more' | 'remove' | 'ask' | 'shortcut' | 'picture' | 'testid'> & { items?: SentRow[]; fact?: boolean; more?: object; remove?: object; ask?: object }
 type SentTab = Omit<CardTab, 'rows'> & { rows: SentRow[] }
 type Pressed = { id: string; act?: 'more' | 'remove' | 'tab'; text?: string }
 type Listener = { remove(): Promise<void> }
@@ -109,7 +114,7 @@ export async function menuOnCard(title: string, rows: () => MenuRow[], live: (up
 	}
 }
 const sent = (list: MenuRow[]): SentRow[] =>
-	list.map(({ run, items, more, remove, ask, ...row }) => ({
+	list.map(({ run, items, more, remove, ask, shortcut: _shortcut, picture: _picture, testid: _testid, ...row }) => ({
 		...row,
 		...(items && { items: sent(items) }),
 		...(more && { more: { label: more.label, icon: more.icon } }),

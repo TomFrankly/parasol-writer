@@ -105,7 +105,7 @@ test('Created survives a rename, and the trash isn’t indexed', async ({ page }
 	await expect.poll(async () => (await index(page))['Renamed.md']).toBe(born)
 	// Trashed: out of the index (it travels with the trashing).
 	await page.getByTestId('note').filter({ hasText: 'Renamed' }).click({ button: 'right' })
-	await page.getByTestId('note-menu-delete').click()
+	await page.getByTestId('note-menu-trash').click()
 	await expect(page.getByTestId('note').filter({ hasText: 'Renamed' })).toHaveCount(0)
 	await expect.poll(async () => Object.keys(await index(page))).toEqual(['Welcome.md'])
 	expect(errors).toEqual([])

@@ -251,8 +251,8 @@ test('deleting a note moves it to the Trash: Undo and Restore bring it back with
 	// The note's ⋯ menu: Move to Trash. The toast's Undo puts it back and opens it again.
 	await listed(page).filter({ hasText: 'Draft' }).click()
 	await expect(openNote(page)).toContainText('walruses')
-	await page.getByTestId('block-page-menu').click()
-	await page.getByTestId('row-delete').click()
+	await page.getByTestId('page-more').click()
+	await page.getByTestId('more-trash').click()
 	await expect(listed(page)).toHaveCount(2)
 	await expect(page.getByText('Moved “Draft” to the Trash')).toBeVisible()
 	await page.getByRole('button', { name: 'Undo' }).click()
@@ -307,8 +307,8 @@ test('a backup keeps the Trash: a trashed note is still in the Trash of the work
 	test.setTimeout(60_000)
 	const { errors } = await start(page)
 	await newNote(page, 'Old plan')
-	await page.getByTestId('block-page-menu').click()
-	await page.getByTestId('row-delete').click()
+	await page.getByTestId('page-more').click()
+	await page.getByTestId('more-trash').click()
 	await expect(listed(page)).toHaveCount(1)
 	await page.waitForTimeout(800)
 
@@ -502,7 +502,7 @@ test.describe('on a phone', () => {
 		await expect(page.getByTestId('page-tabs')).toHaveCount(0)
 		await expect(note.getByTestId('notes-toggle')).toHaveCount(0)
 		await expect(page.getByRole('button', { name: 'Back to Notes' })).toBeInViewport({ ratio: 1 })
-		await expect(note.getByTestId('block-page-menu')).toBeInViewport({ ratio: 1 })
+		await expect(note.getByTestId('page-more')).toBeInViewport({ ratio: 1 })
 		await fits(page)
 		await page.screenshot({ path: `${SHOTS}/8-note.png` })
 		// The side pane is a sheet over the note.

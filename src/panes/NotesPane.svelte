@@ -16,7 +16,9 @@
 	import * as ContextMenu from '@parasolui/ui/context-menu'
 	import type { ContextMenuOpen } from '@parasolui/ui/context-menu'
 	import type { RowAction } from '@parasolui/ui/desktop'
-	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
+	import { fileRows, noteRows } from '../lib/menus/rows'
+	import { movesOf } from '../lib/menus/moves'
+	import MenuRows from './menus/MenuRows.svelte'
 	import * as Popover from '@parasolui/ui/popover'
 	import { Tag } from '@parasolui/ui/tag'
 	import { TagPicker } from '@parasolui/ui/tag-picker'
@@ -183,7 +185,6 @@
 		}
 	}
 	/** Folders a note can move to: the others in its own opened folder (moving between roots isn't supported). */
-	const movesFor = (n: Note) => ws.folders.filter((f) => f.root === n.root && f.id !== n.folder)
 	const placeOf = (id: string) => ws.pathTo(id).map((f) => f.name).join(' › ')
 
 	function dragStart(e: DragEvent, n: Note): void {
@@ -298,7 +299,7 @@
 		if (!row || !node) return null
 		if (node === 'special:bookmarks') return row
 		const n = ws.notes.find((x) => x.id === id)
-		return n && movesFor(n).some((f) => f.id === node) ? row : null
+		return n && ws.folders.some((f) => f.id === node && f.root === n.root && f.id !== n.folder) ? row : null
 	}
 	function touchPress(e: PointerEvent) {
 		if (e.pointerType !== 'touch' || e.button !== 0) return
@@ -560,34 +561,30 @@
 		<ContextMenu.Open at={menuAt} />
 		<ContextMenu.Content class="min-w-48" data-testid="note-menu">
 			{#if target}
-				{@const moves = movesFor(target)}
-				{#if onopennew}
-					<DropdownMenu.Item onSelect={() => onopennew(target.id, false)} data-testid="note-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</DropdownMenu.Item>
-					<DropdownMenu.Separator />
-				{/if}
-				<DropdownMenu.Item onSelect={() => bookmarks.toggle(target.id)} data-testid="note-menu-bookmark"><ParasolIcon name={bookmarks.has(target.id) ? 'lucide:bookmark-minus' : 'lucide:bookmark'} />{bookmarks.has(target.id) ? 'Remove Bookmark' : 'Bookmark'}</DropdownMenu.Item>
-				<DropdownMenu.Item disabled={!writable(target.id)} onSelect={() => (renaming = target.id)} data-testid="note-menu-rename"><ParasolIcon name="lucide:pencil" />Rename<DropdownMenu.Shortcut keys="F2" /></DropdownMenu.Item>
-				<DropdownMenu.Item disabled={!writable(target.id)} onSelect={() => onduplicate(target.id)} data-testid="note-menu-duplicate"><ParasolIcon name="lucide:copy" />Duplicate</DropdownMenu.Item>
-				<DropdownMenu.Separator />
-				<DropdownMenu.Sub>
-					<DropdownMenu.SubTrigger disabled={!moves.length}><ParasolIcon name="lucide:folder-input" />Move to</DropdownMenu.SubTrigger>
-					<DropdownMenu.SubContent class="min-w-48">
-						{#each moves as f (f.id)}
-							<DropdownMenu.Item onSelect={() => onmove(target.id, f.id)}><ParasolIcon name="lucide:folder" /><DropdownMenu.ItemText text={placeOf(f.id)} /></DropdownMenu.Item>
-						{/each}
-					</DropdownMenu.SubContent>
-				</DropdownMenu.Sub>
-				<DropdownMenu.Separator />
-				<DropdownMenu.Item onSelect={() => ondelete(target.id)} data-testid="note-menu-delete"><ParasolIcon name="lucide:trash-2" />Move to Trash</DropdownMenu.Item>
+				{@const n = target}
+				<MenuRows
+					testid="note-menu"
+					rows={noteRows({
+						newTab: onopennew && (() => onopennew(n.id, false)),
+						bookmark: { on: bookmarks.has(n.id), toggle: () => bookmarks.toggle(n.id) },
+						rename: () => void (renaming = n.id),
+						duplicate: () => onduplicate(n.id),
+						moveTo: movesOf(ws, n, (to) => onmove(n.id, to)),
+						trash: () => ondelete(n.id),
+						locked: !writable(n.id),
+					})}
+				/>
 			{:else if targetFile}
 				{@const f = targetFile}
-				{#if onopennew}
-					<DropdownMenu.Item onSelect={() => onopennew(f.id, false)} data-testid="file-menu-new-tab"><ParasolIcon name="lucide:app-window" />Open in New Tab</DropdownMenu.Item>
-				{/if}
-				<DropdownMenu.Item onSelect={() => void copyLink(f)} data-testid="file-menu-copy-link"><ParasolIcon name="lucide:link" />Copy Link</DropdownMenu.Item>
-				<DropdownMenu.Item onSelect={() => void files.download(f.id)} data-testid="file-menu-download"><ParasolIcon name="lucide:download" />Download</DropdownMenu.Item>
-				<DropdownMenu.Separator />
-				<DropdownMenu.Item variant="destructive" onSelect={() => ((deleteError = null), (deleting = f))} data-testid="file-menu-delete"><ParasolIcon name="lucide:trash-2" />Delete…</DropdownMenu.Item>
+				<MenuRows
+					testid="file-menu"
+					rows={fileRows({
+						newTab: onopennew && (() => onopennew(f.id, false)),
+						copyLink: () => void copyLink(f),
+						download: () => void files.download(f.id),
+						remove: () => ((deleteError = null), (deleting = f)),
+					})}
+				/>
 			{/if}
 		</ContextMenu.Content>
 	</ContextMenu.Root>

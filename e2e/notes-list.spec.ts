@@ -30,7 +30,7 @@ test('a note row’s ⋯ opens its menu', async ({ page }) => {
 	await page.getByTestId('note').first().hover()
 	await page.locator('.parasol-list-row-action[data-action="menu"]').first().click()
 	await expect(page.getByTestId('note-menu')).toBeVisible()
-	await expect(page.getByTestId('note-menu-delete')).toBeVisible()
+	await expect(page.getByTestId('note-menu-trash')).toBeVisible()
 })
 
 test('a folder searches its notes’ text', async ({ page }) => {

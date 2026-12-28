@@ -222,7 +222,7 @@
 		ontitleinput={titleInput}
 		ontitleblur={titleBlur}
 		ontitlekeydown={(e) => e.key === 'Enter' && commitTitle()}
-		toc={false}
+		toc={!plain}
 		full
 		label={session ? `${title || 'Untitled'} note` : 'Note'}
 		empty={session?.file ? undefined : none}
