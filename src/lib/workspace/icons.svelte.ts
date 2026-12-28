@@ -83,6 +83,8 @@ export function folderIcon(ws: Workspace, f: Folder, open = false): IconValue {
 export function tileHue(icon: IconValue): Hue | undefined {
 	return icon.type === 'icon' ? (icon.color ?? 'gray') : icon.type === 'emoji' ? icon.background : undefined
 }
+/** A chip that stands for the icon's folder: its tile's hue, gray where it has no tile. */
+export const chipHue = (icon: IconValue): Hue => tileHue(icon) ?? 'gray'
 /** The tile, as the custom properties the CSS draws it from: its tint, and the ink for an uncolored icon. */
 export function tileStyle(icon: IconValue): string | undefined {
 	const hue = tileHue(icon)

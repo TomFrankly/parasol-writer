@@ -18,13 +18,14 @@
 	import type { RowAction } from '@parasolui/ui/desktop'
 	import * as DropdownMenu from '@parasolui/ui/dropdown-menu'
 	import * as Popover from '@parasolui/ui/popover'
+	import { Tag } from '@parasolui/ui/tag'
 	import { TagPicker } from '@parasolui/ui/tag-picker'
 	import { CellValue, dropSpot, fieldIcon } from '@parasolui/views'
 	import { NoteSort } from '../lib/workspace/note-sort.svelte'
 	import type { NoteTags } from '../lib/workspace/note-tags.svelte'
 	import HeaderIcon from './HeaderIcon.svelte'
 	import type { IconValue } from '@parasolui/ui/icon-value'
-	import { folderIcon, icons } from '../lib/workspace/icons.svelte'
+	import { chipHue, folderIcon, icons } from '../lib/workspace/icons.svelte'
 	import type { Note, Workspace } from '../lib/workspace/workspace.svelte'
 	import { shortDate } from '../lib/dates'
 	import { NOTE_DRAG } from './drag'
@@ -448,6 +449,11 @@
 	{/if}
 {/snippet}
 
+{#snippet folderChip(id: string)}
+	<!-- The folder's chip, in its icon's color, as a Notes workspace's (all-notes.svelte.ts). -->
+	{@const f = ws.pathTo(id).at(-1)}
+	<Tag size="sm" label={placeOf(id)} hue={f ? chipHue(folderIcon(ws, f)) : 'gray'} />
+{/snippet}
 {#snippet sort()}
 	<!-- With sorts, the count and the primary color, as a database's Sort button (no sorts is Manual). -->
 	<SortButton vm={sorter.vm} align={phone ? 'end' : 'start'} />
@@ -488,9 +494,9 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="flex min-h-0 flex-1 flex-col" {@attach holdsTouch} {@attach markRows(() => query)} onpointerdown={touchPress} ondragover={overList} ondragleave={leaveList} ondrop={dropOnList} onkeydowncapture={enterKey} onkeydown={keys} onclickcapture={newTabClick} onauxclick={middleClick} onmousedown={(e) => e.button === 1 && rowOf(e) && e.preventDefault()} onpointerdowncapture={(e) => ((pressType = e.pointerType), (pressedAction = (e.target as Element).closest<HTMLElement>('.parasol-list-row-action')))}>
 			{#if look.layout === 'gallery'}
-				{#await loadGallery() then { default: NotesGallery }}<NotesGallery bind:this={other} {notes} {files} {shownFiles} {tags} look={look.gallery} selected={selectedKey} {excerpts} {placeOf} showPlace={!!(tag || special)} autoselect={autoselect && selectedKey === null} loading={!ws.ready} onselect={select} onopen={(id) => onopen(id, entering)} onmenu={(at) => (menuAt = at)} ondragstart={dragStart} ondragend={endDrag} empty={noNotes} />{/await}
+				{#await loadGallery() then { default: NotesGallery }}<NotesGallery bind:this={other} {notes} {files} {shownFiles} {tags} look={look.gallery} selected={selectedKey} {excerpts} place={folderChip} showPlace={!!(tag || special)} autoselect={autoselect && selectedKey === null} loading={!ws.ready} onselect={select} onopen={(id) => onopen(id, entering)} onmenu={(at) => (menuAt = at)} ondragstart={dragStart} ondragend={endDrag} empty={noNotes} />{/await}
 			{:else if look.layout === 'table'}
-				{#await loadTable() then { default: NotesTable }}<NotesTable bind:this={other} {notes} {shownFiles} {tags} {sorter} look={look.table} selected={selectedKey} {placeOf} showPlace={!!(tag || special)} autoselect={autoselect && selectedKey === null} loading={!ws.ready} onselect={select} onopen={(id) => onopen(id, entering)} onmenu={(at) => (menuAt = at)} ondragstart={dragStart} ondragend={endDrag} empty={noNotes} />{/await}
+				{#await loadTable() then { default: NotesTable }}<NotesTable bind:this={other} {notes} {shownFiles} {tags} {sorter} look={look.table} selected={selectedKey} place={folderChip} showPlace={!!(tag || special)} autoselect={autoselect && selectedKey === null} loading={!ws.ready} onselect={select} onopen={(id) => onopen(id, entering)} onmenu={(at) => (menuAt = at)} ondragstart={dragStart} ondragend={endDrag} empty={noNotes} />{/await}
 			{:else}
 			<!-- It opens the first note only when none is open: another folder leaves the open note open. -->
 			<ListPane bind:this={list} {items} key={(i) => i.key} listId="pw-notes" {query} bind:selected={() => selectedKey, select} label="Notes" heading={(i) => (i.key === HEADING_KEY ? 'Attachments' : null)} headingHeight="calc(var(--parasol-space-5) + var(--parasol-leading-caption) + var(--parasol-space-2))" rowHeight={phone ? phoneRow : rowHeightOf(look, !!query.trim())} actions={rowActions} loading={!ws.ready} autoSelect={autoselect && selectedKey === null} onopen={(i) => (i.note ? onopen(i.note.id, entering) : i.file && onpick?.(i.file.id))}>
@@ -512,7 +518,7 @@
 							{#snippet tagsLine()}
 								<span class="pw-tags">
 									{#if tag || special}
-										<span class="pw-place">{placeOf(n.folder)}</span>
+										{@render folderChip(n.folder)}
 									{:else if hasTags}
 										<CellValue field={tags.field} value={tags.of(n.id)} />
 									{:else}
@@ -687,22 +693,12 @@
 	.pw-phone-date {
 		color: var(--muted-foreground);
 	}
-	.pw-place {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-size: var(--parasol-type-caption);
-	}
 	.pw-tags {
 		display: flex;
 		align-items: center;
 		min-width: 0;
 		height: var(--parasol-control-h-xs);
 		overflow: hidden;
-	}
-	.pw-place {
-		color: var(--muted-foreground);
 	}
 	/* An empty Tags: the views' faint placeholder (an empty property in a list row), a click on which sets it. */
 	.pw-tags :global(.pw-tags-placeholder) {

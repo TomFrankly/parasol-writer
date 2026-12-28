@@ -34,7 +34,7 @@
 		look,
 		selected,
 		excerpts,
-		placeOf,
+		place,
 		showPlace,
 		autoselect,
 		loading,
@@ -55,7 +55,8 @@
 		selected: string | null
 		/** Searching: each match's line, in place of the opening words. */
 		excerpts: Map<string, string>
-		placeOf: (folder: string) => string
+		/** A folder's chip. */
+		place: Snippet<[folder: string]>
 		/** A card shows its folder in place of its tags (All Notes, Bookmarks, a tag). */
 		showPlace: boolean
 		autoselect: boolean
@@ -170,7 +171,7 @@
 							>
 								<div class="pw-card-line pw-card-date">{n.modified ? shortDate(n.modified) : ''}</div>
 								{#if showPlace}
-									<div class="pw-card-line pw-card-place">{placeOf(n.folder)}</div>
+									<div class="pw-card-line">{@render place(n.folder)}</div>
 								{:else if n.tags.length}
 									<div class="pw-card-line"><CellValue field={tags.field} value={tags.of(n.id)} wrap={false} /></div>
 								{/if}
@@ -292,8 +293,7 @@
 		font-size: var(--parasol-type-caption);
 		line-height: var(--parasol-leading-caption);
 	}
-	.pw-card-date,
-	.pw-card-place {
+	.pw-card-date {
 		color: var(--muted-foreground);
 		white-space: nowrap;
 		text-overflow: ellipsis;

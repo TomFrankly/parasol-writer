@@ -1489,3 +1489,8 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **A reload stays in Focus Mode.** It used to end there with the sidebar and both panes still shut: Focus Mode shuts them, and each saves whether it's open. What they were is kept while it's on (`src/lib/focus-panes.ts`), so leaving Focus Mode has them back, and so does opening the app again after closing it in Focus Mode.
 - **The notes list's button has a list icon.** It had the sidebar's, and with both shut the two were side by side.
 - **kit gap** `focusWindow` hides the sidebar but an app that saves its sidebar's mode saves "hidden", and a DockPane saves itself shut, item 240.
+
+### Folder chips in the folder's color (Dec 28)
+
+- **The folder's chip** in All Notes, Bookmarks and a tag's list takes the color of the folder's icon tile (an emoji's background; gray where there's none). Both list types get it from `chipHue` in `icons.svelte.ts`. A Markdown Files list had the folder's name as plain text in its list, cards and table; it has the same chip now. A Block Tree has no list of notes from many folders.
+- **One UI for every type of workspace** is a rule now, in `CONTRIBUTING.md`: each change is checked against all three, and shared.

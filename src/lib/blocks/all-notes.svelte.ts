@@ -7,14 +7,16 @@ import { MemorySource, type MemoryRow, type PersistedViews, persistedViews } fro
 import { makeView, primaryField, type Field } from '@parasolui/views/core'
 type Option = NonNullable<Field['options']>[number]
 import { workspaceKey } from '../workspace/workspaces.svelte'
+import type { IconValue } from '@parasolui/ui/icon-value'
+import { chipHue } from '../workspace/icons.svelte'
 import type { Db } from './databases.svelte'
 import { firstLook } from './view-look'
 
-export type NoteFolder = { id: string; name: string; db: Db }
+export type NoteFolder = { id: string; name: string; icon: IconValue; db: Db }
 
 const fields = (folders: NoteFolder[], tags: Option[]): Field[] => [
 	{ id: 'name', name: 'Name', type: 'text', primary: true, readOnly: true },
-	{ id: 'folder', name: 'Folder', type: 'choice', icon: 'lucide:folder', readOnly: true, options: folders.map((f) => ({ id: f.id, label: f.name, hue: 'gray' })) },
+	{ id: 'folder', name: 'Folder', type: 'choice', icon: 'lucide:folder', readOnly: true, options: folders.map((f) => ({ id: f.id, label: f.name, hue: chipHue(f.icon) })) },
 	{ id: 'tags', name: 'Tags', type: 'multi', icon: 'lucide:tag', readOnly: true, options: tags },
 	{ id: 'created', name: 'Created', type: 'date', readOnly: true },
 	{ id: 'edited', name: 'Last edited', type: 'date', readOnly: true },

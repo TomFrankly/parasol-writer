@@ -30,7 +30,7 @@
 		sorter,
 		look,
 		selected,
-		placeOf,
+		place,
 		showPlace,
 		autoselect,
 		loading,
@@ -50,7 +50,8 @@
 		look: TableLook
 		/** The open note's (or attachment's) id. */
 		selected: string | null
-		placeOf: (folder: string) => string
+		/** A folder's chip. */
+		place: Snippet<[folder: string]>
 		/** The notes come from many folders (All Notes, Bookmarks, a tag): the Folder column can show. */
 		showPlace: boolean
 		autoselect: boolean
@@ -193,7 +194,7 @@
 				{:else if c.key === 'tags'}
 					{#if n.tags.length}<CellValue field={tags.field} value={tags.of(n.id)} wrap={false} />{/if}
 				{:else if c.key === 'folder'}
-					<span class="pw-cell-text pw-cell-muted">{placeOf(n.folder)}</span>
+					{@render place(n.folder)}
 				{/if}
 			{:else if r.file}
 				{@const f = r.file}

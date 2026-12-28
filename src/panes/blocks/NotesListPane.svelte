@@ -59,7 +59,7 @@
 
 	// All Notes: every folder's notes, read again as they change.
 	const all = new AllNotes()
-	const folders = $derived(everything ? blockTree.folders().map((n) => ({ id: n.id, name: blockTree.folderPath(n.id), db: blockTree.dbs.get(n.id) })) : [])
+	const folders = $derived(everything ? blockTree.folders().map((n) => ({ id: n.id, name: blockTree.folderPath(n.id), icon: blockTree.iconOf(n), db: blockTree.dbs.get(n.id) })) : [])
 	const keep = $derived.by(() => {
 		if (marked) {
 			const keys = new Set(blockTree.bookmarks())
