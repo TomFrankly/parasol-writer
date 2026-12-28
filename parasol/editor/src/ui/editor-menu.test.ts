@@ -7,6 +7,9 @@ import EditorMenu from './EditorMenu.svelte'
 import { wantsNativeMenu } from './context-target'
 import { doc, editorWith, link, p } from '../testing'
 import type { LinkOpener } from '../extensions/link'
+import type { EditorView } from 'prosemirror-view'
+import type { ContextItems, Extension } from '../core/extension'
+import { runtimeOf } from '../core/runtime'
 
 afterEach(cleanup)
 
@@ -30,6 +33,60 @@ describe('right-click in the page', () => {
 		expect(rightClick(view.dom, { shiftKey: true }).defaultPrevented).toBe(false)
 		expect(rightClick(view.dom, { altKey: true }).defaultPrevented).toBe(false)
 		expect(rightClick(view.dom, { ctrlKey: true }).defaultPrevented).toBe(true)
+	})
+})
+
+describe('an extension’s own rows (contextItems)', () => {
+	const rows = (view: EditorView, ready?: Promise<unknown>) => {
+		const component = ((anchor: Comment) => {
+			const row = document.createElement('div')
+			row.dataset.testid = 'own-rows'
+			anchor.before(row)
+		}) as unknown as ContextItems['component']
+		const ext: Extension = { name: 'own-rows', contextItems: () => ({ from: 3, to: 11, component, ready, replaces: ['add'] }) }
+		// The preset's list is shared by every editor in this file, so it's taken out again.
+		const all = runtimeOf(view.state)!.extensions as Extension[]
+		all.push(ext)
+		undo = () => void all.splice(all.indexOf(ext), 1)
+	}
+	let undo = () => {}
+	afterEach(() => undo())
+	const open = (readOnly = false) => {
+		const view = editorWith(doc(p('a mispeled word<>')))
+		render(EditorMenu, { props: { view, readOnly, textItems: () => [{ id: 'add', label: 'Add', icon: 'lucide:plus', run: () => {} }], onblocks: () => {}, onlink: () => {}, onerror: () => {} } })
+		return view
+	}
+	const at = (id: string) => document.querySelector(`[data-testid="${id}"]`)
+
+	it('come first in the one menu, select their text, and take the place of the app’s items they name', async () => {
+		const view = open()
+		rows(view)
+		fireEvent.keyDown(view.dom, { key: 'F10', shiftKey: true })
+		await tick()
+		expect(document.querySelectorAll('[role="menu"]').length).toBe(1)
+		expect(at('own-rows')!.compareDocumentPosition(at('editor-menu-cut')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+		expect(at('editor-menu-add')).toBeNull()
+		expect([view.state.selection.from, view.state.selection.to]).toEqual([3, 11])
+		await fireEvent.keyDown(document.querySelector('[role="menu"]')!, { key: 'Escape' })
+		await vi.waitFor(() => expect(at('editor-menu')).toBeNull())
+	})
+
+	it('are waited for a moment, and the menu opens without them after that', async () => {
+		const view = open()
+		rows(view, new Promise(() => {}))
+		fireEvent.keyDown(view.dom, { key: 'F10', shiftKey: true })
+		await tick()
+		expect(at('editor-menu')).toBeNull()
+		await vi.waitFor(() => expect(at('editor-menu')).not.toBeNull())
+	})
+
+	it('aren’t asked for on a read-only page', async () => {
+		const view = open(true)
+		rows(view)
+		fireEvent.keyDown(view.dom, { key: 'F10', shiftKey: true })
+		await tick()
+		expect(at('own-rows')).toBeNull()
+		expect(at('editor-menu-copy')).not.toBeNull()
 	})
 })
 

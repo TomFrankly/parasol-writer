@@ -10,7 +10,7 @@ import type { InputRule } from 'prosemirror-inputrules';
 import type { AttributeSpec, MarkSpec, Node, NodeSpec, Schema } from 'prosemirror-model';
 import type { MarkdownRules } from './markdown';
 import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
-import type { EditorProps, NodeViewConstructor } from 'prosemirror-view';
+import type { EditorProps, EditorView, NodeViewConstructor } from 'prosemirror-view';
 import type { EditorOptions } from './options';
 import type { Services } from './services';
 
@@ -98,6 +98,24 @@ export type KeyboardItem = {
 /** A Svelte component an extension mounts beside the editor (a find bar, a table menu). Typed loosely so core needs no Svelte. */
 export type UIComponent = (...args: never[]) => unknown;
 
+/**
+ * What an extension puts at the top of the page's right-click menu for the text at a place (a
+ * misspelled word's spellings), so the page has one menu. `component` draws the menu's rows and is
+ * given `props` and `choose(run)`, which wraps a row's action: the menu closes, the page is focused
+ * again, then `run` runs.
+ */
+export type ContextItems = {
+	/** The text they are about: selected as the menu opens, when nothing was (as macOS selects the word). */
+	from: number;
+	to: number;
+	component: UIComponent;
+	props?: Record<string, unknown>;
+	/** Rows still being fetched: the menu waits for them a moment, so it doesn't grow under the pointer. */
+	ready?: Promise<unknown>;
+	/** Ids of the app's own items (PageEditor's `menuItems`) these take the place of. */
+	replaces?: string[];
+};
+
 /** Markdown rules per extension (core/markdown.ts has the shape; markdown/ reads and writes with them). */
 export type { MarkdownRules } from './markdown';
 
@@ -148,6 +166,8 @@ export interface Extension {
 	/** Tools for the keyboard toolbar on a touch screen, after the page's own (KeyboardToolbar, or a host's). */
 	keyboardItems?(ctx: EditorContext): KeyboardItem[];
 	paste?(ctx: EditorContext): PasteHandler[];
+	/** Rows at the top of the right-click menu for the text at `pos`, or null (ContextItems). Not asked on a read-only page. */
+	contextItems?(view: EditorView, pos: number): ContextItems | null;
 	/** Svelte components ui/PageEditor renders beside the editor; each gets `{ view }`. */
 	ui?: UIComponent[];
 	markdown?: MarkdownRules;

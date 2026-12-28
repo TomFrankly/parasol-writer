@@ -1477,3 +1477,9 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 ### The sidebar's labels line up (Dec 27)
 
 - **One text line.** The rows with plain icons at the bottom (Trash, Theme, GitHub, Dev) center them in the 24px a folder's tile takes, so every label starts at 48px; theirs were at 40px. The workspace's icon and name follow, on a phone too, where that icon is larger (`sidebar-rows.css`, `WorkspaceSwitcher.svelte`; checked by `e2e/sidebar-labels.spec.ts`).
+
+### One right-click menu on a misspelled word (Dec 28)
+
+- **One menu.** A right-click on an underlined word opened two: the editor's own, and Writer's spelling menu under it. The spellings, Add to Dictionary, Ignore Spelling and Spelling Settings… are now the top of the editor's menu (`SpellItems.svelte`), and the word is selected, as macOS does. ⇧F10 has them too.
+- **kit gap** An extension couldn't add rows of its own to the right-click menu for the text under the pointer (`menuItems` gets only selected text, and only plain items). Patched (`Extension.contextItems`), item 239.
+- Looking up spellings takes over 200 ms, so they're fetched as the pointer reaches the word, and the menu waits up to 200 ms for them. It opens with them in it and doesn't grow.

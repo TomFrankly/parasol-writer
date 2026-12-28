@@ -6,7 +6,6 @@
  */
 import { persisted } from '@parasolui/ui/persisted'
 import { SvelteSet } from 'svelte/reactivity'
-import type { EditorView } from 'prosemirror-view'
 import { APP_KEY } from '../../theme-options'
 import { appSettings } from '../app-settings.svelte'
 import type { SpellReply, SpellRequest } from './spell-worker'
@@ -19,21 +18,20 @@ export const DICTIONARIES = [
 	{ id: 'en_AU', label: 'English (Australia)' },
 ] as const
 
-export type SpellMenuAt = { x: number; y: number; word: string; from: number; to: number; view: EditorView }
-
 export class Speller {
 	/** Words you added: never underlined. */
 	readonly custom = persisted<string[]>(`${APP_KEY}:dictionary`, [], (v) => Array.isArray(v) && v.every((w) => typeof w === 'string'))
 	/** Words you ignored, until the app closes. */
 	readonly ignored = new SvelteSet<string>()
-	/** The menu for a word, open where it was right-clicked. */
-	menu = $state<SpellMenuAt | null>(null)
+	/** Opens Settings at Spelling (App.svelte gives it): the menu's Spelling Settings…. */
+	openSettings: (() => void) | null = null
 
 	#worker: Worker | null = null
 	#next = 1
 	#replies = new Map<number, (r: SpellReply) => void>()
 	/** Per dictionary: each word looked up, and whether it is wrong. */
 	#known = new Map<string, Map<string, boolean>>()
+	#suggested = new Map<string, Promise<string[]>>()
 	#asking = new Set<string>()
 	#queued = new Set<string>()
 	#timer: ReturnType<typeof setTimeout> | null = null
@@ -57,9 +55,19 @@ export class Speller {
 	}
 
 	/** Up to `limit` spellings it might be, most likely first. */
-	async suggest(word: string, limit = 5): Promise<string[]> {
-		const r = await this.#send({ kind: 'suggest', dictionary: this.dictionary, word, limit })
-		return r.suggestions ?? []
+	suggest(word: string, limit = 5): Promise<string[]> {
+		// Looking one up takes a good part of a second, so the last few are kept: one asked for as the pointer comes to a word is there when it's right-clicked.
+		const id = `${this.dictionary} ${limit} ${word}`
+		let found = this.#suggested.get(id)
+		if (!found) {
+			found = this.#send({ kind: 'suggest', dictionary: this.dictionary, word, limit }).then((r) => {
+				if (!r.suggestions) this.#suggested.delete(id)
+				return r.suggestions ?? []
+			})
+			this.#suggested.set(id, found)
+			if (this.#suggested.size > 50) this.#suggested.delete(this.#suggested.keys().next().value!)
+		}
+		return found
 	}
 
 	add(word: string) {

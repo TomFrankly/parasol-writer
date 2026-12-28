@@ -93,6 +93,10 @@ test('a note has spell check: a misspelling is underlined, and its menu adds the
 	await expect(wrong).toHaveCount(1, { timeout: 10_000 })
 	await wrong.click({ button: 'right' })
 	await expect(page.getByTestId('spell-suggestion').first()).toBeVisible({ timeout: 10_000 })
+	// One menu, with the page's own items under the spellings.
+	await expect(page.getByRole('menu')).toHaveCount(1)
+	await expect(page.getByTestId('editor-menu').getByTestId('spell-add')).toBeVisible()
+	await expect(page.getByTestId('editor-menu-cut')).toBeVisible()
 	await page.screenshot({ path: `${SHOTS}/2-spelling.png` })
 	await page.getByTestId('spell-add').click()
 	await expect(wrong).toHaveCount(0)

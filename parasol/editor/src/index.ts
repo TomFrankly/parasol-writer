@@ -44,7 +44,7 @@ export { docHeadings, sectionBlocks, showSection, shownSection, sectionPlugin, p
 export { editorIn } from './ui/editor-registry'
 
 // ── Building an editor from extensions ──────────────────────────────────────────────────────
-export type { Extension, EditorContext, KeyBinding, CommandSpec, PluginEntry, RuleEntry, PasteHandler, SlashItem, BarItem, KeyboardItem, UIComponent, MarkdownRules } from './core/extension'
+export type { Extension, EditorContext, KeyBinding, CommandSpec, PluginEntry, RuleEntry, PasteHandler, SlashItem, BarItem, KeyboardItem, ContextItems, UIComponent, MarkdownRules } from './core/extension'
 export type { MarkdownBlockRule, MarkdownInlineRule, MarkdownMarkWriter, MarkdownNodeWriter, MarkdownReader, MarkdownInlineReader, MarkdownWriter } from './core/markdown'
 export type { Services, Uploads, ChosenMedia, MediaKind, PageSource, PagesService, PageInfo, CommentStore } from './core/services'
 export { openRequestOf, type OpenRequest } from './core/open'

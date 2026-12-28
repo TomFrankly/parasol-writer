@@ -113,7 +113,6 @@
 	import { bookmarks } from './lib/workspace/bookmarks.svelte'
 	import { spelling } from './lib/spelling/spell-extension'
 	import { textItems } from './lib/blocks/page-editing'
-	import SpellMenu from './lib/spelling/SpellMenu.svelte'
 	import { exportAllNow, exportFolderNow, exportNoteNow, importNow, warnTemporary } from './lib/export/transfer'
 	import { deliver } from './lib/export/export'
 	import { backups } from './lib/backup/backups.svelte'
@@ -1921,6 +1920,7 @@
 		settingsPage = page
 		settingsOpen = true
 	}
+	speller.openSettings = () => openSettings('spelling')
 	function customizeLook() {
 		settingsOpen = false
 		themePage = 'look'
@@ -2118,7 +2118,6 @@
 			</Dialog.Root>
 			{#if blocks && formulaAsk.field}{@const field = formulaAsk.field}{#await import('./panes/blocks/DbFormula.svelte') then { default: DbFormula }}<DbFormula {field} close={() => (formulaAsk.field = null)} />{/await}{/if}
 			{#if trashSeen}{#if blocks}{#await import('./panes/blocks/PageTrash.svelte') then { default: PageTrash }}<PageTrash bind:open={pageTrashOpen} />{/await}{:else}{#await import('./panes/TrashDialog.svelte') then { default: TrashDialog }}<TrashDialog bind:open={trashOpen} {ws} onrestore={restoreTrashed} onerror={(m) => toaster.error(m)} />{/await}{/if}{/if}
-			<SpellMenu {speller} onsettings={() => openSettings('spelling')} />
 			{#if settingsSeen}{#await import('./Settings.svelte') then { default: Settings }}<Settings bind:open={settingsOpen} bind:page={settingsPage} {theme} look={narrow ? undefined : look} oncustomize={customizeLook} host={plugins} app={pluginApp} {ws} onexport={() => void (blocks ? (notesShape ? blockTree.exportNotes(blockTree.current) : blockTree.exportMarkdown(blockTree.currentPage)) : exportNote())} onexportall={() => void (blocks ? (notesShape ? blockTree.exportNotes(null) : blockTree.exportMarkdown(null)) : exportAllNotes())} onimport={commands.get('note.import') ? () => void commands.run('note.import') : undefined} onbackup={() => void downloadBackup()} onrestored={(id) => void switchWorkspace(id)} />{/await}{/if}
 			{#if DEV}<MarkupMode app="Parasol Writer" />{/if}
 			{#if timerOn}<FloatingTimer {timer} paper={paperOn} />{/if}

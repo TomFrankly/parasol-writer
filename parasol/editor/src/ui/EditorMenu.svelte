@@ -7,6 +7,8 @@
      With `webSearch` (an address template, `%s` for the words), selected text also has Search the
      web for “…”, which opens the search in a new tab (web-search.ts). An app's own items for the
      selected text (`textItems`, as Add to Dictionary) follow it.
+     An extension's own rows for the text there (`contextItems`: a misspelled word's spellings)
+     come first, in the same menu.
    - box-selected blocks, or a block with no text (a picture, a player): the block menu, opened at
      the pointer (`onblocks`, BlockMenu.svelte), so both menus are one list of items.
   Cut, Copy and Paste are the clipboard extension's commands (they write and read the system
@@ -15,13 +17,14 @@
   spelling suggestions (context-target.ts `wantsNativeMenu`).
 -->
 <script lang="ts">
+	import type { Component } from 'svelte'
 	import type { EditorView } from 'prosemirror-view'
 	import { TextSelection, type Selection } from 'prosemirror-state'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import * as ContextMenu from '@parasolui/ui/context-menu'
 	import { isContextMenuKey } from '@parasolui/ui/context-menu'
-	import type { BarItem } from '../core/extension'
-	import { barItemsOf } from '../core/runtime'
+	import type { BarItem, ContextItems } from '../core/extension'
+	import { barItemsOf, runtimeOf } from '../core/runtime'
 	import { secondaryPress, selectBlocks } from '../extensions/box-select'
 	import { copySelection, pasteFromClipboard } from '../extensions/clipboard'
 	import { linkAround, openInNewTab, safeHref, setLink, type LinkOpener } from '../extensions/link'
@@ -59,7 +62,7 @@
 		opener?: LinkOpener
 	} = $props()
 
-	type TextMenu = { at: { x: number; y: number }; keyboard: boolean; empty: boolean; code: boolean; href: string | null; items: BarItem[]; query: string; own: EditorMenuItem[] }
+	type TextMenu = { at: { x: number; y: number }; keyboard: boolean; empty: boolean; code: boolean; href: string | null; items: BarItem[]; query: string; own: EditorMenuItem[]; top: ContextItems | null }
 	let menu = $state<TextMenu | null>(null)
 	const menuAt = $derived(menu && { at: menu.at, keyboard: menu.keyboard, returnTo: null })
 	/** Runs once the menu has closed and the page has focus again. */
@@ -67,25 +70,43 @@
 	/** The selection when the button went down: the browser may move it before the menu event. */
 	let before: Selection | null = null
 
-	function openAt(at: { x: number; y: number }, pos: number | null, keyboard: boolean) {
+	/** How long the menu waits for an extension's rows (ContextItems.ready), in ms. */
+	const ROWS_WAIT = 200
+	/** The latest opening: an earlier one still waiting for its rows doesn't open. */
+	let opening = 0
+	/** What the page's extensions put at the top of the menu for the text at `pos`: the first that has something. */
+	function topAt(pos: number | null): ContextItems | null {
+		if (pos === null || readOnly) return null
+		for (const e of runtimeOf(view.state)?.extensions ?? []) {
+			const items = e.contextItems?.(view, pos)
+			if (items) return items
+		}
+		return null
+	}
+
+	function openAt(at: { x: number; y: number }, pos: number | null, keyboard: boolean): void {
 		const target = contextTarget(view.state, pos, before ?? view.state.selection)
 		before = null
+		const turn = ++opening
 		if (target.kind === 'blocks') {
 			// The blocks it acts on show as selected, as a grip's click selects them.
 			if (!target.boxed) selectBlocks(view, target.blocks)
 			// A read-only page's blocks can only be copied.
-			if (readOnly) menu = { at, keyboard, empty: false, code: false, href: null, items: [], query: '', own: [] }
+			if (readOnly) menu = { at, keyboard, empty: false, code: false, href: null, items: [], query: '', own: [], top: null }
 			else onblocks({ blocks: target.blocks, boxed: true, anchor: at, keyboard })
 			return
 		}
-		if (!target.selection.eq(view.state.selection)) {
+		const top = topAt(pos)
+		const chosen = top && target.selection.empty ? TextSelection.create(view.state.doc, top.from, top.to) : target.selection
+		if (!chosen.eq(view.state.selection)) {
 			selectBlocks(view, [])
-			view.dispatch(view.state.tr.setSelection(target.selection))
+			view.dispatch(view.state.tr.setSelection(chosen))
 		}
 		const { state } = view
 		const sel = state.selection
 		const text = sel.empty ? '' : state.doc.textBetween(sel.from, sel.to, ' ', ' ').trim()
-		menu = {
+		const own = text && !readOnly && textItems ? textItems(text) : []
+		const next: TextMenu = {
 			at,
 			keyboard,
 			empty: sel.empty,
@@ -93,8 +114,17 @@
 			href: sel instanceof TextSelection ? (linkAround(state, sel.from)?.href ?? null) : null,
 			items: barItemsOf(state),
 			query: sel.empty ? '' : searchQuery(state.doc.textBetween(sel.from, sel.to, ' ', ' ')),
-			own: text && !readOnly && textItems ? textItems(text) : [],
+			own: own.filter((item) => !top?.replaces?.includes(item.id)),
+			top,
 		}
+		if (!top?.ready) return void (menu = next)
+		const show = () => {
+			if (turn !== opening) return
+			opening++
+			if (!view.isDestroyed) menu = next
+		}
+		void top.ready.then(show, show)
+		setTimeout(show, ROWS_WAIT)
 	}
 
 	$effect(() => {
@@ -195,6 +225,11 @@
 		{#if menu}
 			{@const m = menu}
 			{@const edit = !readOnly}
+			{#if m.top}
+				{@const Rows = m.top.component as unknown as Component<Record<string, unknown>>}
+				<Rows {...m.top.props} {choose} />
+				<ContextMenu.Separator />
+			{/if}
 			{#if edit}<ContextMenu.Item disabled={m.empty} onSelect={cut} data-testid="editor-menu-cut"><ParasolIcon name="lucide:scissors" />Cut<ContextMenu.Shortcut keys="⌘X" /></ContextMenu.Item>{/if}
 			<ContextMenu.Item disabled={m.empty} onSelect={copy} data-testid="editor-menu-copy"><ParasolIcon name="lucide:copy" />Copy<ContextMenu.Shortcut keys="⌘C" /></ContextMenu.Item>
 			{#if edit}
