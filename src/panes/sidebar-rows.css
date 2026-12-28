@@ -10,6 +10,12 @@
 .parasol-sidebar[data-mode='rail'] .pw-nav .pw-row.parasol-sidebar-item {
 	padding-inline-start: revert-layer;
 }
+/* The rows under them (Trash, Theme) have plain icons, each centered in the room a tile takes, so
+   every label in the sidebar starts at the same place. A rail centers its icons itself. */
+.parasol-sidebar:not([data-mode='rail']) .parasol-sidebar-foot .parasol-sidebar-item {
+	gap: var(--parasol-space-3);
+	padding-inline-start: var(--parasol-space-3);
+}
 /* A folder's chevron (shown on hover in place of its icon) sits in a box the size of the icon's
    tile and right over it, so it's centered where the icon was. */
 .pw-nav .parasol-sidebar-li:has(> .pw-row) > .parasol-sidebar-disclose {

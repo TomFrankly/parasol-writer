@@ -1473,3 +1473,7 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **Fixed after (Dec 26):** a Notes gallery's cards had an empty box for a note with no cover. A new view's preview is the Cover property, so the check for "no preview" never matched. A folder's first gallery now shows each note's opening words, as in Markdown Files.
 - **kit gap** The views' compact bar couldn't hold an app's own View Options in place of Settings. Patched (`settingsButton`), item 237. The kit has no icon tile for the picker's Background, item 238.
 - Still only in Markdown Files: notes inside the folder tree, with its sorting options. A Block Tree has no import.
+
+### The sidebar's labels line up (Dec 27)
+
+- **One text line.** The rows with plain icons at the bottom (Trash, Theme, GitHub, Dev) center them in the 24px a folder's tile takes, so every label starts at 48px; theirs were at 40px. The workspace's icon and name follow, on a phone too, where that icon is larger (`sidebar-rows.css`, `WorkspaceSwitcher.svelte`; checked by `e2e/sidebar-labels.spec.ts`).

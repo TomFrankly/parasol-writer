@@ -115,8 +115,12 @@
 	.pw-ws-box.foot :global(.pw-ws-trigger) {
 		flex: 1;
 		height: var(--parasol-row-h);
+		/* The mark is centered on the icons of the rows above (sidebar-rows.css), and the name starts where theirs do, whatever the mark's size (a touch screen's is larger). */
+		--pw-ws-side: calc(var(--parasol-space-3) - (var(--parasol-control-h-xs) - var(--parasol-icon-md)) / 2);
+		gap: var(--pw-ws-side);
+		padding-inline-start: var(--pw-ws-side);
 	}
-	.pw-ws-box :global(.pw-ws-trigger .pw-ws-mark) {
+	.pw-ws-box:not(.foot) :global(.pw-ws-trigger .pw-ws-mark) {
 		margin-inline-end: -2px;
 	}
 	/* In the menu: the mark in the icons' column, the current workspace's check at the row's end. */
