@@ -71,6 +71,39 @@ test('with the overlay on, a title strip runs across the window with the search 
 	await page.screenshot({ path: `${SHOTS}/wco-strip-mac.png`, clip: { x: 0, y: 0, width: 1400, height: 120 } })
 })
 
+/** What a press at each point of the strip does: Chromium goes through the page in document order, a drag box adding to what moves the window and a no-drag box taking from it, seen or not. */
+const presses = (page: Page, xs: number[]) =>
+	page.evaluate((xs) => {
+		const regions = [...document.querySelectorAll('*')].flatMap((el) => {
+			const region = getComputedStyle(el).getPropertyValue('-webkit-app-region') || getComputedStyle(el).getPropertyValue('app-region')
+			return region === 'drag' || region === 'no-drag' ? [{ region, box: el.getBoundingClientRect() }] : []
+		})
+		return xs.map((x) => regions.filter(({ box }) => box.left <= x && x < box.right && box.top <= 16 && 16 < box.bottom).at(-1)?.region ?? 'none')
+	}, xs)
+
+for (const kind of ['markdown', 'database', 'blocks'] as const)
+	test(`${kind}: the strip moves the window on both sides of the search field, except under an open dialog`, async ({ page }) => {
+		await page.setViewportSize({ width: 1400, height: 800 })
+		await overlay(page, MAC)
+		await page.goto('/')
+		if (kind === 'markdown') await page.getByTestId('welcome-private').click()
+		else {
+			await page.getByTestId(`workspace-kind-${kind}`).click()
+			await page.getByTestId('welcome-create').click()
+		}
+		await expect(page.locator('.ProseMirror').first()).toBeVisible()
+		const at = [120, 300, 700, 1100, 1390]
+		// The dialogs the app keeps ready are in the page by now.
+		await expect(page.locator('[data-slot="dialog-card-box"]').first()).toBeAttached()
+		expect(await presses(page, at)).toEqual(['drag', 'drag', 'no-drag', 'drag', 'drag'])
+		await page.keyboard.press('ControlOrMeta+,')
+		await expect(page.getByRole('dialog')).toBeVisible()
+		expect(await presses(page, at)).toEqual(at.map(() => 'no-drag'))
+		await page.keyboard.press('Escape')
+		await expect(page.getByRole('dialog')).toHaveCount(0)
+		await expect.poll(() => presses(page, at)).toEqual(['drag', 'drag', 'no-drag', 'drag', 'drag'])
+	})
+
 test('on Windows, the strip keeps clear of the window’s buttons', async ({ page }) => {
 	await page.setViewportSize({ width: 800, height: 700 })
 	await overlay(page, WINDOWS)

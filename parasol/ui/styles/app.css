@@ -42,9 +42,11 @@
 		-webkit-user-select: text;
 		user-select: text;
 	}
-	/* Over an installed app's drag region, a layer that isn't no-drag passes its clicks to the window. */
+	/* Over an installed app's drag region, a layer that isn't no-drag passes its clicks to the window.
+	   Not a dialog's box: it covers the window and stays in the page while the dialog is shut, which
+	   left the title strip with nowhere to drag. Its scrim and its content are there only while open. */
 	:is(
-			.parasol-desktop-layer > *,
+			.parasol-desktop-layer > :not([data-slot='dialog-card-box']),
 			[role='dialog'],
 			[role='alertdialog'],
 			[role='menu'],
