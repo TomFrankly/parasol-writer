@@ -151,7 +151,7 @@
 	{:else if blockTree.notes}
 		<!-- As a Markdown workspace's note: the notes list's toggle, where a Block Tree has Back and Forward (their keys still work). -->
 		{@const shown = blockTree.listOpen.current}
-		<Button variant="ghost" size="icon-sm" aria-label={shown ? 'Hide Notes List' : 'Show Notes List'} onclick={() => (blockTree.listOpen.current = !shown)} data-testid="notes-toggle" {@attach shellTooltip(tip?.('view.notes') ?? (shown ? 'Hide Notes List' : 'Show Notes List'))}><ParasolIcon name="lucide:panel-left" class="size-4" /></Button>
+		<Button variant="ghost" size="icon-sm" aria-label={shown ? 'Hide Notes List' : 'Show Notes List'} onclick={() => (blockTree.listOpen.current = !shown)} data-testid="notes-toggle" {@attach shellTooltip(tip?.('view.notes') ?? (shown ? 'Hide Notes List' : 'Show Notes List'))}><ParasolIcon name="lucide:list" class="size-4" /></Button>
 	{:else}
 	<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Back" disabled={!active || !blockTree.canGo(-1)} onclick={() => blockTree.travel(-1)} data-testid="page-back" {@attach shellTooltip(tip?.('page.back') ?? 'Back')}><ParasolIcon name="lucide:arrow-left" /></Button>
 	<Button variant="ghost" size="icon-sm" class="text-muted-foreground" aria-label="Forward" disabled={!active || !blockTree.canGo(1)} onclick={() => blockTree.travel(1)} data-testid="page-forward" {@attach shellTooltip(tip?.('page.forward') ?? 'Forward')}><ParasolIcon name="lucide:arrow-right" /></Button>

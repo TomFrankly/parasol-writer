@@ -1483,3 +1483,9 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **One menu.** A right-click on an underlined word opened two: the editor's own, and Writer's spelling menu under it. The spellings, Add to Dictionary, Ignore Spelling and Spelling Settings… are now the top of the editor's menu (`SpellItems.svelte`), and the word is selected, as macOS does. ⇧F10 has them too.
 - **kit gap** An extension couldn't add rows of its own to the right-click menu for the text under the pointer (`menuItems` gets only selected text, and only plain items). Patched (`Extension.contextItems`), item 239.
 - Looking up spellings takes over 200 ms, so they're fetched as the pointer reaches the word, and the menu waits up to 200 ms for them. It opens with them in it and doesn't grow.
+
+### Focus Mode through a reload (Dec 28)
+
+- **A reload stays in Focus Mode.** It used to end there with the sidebar and both panes still shut: Focus Mode shuts them, and each saves whether it's open. What they were is kept while it's on (`src/lib/focus-panes.ts`), so leaving Focus Mode has them back, and so does opening the app again after closing it in Focus Mode.
+- **The notes list's button has a list icon.** It had the sidebar's, and with both shut the two were side by side.
+- **kit gap** `focusWindow` hides the sidebar but an app that saves its sidebar's mode saves "hidden", and a DockPane saves itself shut, item 240.

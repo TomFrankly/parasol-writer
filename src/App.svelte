@@ -70,6 +70,7 @@
 	import { NoteTags } from './lib/workspace/note-tags.svelte'
 	import { searchNotes } from './lib/workspace/note-search'
 	import { shortDate } from './lib/dates'
+	import { forgetPanes, keepPanes, takePanes } from './lib/focus-panes'
 	import { folderIcon, icons } from './lib/workspace/icons.svelte'
 	import { paletteHue } from './lib/palette-hues'
 	import { DEV, devActions } from './dev/dev-actions'
@@ -218,7 +219,14 @@
 	// Whether the sidebar is folded is kept in this browser (its width by its `id`, the notes and side
 	// panes' by theirs), so a reload comes back as it was left; a compact window still starts folded.
 	const savedSidebar = persisted<SidebarMode>('parasol-writer:sidebar', 'open', { valid: (v) => v === 'open' || v === 'rail' || v === 'hidden' })
-	let sidebarMode = $state<SidebarMode>(viewport.compact ? 'rail' : savedSidebar.current)
+	// Closed or reloaded in Focus Mode: the panes as they were before it (focus-panes.ts).
+	type PanesWere = { sidebar: SidebarMode; notes?: boolean; side?: boolean }
+	const FOCUS_PANES = 'parasol-writer:focus-panes'
+	const FOCUS_LIST = workspaceKey('parasol-writer:focus-list')
+	const beforeFocus = takePanes<PanesWere>(FOCUS_PANES)
+	const listBefore = takePanes<{ open: boolean }>(FOCUS_LIST)
+	if (listBefore) blockTree.listOpen.current = listBefore.was.open
+	let sidebarMode = $state<SidebarMode>(viewport.compact ? 'rail' : (beforeFocus?.was.sidebar ?? savedSidebar.current))
 	$effect(() => {
 		if (!viewport.compact) savedSidebar.current = sidebarMode
 	})
@@ -231,10 +239,10 @@
 		sideOpen = !compact
 	})
 	// Undefined until their DockPanes read what was saved (open, at first).
-	let notesOpen = $state<boolean | undefined>()
+	let notesOpen = $state<boolean | undefined>(beforeFocus?.was.notes)
 	/** What slides along when the side pane opens and closes: the page's column, and what's in the bars over and under it. */
 	const SIDE_SLIDES = '.dv-inner, .dv-hero, .dv-bar > *, .parasol-writing-status-row > *'
-	let sideOpen = $state<boolean | undefined>(viewport.compact ? false : undefined)
+	let sideOpen = $state<boolean | undefined>(viewport.compact ? false : beforeFocus?.was.side)
 	let paletteOpen = $state(false)
 	let paletteAt = $state<string | null>(null)
 	let settingsOpen = $state(false)
@@ -1127,13 +1135,19 @@
 	$effect(() => {
 		document.documentElement.toggleAttribute('data-focus-mode', writingModes.focus)
 	})
+	// A reload in Focus Mode stays in it.
+	if (beforeFocus?.reloaded && !viewport.handheld && window.innerWidth >= 560) writingModes.focus = true
+	/** The sidebar as Focus Mode found it (it reads it, then hides it). */
+	let sidebarWas: SidebarMode = 'open'
 	focusWindow({
-		sidebar: { get: () => sidebarMode, set: (m) => (sidebarMode = m) },
+		sidebar: { get: () => (sidebarWas = sidebarMode), set: (m) => (sidebarMode = m) },
 		onchange: (on) => {
 			// The page fills the window, edge to edge: the inset (or floating) frame goes for now.
 			look.hold(on ? { layout: 'flush' } : null)
 			if (on) {
 				paneWas = { notes: notesOpen, side: sideOpen, list: blockTree.listOpen.current }
+				keepPanes(FOCUS_PANES, { sidebar: sidebarWas, notes: notesOpen, side: sideOpen } satisfies PanesWere)
+				if (notesShape) keepPanes(FOCUS_LIST, { open: paneWas.list })
 				notesOpen = sideOpen = false
 				// A Notes workspace's list pane steps away too.
 				if (notesShape) blockTree.listOpen.current = false
@@ -1142,6 +1156,8 @@
 				if (notesShape) blockTree.listOpen.current = paneWas.list
 				sideOpen = paneWas.side
 				paneWas = null
+				forgetPanes(FOCUS_PANES)
+				forgetPanes(FOCUS_LIST)
 			}
 		},
 	})
@@ -1856,7 +1872,7 @@
 			inFields: true,
 			run: () => (sidebarMode = sidebarMode === 'open' ? 'rail' : 'open'),
 		},
-		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => ((notesShape ? blockTree.listOpen.current : notesOpen) ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:panel-left', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => notesShape || (!blocks && !treeOnly), run: () => notesShape ? void (blockTree.listOpen.current = !blockTree.listOpen.current) : (notesOpen = !notesOpen) },
+		{ id: 'view.notes', label: 'Show or Hide Notes List', labelNow: () => ((notesShape ? blockTree.listOpen.current : notesOpen) ? 'Hide Notes List' : 'Show Notes List'), group: 'View', icon: 'lucide:list', keys: ['Mod+Alt+\\'], inFields: true, enabled: () => notesShape || (!blocks && !treeOnly), run: () => notesShape ? void (blockTree.listOpen.current = !blockTree.listOpen.current) : (notesOpen = !notesOpen) },
 		{ id: 'view.side', label: 'Show or Hide Side Pane', labelNow: () => ((narrow ? sideSheet : sideOpen) ? 'Hide Side Pane' : 'Show Side Pane'), group: 'View', icon: 'lucide:panel-right', keys: ['Mod+Shift+\\'], inFields: true, run: () => (narrow ? (sideSheet ? (sideSheet = false) : openSide()) : (sideOpen = !sideOpen)) },
 		{ id: 'tab.new', label: 'New Tab', group: 'Tabs', icon: 'lucide:plus', keys: ['Mod+T'], inFields: true, enabled: () => blocks && !notesShape && blockTree.status === 'ready', run: () => blockTree.newTab() },
 		{ id: 'tab.close', label: 'Close Tab', group: 'Tabs', icon: 'lucide:x', keys: ['Mod+W'], inFields: true, enabled: () => T.has, run: () => void T.close() },
@@ -2355,9 +2371,10 @@
 {/snippet}
 
 {#snippet notesToggle()}
+	<!-- A list, not the sidebar's icon: with both shut, the two buttons are side by side. -->
 	<!-- No notes list while the folder tree holds the folder's notes, so no button for it. -->
 	{#if !treeOnly}<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
-		<ParasolIcon name="lucide:panel-left" class="size-4" />
+		<ParasolIcon name="lucide:list" class="size-4" />
 	</Button>{/if}
 {/snippet}
 
