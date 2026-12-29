@@ -31,6 +31,9 @@ Two things the tests can't see: a setting kept under a new storage key isn't sav
 - `note-texts.ts` and `notion-text.ts` turn Notion's Markdown into the editor's document and back. A save sends
   only the blocks that changed, blocks Writer has no match for go back word for word, and a note changed in
   both places is joined.
+- `every-block.md` is a page of every kind of block, in and under each other, as Notion wrote it. `every-block.test.ts`
+  edits, adds, deletes and moves each block of it in turn, and fails if anything else changes. What a block says that the
+  editor has no place for (`more` in `notion-text.ts`: a list's letters, a table's width) is put back when it's written.
 - Rows come through the custom blocks SDK (`sdk.ts`). A note's text, icon, cover, uploads and Trash go through
   the public API (`bodies.ts`), with an internal connection's token kept in that browser only.
 - `note-settings.ts` keeps a note's own settings (Paper Mode, Hemingway Mode, its text and background) in its

@@ -13,7 +13,8 @@
  * can be moved but not edited, and holds Notion's own words for it (`notion`).
  */
 
-export type Json = { type: string; attrs?: Record<string, unknown>; content?: Json[]; marks?: Mark[]; text?: string; notion?: string }
+/** `more` is what Notion says of a block that Writer has no place for. The editor drops it, and `keepMore` puts it back. */
+export type Json = { type: string; attrs?: Record<string, unknown>; content?: Json[]; marks?: Mark[]; text?: string; notion?: string; more?: Record<string, string> }
 type Mark = { type: string; attrs?: Record<string, unknown> }
 /** A piece of a note's text: Notion's words, and the blocks they are (`keys`, to compare by). */
 export type Piece = { text: string; keys: string[] }
@@ -37,7 +38,7 @@ const block = (type: string, attrs: Record<string, unknown>, content?: Json[]): 
 /** A block as text that is the same however its unset attributes were saved, and without its id. */
 export function keyOf(node: Json): string {
 	const plain = (n: Json): unknown => {
-		if (typeof n.notion === 'string') return { notion: n.notion }
+		if (typeof n.notion === 'string') return { notion: n.notion, ...(n.attrs?.depth ? { depth: n.attrs.depth } : {}) }
 		const attrs = Object.entries(n.attrs ?? {})
 			.filter(([k, v]) => k !== 'id' && k !== 'unread' && v !== null && v !== undefined && v !== '' && v !== 0 && v !== false && !(v === 1 && k !== 'depth') && !(k === 'kind' && v === 'bullet'))
 			.sort(([a], [b]) => (a < b ? -1 : 1))
@@ -87,6 +88,8 @@ function closing(s: string, from: number, name: string): number {
 
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
+const EMOJI = /^:[a-z][\w-]*:/i
+
 /** A line of text, with its marks. */
 export function readInline(s: string, marks: Mark[] = []): Json[] {
 	const out: Json[] = []
@@ -116,6 +119,13 @@ export function readInline(s: string, marks: Mark[] = []): Json[] {
 			// A line of its own is only wrapped text, but for the ones around a `<br />`.
 			if (run && !run.endsWith(' ')) run += ' '
 			i++
+			continue
+		}
+		// Notion escapes these colons in plain words, so without that it's a custom emoji.
+		const emoji = c === ':' ? EMOJI.exec(s.slice(i)) : null
+		if (emoji) {
+			kept('notion_emoji', emoji[0], emoji[0])
+			i += emoji[0].length
 			continue
 		}
 		const tag = c === '<' ? OPEN.exec(s.slice(i)) : null
@@ -246,7 +256,7 @@ export function piecesOf(markdown: string): string[] {
 	return out
 }
 
-const nested = (nodes: Json[], by: number): Json[] => (by ? nodes.map((n) => (n.notion !== undefined ? n : { ...n, attrs: { ...n.attrs, depth: Number(n.attrs?.depth ?? 0) + by } })) : nodes)
+const nested = (nodes: Json[], by: number): Json[] => (by ? nodes.map((n) => ({ ...n, attrs: { ...n.attrs, depth: Number(n.attrs?.depth ?? 0) + by } })) : nodes)
 const read = (markdown: string): Json[] => piecesOf(markdown).flatMap(readPiece)
 /** A tag's inside: its first piece is its own line of text, and the rest are the blocks in it. */
 function inside(body: string): { title: Json[]; children: Json[] } {
@@ -289,12 +299,29 @@ function readPiece(piece: string): Json[] {
 function listRows(lines: string[]): Json[] {
 	const rows: Json[] = []
 	const indents: number[] = []
-	for (const line of lines) {
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i]
 		const m = LIST.exec(line)
 		if (!m) {
+			if (!line.trim()) continue
+			const by = /^[ \t]*/.exec(line)![0]
+			if (width(by) > (indents[0] ?? 0)) {
+				// A block inside an item (a picture, say), as far in as the item's own text: with it go the lines after it that are as far in, up to the next item.
+				while (indents.length > 1 && indents.at(-1)! >= width(by)) indents.pop()
+				const [size] = piecesOf(lines.slice(i).map((l) => (l.startsWith(by) ? l.slice(by.length) : l.trim() ? '\0' : '')).join('\n').split('\0')[0]).map((p) => p.split('\n').length)
+				const own = lines.slice(i, i + size).map((l) => l.slice(by.length))
+				// Only wrapped text ends where an item starts; a fence or a tag has its own end.
+				const tag = OPEN.exec(own[0])
+				const whole = fenceOf(own[0]) || own[0].trim() === '$$' || (tag && !INLINE.has(tag[1]))
+				const next = whole ? -1 : own.findIndex((l) => LIST.test(l))
+				const taken = next > 0 ? own.slice(0, next) : own
+				rows.push(...nested(readPiece(taken.join('\n')), indents.length))
+				i += taken.length - 1
+				continue
+			}
 			// A line that goes on from the item above it.
-			const row = rows.at(-1)!
-			if (line.trim()) row.content = [...(row.content ?? []), text(' '), ...readInline(line.trim())]
+			const row = rows.findLast((r) => r.type === 'flat_list_item')!
+			row.content = [...(row.content ?? []), text(' '), ...readInline(line.trim())]
 			continue
 		}
 		const indent = width(m[1])
@@ -383,7 +410,7 @@ function readTag(piece: string, [open, name, rest, self]: RegExpExecArray): Json
 		}
 		case 'toggle': {
 			const { title, children } = inside(body)
-			return [block('toggle', { color }, [block('toggle_summary', { heading: Math.min(3, Number(at.heading?.[1] ?? 0)) }, title), ...children])]
+			return [block('toggle', { color }, [block('toggle_summary', { heading: Number(at.heading?.[1] ?? 0) }, title), ...children])]
 		}
 		case 'todo': {
 			const { title, children } = inside(body)
@@ -391,9 +418,10 @@ function readTag(piece: string, [open, name, rest, self]: RegExpExecArray): Json
 		}
 		case 'ul':
 		case 'ol':
-			return parts(body, 'li').flatMap((li) => {
+			return parts(body, 'li').flatMap((li, i) => {
 				const { title, children } = inside(li.body)
-				return [block('flat_list_item', { kind: name === 'ol' ? 'ordered' : 'bullet', color: colorIn(li.attrs.color) }, title), ...nested(children, 1)]
+				const row = block('flat_list_item', { kind: name === 'ol' ? 'ordered' : 'bullet', color: colorIn(li.attrs.color), start: name === 'ol' && !i && Number(at.start) > 1 ? Number(at.start) : null }, title)
+				return [name === 'ol' && at.type ? { ...row, more: { type: at.type } } : row, ...nested(children, 1)]
 			})
 		case 'columns': {
 			const columns = parts(body, 'column')
@@ -406,14 +434,14 @@ function readTag(piece: string, [open, name, rest, self]: RegExpExecArray): Json
 		}
 		case 'table': {
 			const table = tagTable(at, body)
-			return table ? [table] : kept()
+			return table ? [at['fit-page-width'] ? { ...table, more: { 'fit-page-width': at['fit-page-width'] } } : table] : kept()
 		}
 		case 'image':
 			return at.source ? [block('image', { src: at.source, caption: line(), color })] : kept(line())
 		case 'video':
-			return at.source && /\.(mp4|m4v|webm|mov)([?#]|$)/i.test(at.source) ? [block('video', { src: at.source, title: line() })] : kept(line() || at.source)
+			return at.source && /\.(mp4|m4v|webm|mov)([?#]|$)/i.test(at.source) ? [{ ...block('video', { src: at.source, title: line() }), ...(at.color && { more: { color: at.color } }) }] : kept(line() || at.source)
 		case 'audio':
-			return at.source ? [block('audio', { src: at.source, name: line() })] : kept(line())
+			return at.source ? [{ ...block('audio', { src: at.source, name: line() }), ...(at.color && { more: { color: at.color } }) }] : kept(line())
 		default:
 			return kept(line() || at.alt || at.source || '')
 	}
@@ -468,7 +496,7 @@ const tagOf = (name: string, attrs: Record<string, string | number | null | unde
 		.join('')}>`
 const wrap = (open: string, inner: string) => `${open}\n${inner}\n</${/^<([a-z0-9-]+)/.exec(open)![1]}>`
 /** Text with every character that means something to Notion escaped. */
-const escape = (t: string) => t.replace(/[\\*_~`$[\]<|^]|&(?=#?\w+;)|=(?==)/g, '\\$&')
+const escape = (t: string) => t.replace(/[\\*_~`$[\]<|^]|&(?=#?\w+;)|=(?==)|:(?=[a-z][\w-]*:)/gi, '\\$&')
 const address = (href: string) => href.replace(/[\s()<>\\]/g, (c) => ({ '(': '%28', ')': '%29', '<': '%3C', '>': '%3E', '\\': '%5C' })[c] ?? encodeURIComponent(c))
 
 /** The order tags go round a word, outermost first. */
@@ -529,12 +557,23 @@ function treeOf(nodes: Json[]): Tree[] {
 	return out
 }
 const isRow = (t: Tree) => t.node.type === 'flat_list_item'
-/** Whether a row can be written with a dash: no color, and nothing but such rows inside it. */
-const plainRow = (t: Tree): boolean => isRow(t) && !t.node.attrs?.color && t.children.every(plainRow)
+const plainImage = (t: Tree): boolean => t.node.type === 'image' && !t.node.attrs?.color && !t.children.length
+/** Whether a row can be written with a dash: no color, and nothing but such rows and pictures inside it. */
+const plainRow = (t: Tree): boolean => isRow(t) && !t.node.attrs?.color && !t.node.more && t.children.every((c) => plainRow(c) || plainImage(c))
+/** A picture in a list, as Notion writes it: its address as it is, but for quotes. */
+function imageLine({ attrs: a = {} }: Json): string {
+	const caption = escape(String(a.caption ?? a.alt ?? '')).replaceAll('\n', '<br />')
+	const open = `<image source="${String(a.src ?? '').replaceAll('"', '%22')}"`
+	return caption ? `${open}>${caption}</image>` : `${open} />`
+}
 
 function rowLines(rows: Tree[], indent = ''): string[] {
 	let n = 0
 	return rows.flatMap(({ node, children }) => {
+		if (node.type === 'image') {
+			n = 0
+			return [`${indent}${imageLine(node)}`]
+		}
 		const kind = node.attrs?.kind ?? 'bullet'
 		n = kind === 'ordered' ? (n ? n + 1 : Number(node.attrs?.start ?? 1)) : 0
 		const mark = kind === 'ordered' ? `${n}.` : '-'
@@ -560,7 +599,7 @@ function writeTrees(trees: Tree[]): string[] {
 		const rows = trees.slice(i, end)
 		if (rows.every(plainRow)) out.push(rowLines(rows).join('\n'))
 		else if (kind === 'todo') for (const r of rows) out.push(wrap(tagOf('todo', { checked: String(!!r.node.attrs?.checked), color: colorOut(r.node.attrs?.color) }), withInside(line(r.node), r.children)))
-		else out.push(wrap(kind === 'ordered' ? '<ol>' : '<ul>', rows.map((r) => wrap(tagOf('li', { color: colorOut(r.node.attrs?.color) }), withInside(line(r.node), r.children))).join('\n')))
+		else out.push(wrap(kind === 'ordered' ? tagOf('ol', { type: rows.find((r) => r.node.more)?.node.more!.type, start: Number(rows[0].node.attrs?.start) > 1 ? Number(rows[0].node.attrs!.start) : null }) : '<ul>', rows.map((r) => wrap(tagOf('li', { color: colorOut(r.node.attrs?.color) }), withInside(line(r.node), r.children))).join('\n')))
 		i = end
 	}
 	return out
@@ -580,8 +619,10 @@ function writeBlock({ node, children }: Tree): string[] {
 	switch (node.type) {
 		case 'paragraph': {
 			const own = line(node)
-			if (!color && !children.length) return [own || '<p />']
-			return [wrap(tagOf('p', { color }), withInside(own, children))]
+			// Spaces it starts with only last inside a tag.
+			const [spaces] = own ? /^[ \t]*/.exec(String(node.content?.[0]?.text ?? ''))! : ['']
+			if (!color && !children.length && !spaces) return [own || '<p />']
+			return [wrap(tagOf('p', { color }), withInside(spaces + own, children))]
 		}
 		case 'heading': {
 			const level = Math.min(4, Number(a.level ?? 1))
@@ -600,7 +641,7 @@ function writeBlock({ node, children }: Tree): string[] {
 			const kind = KINDS[String(a.kind ?? '')]
 			const icon = a.icon as { type?: string; emoji?: string; src?: string } | string | null | undefined
 			const own = typeof icon === 'string' ? (icon.includes(':') ? '' : icon) : (icon?.emoji ?? (icon?.type === 'picture' ? icon.src : ''))
-			return [wrap(tagOf('callout', { icon: own || kind?.[0] || (icon ? 'ℹ️' : ''), color: color || kind?.[1] || 'gray_bg' }), split(node.content ?? [])), ...after()]
+			return [wrap(tagOf('callout', { icon: own || kind?.[0] || (icon ? 'ℹ️' : ''), color: color || kind?.[1] }), split(node.content ?? [])), ...after()]
 		}
 		case 'toggle': {
 			const [summary, ...kids] = node.content ?? []
@@ -622,7 +663,7 @@ function writeBlock({ node, children }: Tree): string[] {
 		case 'audio':
 		case 'embed': {
 			const caption = String(a.title ?? a.name ?? '')
-			const open = tagOf(node.type, { source: String(a.src ?? a.href ?? '') })
+			const open = tagOf(node.type, { source: String(a.src ?? a.href ?? ''), ...node.more })
 			return [caption ? wrap(open, escape(caption)) : open.replace(/>$/, ' />'), ...after()]
 		}
 		case 'column_list': {
@@ -647,12 +688,12 @@ function writeTable(table: Json): string {
 	const topRow = rows[0]?.every(header) ?? false
 	const firstColumn = rows.length > 1 && rows.every((r) => r[0] && header(r[0]))
 	const widths = (rows[0] ?? []).map((c) => (c.attrs?.colwidth as number[] | null | undefined)?.[0])
-	if (topRow && !firstColumn && !widths.some(Boolean) && !rows.flat().some(color)) {
+	if (!table.more && topRow && !firstColumn && !widths.some(Boolean) && !rows.flat().some(color)) {
 		const row = (cells: string[]) => `| ${cells.join(' | ')} |`
 		return [row(rows[0].map(inner)), row(rows[0].map(() => '---')), ...rows.slice(1).map((r) => row(r.map(inner)))].join('\n')
 	}
 	const cols = widths.some(Boolean) ? `<colgroup>\n${widths.map((w) => tagOf('col', { width: w }).replace(/>$/, ' />')).join('\n')}\n</colgroup>\n` : ''
-	return wrap(tagOf('table', { 'header-row': String(topRow), 'header-column': String(firstColumn) }), cols + rows.map((r) => wrap('<tr>', r.map((c) => wrap(tagOf('td', { color: color(c) }), inner(c))).join('\n'))).join('\n'))
+	return wrap(tagOf('table', { ...table.more, 'header-row': String(topRow), 'header-column': String(firstColumn) }), cols + rows.map((r) => wrap('<tr>', r.map((c) => wrap(tagOf('td', { color: color(c) }), inner(c))).join('\n'))).join('\n'))
 }
 
 /** The page as pieces of Notion's Markdown: those of `was` whose blocks are unchanged as they were written, the rest anew. */
@@ -664,11 +705,10 @@ export function writeNotion(doc: Json, was: Piece[] = []): Piece[] {
 	const starting = new Map<string, number[]>()
 	was.forEach((p, i) => p.keys.length && starting.set(p.keys[0], [...(starting.get(p.keys[0]) ?? []), i]))
 	const out: Piece[] = []
-	let fresh: number[] = []
-	const flush = () => {
-		if (!fresh.length) return
+	let whole = blocks
+	const write = (fresh: number[]) => {
 		// One piece for each block at the top with what's in it, so a change stays as small as it can be.
-		const nodes = fresh.map((i) => blocks[i])
+		const nodes = fresh.map((i) => whole[i])
 		const trees = treeOf(nodes)
 		let at = 0
 		const size = (t: Tree): number => 1 + t.children.reduce((n, c) => n + size(c), 0)
@@ -684,6 +724,12 @@ export function writeNotion(doc: Json, was: Piece[] = []): Piece[] {
 			at += count
 			i = end
 		}
+	}
+	// Which blocks are as they were, and the runs between them that aren't.
+	const plan: (Piece | number[])[] = []
+	let fresh: number[] = []
+	const flush = () => {
+		if (fresh.length) plan.push(fresh)
 		fresh = []
 	}
 	let next = 0
@@ -697,13 +743,39 @@ export function writeNotion(doc: Json, was: Piece[] = []): Piece[] {
 		flush()
 		used.add(pick)
 		next = pick + 1
-		out.push(was[pick])
+		plan.push(was[pick])
 		i += was[pick].keys.length
 	}
 	flush()
+	whole = keepMore(blocks, new Set(plan.filter(Array.isArray).flat()), was.filter((_, i) => !used.has(i)))
+	for (const p of plan) if (Array.isArray(p)) write(p); else out.push(p)
 	keepComments(out, was)
 	// A page with one empty line is an empty page.
 	return out.length === 1 && out[0].text === '<p />' && !was.length ? [] : out
+}
+/** Gives the blocks written anew what Writer has no place for (`more`), from the blocks they were: first those that are the same, then the rest in order. */
+function keepMore(blocks: Json[], fresh: Set<number>, gone: Piece[]): Json[] {
+	const old = gone.filter((p) => /<ol\b[^>]*\btype=|<table\b[^>]*\bfit-page-width=|<(?:video|audio)\b[^>]*\bcolor=/.test(p.text)).length ? gone.flatMap((p) => read(p.text)) : []
+	if (!old.length) return blocks
+	const kindOf = (n: Json) => (n.type === 'flat_list_item' ? (n.attrs?.kind === 'ordered' ? 'ordered' : '') : ['table', 'video', 'audio'].includes(n.type) ? n.type : '')
+	const all = (nodes: Json[]): Json[] => nodes.flatMap((n) => [...(kindOf(n) ? [n] : []), ...all(n.content ?? [])])
+	const were = all(old)
+	const are = all(blocks.filter((_, i) => fresh.has(i)))
+	const more = new Map<Json, Record<string, string>>()
+	for (const kind of new Set(were.map(kindOf))) {
+		const a = were.filter((n) => kindOf(n) === kind)
+		const b = are.filter((n) => kindOf(n) === kind)
+		const pair = (x: Json, y: Json) => void (x.more && more.set(y, x.more))
+		const same = (x?: Json, y?: Json) => !!x && !!y && keyOf(x) === keyOf(y)
+		while (same(a[0], b[0])) pair(a.shift()!, b.shift()!)
+		while (same(a.at(-1), b.at(-1))) pair(a.pop()!, b.pop()!)
+		while (a.length && b.length) pair(a.shift()!, b.shift()!)
+	}
+	const put = (n: Json): Json => {
+		const content = n.content?.map(put)
+		return { ...n, ...(content && { content }), ...(more.has(n) && { more: more.get(n) }) }
+	}
+	return more.size ? blocks.map((n, i) => (fresh.has(i) ? put(n) : n)) : blocks
 }
 /** A comment is on words, which Notion marks with a tag round them: in a block written anew, the same words get their mark back. */
 function keepComments(out: Piece[], was: Piece[]): void {

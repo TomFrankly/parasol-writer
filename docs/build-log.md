@@ -1519,3 +1519,11 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - Fixed on the way: the mark behind a selected tab was drawn over its icon (the icon picker), print came out blank, and a renamed or moved file lost the mode.
 - **kit gap** The kit has no way to say which page a menu, bar or tooltip belongs to, or to draw them somewhere else. `popups.ts` watches the places the kit draws them in and works it out from what was last pressed, item 243.
 - Not in it: an embed, a PDF and an audio player are other documents or the browser's own, which can't be drawn, so they show as a frame with a name.
+
+### The Notion version keeps what's inside a list (Dec 29)
+
+- A block under a list item (a picture, quote, callout, code, equation, table) was read as the item's words, and saving that list put the words in Notion in the block's place. Each is read as a block now. The fix came from Phosphoric, whose Notion block has the same translation.
+- Also kept when their block is edited: a list's letters or Roman numerals and its first number, a table as wide as the page, a video's color, an H4 toggle, a callout with no color, and the spaces a paragraph starts with. `:words:` typed in a note stay words and aren't made a custom emoji.
+- Tests: `every-block.test.ts` edits, adds, deletes and moves every block of a page of every kind, and puts each of 34 kinds inside each of 12 that hold blocks. The code before this failed 128 of its 417 tests.
+- Tried on a copy of that page in Notion, through the block's own save code: 45 edits, one save each, changed only what was edited, and opening the page sent nothing. One save of 178 blocks at once also made a link of a bare web address and dropped a space at the end of a line. Notion replaces some callouts and tables with new ones the first time they're edited, so a comment on the block itself may go; sending only the changed lines made no difference.
+- Only the Notion version has this code. The three types of workspace store their own documents.
