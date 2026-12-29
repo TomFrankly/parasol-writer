@@ -14,6 +14,8 @@
 	import type { MenuRow } from '../../lib/phone/native-cards'
 	import { pageMenu } from '../../lib/phone/page-card.svelte'
 	import MenuRows from './MenuRows.svelte'
+	import CrtOptions from '../../lib/crt/CrtOptions.svelte'
+	import { crtMode } from '../../lib/crt/crt-settings.svelte'
 
 	let { title, actions }: { title: string; actions: PageActions } = $props()
 
@@ -34,6 +36,7 @@
 	</DropdownMenu.Sub>
 {/snippet}
 
+{#if crtMode.on(actions.id) && !actions.peek && !statusTimer.phone}<CrtOptions />{/if}
 <DropdownMenu.Root bind:open={menu.open}>
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}

@@ -228,6 +228,8 @@
 			<WritingSettings sections={SECTIONS[p.id]} />
 		{:else if p.id === 'about'}
 			<AboutSettings />
+		{:else if p.id === 'crt'}
+			{#await import('./lib/crt/CrtSettings.svelte') then { default: CrtSettings }}<CrtSettings />{/await}
 		{:else if p.id === 'plain'}
 			<SettingRow label="Full width" description="The text fills the pane, whatever the text width is.">
 				<Switch bind:checked={s.plainFullWidth} aria-label="Full width" data-testid="settings-plain-full-width" />

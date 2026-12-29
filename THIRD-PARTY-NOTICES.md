@@ -12,11 +12,38 @@ Settings › Appearance › Syntax theme offers code colors taken from these pal
 
 ## Fonts
 
-All three are under the [SIL Open Font License 1.1](https://openfontlicense.org). Each font's folder keeps its full license (`OFL.txt`).
+Geist, IM Fell English and Nebula Sans are under the [SIL Open Font License 1.1](https://openfontlicense.org). Each font's folder keeps its full license (`OFL.txt`).
 
 - **Geist**: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font). In `parasol/ui/assets/fonts/geist/`.
 - **IM Fell English**: Copyright (c) 2010, Igino Marini (mail@iginomarini.com). In `src/assets/fonts/im-fell-english/`.
 - **Nebula Sans**: Copyright (c) 2024, Nebula Entertainment & Broadcasting LLC (https://nebula.tv), with Reserved Font Name 'Nebula'. Based on Source Sans, copyright 2010-2024 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. In `src/assets/fonts/nebula-sans/`.
+
+## CRT Mode
+
+CRT Mode's display code (`src/lib/crt/phosphoric/`) is a copy of [Phosphoric](https://github.com/TomFrankly/phosphoric)'s, by Thomas Frank, under the MIT License. Phosphoric was inspired by [cool-retro-term](https://github.com/swordfish90/cool-retro-term) and uses none of its code.
+
+Its fonts:
+
+| Font | Where | License |
+| --- | --- | --- |
+| [3270](https://github.com/rbanffy/3270font) by Ricardo Banffy and others | `src/lib/crt/phosphoric/fonts/3270.woff2`, a subset | BSD 3-Clause, in `3270-LICENSE.txt` beside it |
+| Glass TTY VT220 by [Viacheslav Slavinsky](https://github.com/svofski/glasstty) | `src/lib/crt/phosphoric/fonts/vt220.woff2`, a subset | Public domain, in `vt220-LICENSE.txt` beside it |
+| PxPlus IBM VGA 8x16 and PxPlus IBM MDA by VileR, from [The Ultimate Oldschool PC Font Pack](https://int10h.org/oldschool-pc-fonts/) | `src/lib/crt/phosphoric/fonts/ibm-vga.woff2` and `ibm-mda.woff2`, subsets | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), in `ibm-pc-LICENSE.txt` beside them |
+| [VT323](https://github.com/phoikoi/VT323) by Peter Hull | from `@fontsource/vt323` | SIL Open Font License 1.1 |
+| [Departure Mono](https://departuremono.com) by Helena Zhang | from `@fontsource/departure-mono` | SIL Open Font License 1.1 |
+| [IBM Plex Mono](https://github.com/IBM/plex) and [IBM Plex Sans Condensed](https://github.com/IBM/plex) by IBM | from `@fontsource/ibm-plex-mono` and `@fontsource/ibm-plex-sans-condensed` | SIL Open Font License 1.1 |
+| [Orbitron](https://github.com/theleagueof/orbitron) by Matt McInerney | from `@fontsource/orbitron` | SIL Open Font License 1.1 |
+
+The two IBM PC fonts stay under CC BY-SA 4.0 here, not Writer's MIT license.
+
+Its sounds, in `src/lib/crt/phosphoric/sounds/`, are cut or mixed from these recordings, filtered and leveled. All are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| File | Recordings |
+| --- | --- |
+| `buckling.wav` | [Typewriter typing test (typewriter turned off)](https://freesound.org/people/zrrion/sounds/586853/) by zrrion |
+| `blue.wav` | [Typing on a keyboard](https://freesound.org/people/SamsterBirdies/sounds/489424/) by SamsterBirdies |
+| `brown.wav` | [Keyboard - Press down](https://freesound.org/people/Foxfire-/sounds/570754/) and [Keyboard - Key release](https://freesound.org/people/Foxfire-/sounds/570755/) by Foxfire- |
+| `case.wav` | By Joseph Sardin on [BigSoundBank](https://bigsoundbank.com): [Industrial switch 1](https://bigsoundbank.com/industrial-switch-1-s3061.html) and [2](https://bigsoundbank.com/industrial-switch-2-s3062.html), [Switch on a power strip](https://bigsoundbank.com/switch-on-a-power-strip-s0027.html), [Thermostat 1](https://bigsoundbank.com/thermostat-1-s2191.html), [Cathode screen off 3](https://bigsoundbank.com/cathode-screen-off-3-s1785.html), [Vinyl disc end](https://bigsoundbank.com/vinyl-disc-end-s0588.html), [Cassette player: play and pause](https://bigsoundbank.com/cassette-player-play-and-pause-s0570.html) and [play](https://bigsoundbank.com/cassette-player-play-s0565.html) |
 
 ## English dictionaries (SCOWL)
 
@@ -38,6 +65,7 @@ These packages are bundled into the app. Each is listed with its license and its
 
 | Package | Version | License | Copyright |
 | --- | --- | --- | --- |
+| [@capacitor/core](https://capacitorjs.com) | 9.2.0 | MIT | Copyright (c) 2017-present Drifty Co. |
 | [@codemirror/autocomplete](https://code.haverbeke.berlin/codemirror/autocomplete) | 6.20.4 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/commands](https://code.haverbeke.berlin/codemirror/commands) | 6.11.2 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@codemirror/lang-cpp](https://github.com/codemirror/lang-cpp) | 6.0.3 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
@@ -83,6 +111,7 @@ These packages are bundled into the app. Each is listed with its license and its
 | [@lezer/xml](https://code.haverbeke.berlin/lezer/xml) | 1.0.7 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [@lezer/yaml](https://code.haverbeke.berlin/lezer/yaml) | 1.1.0 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijnh@gmail.com> and others |
 | [@marijn/find-cluster-break](https://code.haverbeke.berlin/marijn/find-cluster-break) | 1.0.4 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> |
+| [@sqlite.org/sqlite-wasm](https://github.com/sqlite/sqlite-wasm#readme) | 3.55.0-build1 | Apache-2.0 | By Thomas Steiner (tomac@google.com) |
 | [bits-ui](https://github.com/huntabyte/bits-ui) | 2.19.5 | MIT | Copyright (c) 2023 Hunter Johnston |
 | [chrono-node](http://github.com/wanasit/chrono) | 2.10.2 | MIT | Copyright (c) 2014, Wanasit Tanakitrungruang |
 | [clsx](https://github.com/lukeed/clsx) | 2.1.1 | MIT | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com) |
@@ -103,6 +132,7 @@ These packages are bundled into the app. Each is listed with its license and its
 | [prosemirror-tables](https://github.com/ProseMirror/prosemirror-tables) | 1.8.5 | MIT | Copyright (C) 2015-2016 by Marijn Haverbeke <marijnh@gmail.com> and others |
 | [prosemirror-transform](https://code.haverbeke.berlin/prosemirror/prosemirror-transform) | 1.12.5 | MIT | Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | [prosemirror-view](https://code.haverbeke.berlin/prosemirror/prosemirror-view) | 1.42.9 | MIT | Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| [re2js](https://github.com/le0pard/re2js#readme) | 2.10.0 | MIT | Copyright (c) 2023 Oleksii Vasyliev |
 | [rope-sequence](https://github.com/marijnh/rope-sequence) | 1.3.4 | MIT | Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> |
 | [runed](https://github.com/svecosystem/runed) | 0.35.1 | MIT | Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte><br>Copyright (c) 2024 Thomas G. Lopes <https://github.com/tglide> |
 | [style-mod](https://code.haverbeke.berlin/marijn/style-mod) | 4.1.5 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
@@ -119,7 +149,7 @@ These packages are bundled into the app. Each is listed with its license and its
 
 ### Apache-2.0
 
-@internationalized/date, dompurify.
+@internationalized/date, @sqlite.org/sqlite-wasm, dompurify.
 
 ```text
 Apache License
@@ -395,7 +425,7 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 
 ### MIT
 
-@codemirror/autocomplete, @codemirror/commands, @codemirror/lang-cpp, @codemirror/lang-css, @codemirror/lang-go, @codemirror/lang-html, @codemirror/lang-java, @codemirror/lang-javascript, @codemirror/lang-json, @codemirror/lang-markdown, @codemirror/lang-php, @codemirror/lang-python, @codemirror/lang-rust, @codemirror/lang-sql, @codemirror/lang-xml, @codemirror/lang-yaml, @codemirror/language, @codemirror/legacy-modes, @codemirror/search, @codemirror/state, @codemirror/streamparser, @codemirror/view, @floating-ui/core, @floating-ui/dom, @floating-ui/utils, @iconify/svelte, @lezer/common, @lezer/cpp, @lezer/css, @lezer/go, @lezer/highlight, @lezer/html, @lezer/java, @lezer/javascript, @lezer/json, @lezer/lr, @lezer/markdown, @lezer/php, @lezer/python, @lezer/rust, @lezer/xml, @lezer/yaml, @marijn/find-cluster-break, bits-ui, chrono-node, clsx, crelt, inline-style-parser, lowlight, orderedmap, prosemirror-commands, prosemirror-dropcursor, prosemirror-gapcursor, prosemirror-history, prosemirror-inputrules, prosemirror-keymap, prosemirror-model, prosemirror-state, prosemirror-tables, prosemirror-transform, prosemirror-view, rope-sequence, runed, style-mod, style-to-object, svelte, svelte-toolbelt, tabbable, tailwind-merge, tailwind-variants, tailwindcss, tw-animate-css, w3c-keyname.
+@capacitor/core, @codemirror/autocomplete, @codemirror/commands, @codemirror/lang-cpp, @codemirror/lang-css, @codemirror/lang-go, @codemirror/lang-html, @codemirror/lang-java, @codemirror/lang-javascript, @codemirror/lang-json, @codemirror/lang-markdown, @codemirror/lang-php, @codemirror/lang-python, @codemirror/lang-rust, @codemirror/lang-sql, @codemirror/lang-xml, @codemirror/lang-yaml, @codemirror/language, @codemirror/legacy-modes, @codemirror/search, @codemirror/state, @codemirror/streamparser, @codemirror/view, @floating-ui/core, @floating-ui/dom, @floating-ui/utils, @iconify/svelte, @lezer/common, @lezer/cpp, @lezer/css, @lezer/go, @lezer/highlight, @lezer/html, @lezer/java, @lezer/javascript, @lezer/json, @lezer/lr, @lezer/markdown, @lezer/php, @lezer/python, @lezer/rust, @lezer/xml, @lezer/yaml, @marijn/find-cluster-break, bits-ui, chrono-node, clsx, crelt, inline-style-parser, lowlight, orderedmap, prosemirror-commands, prosemirror-dropcursor, prosemirror-gapcursor, prosemirror-history, prosemirror-inputrules, prosemirror-keymap, prosemirror-model, prosemirror-state, prosemirror-tables, prosemirror-transform, prosemirror-view, re2js, rope-sequence, runed, style-mod, style-to-object, svelte, svelte-toolbelt, tabbable, tailwind-merge, tailwind-variants, tailwindcss, tw-animate-css, w3c-keyname.
 
 ```text
 MIT License
@@ -408,16 +438,16 @@ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 <!-- end of npm packages -->

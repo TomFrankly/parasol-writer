@@ -1508,3 +1508,14 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - **kit gap** A database in a page couldn't say Move to Trash. Patched (`DatabaseHandle.deleteWords`), item 242.
 - Left out: Plain Text Mode outside Markdown Files (the others have no text file), Duplicate for a folder on disk, and Rename in All Notes in a Notes workspace (that list is read-only). A Block Tree's Move to… asks where, since a page can go inside any other. The rows Open, Copy and Hide in a Notes list are the views' own.
 - `e2e/menus.spec.ts` reads each menu in every type.
+
+### CRT Mode (Dec 28)
+
+- **CRT Mode** shows the open page on an old monitor's glass, in every type of workspace: in the ⋯ menu, the command bar and with ⌥⇧⌘C. It's on or off for each page, and has one set of settings, in the monitor button on the page's bar and in Settings › CRT Mode. It and Paper Mode turn each other off. The page's own text stays under the glass, unseen, so editing is the editor's own. Without WebGL2 the page shows as a terminal with no glass.
+- **One place for each part:** `CrtMode.svelte` goes beside the page in `NotePage`, `RowPage` and `BlockPage`, the button is in `PageMenu.svelte`, and `settings-list.ts` is the list both settings screens draw. A peek is a quick look, so it stays plain, as with Paper Mode.
+- **Function keys at the foot of the glass:** F1 Commands, F2 Notes, F4 Plain Text, F10 Settings, which open on the glass. F8 (next phosphor) and F9 (key sounds) work but aren't shown. A Block Tree has no notes list, so no F2, and only a Markdown file has F4.
+- **The shortcut isn't ⌥⌘C:** that is the editor's Code Block, which took it whenever the caret was in the text.
+- **The display code is a copy of Phosphoric's** (`src/lib/crt/phosphoric/`, its commit in `COMMIT`). `node build/phosphoric-sync.mjs ../phosphoric` merges in a newer one and keeps Writer's changes; with `--diff` it prints them as a patch for Phosphoric.
+- Fixed on the way: the mark behind a selected tab was drawn over its icon (the icon picker), print came out blank, and a renamed or moved file lost the mode.
+- **kit gap** The kit has no way to say which page a menu, bar or tooltip belongs to, or to draw them somewhere else. `popups.ts` watches the places the kit draws them in and works it out from what was last pressed, item 243.
+- Not in it: an embed, a PDF and an audio player are other documents or the browser's own, which can't be drawn, so they show as a frame with a name.

@@ -6,6 +6,8 @@
 -->
 <script lang="ts">
 	import PageMenu from '../menus/PageMenu.svelte'
+	import CrtMode from '../../lib/crt/CrtMode.svelte'
+	import { crtMode } from '../../lib/crt/crt-settings.svelte'
 	import { untrack, type Snippet } from 'svelte'
 	import { ParasolIcon } from '@parasolui/ui/icon'
 	import { Button } from '@parasolui/ui/button'
@@ -61,7 +63,8 @@
 	const peeked = $derived(as !== 'page')
 	const otherPeek = $derived(as === 'side' ? 'center' : 'side')
 	/** Paper Mode, for the page itself: a peek is a quick look, so it stays plain. */
-	const paper = $derived(!peeked && !!node && writingModes.on(node.id, 'paper'))
+	const paper = $derived(!peeked && !!node && writingModes.on(node.id, 'paper') && !crtMode.on(node.id))
+	let pane = $state<HTMLElement>()
 	/** A right-click on Paper Mode's desk, outside the sheet, opens the desk's menu (the app's). */
 	function deskMenu(e: MouseEvent) {
 		const t = e.target as HTMLElement | null
@@ -95,7 +98,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (the desk's right-click menu: the page's own menus are its blocks') -->
-<div class="flex min-h-0 min-w-0 flex-1 flex-col" data-pw-row={peeked ? undefined : node?.id} oncontextmenu={deskMenu} onfocusin={() => (blockTree.focused = peeked ? (node?.id ?? null) : null)}>
+<div class="flex min-h-0 min-w-0 flex-1 flex-col" bind:this={pane} data-pw-row={peeked ? undefined : node?.id} oncontextmenu={deskMenu} onfocusin={() => (blockTree.focused = peeked ? (node?.id ?? null) : null)}>
 	<PageShell
 		full
 		cover={node?.picture ?? null}
@@ -184,6 +187,7 @@
 		{/if}
 	</PageShell>
 </div>
+<CrtMode id={peeked ? null : node?.id} host={pane} />
 
 {#snippet none()}
 	<EmptyState icon="lucide:list-tree" title="No pages" description="Every page is in the Trash.">

@@ -22,6 +22,8 @@
 	import { pdfViews } from './lib/editor/pdf-embeds.svelte'
 	import { audioViews } from './lib/editor/audio-embeds.svelte'
 	import { appSettings } from './lib/app-settings.svelte'
+	import CrtMode from './lib/crt/CrtMode.svelte'
+	import { crtMode } from './lib/crt/crt-settings.svelte'
 
 	let {
 		session,
@@ -201,6 +203,7 @@
 		e.preventDefault()
 		ondeskmenu({ x: e.clientX, y: e.clientY })
 	}
+	let pane = $state<HTMLElement>()
 	/** This pane's editor. */
 	let here: PageEditorHandle | null = null
 	const key = $derived(session ? `${session.uid}:${session.rev}:${shared}` : '')
@@ -213,7 +216,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (the desk's right-click menu: the page's own menus are its blocks') -->
-<div class="flex min-h-0 min-w-0 flex-1 flex-col" oncontextmenu={deskMenu}>
+<div bind:this={pane} class="flex min-h-0 min-w-0 flex-1 flex-col" oncontextmenu={deskMenu}>
 	<PageShell
 		focusOnMount={false}
 		title={versionDoc ? draft || title : draft}
@@ -231,7 +234,7 @@
 		text={session ? textOf(session.id) : undefined}
 		titleHidden={plain && !prefs.plainTitle}
 		margins={!plain || prefs.plainMargins}
-		{paper}
+		paper={paper && !crtMode.on(session?.id)}
 		bind:deskRepositioning
 		desk={session ? pageDesk.desk(session.id) : undefined}
 		{focus}
@@ -290,6 +293,7 @@
 		{/if}
 	</PageShell>
 </div>
+<CrtMode id={session?.file ? session.id : null} host={pane} />
 
 {#snippet path()}
 	<HeadingPathBar title={title || 'Untitled'} path={section} onnavigate={(depth) => onsection(section.slice(0, depth))} />

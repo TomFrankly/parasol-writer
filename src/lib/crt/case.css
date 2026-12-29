@@ -1,0 +1,145 @@
+@import '@fontsource/vt323/latin-400.css';
+@import '@fontsource/orbitron/latin-900.css';
+@import '@fontsource/ibm-plex-sans-condensed/latin-600.css';
+
+/* The monitor (monitor.ts): a pane of the window, with the note's own scroll laid over the glass, unseen. */
+.crt-monitor {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	container: crt / inline-size;
+
+	/* The case's measures, which the shader draws it by: they are the hardware's, and follow no theme. */
+	--case-pad: 10px 44px 8px;
+	--case-gap: 20px;
+	--case-weight: 600;
+	--case-label: 12px;
+	--case-tight: 1;
+	--case-badge-gap: 5px;
+	--case-badge-weight: 900;
+	--case-line: 13px;
+	--case-name: 36px;
+	--case-right-gap: 15px;
+	--case-bank: 3px;
+	--case-cap-w: 32px;
+	--case-cap-h: 26px;
+	--case-dial-gap: 9px;
+	--case-knob: 34px;
+	--case-power-w: 58px;
+	--case-power-h: 38px;
+
+	& > .tube {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+}
+/* The case is drawn by the tube's shader (case.ts): these are only shapes to press, and text to measure. */
+.crt-monitor .chin {
+	position: absolute;
+	z-index: 2;
+	inset: auto 0 0;
+	height: var(--chin);
+	box-sizing: border-box;
+	padding: var(--case-pad);
+	display: grid;
+	/* The buttons are in the middle of the monitor, whatever is on either side. */
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	align-items: center;
+	gap: var(--case-gap);
+	font-family: 'IBM Plex Sans Condensed', sans-serif;
+	font-size: var(--case-label);
+	font-weight: var(--case-weight);
+	line-height: var(--case-tight);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: transparent;
+	user-select: none;
+	-webkit-user-select: none;
+}
+/* With no shader to draw them, there are no controls: the note's bar has them all. */
+.crt-monitor[data-chinless] .chin,
+[data-crt='flat'] .crt-monitor .chin {
+	display: none;
+}
+.crt-monitor .badge {
+	display: grid;
+	justify-self: start;
+	gap: var(--case-badge-gap);
+	text-transform: none;
+	font-family: Orbitron, sans-serif;
+	font-weight: var(--case-badge-weight);
+	line-height: var(--case-tight);
+	white-space: nowrap;
+}
+.crt-monitor .line {
+	font-size: var(--case-line);
+	letter-spacing: 0.03em;
+}
+.crt-monitor .name {
+	font-size: var(--case-name);
+	letter-spacing: 0.05em;
+}
+.crt-monitor .right {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--case-right-gap);
+}
+.crt-monitor .bank {
+	display: flex;
+	padding: var(--case-bank);
+	gap: var(--case-bank);
+}
+.crt-monitor .cap {
+	width: var(--case-cap-w);
+	height: var(--case-cap-h);
+	padding: 0;
+	border: 0;
+	border-radius: 3px;
+	background: none;
+	cursor: pointer;
+}
+.crt-monitor .dial {
+	display: grid;
+	justify-items: center;
+	gap: var(--case-dial-gap);
+}
+.crt-monitor .knob {
+	width: var(--case-knob);
+	height: var(--case-knob);
+	border-radius: 50%;
+	cursor: ns-resize;
+	touch-action: none;
+}
+.crt-monitor .power {
+	width: var(--case-power-w);
+	height: var(--case-power-h);
+	padding: 0;
+	border: 0;
+	border-radius: 5px;
+	background: none;
+	cursor: pointer;
+}
+/* Fewer knobs where they'd crowd the middle. All of them are in the settings too. */
+@container crt (max-width: 1200px) {
+	.crt-monitor .dial:nth-of-type(n + 6) { display: none; }
+}
+@container crt (max-width: 1000px) {
+	.crt-monitor .dial:nth-of-type(n + 4) { display: none; }
+}
+@container crt (max-width: 800px) {
+	.crt-monitor .dial { display: none; }
+}
+@container crt (max-width: 640px) {
+	.crt-monitor .chin {
+		--case-pad: 0 22px 10px;
+		--case-gap: 8px;
+		--case-badge-gap: 3px;
+		--case-line: 12px;
+		--case-name: 23px;
+		--case-cap-w: 21px;
+	}
+}

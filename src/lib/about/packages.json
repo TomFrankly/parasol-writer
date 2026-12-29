@@ -1,5 +1,12 @@
 [
 	{
+		"name": "@capacitor/core",
+		"version": "9.2.0",
+		"license": "MIT",
+		"link": "https://capacitorjs.com",
+		"copyright": "Copyright (c) 2017-present Drifty Co."
+	},
+	{
 		"name": "@codemirror/autocomplete",
 		"version": "6.20.4",
 		"license": "MIT",
@@ -315,6 +322,13 @@
 		"copyright": "Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin>"
 	},
 	{
+		"name": "@sqlite.org/sqlite-wasm",
+		"version": "3.55.0-build1",
+		"license": "Apache-2.0",
+		"link": "https://github.com/sqlite/sqlite-wasm#readme",
+		"copyright": "By Thomas Steiner (tomac@google.com)"
+	},
+	{
 		"name": "bits-ui",
 		"version": "2.19.5",
 		"license": "MIT",
@@ -453,6 +467,13 @@
 		"license": "MIT",
 		"link": "https://code.haverbeke.berlin/prosemirror/prosemirror-view",
 		"copyright": "Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+	},
+	{
+		"name": "re2js",
+		"version": "2.10.0",
+		"license": "MIT",
+		"link": "https://github.com/le0pard/re2js#readme",
+		"copyright": "Copyright (c) 2023 Oleksii Vasyliev"
 	},
 	{
 		"name": "rope-sequence",

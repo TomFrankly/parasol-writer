@@ -22,6 +22,8 @@
 	import { dbFormulaEditor } from './DbFormulaSnippet.svelte'
 	import { TRASH_WORDS } from '../../lib/menus/rows'
 	import PageMenu from '../menus/PageMenu.svelte'
+	import CrtMode from '../../lib/crt/CrtMode.svelte'
+	import { crtMode } from '../../lib/crt/crt-settings.svelte'
 	import { pageAudio, rowEditors, spellCheck, textItems } from '../../lib/blocks/page-editing'
 
 	let {
@@ -53,6 +55,7 @@
 		...blockTree.path(at.db).map((n) => ({ id: n.id, label: n.title || 'Untitled', icon: iconOf(n.icon) ?? (n.kind === 'database' ? (n.folder ? 'lucide:folder' : 'lucide:database') : 'lucide:file-text') })),
 		{ id, label: blockTree.title(id), icon: 'lucide:file-text' },
 	])
+	let pane = $state<HTMLElement>()
 	let host = $state<ViewHost | null>(null)
 	const here = $derived(host && !gone ? host.openedRow(at.row, 'page') : null)
 	/** Once this page's text is in and it has been open a moment, the texts of the ones before and after it are read too. */
@@ -93,7 +96,7 @@
 		editor: editorOf,
 		// Zoom into a heading (the Headings tab, ⌥⌘↓): the section shown, kept per row on this device.
 		section: { path: (row) => blockTree.section(key(row)), set: (row, path) => blockTree.setSection(key(row), path) },
-		paper: (row) => writingModes.on(key(row), 'paper'),
+		paper: (row) => writingModes.on(key(row), 'paper') && !crtMode.on(key(row)),
 		focus: () => writingModes.focus,
 		details: () => writingSetting.focus.details,
 		hemingway: (row) => (writingModes.on(key(row), 'hemingway') ? writingSetting.hemingway : null),
@@ -177,7 +180,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the desk's right-click menu: the page's own menus are its blocks') -->
-<section class="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="{blockTree.title(id)} page" data-testid="row-page" data-pw-row={id} oncontextmenu={deskMenu}>
+<section class="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="{blockTree.title(id)} page" data-testid="row-page" data-pw-row={id} bind:this={pane} oncontextmenu={deskMenu}>
 	{#if gone}
 		<div class="pw-row-bar">{@render bar()}</div>
 		<EmptyState icon="lucide:file-x" title="This page was deleted" description="Its row is in the Trash, or gone from the database.">
@@ -207,6 +210,7 @@
 		{/key}
 	{/if}
 </section>
+<CrtMode id={gone ? null : id} host={pane} />
 
 <style>
 	/* The bar of a page that's gone, as the page's own. */

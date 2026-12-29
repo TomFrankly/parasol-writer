@@ -79,6 +79,8 @@
 	import { clearOldOfflineCopy, onLaunchFiles } from './lib/installed-app'
 	import { idOf, splitId } from './lib/workspace/workspace.svelte'
 	import { appSettings } from './lib/app-settings.svelte'
+	import { applyPreset, crtApp, crtMode, nextPhosphor } from './lib/crt/crt-settings.svelte'
+	import { PRESETS } from './lib/crt/phosphoric/tube/knobs'
 	import { applySyntaxTheme } from './lib/code/syntax-themes.palette'
 	import { speller } from './lib/spelling/speller.svelte'
 	import TrashConfirm, { type TrashAsk } from './panes/TrashConfirm.svelte'
@@ -943,6 +945,7 @@
 			const to = move(id)
 			if (to && to !== id) pageDesk.move(id, to)
 		}
+		crtMode.moved(move)
 		for (const s of views.sessions) {
 			const to = move(s.id)
 			if (to && to !== s.id)
@@ -1179,6 +1182,8 @@
 		const r = rowOf(blockTree.current)
 		if (r) blockTree.removeRow(r.db, r.row)
 	}
+	/** The page CRT Mode's commands act on: any open page but a database. */
+	const crtId = $derived(blocks ? openPage : (session?.id ?? null))
 	const activePage = () => root?.querySelector<HTMLElement>('[data-dgroup][data-active] [data-testid="page"]') ?? root?.querySelector<HTMLElement>('[data-testid="page"]') ?? null
 	// workaround: the writing modes' default keys aren't exported, so they're repeated here (as the Notes demo does).
 	// The Teleprompter: the open note's page, read-only, scrolling over the whole window.
@@ -1192,11 +1197,15 @@
 		const page = activePage()?.querySelector<HTMLElement>('.ProseMirror')
 		if (page && note) prompter = { content: page, title: note.title || 'Untitled' }
 	}
-	const MODE_KEYS = { fullScreen: 'Mod+Alt+F', focus: 'Mod+Shift+M', hemingway: 'Mod+Alt+E', paper: 'Mod+Alt+P', plain: 'Mod+Alt+S', teleprompter: 'Mod+Alt+R' }
+	// (⌥⌘C is the editor's Code Block.)
+	const MODE_KEYS = { fullScreen: 'Mod+Alt+F', focus: 'Mod+Shift+M', hemingway: 'Mod+Alt+E', paper: 'Mod+Alt+P', crt: 'Mod+Alt+Shift+C', plain: 'Mod+Alt+S', teleprompter: 'Mod+Alt+R' }
 	function setMode(mode: 'focus' | 'hemingway' | 'paper', on: boolean, s: { id: string } | null = blocks ? (blockTree.current ? { id: blockTree.current } : null) : session) {
 		if (mode === 'focus') writingModes.focus = on
 		else if (!s) return
-		else if (mode === 'paper') void setPaper(s.id, on)
+		else if (mode === 'paper') {
+			if (on) crtMode.set(s.id, false)
+			void setPaper(s.id, on)
+		}
 		else writingModes.set(s.id, mode, on)
 	}
 	/** The writing modes in a page's ⋯ menu. A phone has no Focus Mode, and the app already has the whole screen there. */
@@ -1208,12 +1217,21 @@
 			{ id: 'hemingway', testid: 'writing-hemingway', label: 'Hemingway Mode', icon: 'feather', group: 'modes', on: !plain && writingModes.on(id, 'hemingway'), disabled: plain, run: () => setMode('hemingway', !writingModes.on(id, 'hemingway'), { id }) },
 			{ id: 'paper', testid: 'writing-paper', label: 'Paper Mode', icon: 'file-text', group: 'modes', on: paper, run: () => setMode('paper', !writingModes.on(id, 'paper'), { id }) },
 			...(paper ? [{ id: 'paper-options', label: 'Paper Mode Options', icon: 'sliders-horizontal', group: 'modes', items: paperRows(id, () => pageTools.paperBackground(id)) }] : []),
+			{ id: 'crt', testid: 'writing-crt', label: 'CRT Mode', icon: 'monitor', group: 'modes', on: crtMode.on(id), run: () => crtMode.set(id, !crtMode.on(id)) },
+			// A wide window has them on the page's bar (CrtOptions).
+			...(phone && crtMode.on(id) ? [{ id: 'crt-options', label: 'CRT Mode Options', icon: 'sliders-horizontal', group: 'modes', run: () => openSettings('crt') }] : []),
 			// Only a Markdown file has text to show as it is written.
 			...(blocks ? [] : [{ id: 'plain', testid: 'mode-plain', label: 'Plain Text Mode', icon: 'code', group: 'modes', on: plainOn, run: () => setPlain(!plainOn) }]),
 			...(phone || !fullScreen.can ? [] : [{ id: 'full-screen', testid: 'full-screen', label: fullScreen.on ? 'Exit Full Screen' : 'Enter Full Screen', icon: fullScreen.on ? 'minimize' : 'maximize', group: 'modes', shortcut: bindingKeys(MODE_KEYS.fullScreen, mac), run: (): void => void fullScreen.toggle() }]),
 		]
 	}
 	pageTools.modes = modeRows
+	/** CRT Mode's function keys that are the app's. A Block Tree has no notes list, and only a Markdown file has its text as it is written. */
+	crtApp.keys = () => [
+		{ key: 'F1', label: 'Commands', run: () => commands.run('app.palette') },
+		...(!narrow && (notesShape || (!blocks && !treeOnly)) ? [{ key: 'F2', label: 'Notes', run: () => commands.run('view.notes') }] : []),
+		...(blocks ? [] : [{ key: 'F4', label: 'Plain Text', run: () => commands.run('mode.plain') }]),
+	]
 	pageTools.teleprompter = { run: (id) => openPrompter(id), shortcut: bindingKeys(MODE_KEYS.teleprompter, mac) }
 	pageTools.print = (id) => void printNote(id)
 	pageTools.paperBackground = (id) => ((deskFor = id), (deskOpen = true))
@@ -1796,6 +1814,9 @@
 		{ id: 'mode.focus', label: 'Focus Mode', labelNow: () => (writingModes.focus ? 'Turn Off Focus Mode' : 'Focus Mode'), group: 'Writing', icon: 'lucide:focus', keys: [MODE_KEYS.focus], inFields: true, enabled: () => !narrow, run: () => setMode('focus', !writingModes.focus) },
 		{ id: 'mode.hemingway', label: 'Hemingway Mode', labelNow: () => (hemingwayOn ? 'Turn Off Hemingway Mode' : 'Hemingway Mode'), group: 'Writing', icon: 'lucide:feather', aliases: ['no backspace', 'forward only'], keys: [MODE_KEYS.hemingway], inFields: true, enabled: () => !!paperId && !plainOn, run: () => setMode('hemingway', !hemingwayOn) },
 		{ id: 'mode.paper', label: 'Paper Mode', labelNow: () => (paperOn ? 'Turn Off Paper Mode' : 'Paper Mode'), group: 'Writing', icon: 'lucide:file-text', aliases: ['sheet', 'desk'], keys: [MODE_KEYS.paper], inFields: true, enabled: () => !!paperId, run: () => setMode('paper', !paperOn) },
+		{ id: 'mode.crt', label: 'CRT Mode', labelNow: () => (crtMode.on(crtId) ? 'Turn Off CRT Mode' : 'CRT Mode'), group: 'Writing', icon: 'lucide:monitor', aliases: ['terminal', 'phosphor', 'retro', 'phosphoric'], keys: [MODE_KEYS.crt], inFields: true, enabled: () => !!crtId, run: () => crtId && crtMode.set(crtId, !crtMode.on(crtId)) },
+		{ id: 'crt.phosphor', label: 'Next Phosphor', group: 'Writing', icon: 'lucide:monitor', aliases: ['crt color'], enabled: () => crtMode.on(crtId), run: nextPhosphor },
+		...Object.keys(PRESETS).map((name) => ({ id: `crt.preset.${name}`, label: `CRT Preset: ${name}`, group: 'Writing', icon: 'lucide:monitor' as const, enabled: () => crtMode.on(crtId), run: () => applyPreset(name) })),
 		{
 			id: 'paper.background',
 			label: 'Change Paper Background…',

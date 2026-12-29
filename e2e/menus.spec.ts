@@ -36,7 +36,7 @@ for (const kind of KINDS) {
 		await page.getByTestId('page-more').click()
 		const rows = await labels(page.getByTestId('page-more-menu'))
 		const modes = rows.slice(rows.indexOf('Focus Mode'))
-		const all = ['Focus Mode', 'Hemingway Mode', 'Paper Mode', 'Plain Text Mode', 'Enter Full Screen', 'Teleprompter', 'Duplicate', 'Move to', 'Export as Markdown', 'Print…', 'Table of contents', 'Move to Trash']
+		const all = ['Focus Mode', 'Hemingway Mode', 'Paper Mode', 'CRT Mode', 'Plain Text Mode', 'Enter Full Screen', 'Teleprompter', 'Duplicate', 'Move to', 'Export as Markdown', 'Print…', 'Table of contents', 'Move to Trash']
 		// Only a Markdown file has text to show as it is written. A Block Tree's page can go inside any other, so Move to… asks where.
 		expect(modes).toEqual(kind === 'markdown' ? all : without(all, 'Plain Text Mode').map((r) => (kind === 'blocks' && r === 'Move to' ? 'Move to…' : r)))
 		expect(errors).toEqual([])

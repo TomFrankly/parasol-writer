@@ -23,6 +23,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
 	{ ...WRITING_SECTION_PAGES.focus, group: MODES },
 	{ ...WRITING_SECTION_PAGES.hemingway, group: MODES },
 	{ ...WRITING_SECTION_PAGES.paper, group: MODES },
+	{ id: 'crt', label: 'CRT Mode', icon: 'lucide:monitor', group: MODES, keywords: ['Terminal', 'Phosphor', 'Phosphoric', 'Retro', 'Monitor', 'Preset', 'Reflection', 'Font', 'Font size', 'Key sounds', 'Keyboard', 'Function keys', 'Ambiance', 'Scan lines', 'Brightness', 'Glow', 'Curve'] },
 	{ ...WRITING_SECTION_PAGES.teleprompter, group: MODES },
 	{ id: 'plain', label: 'Plain Text Mode', icon: 'lucide:code', group: MODES, keywords: ['Markdown', 'Source', 'Full width', 'Line numbers', 'Minimap', 'Margins', 'Padding', 'Title', 'Code'] },
 	{ id: 'timer', label: 'Writing Timer', icon: 'lucide:timer', group: MODES, keywords: ['Timer', 'Sounds', 'Status bar', 'Pause', 'Stop', 'Close', 'Reload'] },

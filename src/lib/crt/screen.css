@@ -1,0 +1,669 @@
+/*
+  palette-data: the grays the painter reads, for the phosphor to color. They follow no theme.
+
+  A note's page as a terminal: white on black, square and still, for the painter to read (painter.ts). The
+  tube gives it its color. Everything here is under [data-crt-screen], the page, [data-crt-glass], the
+  function keys and the settings on the glass, or [data-crt-popup], what the page opened (popups.ts). Only CRT Mode sets them, so the rest of the app, and the page once the mode
+  is off, never see it.
+*/
+@import '@fontsource/vt323/latin-400.css';
+@import '@fontsource/vt323/latin-ext-400.css';
+@import '@fontsource/departure-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-ext-400.css';
+
+@font-face {
+	font-family: 'IBM 3270';
+	src: url('./phosphoric/fonts/3270.woff2') format('woff2');
+	font-display: block;
+}
+@font-face {
+	font-family: 'Glass TTY VT220';
+	src: url('./phosphoric/fonts/vt220.woff2') format('woff2');
+	font-display: block;
+}
+@font-face {
+	font-family: 'IBM VGA';
+	src: url('./phosphoric/fonts/ibm-vga.woff2') format('woff2');
+	font-display: block;
+}
+@font-face {
+	font-family: 'IBM MDA';
+	src: url('./phosphoric/fonts/ibm-mda.woff2') format('woff2');
+	font-display: block;
+}
+/* The Option key's sign, which the 3270 has only as a solid block. */
+@font-face {
+	font-family: 'CRT Keys';
+	src: local('Menlo'), local('Apple Symbols');
+	unicode-range: U+2325;
+}
+
+/* On paper the page prints as it does without the mode. */
+@media screen {
+/* Over the glass, at the picture's size. monitor.ts sets where, on the note's pane. */
+[data-crt] > [data-crt-screen][data-crt-screen] {
+	position: absolute;
+	z-index: 1;
+	left: var(--crt-x);
+	top: var(--crt-y);
+	width: var(--crt-w);
+	/* With the keys, a whole number of rows, so none is cut at the foot. */
+	height: var(--crt-page);
+	padding: 0;
+	scrollbar-gutter: auto;
+}
+[data-crt] {
+	--crt-page: var(--crt-h);
+}
+[data-crt][data-crt-keys] {
+	--crt-page: round(down, calc(var(--crt-h) - var(--row-px) * 1.4), var(--row-px));
+}
+[data-crt='tube'] > :is([data-crt-screen], [data-crt-glass]) {
+	opacity: 0;
+}
+[data-crt-popup='tube'] {
+	opacity: 0 !important;
+}
+[data-crt] > :is(.dv-focus-fade, .dv-toc-layer) {
+	display: none !important;
+}
+
+:is([data-crt-screen], [data-crt-popup], [data-crt-glass]) {
+	color-scheme: dark;
+	--crt-row: var(--row-px, 29px);
+	--crt-bar: #b4b4b4;
+	--crt-heading: #fff;
+	/* Text on a bar in inverse video, and what the editor's own marks get. */
+	--crt-ink: #000;
+	--crt-strong: #fff;
+	--crt-em: #ddd;
+	--crt-quote: #a9a9a9;
+	--crt-dim: #8f8f8f;
+	--crt-weight: 400;
+	--crt-heavy: 600;
+	--crt-two-rows: calc(var(--crt-row) * 2);
+	--crt-flat: 0;
+	--crt-tight: 1;
+	/* A box's two lines, which its rows make up for. */
+	--crt-lines: 2px;
+	/* How far a menu stays from the glass's edge, both sides together. */
+	--crt-clear: 16px;
+	--font-family: var(--crt-face);
+	--font-sans: var(--crt-face);
+	--font-mono: var(--crt-face);
+	--parasol-font-theme: var(--crt-face);
+	--parasol-font-mono: var(--crt-face);
+	/* The note's own text settings are set on this element's style, and wait for the mode to be off. */
+	--parasol-editor-font: var(--crt-face) !important;
+	--parasol-editor-scale: 1 !important;
+	--parasol-editor-line: var(--crt-row) !important;
+	--parasol-editor-weight: 400 !important;
+	/* 80 columns. */
+	--dv-column-pad: calc(var(--crt-cell) * 4) !important;
+	--dv-column-max: calc(var(--crt-cell) * 88) !important;
+
+	--parasol-type-page-title: calc(var(--crt-text) * 2.1);
+	--parasol-type-page-h1: calc(var(--crt-text) * 2.1);
+	--parasol-type-page-h2: calc(var(--crt-text) * 1.5);
+	--parasol-type-page-h3: calc(var(--crt-text) * 1.15);
+	--parasol-type-page-body: var(--crt-text);
+	--parasol-type-title: var(--crt-text);
+	--parasol-type-body: var(--crt-text);
+	--parasol-type-label: var(--crt-text);
+	--parasol-type-caption: var(--crt-text);
+	--parasol-leading-page-body: var(--crt-row);
+	--parasol-leading-page-heading: calc(var(--crt-row) * 2);
+	--parasol-leading-body: var(--crt-row);
+	--parasol-leading-label: var(--crt-row);
+	--parasol-leading-caption: var(--crt-row);
+	--parasol-space-0-5: calc(var(--crt-text) * 0.125);
+	--parasol-space-1: calc(var(--crt-text) * 0.25);
+	--parasol-space-1-5: calc(var(--crt-text) * 0.375);
+	--parasol-space-2: calc(var(--crt-text) * 0.5);
+	--parasol-space-2-5: calc(var(--crt-text) * 0.625);
+	--parasol-space-3: calc(var(--crt-text) * 0.75);
+	--parasol-space-3-5: calc(var(--crt-text) * 0.875);
+	--parasol-space-4: calc(var(--crt-text) * 1);
+	--parasol-space-5: calc(var(--crt-text) * 1.25);
+	--parasol-space-6: calc(var(--crt-text) * 1.5);
+	--parasol-space-7: calc(var(--crt-text) * 1.75);
+	--parasol-space-8: calc(var(--crt-text) * 2);
+	--parasol-space-9: calc(var(--crt-text) * 2.25);
+	--parasol-space-10: calc(var(--crt-text) * 2.5);
+	--parasol-space-12: calc(var(--crt-text) * 3);
+	--parasol-space-14: calc(var(--crt-text) * 3.5);
+	--parasol-space-16: calc(var(--crt-text) * 4);
+
+	--background: #000;
+	--foreground: #c4c4c4;
+	--foreground-strong: #fff;
+	--muted-foreground: #8f8f8f;
+	--subtle-foreground: #777;
+	--disabled-foreground: #666;
+	--card: #000;
+	--card-foreground: #c4c4c4;
+	--primary: #fff;
+	--primary-foreground: #000;
+	--primary-text: #fff;
+	--border: #5a5a5a;
+	--border-subtle: #444;
+	--input: #5a5a5a;
+	--ring: #fff;
+	--muted: #1c1c1c;
+	--accent: #2c2c2c;
+	--accent-foreground: #fff;
+	--popover: #000;
+	--popover-foreground: #c4c4c4;
+	--parasol-pane-fill: #000;
+	--parasol-tint-hover: #2e2e2e;
+	--parasol-tint-active: #3a3a3a;
+	--color-parasol-bg-0: #000;
+	--color-parasol-bg-1: #111;
+	--color-parasol-bg-2: #1c1c1c;
+	--color-parasol-view-bg: #000;
+	--color-parasol-hover: #2e2e2e;
+	--color-parasol-selection: transparent;
+	--color-parasol-border-1: #5a5a5a;
+	--color-parasol-border-2: #444;
+	--color-parasol-text-0: #fff;
+	--color-parasol-text-1: #c4c4c4;
+	--color-parasol-text-2: #a0a0a0;
+	--color-parasol-text-3: #8f8f8f;
+	--color-parasol-text-4: #777;
+	--color-parasol-placeholder: #777;
+	--color-parasol-menu-bg: #000;
+	--color-parasol-menu-panel-bg: #000;
+	--color-parasol-menu-highlight: #3a3a3a;
+	--parasol-tone-edge: #5a5a5a;
+	--parasol-editor-rule: #5a5a5a;
+	--parasol-editor-quote-edge: #8a8a8a;
+	--parasol-editor-table-edge: #5a5a5a;
+	--parasol-editor-table-head: #1c1c1c;
+	--parasol-editor-table-stripe: #111;
+	--parasol-editor-checkbox-edge: #8f8f8f;
+	--parasol-code-bg: #161616;
+	--parasol-code-well: #161616;
+	--parasol-code-fg: #d0d0d0;
+	--parasol-code-edge: #5a5a5a;
+	--parasol-code-well-edge: #5a5a5a;
+	--parasol-code-inline-bg: #2b2b2b;
+	--parasol-code-inline-fg: #fff;
+	--parasol-code-inline-edge: transparent;
+	--parasol-code-syntax-keyword: #ff9ec4;
+	--parasol-code-syntax-string: #a5e8b0;
+	--parasol-code-syntax-number: #9cc8ff;
+	--parasol-code-syntax-comment: #8a8a8a;
+	--parasol-code-syntax-title: #d3b5ff;
+	--parasol-code-syntax-attr: #ffc48f;
+	--parasol-hue-amber: #ffc24a;
+	--parasol-hue-amber-text: #ffc24a;
+	--parasol-hue-amber-tint: color-mix(in srgb, #ffc24a 20%, #000);
+	--parasol-hue-blue: #7fb2ff;
+	--parasol-hue-blue-text: #7fb2ff;
+	--parasol-hue-blue-tint: color-mix(in srgb, #7fb2ff 20%, #000);
+	--parasol-hue-brown: #d0a27c;
+	--parasol-hue-brown-text: #d0a27c;
+	--parasol-hue-brown-tint: color-mix(in srgb, #d0a27c 20%, #000);
+	--parasol-hue-cyan: #6fdcea;
+	--parasol-hue-cyan-text: #6fdcea;
+	--parasol-hue-cyan-tint: color-mix(in srgb, #6fdcea 20%, #000);
+	--parasol-hue-gray: #a8a8a8;
+	--parasol-hue-gray-text: #a8a8a8;
+	--parasol-hue-gray-tint: color-mix(in srgb, #a8a8a8 20%, #000);
+	--parasol-hue-green: #6fdc8c;
+	--parasol-hue-green-text: #6fdc8c;
+	--parasol-hue-green-tint: color-mix(in srgb, #6fdc8c 20%, #000);
+	--parasol-hue-indigo: #9aa5ff;
+	--parasol-hue-indigo-text: #9aa5ff;
+	--parasol-hue-indigo-tint: color-mix(in srgb, #9aa5ff 20%, #000);
+	--parasol-hue-lime: #b8e35a;
+	--parasol-hue-lime-text: #b8e35a;
+	--parasol-hue-lime-tint: color-mix(in srgb, #b8e35a 20%, #000);
+	--parasol-hue-orange: #ffa561;
+	--parasol-hue-orange-text: #ffa561;
+	--parasol-hue-orange-tint: color-mix(in srgb, #ffa561 20%, #000);
+	--parasol-hue-pink: #ff93c8;
+	--parasol-hue-pink-text: #ff93c8;
+	--parasol-hue-pink-tint: color-mix(in srgb, #ff93c8 20%, #000);
+	--parasol-hue-purple: #c79bff;
+	--parasol-hue-purple-text: #c79bff;
+	--parasol-hue-purple-tint: color-mix(in srgb, #c79bff 20%, #000);
+	--parasol-hue-red: #ff8078;
+	--parasol-hue-red-text: #ff8078;
+	--parasol-hue-red-tint: color-mix(in srgb, #ff8078 20%, #000);
+	--parasol-hue-rose: #ff8aa0;
+	--parasol-hue-rose-text: #ff8aa0;
+	--parasol-hue-rose-tint: color-mix(in srgb, #ff8aa0 20%, #000);
+	--parasol-hue-sky: #7cccff;
+	--parasol-hue-sky-text: #7cccff;
+	--parasol-hue-sky-tint: color-mix(in srgb, #7cccff 20%, #000);
+	--parasol-hue-slate: #a9b2bd;
+	--parasol-hue-slate-text: #a9b2bd;
+	--parasol-hue-slate-tint: color-mix(in srgb, #a9b2bd 20%, #000);
+	--parasol-hue-teal: #5fd6c0;
+	--parasol-hue-teal-text: #5fd6c0;
+	--parasol-hue-teal-tint: color-mix(in srgb, #5fd6c0 20%, #000);
+	--parasol-hue-violet: #b7a1ff;
+	--parasol-hue-violet-text: #b7a1ff;
+	--parasol-hue-violet-tint: color-mix(in srgb, #b7a1ff 20%, #000);
+	--parasol-hue-yellow: #ffe066;
+	--parasol-hue-yellow-text: #ffe066;
+	--parasol-hue-yellow-tint: color-mix(in srgb, #ffe066 20%, #000);
+
+	background: #000;
+	color: var(--foreground);
+	font-family: var(--crt-face);
+	font-size: var(--crt-text);
+
+	*,
+	*::before,
+	*::after {
+		border-radius: 0 !important;
+		box-shadow: none !important;
+		text-shadow: none !important;
+		letter-spacing: 0 !important;
+		font-variant-numeric: normal !important;
+		font-feature-settings: normal !important;
+		font-variant-ligatures: none !important;
+		animation-duration: 1ms !important;
+		animation-delay: 0s !important;
+		transition: none !important;
+	}
+	.pm-callout-icon .parasol-icon-value {
+		--parasol-icon-size: var(--crt-text) !important;
+	}
+	textarea.dv-title-field {
+		font-family: var(--crt-face);
+		color: var(--crt-heading);
+	}
+
+	.pm-doc :is(h1, h2, h3) {
+		color: var(--crt-heading);
+	}
+	.pm-doc strong,
+	.pm-doc th {
+		color: var(--crt-strong);
+	}
+	.pm-doc h2 {
+		border-bottom: 2px solid #4c4c4c;
+		margin-bottom: -2px;
+	}
+	.pm-doc em {
+		color: var(--crt-em);
+	}
+	.pm-doc a {
+		color: var(--primary-text);
+		text-decoration: underline;
+		background: none;
+	}
+	.pm-doc :not(pre) > code {
+		color: var(--crt-strong);
+		background: #2b2b2b;
+		border: 0;
+		padding: 0 0.2em;
+		font-size: 1em;
+	}
+	.pm-doc blockquote {
+		border-left: calc(var(--crt-text) * 0.3) solid #8a8a8a;
+		padding-left: calc(var(--crt-text) * 0.8);
+		color: var(--crt-quote);
+	}
+	.pm-doc .flat-list-item[data-kind='todo'] {
+		padding-left: calc(var(--crt-text) * 2.1);
+	}
+	.pm-doc .flat-list-item[data-kind='todo']::after {
+		left: 0;
+		top: 0;
+		width: calc(var(--crt-text) * 1.6);
+		height: var(--pm-line);
+	}
+
+	/* The row grid. */
+	.pm-doc.pm-doc > :not(:first-child) {
+		margin-top: var(--crt-row);
+	}
+	.pm-doc.pm-doc > :is(.flat-list-item.pm-after-row, .pm-nested.pm-after-row, .flat-list-item.pm-after-nested, .pm-after-heading):not(h1, h2, h3) {
+		margin-top: 0;
+	}
+	.pm-doc.pm-doc > h2 + * {
+		margin-top: var(--crt-row) !important;
+	}
+	.pm-doc.pm-doc :is(h1, h2) {
+		line-height: var(--crt-two-rows);
+	}
+	.pm-doc.pm-doc :is(.pm-toggle-content, .pm-callout-body, .pm-column) > :not(:first-child) {
+		margin-top: 0;
+	}
+	.pm-doc.pm-doc blockquote {
+		margin-bottom: var(--crt-row);
+	}
+	.pm-doc.pm-doc blockquote[data-size='large'] {
+		line-height: var(--crt-two-rows);
+	}
+	.pm-doc.pm-doc .pm-table {
+		padding-block: 0;
+		margin-bottom: calc(var(--crt-row) - var(--crt-lines));
+	}
+	.pm-doc.pm-doc .pm-table table {
+		border: 1px solid var(--border);
+	}
+	.pm-doc.pm-doc .pm-table :is(td, th) {
+		border-block-width: 0;
+		padding-block: 0;
+	}
+	.pm-doc.pm-doc .pm-code-head,
+	.pm-doc.pm-doc .pm-code-language {
+		height: var(--crt-row);
+		font-size: calc(var(--crt-text) * 1);
+	}
+	.pm-doc.pm-doc .pm-code-block > pre {
+		padding-bottom: 0;
+		font-size: calc(var(--crt-text) * 1);
+		line-height: var(--crt-row);
+	}
+	.pm-doc.pm-doc .pm-code-block[data-collapsed] > pre {
+		max-height: calc(var(--crt-row) * 12);
+	}
+	.pm-doc.pm-doc hr {
+		height: var(--crt-row);
+		margin-bottom: 0;
+		background: none;
+	}
+	.pm-doc.pm-doc .pm-callout {
+		padding-block: 0;
+		border-block: 1px solid var(--pm-callout-edge);
+		margin-bottom: calc(var(--crt-lines) * -1);
+	}
+	.pm-doc.pm-doc.pm-doc .pm-callout[data-callout] > .pm-callout-head {
+		top: 0;
+		margin-bottom: 0;
+	}
+	.pm-doc.pm-doc .pm-callout-body {
+		margin-top: 0;
+		padding-top: 0;
+	}
+	.pm-doc.pm-doc .pm-footnote {
+		font-size: calc(var(--crt-text) * 1);
+	}
+	.pm-doc.pm-doc > .pm-footnote:not(.pm-after-footnote) {
+		padding-top: calc(var(--crt-row) - 1px);
+	}
+	/* What sits in a line never makes it taller. */
+	.pm-doc.pm-doc :is(sup, .pm-footnote-ref) {
+		position: relative;
+		top: -0.3em;
+		line-height: var(--crt-flat);
+		vertical-align: baseline;
+	}
+	.pm-doc.pm-doc :not(pre) > code {
+		line-height: var(--crt-tight);
+	}
+	.cm-editor .cm-line {
+		line-height: var(--crt-row);
+	}
+}
+[data-crt-phosphor='color'] > :is([data-crt-screen], [data-crt-glass]),
+[data-crt-popup][data-crt-phosphor='color'] {
+	--crt-bar: #5fc9d6;
+	--crt-heading: #ffd75e;
+	--primary-text: #7fbcff;
+}
+
+/* Menus, bars and tooltips: a box of lines, with the row you're on in inverse video. */
+[data-crt-popup] {
+	--parasol-menu-cap: calc(var(--crt-cell) * 48);
+	--color-parasol-menu-border: #8a8a8a;
+	--color-parasol-menu-separator: #5a5a5a;
+	--color-parasol-menu-danger: currentColor;
+	--parasol-kbd-bg: transparent;
+	--parasol-kbd-fg: currentColor;
+	--crt-inverse: #c4c4c4;
+	max-width: calc(var(--crt-w) - var(--crt-clear));
+
+	&,
+	* {
+		backdrop-filter: none !important;
+	}
+	&[data-parasol-menu][data-parasol-menu],
+	[data-parasol-menu][data-parasol-menu] {
+		--spacing: calc(var(--crt-text) * 0.25);
+		--parasol-menu-text: var(--crt-text);
+		--parasol-menu-line: var(--crt-row);
+		--parasol-menu-item-h: var(--crt-row);
+		--parasol-menu-item-px: var(--crt-cell);
+		--parasol-menu-item-gap: var(--crt-cell);
+		--parasol-menu-icon: var(--crt-text);
+		--parasol-menu-indicator: var(--crt-text);
+		--parasol-menu-separator-mx: 0px;
+		--parasol-menu-separator-my: calc(var(--crt-row) * 0.25);
+		max-height: calc(var(--crt-h) - var(--crt-clear));
+	}
+	&.pm-float,
+	[data-parasol-menu],
+	[data-parasol-tooltip],
+	[data-slot='popover-content'] {
+		background: #000 !important;
+		border: 1px solid var(--color-parasol-menu-border) !important;
+	}
+	/* The editor's lists have a width in pixels, made for the app's font. */
+	&.pm-float[data-parasol-menu] {
+		width: max-content;
+		min-width: calc(var(--crt-cell) * 20);
+		max-height: min(calc(var(--crt-row) * 10), calc(var(--crt-h) - var(--crt-clear)));
+	}
+	[data-slot='popover-content'] {
+		max-height: calc(var(--crt-h) - var(--crt-clear));
+	}
+	/* The bars' buttons, as big as the text. */
+	&.pm-float [data-slot='button'] {
+		min-width: var(--crt-row);
+		height: var(--crt-row);
+		color: var(--foreground);
+
+		svg {
+			width: var(--crt-text);
+			height: var(--crt-text);
+		}
+	}
+	.parasol-menu-row {
+		color: var(--foreground);
+	}
+	.parasol-menu-row[data-highlighted] {
+		background: var(--crt-inverse);
+
+		&,
+		* {
+			color: var(--crt-ink) !important;
+		}
+	}
+	kbd {
+		min-width: var(--crt-cell);
+		height: var(--crt-row);
+		padding: 0;
+		border: 0;
+		font-size: var(--crt-text);
+		font-weight: var(--crt-weight);
+	}
+	[data-parasol-tooltip][data-parasol-tooltip] {
+		--parasol-tooltip-bg: #000;
+		--parasol-tooltip-fg: var(--foreground);
+		--parasol-tooltip-fg-muted: var(--muted-foreground);
+		--parasol-tooltip-text: var(--crt-text);
+		--parasol-tooltip-line: var(--crt-row);
+		--parasol-tooltip-gap: var(--crt-cell);
+		--parasol-tooltip-px: calc(var(--crt-cell) * 0.75);
+		--parasol-tooltip-py: 0px;
+		--parasol-tooltip-max-width: calc(var(--crt-cell) * 40);
+	}
+	[data-parasol-tooltip-arrow] {
+		display: none;
+	}
+	&.pm-select-box {
+		background: rgb(255 255 255 / 0.12);
+		border: 1px solid #c4c4c4;
+	}
+}
+
+/* The function keys, as Phosphoric has them: a key's name in inverse video, then what it does. */
+.crt-keys.crt-keys {
+	position: absolute;
+	z-index: 2;
+	left: var(--crt-x);
+	top: calc(var(--crt-y) + var(--crt-page));
+	width: var(--crt-w);
+	height: calc(var(--crt-h) - var(--crt-page));
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: calc(var(--crt-cell) * 2);
+	/* Clear of the glass's round corners. */
+	padding-inline: calc(var(--crt-cell) * 3);
+	overflow: hidden;
+	white-space: nowrap;
+	line-height: var(--crt-row);
+	container: crt-keys / inline-size;
+
+	&[hidden] {
+		display: none;
+	}
+	button {
+		display: flex;
+		gap: calc(var(--crt-cell) * 0.6);
+		cursor: pointer;
+	}
+	b {
+		padding-inline: calc(var(--crt-cell) * 0.5);
+		color: var(--crt-ink);
+		background: var(--crt-bar);
+		font-weight: var(--crt-weight);
+	}
+	button:is(:hover, :focus-visible) span {
+		color: var(--crt-strong);
+		text-decoration: underline;
+	}
+	/* Taps, not keys. */
+	@container crt-keys (max-width: 34rem) {
+		b {
+			display: none;
+		}
+	}
+	/* Too narrow for all of them: Commands has what these two do. */
+	@container crt-keys (max-width: 24rem) {
+		:is([aria-keyshortcuts='F2'], [aria-keyshortcuts='F4']) {
+			display: none;
+		}
+	}
+}
+/* The settings on the glass (GlassSettings.svelte). */
+.crt-panel.crt-panel {
+	position: absolute;
+	z-index: 3;
+	left: var(--crt-x);
+	top: var(--crt-y);
+	width: var(--crt-w);
+	height: var(--crt-page);
+	background: transparent;
+	container: crt-panel / inline-size;
+
+	button {
+		cursor: pointer;
+	}
+}
+.crt-cover {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	justify-content: flex-end;
+	padding: calc(var(--crt-row) * 2) calc(var(--crt-cell) * 4);
+}
+.crt-box {
+	display: flex;
+	flex-direction: column;
+	align-self: flex-start;
+	width: min(calc(var(--crt-cell) * 46), 100%);
+	max-height: 100%;
+	background: #000;
+	border: 1px solid var(--border);
+	line-height: var(--crt-row);
+}
+.crt-head {
+	display: flex;
+	justify-content: space-between;
+	padding-inline: var(--crt-cell);
+	color: var(--crt-ink);
+	background: var(--crt-bar);
+	font-weight: var(--crt-heavy);
+}
+.crt-list {
+	min-height: 0;
+	overflow-y: auto;
+	padding-bottom: calc(var(--crt-cell) / 2);
+}
+.crt-group {
+	padding: calc(var(--crt-row) / 3) var(--crt-cell) 0;
+	color: var(--crt-dim);
+}
+.crt-row {
+	display: flex;
+	justify-content: space-between;
+	gap: calc(var(--crt-cell) * 1.5);
+	padding-inline: var(--crt-cell);
+	white-space: nowrap;
+	cursor: default;
+}
+.crt-value {
+	display: flex;
+	flex: none;
+	width: calc(var(--crt-cell) * 21);
+	gap: var(--crt-cell);
+}
+.crt-word {
+	flex: 1;
+	overflow: hidden;
+	text-align: center;
+}
+.crt-bar {
+	flex: 1;
+	align-self: center;
+	height: calc(var(--crt-row) / 2);
+	background: #3a3a3a;
+	cursor: ew-resize;
+	touch-action: none;
+
+	i {
+		display: block;
+		height: 100%;
+		background: #c4c4c4;
+	}
+}
+.crt-row.crt-at {
+	color: var(--crt-ink);
+	background: var(--crt-bar);
+	font-weight: var(--crt-heavy);
+
+	.crt-bar {
+		background: #777;
+	}
+	.crt-bar i {
+		background: #000;
+	}
+}
+@container crt-panel (max-width: 34rem) {
+	.crt-cover {
+		padding-inline: var(--crt-cell);
+	}
+	.crt-value {
+		width: calc(var(--crt-cell) * 12);
+		gap: calc(var(--crt-cell) / 2);
+	}
+	.crt-row {
+		gap: calc(var(--crt-cell) / 2);
+	}
+}
+}
+@media print {
+	:is(.crt-monitor, .crt-keys, .crt-panel) {
+		display: none !important;
+	}
+}
