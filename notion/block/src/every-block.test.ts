@@ -104,7 +104,8 @@ describe('a page of every block', () => {
 			})
 		}
 		expect(wrong).toEqual([])
-	})
+		// About a thousand saves of the whole page.
+	}, 30_000)
 })
 
 const CHILDREN: Record<string, string> = {

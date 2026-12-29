@@ -14,6 +14,7 @@ export const SETTINGS: Record<string, string> = {
 	Look: 'parasol-writer:look',
 	General: 'parasol-writer:settings',
 	Editor: 'parasol:writing',
+	'CRT Mode': 'parasol-writer:crt',
 	'Reading speed': 'parasol-writer:reading-speed',
 	'Recent icons': 'parasol:recent-icons',
 	Timer: 'parasol-writer:timer-settings',

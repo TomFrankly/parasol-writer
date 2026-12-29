@@ -1,5 +1,5 @@
 /**
- * A note's own settings (Paper Mode, Hemingway Mode, its text and its paper background). Writer keeps
+ * A note's own settings (Paper Mode, Hemingway Mode, CRT Mode, its text and its paper background). Writer keeps
  * them in the browser under the note's id. Here they also go in a text property on the note, so they
  * follow it to another device and into another folder.
  */

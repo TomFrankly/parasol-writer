@@ -36,7 +36,7 @@ Two things the tests can't see: a setting kept under a new storage key isn't sav
   editor has no place for (`more` in `notion-text.ts`: a list's letters, a table's width) is put back when it's written.
 - Rows come through the custom blocks SDK (`sdk.ts`). A note's text, icon, cover, uploads and Trash go through
   the public API (`bodies.ts`), with an internal connection's token kept in that browser only.
-- `note-settings.ts` keeps a note's own settings (Paper Mode, Hemingway Mode, its text and background) in its
+- `note-settings.ts` keeps a note's own settings (Paper Mode, Hemingway Mode, CRT Mode, its text and background) in its
   Writer Settings property. `settings-sync.ts` keeps the app's settings, folder order, views and cover framing
   in the Preferences database. Both know that Notion may answer with an older value just after a save.
 - `cache.ts` keeps the last visit's notes, so the next one opens at once.
