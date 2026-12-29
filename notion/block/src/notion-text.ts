@@ -765,7 +765,7 @@ function keepMore(blocks: Json[], fresh: Set<number>, gone: Piece[]): Json[] {
 	for (const kind of new Set(were.map(kindOf))) {
 		const a = were.filter((n) => kindOf(n) === kind)
 		const b = are.filter((n) => kindOf(n) === kind)
-		const pair = (x: Json, y: Json) => void (x.more && more.set(y, x.more))
+		const pair = (x: Json, y: Json): void => void (x.more && more.set(y, x.more))
 		const same = (x?: Json, y?: Json) => !!x && !!y && keyOf(x) === keyOf(y)
 		while (same(a[0], b[0])) pair(a.shift()!, b.shift()!)
 		while (same(a.at(-1), b.at(-1))) pair(a.pop()!, b.pop()!)

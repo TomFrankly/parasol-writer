@@ -4,7 +4,7 @@ import type { Screen } from './note-settings'
 let screen: Screen
 beforeAll(async () => {
 	const kept = new Map<string, string>()
-	vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) })
+	vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string): void => void kept.set(k, v), removeItem: (k: string): void => void kept.delete(k) })
 	screen = (await import('./note-screen')).noteSettings
 })
 

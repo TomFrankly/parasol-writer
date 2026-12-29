@@ -81,6 +81,9 @@
 	.notion-box.foot :global(.notion-trigger) {
 		flex: 1;
 		height: var(--parasol-row-h);
+		/* The icon and the name in line with those of the rows above (sidebar-rows.css). */
+		gap: var(--parasol-space-3);
+		padding-inline-start: var(--parasol-space-3);
 	}
 	.name {
 		overflow: hidden;
