@@ -173,9 +173,11 @@ describe('what Notion says that Writer has no place for', () => {
 	const cell = (words: string) => `<td>\n${words}\n</td>`
 	it.each([
 		['letters for numbers', '<ol type="a">\n<li>\nOne\n</li>\n<li>\nTwo\n</li>\n</ol>'],
+		['roman numerals', '<ol type="i">\n<li>\nOne\n</li>\n<li>\nTwo\n</li>\n</ol>'],
 		['a list’s first number', '<ol start="3">\n<li>\nOne\n\n> Quote\n</li>\n<li>\nTwo\n</li>\n</ol>'],
 		['a table as wide as the page', `<table fit-page-width="true" header-row="true" header-column="false">\n<tr>\n${cell('One')}\n${cell('b')}\n</tr>\n</table>`],
 		['a video’s color', '<toggle>\nOne\n\n<video source="https://files.example/a.mp4" color="red_bg">\nVideo\n</video>\n</toggle>'],
+		['an audio file’s color', '<toggle>\nOne\n\n<audio source="https://files.example/a.mp3" color="red_bg">\nAudio\n</audio>\n</toggle>'],
 		['a custom emoji', 'One :party: and \\:party: in words'],
 		['a comment on colored words', 'One <span color="red"><span discussion-urls="discussion://a">two</span></span>'],
 	])('stays when its block is edited: %s', (_, markdown) => {

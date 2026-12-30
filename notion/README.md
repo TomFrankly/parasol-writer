@@ -31,6 +31,8 @@ Two things the tests can't see: a setting kept under a new storage key isn't sav
 - `note-texts.ts` and `notion-text.ts` turn Notion's Markdown into the editor's document and back. A save sends
   only the blocks that changed, blocks Writer has no match for go back word for word, and a note changed in
   both places is joined.
+- `notion-text.ts` and `change.ts` are the same files as [Phosphoric](https://github.com/TomFrankly/phosphoric)'s. A
+  change to either goes in both apps.
 - `every-block.md` is a page of every kind of block, in and under each other, as Notion wrote it. `every-block.test.ts`
   edits, adds, deletes and moves each block of it in turn, and fails if anything else changes. What a block says that the
   editor has no place for (`more` in `notion-text.ts`: a list's letters, a table's width) is put back when it's written.

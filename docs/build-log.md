@@ -1543,3 +1543,7 @@ Merged with `build/phosphoric-sync.mjs`, from `e1fc6f8` to `27ada8f`. New in Wri
 Different from Phosphoric's, in `screen/player.ts` and `screen/painter.ts`: the controls are put back when the mode goes off, a clip that never had controls gets none, a video that was playing goes on from the same moment when it's loaded again, and pictures that failed before the mode was on are noticed.
 
 Left out: `kept.ts`, which gives a block the editor can only show an Open in Notion button and a video's still. That's for the Notion version, not CRT Mode, and it reads the block's name and address with `keptOf`, which isn't in Writer's `notion-text.ts` yet.
+
+### One Notion translation for Writer and Phosphoric (Dec 29)
+
+`notion/block/src/notion-text.ts` and `change.ts` are now the same files, byte for byte, as Phosphoric's (`notion/block/` there, at `c7bcb94`), ahead of a Notion module in the kit. What they do is what Writer's did: the comments no longer name an app, `NoteText` is `PageText`, and `keptOf` is new (what to call a block that can't be edited, and its address), which Writer doesn't use yet. Until they're in the kit, a change to one goes in the other too.

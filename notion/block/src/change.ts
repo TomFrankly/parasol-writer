@@ -1,5 +1,5 @@
 /**
- * What to send Notion when a note's text goes from `before` to `after`: one search-and-replace over
+ * What to send Notion when a page's text goes from `before` to `after`: one search-and-replace over
  * the blocks that differ, so the blocks nobody touched stay the same blocks in Notion (their comments
  * and links to them with them). The replaced text has to be found exactly once in the page, so it
  * takes in the blocks around it until it is. When nothing smaller will do, the whole text is replaced.

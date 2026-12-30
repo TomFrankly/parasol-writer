@@ -1,30 +1,30 @@
 /**
- * Notion's Markdown (version 2) to and from what Writer's editor holds.
+ * Notion's Markdown (version 2) to and from what the editor holds.
  *
  * Notion writes formatting as tags (`<b>`, `<span color="blue_bg">`, `<callout icon="💡">`), which no
- * other Markdown has, so Writer's own reader shows them as text. This reads and writes Notion's.
+ * other Markdown has, so a plain reader shows them as text. This reads and writes Notion's.
  *
  * A text is read as pieces: a piece is what stands between two blank lines, with a tag's whole inside
  * (or a list, a table, a fence) as one. Each keeps the words Notion wrote it in, and is written back in
- * those words for as long as its blocks are as they were read. So what Writer has no way to say (the
+ * those words for as long as its blocks are as they were read. So what the editor has no way to say (the
  * width of a column, a cell's color) only goes when that very block is changed.
  *
- * What Writer has no block for (a subpage, a synced block, an equation) stays in the page as a box that
+ * What the editor has no block for (a subpage, a synced block, an equation) stays in the page as a box that
  * can be moved but not edited, and holds Notion's own words for it (`notion`).
  */
 
-/** `more` is what Notion says of a block that Writer has no place for. The editor drops it, and `keepMore` puts it back. */
+/** `more` is what Notion says of a block that the editor has no place for. It's dropped there, and `keepMore` puts it back. */
 export type Json = { type: string; attrs?: Record<string, unknown>; content?: Json[]; marks?: Mark[]; text?: string; notion?: string; more?: Record<string, string> }
 type Mark = { type: string; attrs?: Record<string, unknown> }
-/** A piece of a note's text: Notion's words, and the blocks they are (`keys`, to compare by). */
+/** A piece of a page's text: Notion's words, and the blocks they are (`keys`, to compare by). */
 export type Piece = { text: string; keys: string[] }
 
 const COLORS = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red']
-/** `blue_bg` in Notion's Markdown is `blue_background` on a Writer block. */
+/** `blue_bg` in Notion's Markdown is `blue_background` on a block here. */
 const colorIn = (c: string | undefined) => (c && COLORS.includes(c.replace(/_bg$/, '')) ? c.replace(/_bg$/, '_background') : null)
 const colorOut = (c: unknown) => (typeof c === 'string' ? c.replace(/_background$/, '_bg') : '')
 
-/** Writer's kinds of callout, as the icon and color each has in Notion. */
+/** The editor's kinds of callout, as the icon and color each has in Notion. */
 const KINDS: Record<string, [icon: string, color: string]> = { note: ['ℹ️', 'blue_bg'], tip: ['💡', 'green_bg'], important: ['❗', 'purple_bg'], warning: ['⚠️', 'yellow_bg'], caution: ['🛑', 'red_bg'] }
 
 const text = (t: string, marks: Mark[] = []): Json => ({ type: 'text', text: t, ...(marks.length && { marks }) })
@@ -425,7 +425,7 @@ function readTag(piece: string, [open, name, rest, self]: RegExpExecArray): Json
 			})
 		case 'columns': {
 			const columns = parts(body, 'column')
-			// Writer has no columns inside columns, and would take the inner ones apart.
+			// There are no columns inside columns here, and would take the inner ones apart.
 			if (columns.length < 2 || columns.some((c) => /(^|\n)<columns>/.test(c.body))) return kept(line())
 			return [{ type: 'column_list', content: columns.map((c) => {
 				const blocks = read(c.body)
@@ -447,7 +447,7 @@ function readTag(piece: string, [open, name, rest, self]: RegExpExecArray): Json
 	}
 }
 
-/** Footnotes, which Notion hasn't got: they're `[^1]` in its text, and `[^1]: …` for the note itself. */
+/** Footnotes, which Notion hasn't got: they're `[^1]` in its text, and `[^1]: …` for the footnote itself. */
 function footnotes(blocks: Json[]): Json[] {
 	const labels = new Set<string>()
 	const notes = blocks.map((b): Json => {
@@ -470,8 +470,16 @@ function footnotes(blocks: Json[]): Json[] {
 	return notes.flatMap(refs)
 }
 
-export type NoteText = { doc: Json; pieces: Piece[] }
-export function readNotion(markdown: string): NoteText {
+/** What to call a block that's kept as it is, and the address it holds. */
+export function keptOf(type: string, notion: string): { name: string; source: string } {
+	const [, tag = '', rest = ''] = /^<([\w-]+)([^>]*)>/.exec(notion) ?? []
+	const at = attrsIn(rest)
+	const name = ((tag === 'unknown' && at.alt) || type.replace(/^notion_/, '')).replace(/[_-]+/g, ' ')
+	return { name: name === 'pdf' ? 'PDF' : name.charAt(0).toUpperCase() + name.slice(1), source: at.source ?? at.url ?? '' }
+}
+
+export type PageText = { doc: Json; pieces: Piece[] }
+export function readNotion(markdown: string): PageText {
 	const texts = piecesOf(markdown)
 	const sizes: number[] = []
 	const blocks = footnotes(
@@ -753,7 +761,7 @@ export function writeNotion(doc: Json, was: Piece[] = []): Piece[] {
 	// A page with one empty line is an empty page.
 	return out.length === 1 && out[0].text === '<p />' && !was.length ? [] : out
 }
-/** Gives the blocks written anew what Writer has no place for (`more`), from the blocks they were: first those that are the same, then the rest in order. */
+/** Gives the blocks written anew what the editor has no place for (`more`), from the blocks they were: first those that are the same, then the rest in order. */
 function keepMore(blocks: Json[], fresh: Set<number>, gone: Piece[]): Json[] {
 	const old = gone.filter((p) => /<ol\b[^>]*\btype=|<table\b[^>]*\bfit-page-width=|<(?:video|audio)\b[^>]*\bcolor=/.test(p.text)).length ? gone.flatMap((p) => read(p.text)) : []
 	if (!old.length) return blocks
