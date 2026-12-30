@@ -28,17 +28,16 @@ Two things the tests can't see: a setting kept under a new storage key isn't sav
   refuses when Notion gave only part of the list.
 - `every-row.ts` reads past Notion's 999 rows a query, by when notes were made. (The tags and folders databases are
   one query each, so 999 at most.)
-- `note-texts.ts` and `notion-text.ts` turn Notion's Markdown into the editor's document and back. A save sends
+- `note-texts.ts` loads and saves notes' text. The kit's `@parasolui/editor/notion` (`parasol/editor/src/notion/`) turns
+  Notion's Markdown into the editor's document and back. A save sends
   only the blocks that changed, blocks Writer has no match for go back word for word, and a note changed in
   both places is joined.
-- `notion-text.ts` and `change.ts` are the same files as [Phosphoric](https://github.com/TomFrankly/phosphoric)'s. A
-  change to either goes in both apps.
 - `kept-media.svelte.ts` plays YouTube videos in the note. The block stays one that's kept word for word, and only what
   is drawn changes. A PDF is a card in the same way. Notion opens only the addresses in `src/index.ts`. Its
   file storage is one, so a PDF's Open opens the file. Without it, or for files kept in another region, the note opens in Notion. Under CRT Mode's glass, or when Notion hasn't approved the player's address, it's a card that opens YouTube.
 - `every-block.md` is a page of every kind of block, in and under each other, as Notion wrote it. `every-block.test.ts`
   edits, adds, deletes and moves each block of it in turn, and fails if anything else changes. What a block says that the
-  editor has no place for (`more` in `notion-text.ts`: a list's letters, a table's width) is put back when it's written.
+  editor has no place for (`more` in the kit's module: a list's letters, a table's width) is put back when it's written.
 - Rows come through the custom blocks SDK (`sdk.ts`). A note's text, icon, cover, uploads and Trash go through
   the public API (`bodies.ts`), with an internal connection's token kept in that browser only.
 - `note-settings.ts` keeps a note's own settings (Paper Mode, Hemingway Mode, CRT Mode, its text and background) in its

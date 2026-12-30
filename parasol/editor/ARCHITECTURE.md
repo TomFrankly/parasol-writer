@@ -18,6 +18,7 @@ src/
   ui/           Svelte and DOM: PageEditor, PagePreview, the menus and bars, the node views that use the kit
   compat/       the older subpath modules (`/schema`, `/markdown-paste`, `/media`), over the code above
   import/       Markdown, HTML and Word files read into a page (`/import`)
+  notion/       a Notion page's text in and out, as the blocks' JSON (`/notion`)
   source/       a page's Markdown as text to edit, on CodeMirror (`/source`)
   guide/        the guides' tested examples, shown on their docs pages
   testing/      the test harness (doc builders, keys, paste) shared by every test
@@ -26,7 +27,7 @@ src/
   index.ts      the public API
 ```
 
-`model/`, `core/`, `markdown/` and `presets/page.ts` load in Node with no DOM, so a server can
+`model/`, `core/`, `markdown/`, `notion/` and `presets/page.ts` load in Node with no DOM, so a server can
 build the schema and read or write Markdown (`compat/node.test.ts` loads every one of their modules
 there).
 
@@ -38,6 +39,7 @@ What may import what (`core/imports.test.ts` checks each, on every file but the 
   rule from the schema. The rules for a node an extension adds (tables, toggles, callouts,
   footnotes, directives, HTML comments) live in `markdown/nodes/`, so the `/markdown` entry has them
   with no editor code.
+- `notion/` imports nothing but itself: it reads and writes the saved JSON, with no schema.
 - `extensions/*` import ProseMirror, the package's own dependencies, `core/`, `model/` and
   `markdown/`'s modules (their rules in `markdown/nodes/`, the helpers in `syntax.ts`, `parse.ts`,
   `attributes.ts`), never `markdown/index.ts`, the entry.
@@ -899,7 +901,8 @@ What's left is mostly the browser laying a long page out again after a block is 
 `index.ts` is the package's main entry; `schema` there is the `page` preset's schema. The
 subpaths, and nothing else: `@parasolui/editor/page-editor`, `/page-preview`, `/styles/editor.css`,
 `/schema`, `/merge` (two versions of a page merged), `/markdown-paste`, `/markdown`, `/import` (Markdown, HTML and Word files read into a
-page), `/media`, `/mention-core`, `/preview`, `/preview-json` (a stored page's first picture and
+page), `/notion` (a Notion page's text in and out),
+`/media`, `/mention-core`, `/preview`, `/preview-json` (a stored page's first picture and
 opening text, with no editor code), `/title-flow` (a page title's caret moves into and out
 of the editor), `/bench` (the long-page benchmark), `/source` (a page's Markdown to edit as
 text) and `/keyboard` (for a native shell: the keyboard inset, and a host that draws the keyboard

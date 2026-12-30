@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeFor as changeOf } from './change'
+import { changeFor as changeOf } from '@parasolui/editor/notion'
 
 const changeFor = (before: string, after: string) => changeOf(before ? before.split('\n\n') : [], after ? after.split('\n\n') : [])
 

@@ -568,6 +568,21 @@ Anything else in the package is private and can move.
 - `splitMarkdown`
 - `yamlScalar`
 
+## `@parasolui/editor/notion`
+
+- `type NotionBlock`
+- `type NotionChange`
+- `type NotionPiece`
+- `type NotionReadOptions`
+- `type NotionText`
+- `answered`
+- `changeFor`
+- `holds`
+- `keptOf`
+- `piecesOf`
+- `readNotion`
+- `writeNotion`
+
 ## `@parasolui/editor/media`
 
 - `ACCEPT`

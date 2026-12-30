@@ -23,9 +23,9 @@ describe('in Node', () => {
 		expect(listOrdinals([{ list: true, depth: 0, kind: 'ordered' }]).map((o) => o.ordinal)).toEqual(['1']);
 	});
 
-	it('loads every module of model/, core/ and markdown/, and the page preset', async () => {
+	it('loads every module of model/, core/, markdown/ and notion/, and the page preset', async () => {
 		const src = fileURLToPath(new URL('..', import.meta.url));
-		const modules = ['model', 'core', 'markdown']
+		const modules = ['model', 'core', 'markdown', 'notion']
 			.flatMap((dir) => readdirSync(join(src, dir), { recursive: true, encoding: 'utf8' }).map((file) => join(src, dir, file)))
 			.filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
 			.concat(join(src, 'presets', 'page.ts'));

@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { answered, holds, piecesOf, readNotion as readPage, writeNotion, type NotionBlock as Json } from '@parasolui/editor/notion'
 import { pageSchemaWith } from '@parasolui/editor/schema'
 import { docJSON, readDoc } from '../../../parasol/editor/src/model/read'
+import { keyOf } from '../../../parasol/editor/src/notion/blocks'
 import { audioEmbeds } from '../../../src/lib/editor/audio-embeds.svelte'
-import { answered, holds, keyOf, piecesOf, readNotion, writeNotion, type Json } from './notion-text'
 
+/** As note-texts.ts reads a note. */
+const readNotion = (markdown: string) => readPage(markdown, { footnotes: true })
 const schema = pageSchemaWith({ footnotes: true, extensions: [audioEmbeds] } as never)
 const p = (...content: Json[]): Json => ({ type: 'paragraph', content })
 const t = (text: string, ...marks: [string, Record<string, unknown>?][]): Json => ({ type: 'text', text, ...(marks.length && { marks: marks.map(([type, attrs]) => ({ type, ...(attrs && { attrs }) })) }) })

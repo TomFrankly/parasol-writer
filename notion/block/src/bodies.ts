@@ -5,7 +5,7 @@
  * this browser, in the block's own storage, and goes nowhere but api.notion.com.
  */
 import { toNotion } from './icons.palette'
-import { ApiError, type Bodies, type Body, type BodyChange } from './types'
+import { ApiError, type Bodies, type Body } from './types'
 
 const KEY = 'writer-notion:token'
 export const token = {

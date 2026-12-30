@@ -1579,3 +1579,11 @@ Left out: `kept.ts`, which gives a block the editor can only show an Open in Not
 - **kit change** (`parasol/ui/src/components/writing/focus-window.svelte.ts`): `focusWindow` ends Focus mode when its sidebar leaves `hidden`. Before, the sidebar could be open with Focus mode still on. The notes list is the app's, so `App.svelte` does the same for it.
 - Resizing across the compact breakpoint used to bring the sidebar and the side pane back with Focus Mode still on. They stay away now, and come back to suit the window's new width.
 - New Note stays in Focus Mode. In a Notes workspace the shut list still adds the note, and the note's own title takes the caret (`blockTree.nameAsk`), since the row it's usually named in can't be seen.
+
+### Notion's text comes from the kit (Dec 30)
+
+- **kit change**: `parasol/editor/src/notion/` (`@parasolui/editor/notion`) is the kit's new Notion module, copied from kit main `c2478f9b`, with its guide example, tests and package export. The rest of `parasol/` is still from the commit in `parasol/kit-commit.txt`. It replaces `notion-text.ts` and `change.ts` in the Notion version. Notes there have footnotes, which the kit leaves off, so `note-texts.ts` asks for them.
+- It fixes text the old copy saved wrong: a backslash at the end of bold text or inline code, a tag in bold inline code, `]` in linked inline code, `|` in a table's inline code, `!` before a link, merged table cells, and column widths that drifted.
+- A save Notion refused, whose second try failed too (offline, say), left the note with Notion's newer text but the older `rev`. The next save then deleted what had been added in Notion. The newer text now has a `rev` of its own, so the next save is joined with it (`note-texts.test.ts`).
+- **kit bug**, reported: `openNotionPage` in the kit's guide loses the added block the same way.
+- Only the Notion version reads Notion's text, so Markdown Files, Notes and Block Tree on the web are as they were.

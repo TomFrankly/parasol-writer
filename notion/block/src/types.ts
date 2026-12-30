@@ -3,6 +3,7 @@
  * folders, tags) come through the custom blocks SDK with the viewer's own access, and a note's text
  * through the public API with a token. Each has a stand-in (fake.ts) for running outside Notion.
  */
+import type { NotionChange } from '@parasolui/editor/notion'
 import type { IconValue } from '@parasolui/ui/icon-value'
 
 /** A tag: its name, and its color in Notion. */
@@ -58,17 +59,12 @@ export interface SettingsStore {
 	save(name: string, value: string, id: string | null): Promise<string>
 }
 
-/** A change to a page's text, as the markdown endpoint takes it. */
-export type BodyChange =
-	| { type: 'update_content'; update_content: { content_updates: { old_str: string; new_str: string }[] } }
-	| { type: 'replace_content'; replace_content: { new_str: string } }
-
 export type Body = { markdown: string; truncated: boolean; warnings: string[] }
 
 export interface Bodies {
 	read(id: string): Promise<Body>
 	/** Changes the text and answers it as Notion now has it. */
-	change(id: string, change: BodyChange): Promise<Body>
+	change(id: string, change: NotionChange): Promise<Body>
 	/** An icon, an image file to use as one, or null for none. */
 	setIcon(id: string, icon: IconValue | File | null): Promise<void>
 	/** An image's address, an image file, or null for none. */

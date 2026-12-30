@@ -1,7 +1,7 @@
-import { keptOf } from './notion-text'
+import { keptOf } from '@parasolui/editor/notion'
 import { youtubeOf, type YouTube } from './youtube'
 
-/** A block of Notion's the editor keeps word for word (notion-text.ts). */
+/** A block of Notion's the editor keeps word for word (the kit's `@parasolui/editor/notion`). */
 export type Kept = { type?: string; text?: string; notion?: string } | null
 
 /** The YouTube video a kept block is, with its caption, or null. */

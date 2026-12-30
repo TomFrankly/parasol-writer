@@ -1,6 +1,6 @@
 /**
  * Notion's YouTube videos, playing in the note, and its PDFs, as a card that opens the file. The editor has them as it has anything of Notion's it can't
- * edit: a block kept word for word (notion-text.ts), which is how it goes back. This only draws that block another
+ * edit: a block kept word for word (the kit's `@parasolui/editor/notion`), which is how it goes back. This only draws that block another
  * way, so an edit to the page can't change it.
  */
 import type { Extension } from '@parasolui/editor'

@@ -17,6 +17,7 @@
 		"./markdown-paste": "./src/compat/markdown-paste.ts",
 		"./markdown": "./src/markdown/index.ts",
 		"./import": "./src/import/index.ts",
+		"./notion": "./src/notion/index.ts",
 		"./media": "./src/compat/media.ts",
 		"./merge": "./src/core/merge.ts",
 		"./mention-core": "./src/extensions/mention/core.ts",

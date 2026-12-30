@@ -65,6 +65,10 @@ describe('import rules', () => {
 		expect(reachingOutside('markdown', /^(core|model|markdown)\//)).toEqual([]);
 	});
 
+	it('notion/ imports only itself', () => {
+		expect(reachingOutside('notion', /^notion\//, () => false)).toEqual([]);
+	});
+
 	it('extensions import only ProseMirror, the package\'s dependencies, core/, model/, markdown/\'s modules and other extensions', () => {
 		// markdown/index.ts is the `/markdown` entry: an extension takes the module it needs, never the entry.
 		expect(reachingOutside('extensions', /^(core\/|model\/|markdown\/(?!index$)|extensions\/)/, (spec) => pm(spec) || dependency(spec))).toEqual([]);

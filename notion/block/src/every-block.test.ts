@@ -4,12 +4,14 @@
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { changeFor, readNotion as readPage, writeNotion, type NotionBlock as Json, type NotionPiece as Piece } from '@parasolui/editor/notion'
 import { pageSchemaWith } from '@parasolui/editor/schema'
 import { docJSON, readDoc } from '../../../parasol/editor/src/model/read'
+import { keyOf } from '../../../parasol/editor/src/notion/blocks'
 import { audioEmbeds } from '../../../src/lib/editor/audio-embeds.svelte'
-import { changeFor } from './change'
-import { keyOf, readNotion, writeNotion, type Json, type Piece } from './notion-text'
 
+/** As note-texts.ts reads a note. */
+const readNotion = (markdown: string) => readPage(markdown, { footnotes: true })
 const PAGE = readFileSync(new URL('./every-block.md', import.meta.url), 'utf8').trimEnd()
 const schema = pageSchemaWith({ footnotes: true, extensions: [audioEmbeds] } as never)
 /** What the editor makes of it and saves. */

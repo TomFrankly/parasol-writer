@@ -475,7 +475,8 @@ describe('the editor’s stylesheets', () => {
 		const text = readFileSync(file, 'utf8');
 		if (file.endsWith('.ts'))
 			return [
-				...[...text.matchAll(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g)].map((m) => m[2]).filter((s) => /[^{}]+\{[^{}]*:[^{}]*\}/.test(s)),
+				// Only a template string runs over lines, so an apostrophe in a comment or a regular expression opens none.
+				...[...text.matchAll(/(["'])((?:\\.|(?!\1)[^\\\n])*)\1|`((?:\\.|[^\\`])*)`/g)].map((m) => m[2] ?? m[3]).filter((s) => /[^{}]+\{[^{}]*:[^{}]*\}/.test(s)),
 				...[...text.matchAll(/(["'`])([^"'`\n]+)\1\s*:\s*\{/g)].map((m) => `${m[2]} {}`),
 			].join('\n');
 		const css = file.endsWith('.svelte') ? [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n') : text;

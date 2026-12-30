@@ -3,10 +3,9 @@ import { expect, it } from 'vitest'
 import { blocksOf } from '../../../src/lib/blocks/page-store'
 import { opens, pdfOf, videoOf } from './kept'
 import type { Cache } from './cache'
-import { changeFor } from './change'
 import { NoteTexts } from './note-texts'
 import type { Bodies } from './types'
-import { readNotion, writeNotion } from './notion-text'
+import { changeFor, readNotion, writeNotion } from '@parasolui/editor/notion'
 
 const LINK = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'
 const read = (piece: string) => readNotion(piece).doc.content![0]
