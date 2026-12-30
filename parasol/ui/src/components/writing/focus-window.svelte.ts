@@ -1,9 +1,10 @@
 /**
  * Focus mode for the window (writingModes.focus): the sidebar
- * hides while it's on and comes back as it was after (unless it was opened or folded meanwhile:
- * that choice stands), and with writingSetting.focus.fullscreen the window fills the screen too,
+ * hides while it's on and comes back as it was after. Opening it (or its rail) ends Focus mode,
+ * whatever opened it, and it stays as it was opened. With writingSetting.focus.fullscreen the window fills the screen too,
  * a moment after (FULLSCREEN_DELAY). Leaving full screen (Esc, the browser's own) leaves Focus
- * mode. The page does the rest (PageShell `focus`: the bar and the table of contents).
+ * mode. An app with another pane of navigation (a list) does the same for it: set
+ * `writingModes.focus = false` when it opens. A pane about the page (an inspector) can stay. The page does the rest (PageShell `focus`: the bar and the table of contents).
  *
  * Call it once, while a component is made (it sets up effects), with the app's sidebar:
  *
@@ -49,6 +50,10 @@ export function focusWindow({ sidebar, onchange }: FocusWindowOptions = {}): voi
 	$effect(() => {
 		const now = writingModes.focus
 		untrack(() => turn(now))
+	})
+	// The sidebar opened: that ends Focus mode. (After the effect above, which hides it as Focus mode starts.)
+	$effect(() => {
+		if (writingModes.focus && sidebar && sidebar.get() !== FOCUS_FOLD) writingModes.focus = false
 	})
 	function turn(now: boolean) {
 		if (now && !on) {

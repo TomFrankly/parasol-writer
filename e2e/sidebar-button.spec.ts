@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Hidden (Focus Mode does it), the sidebar has one button to bring it back: first in the notes list's
-// header, or first in the page's bar (the tab bar, with tabs) when there is no list.
+// Hidden (Focus Mode does it), the sidebar has one button to bring it back: first in the
+// page's bar (the tab bar, with tabs), as Focus Mode shuts the notes list too.
 const KINDS = [
 	{ kind: 'markdown', list: '.pw-notes' },
 	{ kind: 'database', list: '.pw-notes-list' },
@@ -34,7 +34,7 @@ const buttons = (page: Page, list: string | null) =>
 	)
 
 for (const { kind, list } of KINDS) {
-	test(`${kind}: a hidden sidebar has one button, in the list while it's open and in the page's bar while it's shut`, async ({ page }) => {
+	test(`${kind}: a hidden sidebar has one button, in the page's bar, and none once it's back`, async ({ page }) => {
 		await start(page, kind)
 		await expect.poll(() => buttons(page, list)).toEqual([])
 		const show = page.locator('button[aria-label="Show sidebar"]:not([inert] *)').locator('visible=true')
@@ -51,11 +51,11 @@ for (const { kind, list } of KINDS) {
 		await back()
 		if (!list) return
 		await page.keyboard.press('ControlOrMeta+Shift+M')
-		await page.keyboard.press('ControlOrMeta+Shift+M')
 		await expect.poll(() => buttons(page, list)).toEqual(['page, top'])
+		// Opening the list ends Focus Mode, and the sidebar is back with it.
 		await page.keyboard.press('ControlOrMeta+Alt+\\')
-		await expect.poll(() => buttons(page, list)).toEqual(['list, top'])
-		await back()
+		await expect(page.getByTestId('workspace-switcher').first()).toBeInViewport()
+		await expect.poll(() => buttons(page, list)).toEqual([])
 	})
 
 	test(`${kind}: a sidebar saved as hidden opens again`, async ({ page }) => {

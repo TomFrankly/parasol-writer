@@ -138,7 +138,7 @@
 		const row = phone ? t.closest<HTMLElement>('[data-row-id]') : null
 		if (row && row.dataset.rowId === here && !t.closest('button, a, input, [data-set-field]')) onpick?.()
 	}
-	// A phone shows the new note's screen, where its name is typed: the row behind it isn't left being renamed (the view starts that once it has drawn the row).
+	// A phone, and Focus Mode, show the new note's own page, where its name is typed: the row behind it isn't left being renamed (the view starts that once it has drawn the row).
 	let added: string | null = null
 	$effect(() => {
 		if (!vm?.renaming || vm.renaming !== added) return
@@ -153,7 +153,10 @@
 			const row = host!.addRow()
 			if (row) blockTree.goRow(shown, row)
 			if (row) onpick?.()
-			if (row && phone) added = row
+			// The list is shut (Focus Mode): the note is named on its own page.
+			const shut = !phone && !blockTree.listOpen.current
+			if (row && shut) blockTree.nameAsk = rowKey(shown, row)
+			if (row && (phone || shut)) added = row
 		})
 	})
 </script>

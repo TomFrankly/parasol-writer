@@ -41,14 +41,29 @@ describe('focusWindow', () => {
 		expect(s.changes).toEqual([true, false])
 	})
 
-	it('a sidebar folded to the rail during Focus stays a rail', () => {
+	it.each(['open', 'rail'] as const)('a sidebar shown (%s) during Focus ends it, and stays as it was shown', (mode) => {
 		const s = start()
+		s.mode = mode === 'open' ? 'rail' : 'open'
 		writingModes.focus = true
 		flushSync()
-		s.mode = 'rail'
+		expect(s.mode).toBe('hidden')
+		s.mode = mode
 		flushSync()
-		writingModes.focus = false
-		flushSync()
-		expect(s.mode).toBe('rail')
+		expect(writingModes.focus).toBe(false)
+		expect(s.mode).toBe(mode)
+		expect(s.changes).toEqual([true, false])
+	})
+
+	it('hiding the sidebar as Focus starts, or again after it was shown, does not end it', () => {
+		const s = start()
+		for (let i = 0; i < 2; i++) {
+			writingModes.focus = true
+			flushSync()
+			expect(writingModes.focus).toBe(true)
+			expect(s.mode).toBe('hidden')
+			s.mode = 'open'
+			flushSync()
+		}
+		expect(s.changes).toEqual([true, false, true, false])
 	})
 })

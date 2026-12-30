@@ -69,6 +69,20 @@
 		return () => clearTimeout(later)
 	})
 
+	/** A note just made with its list shut: its title takes the caret, tried again each frame until this note's page is the one drawn (for a second at most). */
+	$effect(() => {
+		if (!active || !pane || blockTree.nameAsk !== id) return
+		const [el, row] = [pane, at.row]
+		let frames = 0
+		let frame = requestAnimationFrame(function take() {
+			const title = el.querySelector<HTMLTextAreaElement>(`[data-page="${CSS.escape(row)}"] .dv-title-field`)
+			title?.focus()
+			if ((title && document.activeElement === title) || ++frames > 60) return void (blockTree.nameAsk = null)
+			frame = requestAnimationFrame(take)
+		})
+		return () => cancelAnimationFrame(frame)
+	})
+
 	/** The view opened another row (Previous, Next) or closed this one (it was deleted): the tab follows. */
 	function opened(row: string | null) {
 		if (row === at.row) return

@@ -241,6 +241,8 @@
 		const compact = viewport.compact
 		if (compact === wasCompact) return
 		wasCompact = compact
+		// In Focus Mode they stay away: it's how they come back that changes.
+		if (paneWas) return resizedInFocus(compact ? 'rail' : 'open', !compact)
 		sidebarMode = compact ? 'rail' : 'open'
 		sideOpen = !compact
 	})
@@ -1146,29 +1148,47 @@
 	})
 	// A reload in Focus Mode stays in it.
 	if (beforeFocus?.reloaded && !viewport.handheld && window.innerWidth >= 560) writingModes.focus = true
-	/** The sidebar as Focus Mode found it (it reads it, then hides it). */
+	/** The sidebar as it comes back after Focus Mode. */
 	let sidebarWas: SidebarMode = 'open'
+	const keepFocusPanes = () => paneWas && keepPanes(FOCUS_PANES, { sidebar: sidebarWas, notes: paneWas.notes, side: paneWas.side } satisfies PanesWere)
+	function resizedInFocus(sidebar: SidebarMode, side: boolean) {
+		sidebarWas = sidebar
+		if (paneWas) paneWas.side = side
+		keepFocusPanes()
+	}
 	focusWindow({
-		sidebar: { get: () => (sidebarWas = sidebarMode), set: (m) => (sidebarMode = m) },
+		sidebar: {
+			get: () => sidebarMode,
+			set: (m) => {
+				if (m === 'hidden') [sidebarWas, sidebarMode] = [sidebarMode, m]
+				// Opened by hand, it stays as it is (and that's what ended Focus Mode).
+				else if (sidebarMode === 'hidden') sidebarMode = sidebarWas
+			},
+		},
 		onchange: (on) => {
 			// The page fills the window, edge to edge: the inset (or floating) frame goes for now.
 			look.hold(on ? { layout: 'flush' } : null)
 			if (on) {
 				paneWas = { notes: notesOpen, side: sideOpen, list: blockTree.listOpen.current }
-				keepPanes(FOCUS_PANES, { sidebar: sidebarWas, notes: notesOpen, side: sideOpen } satisfies PanesWere)
+				keepFocusPanes()
 				if (notesShape) keepPanes(FOCUS_LIST, { open: paneWas.list })
 				notesOpen = sideOpen = false
 				// A Notes workspace's list pane steps away too.
 				if (notesShape) blockTree.listOpen.current = false
 			} else if (paneWas) {
-				notesOpen = paneWas.notes
-				if (notesShape) blockTree.listOpen.current = paneWas.list
-				sideOpen = paneWas.side
+				// As they were before, and one opened meanwhile stays open.
+				if (!notesOpen) notesOpen = paneWas.notes
+				if (notesShape && !blockTree.listOpen.current) blockTree.listOpen.current = paneWas.list
+				if (!sideOpen) sideOpen = paneWas.side
 				paneWas = null
 				forgetPanes(FOCUS_PANES)
 				forgetPanes(FOCUS_LIST)
 			}
 		},
+	})
+	// Opening the notes list ends Focus Mode, as opening the sidebar does (focusWindow). The side pane is about the note, so it can open in it.
+	$effect(() => {
+		if (writingModes.focus && (notesShape ? blockTree.listOpen.current : notesOpen)) writingModes.focus = false
 	})
 	/** The page Paper Mode's commands act on: a Block Tree's open page, else the open note. */
 	const paperId = $derived(blocks ? blockTree.current : (session?.id ?? null))

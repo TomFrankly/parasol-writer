@@ -32,7 +32,7 @@ import FormulaCell from '../../panes/blocks/FormulaCell.svelte'
 import RelationPicker from '../../panes/blocks/RelationPicker.svelte'
 import { hasRow, primaryField, type ViewKind } from '@parasolui/views/core'
 import { pageEditor, rowPages } from '@parasolui/views'
-import { pageText, pageTextOver, pageTextValue, withPageText, type PageText, type PageTextStore } from '@parasolui/ui/writing'
+import { pageText, pageTextOver, pageTextValue, withPageText, writingModes, type PageText, type PageTextStore } from '@parasolui/ui/writing'
 import { toaster } from '../../toaster'
 import { deliver } from '../export/export'
 import { sent } from '../export/transfer'
@@ -466,12 +466,15 @@ class BlockTree {
 	}
 	/** The folder whose page should add a note and open it beside its list (New Note). */
 	noteAsk = $state<string | null>(null)
+	/** A note just made with its list shut: its page's title takes the caret once it's drawn. */
+	nameAsk = $state<string | null>(null)
 	/** New Note: in the folder the list pane shows (the first folder, from All Notes); the pane's view adds it and it opens. `here` adds to whatever the pane shows, a database's row too. */
 	newNote(here = false): void {
 		const shown = this.listShown()
 		const folder = (shown && (here ? this.isDatabase(shown) : this.tree.get(shown)?.folder) ? shown : null) ?? this.folders()[0]?.id ?? this.newFolder('Notes')
 		this.shown.current = folder
-		this.listOpen.current = true
+		// The list opening would end Focus Mode; its pane adds the note while it's shut, too.
+		if (!writingModes.focus) this.listOpen.current = true
 		this.noteAsk = folder
 	}
 

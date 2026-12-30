@@ -1572,3 +1572,10 @@ Left out: `kept.ts`, which gives a block the editor can only show an Open in Not
 - **kit bug**, fixed in the kit since our copy: a list row's chips were each held to half of a line only as wide as the chips, so a folder's name longer than the tag beside it was cut with room to spare. `parasol/views/src/list/List.svelte` has the kit's rule for cards (`.dv-item.card .dv-line { flex: 1 }`). Markdown Files draws its own chips and never cut them; a Block Tree has no notes list.
 - **kit bug**: `previewText` (`parasol/editor/src/ui/preview-json.ts`) put no space after a block that holds its words itself, such as one the editor keeps but can't show, so it ran into the next. It also showed such a block's address when that's all it has. `ownText` there now gives the file's name in the address, or nothing, and search reads the same. The word count never took these blocks in.
 - A PDF's Open sends what's typed before it opens the note in Notion, which may open it where Writer is.
+
+### Opening a left pane ends Focus Mode (Dec 30)
+
+- Opening the sidebar or the notes list ends Focus Mode, by button, key or a pick that shows one (a folder in the note's path, a tag, New Folder, Rename Folder). What was opened stays open, even if it was shut before, and the rest come back as they were. The side pane is about the note, so it opens and shuts in Focus Mode, and one left open stays open after it. The same in Markdown Files and Notes; a Block Tree has only the sidebar.
+- **kit change** (`parasol/ui/src/components/writing/focus-window.svelte.ts`): `focusWindow` ends Focus mode when its sidebar leaves `hidden`. Before, the sidebar could be open with Focus mode still on. The notes list is the app's, so `App.svelte` does the same for it.
+- Resizing across the compact breakpoint used to bring the sidebar and the side pane back with Focus Mode still on. They stay away now, and come back to suit the window's new width.
+- New Note stays in Focus Mode. In a Notes workspace the shut list still adds the note, and the note's own title takes the caret (`blockTree.nameAsk`), since the row it's usually named in can't be seen.
