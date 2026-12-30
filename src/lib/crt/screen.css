@@ -389,6 +389,14 @@
 	.pm-doc.pm-doc > .pm-footnote:not(.pm-after-footnote) {
 		padding-top: calc(var(--crt-row) - 1px);
 	}
+	/* What didn't load has no shape of its own (painter.ts). */
+	.pm-doc.pm-doc .ref-picture:has([data-missing]) .ref-picture-box {
+		width: 100%;
+	}
+	.pm-doc.pm-doc .ref-image[data-missing] {
+		width: 100%;
+		height: calc(var(--crt-row) * 3);
+	}
 	/* What sits in a line never makes it taller. */
 	.pm-doc.pm-doc :is(sup, .pm-footnote-ref) {
 		position: relative;

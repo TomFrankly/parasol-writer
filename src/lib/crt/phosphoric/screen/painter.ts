@@ -8,6 +8,8 @@
  * It draws what this app's stylesheet uses, not all of CSS: no gradients, shadows or rounded corners.
  * Marks a stylesheet makes with ::before and ::after are drawn here by name (`marks`).
  */
+import { drawControls, watchControls } from './player'
+
 type Box = { left: number; top: number; right: number; bottom: number }
 type Line = { text: string; left: number; top: number; from: number; to: number }
 type Laid = { data: string; key: string; lines: Line[] }
@@ -21,19 +23,34 @@ const px = (value: string) => parseFloat(value) || 0
 
 /** From another site, whose leave a canvas needs. */
 const foreign = (src: string) => /^(https?:)?\/\//.test(src) && new URL(src, document.baseURI).origin !== location.origin
-/** Pictures whose site doesn't let a canvas have them. They still load, which gives the frame its shape. */
-const refused = new WeakSet<HTMLImageElement>()
+type Lent = HTMLImageElement | HTMLVideoElement
+const lent = (node: unknown): node is Lent => node instanceof HTMLImageElement || node instanceof HTMLVideoElement
+/** Pictures and videos whose site doesn't let a canvas have them. They still load, which gives the frame its shape. */
+const refused = new WeakSet<Lent>()
 /**
  * Has a picture ask its site's leave with its own first request. A second request would be too late: the
  * browser can answer it from its cache, with the first answer, which gives no leave as none was asked.
  */
 function borrow(node: Node) {
-	if (node instanceof HTMLImageElement && node.crossOrigin === null && !refused.has(node) && foreign(node.src)) node.crossOrigin = 'anonymous'
+	if (!lent(node) || node.crossOrigin !== null || refused.has(node) || !foreign(node.src)) return
+	node.crossOrigin = 'anonymous'
+	if (node instanceof HTMLVideoElement) again(node)
 }
-function giveBack(img: EventTarget | null) {
-	if (!(img instanceof HTMLImageElement) || img.crossOrigin === null || !foreign(img.src)) return
-	refused.add(img)
-	img.removeAttribute('crossorigin')
+/** A picture starts again by itself when what it asks changes. A video doesn't, once it has started: it goes on from where it was. */
+function again(video: HTMLVideoElement) {
+	if (video.networkState === HTMLMediaElement.NETWORK_EMPTY) return
+	const { currentTime, paused } = video
+	video.load()
+	if (currentTime) video.currentTime = currentTime
+	if (!paused) void video.play().catch(() => {})
+}
+function giveBack(from: EventTarget | null) {
+	if (!lent(from) || !from.getAttribute('src')) return
+	// Not there at all, with leave or without: it has no shape of its own (screen.css).
+	if (from.crossOrigin === null || !foreign(from.src)) return from.setAttribute('data-missing', '')
+	refused.add(from)
+	from.removeAttribute('crossorigin')
+	if (from instanceof HTMLVideoElement) again(from)
 }
 
 export class Painter {
@@ -67,7 +84,11 @@ export class Painter {
 			const { target } = e
 			if (target instanceof Node && (root.contains(target) || target.contains(root) || [...this.#over].some((el) => el.contains(target)))) run()
 		}
-		root.querySelectorAll('img').forEach(borrow)
+		root.querySelectorAll<Lent>('img, video').forEach((el) => {
+			borrow(el)
+			// It didn't load before there was a monitor, so nothing will say so again.
+			if (el instanceof HTMLVideoElement ? el.error : el.complete && !el.naturalWidth) giveBack(el)
+		})
 		const touch = () => {
 			this.#touch = true
 			this.#dirty = true
@@ -81,20 +102,26 @@ export class Painter {
 				if (type === 'attributes') borrow(target)
 				for (const node of addedNodes) {
 					borrow(node)
-					if (node instanceof Element) node.querySelectorAll('img').forEach(borrow)
+					if (node instanceof Element) node.querySelectorAll('img, video').forEach(borrow)
 				}
 			}
 			if (news) redraw()
 		}))
 		seen.observe(root, { subtree: true, childList: true, characterData: true, attributes: true })
 		root.addEventListener('error', (e) => (giveBack(e.target), redraw()), { capture: true, signal })
-		for (const kind of ['scroll', 'pointerover', 'pointerout', 'load', 'transitionend', 'toggle']) document.addEventListener(kind, within(redraw), { capture: true, passive: true, signal })
+		for (const kind of ['scroll', 'pointerover', 'pointerout', 'load', 'transitionend', 'toggle', 'loadeddata', 'seeked', 'play', 'pause', 'timeupdate']) document.addEventListener(kind, within(redraw), { capture: true, passive: true, signal })
 		for (const kind of ['selectionchange', 'input', 'keydown', 'focusin', 'focusout', 'pointerdown', 'pointerup']) document.addEventListener(kind, within(touch), { capture: true, passive: true, signal })
+		for (const kind of ['load', 'loadeddata']) root.addEventListener(kind, (e) => lent(e.target) && e.target.removeAttribute('data-missing'), { capture: true, signal })
+		watchControls(root, signal)
 		root.addEventListener('scroll', () => (this.#scroll = true), { capture: true, passive: true, signal })
 		for (const kind of ['blur', 'focus']) window.addEventListener(kind, redraw, { signal })
 		const sizes = new ResizeObserver(redraw)
 		sizes.observe(root)
-		signal.addEventListener('abort', () => (seen.disconnect(), sizes.disconnect()))
+		signal.addEventListener('abort', () => {
+			seen.disconnect()
+			sizes.disconnect()
+			root.querySelectorAll('[data-missing]').forEach((el) => el.removeAttribute('data-missing'))
+		})
 		document.fonts.addEventListener('loadingdone', () => {
 			this.#ascents.clear()
 			this.#laid = new WeakMap()
@@ -169,10 +196,10 @@ export class Painter {
 			this.#box(el, style, box)
 			if (el instanceof SVGSVGElement) return this.#icon(el)
 			if (el instanceof HTMLImageElement) return this.#image(el, style, box, was.clip)
-			if (el instanceof HTMLVideoElement) return this.#video(el, style, box)
+			if (el instanceof HTMLVideoElement) return this.#video(el, style, box, was.clip)
 			// Another document, which can't be read: a YouTube player, say.
 			if (el instanceof HTMLIFrameElement) return this.#framed(el.title || 'embed', style, box)
-			if (el instanceof HTMLAudioElement) return this.#framed('audio', style, box)
+			if (el instanceof HTMLAudioElement) return this.#framed(el.title || 'audio', style, box)
 			if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return this.#field(el, style, box, was.clip)
 			this.#marks(el, style, box)
 		}
@@ -186,18 +213,23 @@ export class Painter {
 			ctx.rect(pass.clip.left, pass.clip.top, pass.clip.right - pass.clip.left, pass.clip.bottom - pass.clip.top)
 			ctx.clip()
 		}
-		// What is positioned goes over what isn't, by its z-index, as in the browser.
+		// What is positioned goes over what isn't, by its z-index, as in the browser. Below zero, it goes under.
+		const under: { el: Element; z: number }[] = []
+		const flow: (Text | Element)[] = []
 		const over: { el: Element; z: number }[] = []
 		for (const child of el.childNodes) {
-			if (child instanceof Text) {
-				if (seen) this.#text(child, style, pass)
-			} else if (child instanceof Element && !(child instanceof HTMLScriptElement || child instanceof HTMLStyleElement)) {
+			if (child instanceof Text) flow.push(child)
+			else if (child instanceof Element && !(child instanceof HTMLScriptElement || child instanceof HTMLStyleElement)) {
 				const s = getComputedStyle(child)
-				if (s.position === 'static' || (s.position === 'relative' && s.zIndex === 'auto')) this.#element(child, pass)
-				// Behind the rest, and first in its parent: the mark behind the tab you're on.
-				else if (Number(s.zIndex) < 0) this.#element(child, pass)
-				else over.push({ el: child, z: Number(s.zIndex) || 0 })
+				const z = Number(s.zIndex) || 0
+				if (s.position === 'static' || (s.position === 'relative' && s.zIndex === 'auto')) flow.push(child)
+				else (z < 0 ? under : over).push({ el: child, z })
 			}
+		}
+		for (const { el: child } of under.sort((a, b) => a.z - b.z)) this.#element(child, pass)
+		for (const child of flow) {
+			if (child instanceof Element) this.#element(child, pass)
+			else if (seen) this.#text(child, style, pass)
 		}
 		for (const { el: child } of over.sort((a, b) => a.z - b.z)) this.#element(child, pass)
 		if (clips) {
@@ -327,7 +359,7 @@ export class Painter {
 		const ctx = this.#ctx
 		const { up } = this.#font(style)
 		const bold = Number(style.fontWeight) >= 600
-		const thin = style.fontFamily.startsWith('"Glass TTY')
+		const thin = /^("Em Dash \d+", )?"Glass TTY/.test(style.fontFamily)
 		const upper = style.textTransform === 'uppercase'
 		const size = px(style.fontSize)
 		ctx.globalAlpha = pass.alpha
@@ -503,11 +535,33 @@ export class Painter {
 		if (img.complete && img.naturalWidth && (img.crossOrigin !== null || !foreign(img.currentSrc))) {
 			ctx.save()
 			ctx.imageSmoothingQuality = 'high'
-			ctx.drawImage(img, box.left, box.top, box.width, box.height)
+			const [w, h] = [img.naturalWidth, img.naturalHeight]
+			// `cover` fills the box and cuts off what doesn't fit.
+			const by = style.objectFit === 'cover' ? Math.max(box.width / w, box.height / h) : 0
+			// A cover can be moved in its frame. Without a percent, it's in the middle.
+			const [x, y = 0.5] = style.objectPosition.split(' ').map((at) => (at.endsWith('%') ? parseFloat(at) / 100 : 0.5))
+			if (by) ctx.drawImage(img, (w - box.width / by) * x, (h - box.height / by) * y, box.width / by, box.height / by, box.left, box.top, box.width, box.height)
+			else ctx.drawImage(img, box.left, box.top, box.width, box.height)
 			ctx.restore()
 			return
 		}
-		this.#framed(img.alt || 'picture', style, box)
+		this.#framed(img.hasAttribute('data-missing') ? 'image didn’t load' : img.alt || 'picture', style, box)
+	}
+
+	#video(video: HTMLVideoElement, style: CSSStyleDeclaration, box: DOMRect, clip: Box) {
+		if (box.bottom < clip.top || box.top > clip.bottom || box.width < 4) return
+		if (video.hasAttribute('data-missing')) return this.#framed('video didn’t load', style, box)
+		if (video.readyState < 2 || !video.videoWidth || (video.crossOrigin === null && foreign(video.currentSrc))) {
+			this.#framed(video.title || 'video', style, box)
+			return drawControls(this.#ctx, video, box, this.#font(style).up)
+		}
+		// It keeps its shape, in the middle of its box.
+		const by = Math.min(box.width / video.videoWidth, box.height / video.videoHeight)
+		const [w, h] = [video.videoWidth * by, video.videoHeight * by]
+		this.#ctx.drawImage(video, box.left + (box.width - w) / 2, box.top + (box.height - h) / 2, w, h)
+		drawControls(this.#ctx, video, box, this.#font(style).up)
+		// While it plays, the next frame is new too.
+		if (!video.paused && !video.ended) this.#dirty = true
 	}
 
 	/** What can't be drawn: a frame with its name. */
@@ -519,16 +573,6 @@ export class Painter {
 		const { up } = this.#font(style)
 		ctx.fillStyle = '#aaa'
 		ctx.fillText(`[ ${name} ]`, box.left + 12, box.top + 10 + up, box.width - 24)
-	}
-
-	#video(video: HTMLVideoElement, style: CSSStyleDeclaration, box: DOMRect) {
-		if (video.readyState < 2 || (video.crossOrigin === null && foreign(video.currentSrc))) return this.#framed(video.title || 'video', style, box)
-		// Its frame keeps its shape: the video sits in the middle.
-		const by = Math.min(box.width / video.videoWidth, box.height / video.videoHeight)
-		const [w, h] = [video.videoWidth * by, video.videoHeight * by]
-		this.#ctx.drawImage(video, box.left + (box.width - w) / 2, box.top + (box.height - h) / 2, w, h)
-		// While it plays, every frame is new.
-		if (!video.paused) queueMicrotask(() => (this.#dirty = true))
 	}
 
 	#scrollbar(el: Element, style: CSSStyleDeclaration, box: DOMRect) {

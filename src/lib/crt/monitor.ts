@@ -20,6 +20,7 @@ import { inked, measure, type Plan, print } from './phosphoric/tube/case'
 import { Clicks } from './phosphoric/tube/clicks'
 import { controls } from './phosphoric/tube/controls'
 import type { CrtKey, CrtSettings } from './crt-settings.svelte'
+import { dashFor } from './phosphoric/screen/dash'
 import { faceOf, stackOf } from './phosphoric/screen/faces'
 import { bow, bulge, pictureSize } from './phosphoric/tube/geometry'
 import { Tube } from './phosphoric/tube/gl'
@@ -45,13 +46,25 @@ const COOL = 380
 const ease = (t: number) => 1 - (1 - t) ** 3
 const part = (t: number, from: number, to: number) => Math.min(1, Math.max(0, (t - from) / (to - from)))
 
-/** The block at the top of the page, so the page can be laid out anew with it in the same place. Gives what puts it back. */
+/**
+ * Notes which block is at the top of the page, and how much of it is past, so the page can be laid out anew
+ * with it in the same place. What it gives puts that back, each time it's called, unless the page has been
+ * scrolled since the last time.
+ */
 function held(scroll: HTMLElement): () => void {
 	const top = () => scroll.getBoundingClientRect().top
-	const block = scroll.scrollTop > 0 ? [...scroll.querySelectorAll('.ProseMirror > *')].find((el) => el.getBoundingClientRect().bottom > top() + 1) : undefined
+	const block = scroll.scrollTop > 0 ? [...scroll.querySelectorAll('.ProseMirror > *, .cm-line')].find((el) => el.getBoundingClientRect().bottom > top() + 1) : undefined
 	if (!block) return () => {}
-	const from = block.getBoundingClientRect().top - top()
-	return () => (scroll.scrollTop += block.getBoundingClientRect().top - top() - from)
+	const was = block.getBoundingClientRect()
+	const gap = was.top - top()
+	let at: number | null = null
+	return () => {
+		if (!block.isConnected || (at !== null && Math.abs(scroll.scrollTop - at) > 1)) return
+		const now = block.getBoundingClientRect()
+		// Between blocks, the gap is kept as it was; inside one, the share of it.
+		scroll.scrollTop += now.top - top() - (gap < 0 && was.height ? (gap / was.height) * now.height : gap)
+		at = scroll.scrollTop
+	}
 }
 
 export type CrtMonitor = {
@@ -110,12 +123,13 @@ export function crtMonitor(host: HTMLElement, settings: CrtSettings, { off, keys
 		closePanel()
 		scroll.inert = keyRow.inert = true
 		hear()
+		for (const player of scroll.querySelectorAll<HTMLMediaElement>('video, audio')) player.pause()
 		setTimeout(off, still.matches || !tube ? 0 : COOL + 60)
 	}
 	const panel = controls(settings, {
 		change: (part) => (Object.assign(settings, part), update()),
 		power,
-		pressed: () => clicks.button(settings.clicks),
+		pressed: () => on && clicks.button(settings.clicks),
 		done: () => write(),
 	})
 	for (const el of panel.element.querySelectorAll('button, [tabindex]')) el.classList.add('parasol-focus')
@@ -250,16 +264,21 @@ export function crtMonitor(host: HTMLElement, settings: CrtSettings, { off, keys
 	panel.element.addEventListener('pointerenter', () => void clicks.load(), { once: true, signal })
 
 	const sound = (e: KeyboardEvent) => {
-		if (!mine(e.target as Node) || settings.board === 'off' || (e.type === 'keydown' && e.repeat)) return
+		if (!on || !mine(e.target as Node) || settings.board === 'off' || (e.type === 'keydown' && e.repeat)) return
 		keyboard.play(settings.board, settings.volume, e.code, e.type === 'keydown')
 	}
 	for (const kind of ['keydown', 'keyup'] as const) document.addEventListener(kind, sound, { capture: true, passive: true, signal })
 	const hear = () => room.set({ lights: settings.ambiance && !gone && on ? settings.lights : 0, monitor: settings.ambiance && !gone && on ? settings.hum : 0 })
 	const unrow = byRows(() => settings.rows)(scroll)
 
-	const text = () => {
+	/** The typeface and size the text is in. */
+	let drawn = ''
+	const text = (back: () => void) => {
 		const face = faceOf(settings.face, '')
 		const size = settings.size * face.scale
+		const now = `${face.id} ${size}`
+		if (now === drawn) return
+		drawn = now
 		const font = `${size}px ${stackOf(face)}`
 		const cell = () => {
 			const ctx = document.createElement('canvas').getContext('2d')!
@@ -271,18 +290,26 @@ export function crtMonitor(host: HTMLElement, settings: CrtSettings, { off, keys
 		set('--crt-text', `${size}px`)
 		set('--row-px', `${Math.round(settings.size * 1.2)}px`)
 		cell()
-		void document.fonts.load(font).then(cell, () => {})
+		void document.fonts.load(font).then(async () => {
+			const dash = await dashFor(face.family, stackOf(face)).catch(() => '')
+			if (gone || now !== drawn) return
+			if (dash) set('--crt-face', `"${dash}", ${stackOf(face)}`)
+			cell()
+			back()
+		}, () => {})
 	}
-	function update() {
+	/** `back` puts the page where it was: every setting can change how long its lines are. */
+	function update(back = held(scroll!)) {
 		if (gone) return
 		page!.dataset.crtPhosphor = settings.phosphor
 		keyRow.hidden = !settings.keys
 		page!.toggleAttribute('data-crt-keys', settings.keys)
-		text()
+		text(back)
 		panel.show()
 		layout()
 		hear()
 		if (settings.board !== 'off') void keyboard.load(settings.board)
+		back()
 	}
 
 	/** The picture's opening across and down, and how much it flashes. */
@@ -347,11 +374,9 @@ export function crtMonitor(host: HTMLElement, settings: CrtSettings, { off, keys
 	)
 	const sizes = new ResizeObserver(layout)
 	sizes.observe(shell)
-	update()
-	keep()
-	// Again once the terminal's font is here, which changes every line, unless the page was scrolled meanwhile.
-	const kept = scroll.scrollTop
-	void document.fonts.ready.then(() => !gone && scroll.scrollTop === kept && keep())
+	update(keep)
+	// Again once the terminal's font is here, which changes every line.
+	void document.fonts.ready.then(() => !gone && keep())
 	// The badge and the labels change size when their fonts come.
 	void inked().finally(() => !gone && layout())
 	// Browsers allow sound only once something has been pressed; a reload with the mode on is quiet.
@@ -359,7 +384,7 @@ export function crtMonitor(host: HTMLElement, settings: CrtSettings, { off, keys
 	requestAnimationFrame(loop)
 
 	return {
-		update,
+		update: () => update(),
 		dispose() {
 			gone = true
 			hear()

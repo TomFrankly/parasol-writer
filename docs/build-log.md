@@ -1528,3 +1528,18 @@ Thomas, after trying round 54: build what was left out, make a note's bar and In
 - Tried on a copy of that page in Notion, through the block's own save code: 45 edits, one save each, changed only what was edited, and opening the page sent nothing. One save of 178 blocks at once also made a link of a bare web address and dropped a space at the end of a line. Notion replaces some callouts and tables with new ones the first time they're edited, so a comment on the block itself may go; sending only the changed lines made no difference.
 - Only the Notion version has this code. The three types of workspace store their own documents.
 - CRT Mode follows a note to other devices in the Notion version, in the note's Writer Settings, and its settings are a row in Preferences. Both stayed in one browser before.
+
+### CRT Mode takes Phosphoric's newer fixes (Dec 29)
+
+Merged with `build/phosphoric-sync.mjs`, from `e1fc6f8` to `27ada8f`. New in Writer:
+
+- A video on the glass has controls that can be seen: a click plays or pauses it, and the bar at its foot goes to a moment. The browser's own come back when the mode goes off. The power switch stops a video or a recording that's playing.
+- A picture or a video that didn't load says so, in a frame three rows high.
+- A picture that fills its frame is cropped, not squeezed, and keeps the place it was given in it. (Phosphoric crops to the middle.)
+- An em dash is two letters wide in every font, so it can be told from a hyphen.
+- The page stays where it's scrolled to when the font, the size or another setting changes.
+- The case's buttons and the keyboard are silent once the monitor is switched off.
+
+Different from Phosphoric's, in `screen/player.ts` and `screen/painter.ts`: the controls are put back when the mode goes off, a clip that never had controls gets none, a video that was playing goes on from the same moment when it's loaded again, and pictures that failed before the mode was on are noticed.
+
+Left out: `kept.ts`, which gives a block the editor can only show an Open in Notion button and a video's still. That's for the Notion version, not CRT Mode, and it reads the block's name and address with `keptOf`, which isn't in Writer's `notion-text.ts` yet.

@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
+import { FACES } from '../src/lib/crt/phosphoric/screen/faces'
 
 // CRT Mode (src/lib/crt): the open page on a monitor's glass, in every type of workspace. The page
 // itself stays under the glass, so what is checked here is the page: where it is, what it is told and
@@ -38,6 +42,21 @@ async function start(page: Page, kind: Kind, { glass = false, size = { width: 14
 const text = (page: Page) => page.locator('.dv-page .ProseMirror')
 const crtPage = (page: Page) => page.locator('.dv-page[data-crt]')
 const keys = (page: Page) => page.locator('.crt-keys button')
+/** Puts the note's text in place of what it has. */
+async function write(page: Page, markdown: string) {
+	await text(page).locator('p').first().click()
+	await page.keyboard.press('ControlOrMeta+a')
+	await page.keyboard.press('ControlOrMeta+a')
+	await text(page).evaluate((el, md) => {
+		const data = new DataTransfer()
+		data.setData('text/plain', md)
+		el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+	}, markdown)
+}
+const crtOn = async (page: Page) => {
+	await page.keyboard.press('ControlOrMeta+Alt+Shift+KeyC')
+	await expect(crtPage(page)).toHaveCount(1)
+}
 const settings = (page: Page) => page.locator('.crt-panel').getByRole('dialog', { name: 'CRT Mode settings' })
 /** Everything CRT Mode puts on the page or in it. */
 const traces = (page: Page) =>
@@ -151,6 +170,122 @@ for (const kind of KINDS) {
 		await expect(page.locator('.dv-page > .dv-scroll')).toHaveCSS('opacity', '1')
 		expect(errors).toEqual([])
 	})
+
+	test(`${NAME[kind]}: an em dash is two letters wide, and the page stays where it is when the typeface or size changes`, async ({ page }) => {
+		const { errors } = await start(page, kind)
+		await write(page, `stuff\u2014the\n\n${Array.from({ length: 60 }, (_, i) => `Paragraph ${i} is long enough that it takes more than one line of the glass, so that a change in the size of its text moves what comes after it.`).join('\n\n')}`)
+		await expect(text(page)).toContainText('Paragraph 59')
+		await crtOn(page)
+		await page.keyboard.press('F10')
+		const row = (name: string) => settings(page).getByRole('spinbutton', { name, exact: true })
+		/** The dash beside the letter before it. */
+		const wide = () =>
+			text(page).evaluate((el) => {
+				const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+				let node = walk.nextNode() as Text
+				while (!node.data.includes('\u2014')) node = walk.nextNode() as Text
+				const at = (i: number) => {
+					const range = document.createRange()
+					range.setStart(node, i)
+					range.setEnd(node, i + 1)
+					return range.getBoundingClientRect().width
+				}
+				const i = node.data.indexOf('\u2014')
+				return (at(i) / at(i - 1)).toFixed(1)
+			})
+		await row('Font').focus()
+		for (const { id, label } of FACES) {
+			await expect(row('Font')).toHaveAttribute('aria-valuetext', label)
+			await expect.poll(wide, id).toBe('2.0')
+			await page.keyboard.press('ArrowRight')
+		}
+		/** The paragraph at the top of the page. */
+		const first = () =>
+			page.evaluate(() => {
+				const { top } = document.querySelector('[data-crt-screen]')!.getBoundingClientRect()
+				return [...document.querySelectorAll('[data-crt-screen] .ProseMirror p')].find((p) => p.getBoundingClientRect().bottom > top + 2)!.textContent!.slice(0, 13)
+			})
+		await page.locator('[data-crt-screen]').evaluate((el) => {
+			const p = [...el.querySelectorAll('.ProseMirror p')].find((p) => p.textContent!.startsWith('Paragraph 30'))!
+			el.scrollTop += p.getBoundingClientRect().top - el.getBoundingClientRect().top + 10
+		})
+		await page.waitForTimeout(300)
+		const was = await first()
+		expect(was).toMatch(/Paragraph (29|30|31)/)
+		for (const name of ['Phosphor', 'Font', 'Font size', 'Curve']) {
+			await row(name).focus()
+			for (const key of ['ArrowRight', 'ArrowLeft']) {
+				await page.keyboard.press(key)
+				await page.waitForTimeout(250)
+				expect(await first(), `${name}, ${key}`).toBe(was)
+			}
+		}
+		expect(errors).toEqual([])
+	})
+
+	test(`${NAME[kind]}: a video plays by a click on the glass, what didn’t load says so, and the browser’s controls come back`, async ({ page }) => {
+		const clip = readFileSync(new URL('./clip.webm', import.meta.url))
+		const site = createServer((request, response) => {
+			if (request.headers.origin) response.setHeader('access-control-allow-origin', '*')
+			if (request.url !== '/clip.webm') return void response.writeHead(404).end()
+			// A player only skips about in a file it can have in parts.
+			const from = Number(/bytes=(\d+)/.exec(request.headers.range ?? '')?.[1] ?? 0)
+			response.writeHead(206, { 'content-type': 'video/webm', 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${clip.length - 1}/${clip.length}` }).end(clip.subarray(from))
+		}).listen(0)
+		try {
+			// What the painter draws, as the glass can't be read.
+			await page.addInitScript(() => {
+				const seen = ((window as unknown as { seen: { words: string[]; videos: number } }).seen = { words: [] as string[], videos: 0 })
+				const { fillText, drawImage } = CanvasRenderingContext2D.prototype
+				CanvasRenderingContext2D.prototype.fillText = function (...a: Parameters<typeof fillText>) {
+					seen.words.push(a[0])
+					return fillText.apply(this, a)
+				}
+				CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
+					if (a[0] instanceof HTMLVideoElement) seen.videos++
+					return (drawImage as (...a: unknown[]) => void).apply(this, a)
+				} as typeof drawImage
+			})
+			const { errors } = await start(page, kind, { glass: true, size: { width: 1200, height: 900 } })
+			const from = `http://localhost:${(site.address() as AddressInfo).port}`
+			await write(page, `![video](${from}/clip.webm)\n\n![Gone](${from}/gone.png)\n\nThe end`)
+			const video = page.locator('.dv-page video')
+			await expect(video).toHaveCount(1)
+			await crtOn(page)
+			const state = () => video.evaluate((v: HTMLVideoElement) => ({ paused: v.paused, controls: v.controls, at: v.currentTime }))
+			const drawn = () => page.evaluate(() => (window as unknown as { seen: { words: string[]; videos: number } }).seen)
+			await expect.poll(state, { timeout: 15000 }).toMatchObject({ paused: true, controls: false })
+			await expect.poll(async () => (await drawn()).videos, { timeout: 15000 }).toBeGreaterThan(0)
+			expect((await drawn()).words.some((w) => w.startsWith('PLAY '))).toBe(true)
+			const press = (x: number, y: number) => video.evaluate((v, [x, y]) => {
+				const box = v.getBoundingClientRect()
+				v.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x < 0 ? box.right + x : box.left + x, clientY: y < 0 ? box.bottom + y : box.top + y }))
+			}, [x, y])
+			await press(60, 60)
+			await expect.poll(async () => (await state()).at, { timeout: 15000 }).toBeGreaterThan(0)
+			await press(60, 60)
+			await expect.poll(async () => (await state()).paused).toBe(true)
+			// Near the end of the bar.
+			await press(-30, -8)
+			await expect.poll(async () => (await state()).at).toBeGreaterThan(3)
+			// A picture that isn't there keeps room for saying so.
+			const gone = page.locator('.dv-page img[data-missing]')
+			await expect(gone).toHaveCount(1)
+			await gone.scrollIntoViewIfNeeded()
+			await expect.poll(async () => (await drawn()).words.includes('[ image didn’t load ]'), { timeout: 15000 }).toBe(true)
+			// The power switch stops a video that plays, and the page is as it was.
+			await press(60, 60)
+			await expect.poll(async () => (await state()).paused).toBe(false)
+			await page.getByRole('button', { name: 'Turn Off CRT Mode' }).click()
+			await expect(crtPage(page)).toHaveCount(0, { timeout: 12000 })
+			expect(await state()).toMatchObject({ paused: true, controls: true })
+			await expect(page.locator('[data-missing]')).toHaveCount(0)
+			expect(errors).toEqual([])
+		} finally {
+			site.closeAllConnections()
+			site.close()
+		}
+	})
 }
 
 test('the settings are the same in the page’s bar and in Settings, and Print has the plain page', async ({ page }) => {
@@ -194,5 +329,39 @@ test('the mode belongs to a note: the next one is plain, a renamed one keeps it,
 	await page.keyboard.type('/')
 	await expect(page.locator('.pm-float').first()).toBeVisible()
 	await expect(page.locator('[data-crt-popup]')).toHaveCount(0)
+	expect(errors).toEqual([])
+})
+
+test('a cover on the glass is cropped where it was put in its frame', async ({ page }) => {
+	const { errors } = await start(page, 'database')
+	const colors = await page.evaluate(async () => {
+		const file = '/src/lib/crt/phosphoric/screen/painter.ts'
+		const { Painter } = (await import(file)) as typeof import('../src/lib/crt/phosphoric/screen/painter')
+		const three = Object.assign(document.createElement('canvas'), { width: 100, height: 300 })
+		const ctx = three.getContext('2d')!
+		for (const [i, color] of ['#f00', '#0f0', '#00f'].entries()) {
+			ctx.fillStyle = color
+			ctx.fillRect(0, i * 100, 100, 100)
+		}
+		const out: string[] = []
+		for (const at of ['50% 0%', '50% 50%', '50% 100%']) {
+			const root = document.createElement('div')
+			root.style.cssText = 'position:fixed;left:0;top:0;width:100px;height:100px'
+			const img = new Image()
+			img.src = three.toDataURL()
+			await img.decode()
+			img.style.cssText = `width:100px;height:100px;object-fit:cover;object-position:${at}`
+			root.append(img)
+			document.body.append(root)
+			const end = new AbortController()
+			const painter = new Painter(root, end.signal)
+			painter.frame(1000, 1)
+			out.push([...painter.canvas.getContext('2d')!.getImageData(50, 50, 1, 1).data].slice(0, 3).join())
+			end.abort()
+			root.remove()
+		}
+		return out
+	})
+	expect(colors).toEqual(['255,0,0', '0,255,0', '0,0,255'])
 	expect(errors).toEqual([])
 })
