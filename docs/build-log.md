@@ -1570,5 +1570,5 @@ Left out: `kept.ts`, which gives a block the editor can only show an Open in Not
 ### Notes list: cut chips and joined previews (Dec 29)
 
 - **kit bug**, fixed in the kit since our copy: a list row's chips were each held to half of a line only as wide as the chips, so a folder's name longer than the tag beside it was cut with room to spare. `parasol/views/src/list/List.svelte` has the kit's rule for cards (`.dv-item.card .dv-line { flex: 1 }`). Markdown Files draws its own chips and never cut them; a Block Tree has no notes list.
-- **kit bug**: `previewText` (`parasol/editor/src/ui/preview-json.ts`) put no space after a block that holds its words itself, such as one the editor keeps but can't show, so it ran into the next.
-- In the Notion version, a PDF with no caption is named in previews and search as on its card, not by its long address.
+- **kit bug**: `previewText` (`parasol/editor/src/ui/preview-json.ts`) put no space after a block that holds its words itself, such as one the editor keeps but can't show, so it ran into the next. It also showed such a block's address when that's all it has. `ownText` there now gives the file's name in the address, or nothing, and search reads the same. The word count never took these blocks in.
+- A PDF's Open sends what's typed before it opens the note in Notion, which may open it where Writer is.

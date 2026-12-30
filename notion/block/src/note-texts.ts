@@ -6,11 +6,12 @@
  * from. When the note changed in Notion meanwhile, the two are joined by Writer's own merge.
  */
 import { ELSEWHERE, mergeText } from '../../../src/lib/sync/merge-text'
+import { ownText } from '@parasolui/editor/preview-json'
 import { openingOf } from '../../../src/lib/blocks/opening'
 import type { Cache, KeptText } from './cache'
 import { changeFor } from './change'
 import { answered, holds, keptOf, readNotion, writeNotion, type Json, type Piece } from './notion-text'
-import { named, unsigned, type Kept } from './kept'
+import { unsigned, type Kept } from './kept'
 import { ApiError, type Bodies } from './types'
 
 type Text = {
@@ -35,7 +36,7 @@ const SIGNED = 50 * 60_000
 const steady = (md: string) => md.replace(/(https:\/\/[^\s)"?]+)\?[^\s)"]*(?:X-Amz-|[Ss]ignature=)[^\s)"]*/g, '$1').replace(/[ \t]+$/gm, '').trimEnd()
 
 const wordsOf = (doc: Json): string => {
-	const text = (n: Json): string => n.text ?? (n.content ?? []).map(text).join(n.type === 'paragraph' || n.type === 'heading' ? '' : ' ')
+	const text = (n: Json): string => (n.text !== undefined ? ownText(n) : null) ?? (n.content ?? []).map(text).join(n.type === 'paragraph' || n.type === 'heading' ? '' : ' ')
 	return (doc.content ?? []).map(text).filter(Boolean).join('\n')
 }
 
@@ -68,14 +69,15 @@ export class NoteTexts {
 	) {}
 
 	async start(): Promise<void> {
-		for (const t of await this.cache.texts()) this.heads.set(t.id, t)
+		// (Words kept by an earlier build may have a block's address in them.)
+		for (const t of await this.cache.texts()) this.heads.set(t.id, /X-Amz-|https?:\/\/\S+\.pdf\b/.test(t.words) ? { ...t, words: wordsOf(readNotion(t.markdown).doc) } : t)
 	}
 	known = (page: string): boolean => this.#texts.has(page)
 	rev = (page: string): number => this.#texts.get(page)?.rev ?? 0
 	saving = (page: string): boolean => this.#line.has(page)
 
 	#keep(page: string, t: Text, edited: string | null = this.heads.get(page)?.edited ?? null) {
-		const head: KeptText = { id: page, markdown: t.markdown, at: t.at, edited, opening: openingOf(named(t.doc)), words: wordsOf(named(t.doc)) }
+		const head: KeptText = { id: page, markdown: t.markdown, at: t.at, edited, opening: openingOf(t.doc), words: wordsOf(t.doc) }
 		this.heads.set(page, head)
 		this.cache.keepText(head)
 	}

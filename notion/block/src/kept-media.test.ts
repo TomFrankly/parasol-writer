@@ -1,6 +1,7 @@
 import { previewText } from '@parasolui/editor/preview-json'
 import { expect, it } from 'vitest'
-import { named, opens, pdfOf, videoOf } from './kept'
+import { blocksOf } from '../../../src/lib/blocks/page-store'
+import { opens, pdfOf, videoOf } from './kept'
 import type { Cache } from './cache'
 import { changeFor } from './change'
 import { NoteTexts } from './note-texts'
@@ -33,10 +34,14 @@ it('finds a PDF, with its caption', () => {
 	expect(pdfOf(read(`<pdf source="${FILE}"></pdf>`))).toEqual({ source: FILE, caption: '' })
 	expect(pdfOf(read(`<file source="${FILE}"></file>`))).toBeNull()
 })
-it('names a PDF in a preview as its card does', () => {
-	const words = (markdown: string) => previewText(named(readNotion(markdown).doc))
-	expect(words(`Before.\n\n<pdf source="${SIGNED}"></pdf>\n\nAfter.`)).toBe('Before. Report Q3.pdf After.')
-	expect(words(`<pdf source="${SIGNED}">\nThe report\n</pdf>`)).toBe('The report')
+it('reads a PDF by its name, not its address, in previews and search', async () => {
+	const markdown = `Before.\n\n<pdf source="${SIGNED}"></pdf>\n\n<video src="https://vimeo.com/76979871"></video>\n\nAfter.`
+	expect(previewText(readNotion(markdown).doc)).toBe('Before. Report Q3.pdf After.')
+	expect(blocksOf(readNotion(markdown).doc).map((b) => b.text).join('|')).not.toContain('https')
+	const bodies = { read: async () => ({ markdown, truncated: false, warnings: [] as string[] }) } as unknown as Bodies
+	const texts = new NoteTexts(bodies, { keepText: () => {} } as unknown as Cache, () => {}, () => null, () => {})
+	await texts.read('ab-cd')
+	expect(texts.heads.get('ab-cd')?.words).toBe('Before.\nReport Q3.pdf\nAfter.')
 })
 it('knows when a file’s address has run out', () => {
 	const source = SIGNED.replaceAll('&amp;', '&')

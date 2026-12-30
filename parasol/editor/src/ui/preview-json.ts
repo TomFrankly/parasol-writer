@@ -29,12 +29,27 @@ export function hasContent(json: unknown): boolean {
 	return !(top.length === 1 && top[0].type === 'paragraph' && !top[0].content?.length)
 }
 
+/**
+ * The words a node holds itself: a run's text, or what a block the editor can't show is kept with. When that's only an
+ * address, it's the file's name in it, or nothing: an address (a signed one is hundreds of characters) says nothing in a preview.
+ */
+export function ownText(n: { type?: string; text?: string }): string {
+	if (typeof n.text !== 'string') return ''
+	if (n.type === 'text' || !/^https?:\/\/\S+$/.test(n.text)) return n.text
+	const last = /^https?:\/\/[^/?#]+\/(?:[^?#]*\/)?([^/?#]+\.[a-z0-9]{2,5})(?:[?#]|$)/i.exec(n.text)?.[1] ?? ''
+	try {
+		return decodeURIComponent(last)
+	} catch {
+		return last
+	}
+}
+
 /** A stored page's opening text, for a one-line preview (a mail list's snippet): its words in order, blocks joined by a space, up to `max` characters. */
 export function previewText(json: unknown, max = 240): string {
 	let out = ''
 	const walk = (n: Json) => {
 		if (out.length >= max || !n || typeof n !== 'object') return
-		if (typeof n.text === 'string') out += n.text
+		if (typeof n.text === 'string') out += ownText(n)
 		else if (n.type === 'hard_break') out += ' '
 		const kids = n.content ?? []
 		// A block that holds its words itself (one the editor can't show) ends as any other does; the same thing in a line of text doesn't.

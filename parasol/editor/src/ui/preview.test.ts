@@ -70,6 +70,11 @@ describe('previewText', () => {
 		expect(previewText({ type: 'doc', content: [p('Before.'), kept('A video'), kept('Another'), p('After.')] })).toBe('Before. A video Another After.')
 		expect(previewText({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Due (' }, { type: 'notion_date', text: 'Dec 3' }, { type: 'text', text: ').' }] }] })).toBe('Due (Dec 3).')
 	})
+	it('leaves out the address of a block it can’t show, but for a file’s name, and keeps one that was typed', () => {
+		const kept = (text: string) => ({ type: 'notion_pdf', text })
+		expect(previewText({ type: 'doc', content: [p('Before.'), kept('https://files.test/a/Report%20Q3.pdf?signature=abc.def'), kept('https://vimeo.com/76979871'), kept('https://example.com'), p('After.')] })).toBe('Before. Report Q3.pdf After.')
+		expect(previewText({ type: 'doc', content: [p('https://vimeo.com/76979871')] })).toBe('https://vimeo.com/76979871')
+	})
 	it('stops at max', () => {
 		expect(previewText({ type: 'doc', content: [p('a'.repeat(500))] }, 20)).toHaveLength(20)
 	})

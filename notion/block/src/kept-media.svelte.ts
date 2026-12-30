@@ -43,6 +43,9 @@ async function openFile(source: string): Promise<void> {
 		}
 		const page = texts?.holding(source)
 		if (!page) throw new Error('It isn’t in this note any more.')
+		// Notion may open the note where Writer is, so what's typed is sent first.
+		const { blockTree } = await import('../../../src/lib/blocks/block-tree.svelte')
+		await blockTree.saveTyped()
 		await (await connection).rows.open(page)
 	} catch (e) {
 		toaster.error(`The file couldn’t be opened. ${(e as Error).message}`)

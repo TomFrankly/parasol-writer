@@ -26,6 +26,7 @@
  * holds (`shape`: a tree of pages, or notes in folders).
  */
 import type { Database } from '@sqlite.org/sqlite-wasm'
+import { ownText } from '@parasolui/editor/preview-json'
 import { openingOf } from './opening'
 import { SearchIndex, type SearchOptions, type SearchResult } from './search-index'
 
@@ -657,7 +658,7 @@ export function blocksOf(doc: unknown): BlockRow[] {
 		content?: J[]
 	}
 	const out: BlockRow[] = []
-	const text = (n: J): string => (n.text ?? '') + (n.content ?? []).map((c) => (c.type === 'text' || !c.attrs?.id ? text(c) : '')).join('')
+	const text = (n: J): string => ownText(n) + (n.content ?? []).map((c) => (c.type === 'text' || !c.attrs?.id ? text(c) : '')).join('')
 	const walk = (n: J, top = false) => {
 		const id = n.attrs?.id
 		if (typeof id === 'string' && id) out.push({ id, type: n.type ?? '', text: text(n) })
