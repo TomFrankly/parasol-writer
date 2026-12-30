@@ -1566,3 +1566,9 @@ Left out: `kept.ts`, which gives a block the editor can only show an Open in Not
 - A PDF in a note from Notion is a card with its name (or caption) and Open. Browsers don't run their PDF viewer in Notion's frame. It goes back to Notion word for word.
 - The card is the bar a PDF has in the other versions, now `src/lib/editor/EmbedBar.svelte`, which YouTube videos have too.
 - Notion's addresses for files run out after an hour or so, so Open asks for a new one when the note's has. Without Notion's file storage among the block's addresses, Notion won't open it, and Open opens the note in Notion instead.
+
+### Notes list: cut chips and joined previews (Dec 29)
+
+- **kit bug**, fixed in the kit since our copy: a list row's chips were each held to half of a line only as wide as the chips, so a folder's name longer than the tag beside it was cut with room to spare. `parasol/views/src/list/List.svelte` has the kit's rule for cards (`.dv-item.card .dv-line { flex: 1 }`). Markdown Files draws its own chips and never cut them; a Block Tree has no notes list.
+- **kit bug**: `previewText` (`parasol/editor/src/ui/preview-json.ts`) put no space after a block that holds its words itself, such as one the editor keeps but can't show, so it ran into the next.
+- In the Notion version, a PDF with no caption is named in previews and search as on its card, not by its long address.

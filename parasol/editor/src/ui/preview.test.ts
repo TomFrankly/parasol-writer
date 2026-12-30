@@ -65,6 +65,11 @@ describe('previewText', () => {
 	it('reads a line break as a space', () => {
 		expect(previewText({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Intro:' }, { type: 'hard_break' }, { type: 'text', text: 'https://example.com/' }] }] })).toBe('Intro: https://example.com/')
 	})
+	it('ends a block that holds its words itself with a space, and not one in a line of text', () => {
+		const kept = (text: string) => ({ type: 'notion_video', text })
+		expect(previewText({ type: 'doc', content: [p('Before.'), kept('A video'), kept('Another'), p('After.')] })).toBe('Before. A video Another After.')
+		expect(previewText({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Due (' }, { type: 'notion_date', text: 'Dec 3' }, { type: 'text', text: ').' }] }] })).toBe('Due (Dec 3).')
+	})
 	it('stops at max', () => {
 		expect(previewText({ type: 'doc', content: [p('a'.repeat(500))] }, 20)).toHaveLength(20)
 	})

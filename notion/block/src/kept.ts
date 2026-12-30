@@ -1,4 +1,5 @@
-import { keptOf } from './notion-text'
+import { pdfName } from '../../../src/lib/editor/pdf-embeds.svelte'
+import { keptOf, type Json } from './notion-text'
 import { youtubeOf, type YouTube } from './youtube'
 
 /** A block of Notion's the editor keeps word for word (notion-text.ts). */
@@ -31,3 +32,10 @@ export function opens(source: string, now = Date.now()): boolean {
 }
 /** An address without what signs it. */
 export const unsigned = (source: string): string => source.split('?')[0]
+
+/** A note as its preview and search read it: a PDF with no caption by its file's name, not its address. */
+export function named(node: Json): Json {
+	const pdf = pdfOf(node)
+	if (pdf) return pdf.caption ? node : { ...node, text: pdfName(pdf.source) || 'PDF' }
+	return node.content ? { ...node, content: node.content.map(named) } : node
+}

@@ -10,7 +10,7 @@ import { openingOf } from '../../../src/lib/blocks/opening'
 import type { Cache, KeptText } from './cache'
 import { changeFor } from './change'
 import { answered, holds, keptOf, readNotion, writeNotion, type Json, type Piece } from './notion-text'
-import { unsigned, type Kept } from './kept'
+import { named, unsigned, type Kept } from './kept'
 import { ApiError, type Bodies } from './types'
 
 type Text = {
@@ -75,7 +75,7 @@ export class NoteTexts {
 	saving = (page: string): boolean => this.#line.has(page)
 
 	#keep(page: string, t: Text, edited: string | null = this.heads.get(page)?.edited ?? null) {
-		const head: KeptText = { id: page, markdown: t.markdown, at: t.at, edited, opening: openingOf(t.doc), words: wordsOf(t.doc) }
+		const head: KeptText = { id: page, markdown: t.markdown, at: t.at, edited, opening: openingOf(named(t.doc)), words: wordsOf(named(t.doc)) }
 		this.heads.set(page, head)
 		this.cache.keepText(head)
 	}

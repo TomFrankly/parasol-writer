@@ -37,7 +37,12 @@ export function previewText(json: unknown, max = 240): string {
 		if (typeof n.text === 'string') out += n.text
 		else if (n.type === 'hard_break') out += ' '
 		const kids = n.content ?? []
-		for (const c of kids) walk(c)
+		// A block that holds its words itself (one the editor can't show) ends as any other does; the same thing in a line of text doesn't.
+		const line = kids.some((c) => c?.type === 'text')
+		for (const c of kids) {
+			walk(c)
+			if (!line && typeof c?.text === 'string' && !out.endsWith(' ')) out += ' '
+		}
 		if (kids.length && n.type !== 'doc' && !out.endsWith(' ')) out += ' '
 	}
 	walk(json as Json)

@@ -1,5 +1,6 @@
+import { previewText } from '@parasolui/editor/preview-json'
 import { expect, it } from 'vitest'
-import { opens, pdfOf, videoOf } from './kept'
+import { named, opens, pdfOf, videoOf } from './kept'
 import type { Cache } from './cache'
 import { changeFor } from './change'
 import { NoteTexts } from './note-texts'
@@ -31,6 +32,11 @@ it('finds a PDF, with its caption', () => {
 	expect(pdfOf(read(`<pdf source="${SIGNED}">\nThe report\n</pdf>`))).toEqual({ source: SIGNED.replaceAll('&amp;', '&'), caption: 'The report' })
 	expect(pdfOf(read(`<pdf source="${FILE}"></pdf>`))).toEqual({ source: FILE, caption: '' })
 	expect(pdfOf(read(`<file source="${FILE}"></file>`))).toBeNull()
+})
+it('names a PDF in a preview as its card does', () => {
+	const words = (markdown: string) => previewText(named(readNotion(markdown).doc))
+	expect(words(`Before.\n\n<pdf source="${SIGNED}"></pdf>\n\nAfter.`)).toBe('Before. Report Q3.pdf After.')
+	expect(words(`<pdf source="${SIGNED}">\nThe report\n</pdf>`)).toBe('The report')
 })
 it('knows when a file’s address has run out', () => {
 	const source = SIGNED.replaceAll('&amp;', '&')

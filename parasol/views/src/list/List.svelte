@@ -622,6 +622,10 @@
 		min-height: 1lh;
 		font-size: var(--parasol-type-label);
 	}
+	/* A card: the values have the row's whole width, so a pill isn't cut to half of what the two of them take. */
+	.dv-item.card .dv-line {
+		flex: 1;
+	}
 	/* Click to rename: the title sits at its own width, Open right after it, both on the first line. */
 	.dv-title-line {
 		--dv-list-icon-size: 1.25em;
