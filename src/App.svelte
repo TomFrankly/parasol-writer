@@ -223,7 +223,8 @@
 	// compact breakpoint folds or opens it again; a toggle in between holds until the next crossing.
 	// Whether the sidebar is folded is kept in this browser (its width by its `id`, the notes and side
 	// panes' by theirs), so a reload comes back as it was left; a compact window still starts folded.
-	const savedSidebar = persisted<SidebarMode>('parasol-writer:sidebar', 'open', { valid: (v) => v === 'open' || v === 'rail' || v === 'hidden' })
+	// Only Focus Mode hides it, and that isn't saved: a window that opened with it hidden, and no Focus Mode, had no way to say why.
+	const savedSidebar = persisted<SidebarMode>('parasol-writer:sidebar', 'open', { valid: (v) => v === 'open' || v === 'rail' })
 	// Closed or reloaded in Focus Mode: the panes as they were before it (focus-panes.ts).
 	type PanesWere = { sidebar: SidebarMode; notes?: boolean; side?: boolean }
 	const FOCUS_PANES = 'parasol-writer:focus-panes'
@@ -233,7 +234,7 @@
 	if (listBefore) blockTree.listOpen.current = listBefore.was.open
 	let sidebarMode = $state<SidebarMode>(viewport.compact ? 'rail' : (beforeFocus?.was.sidebar ?? savedSidebar.current))
 	$effect(() => {
-		if (!viewport.compact) savedSidebar.current = sidebarMode
+		if (!viewport.compact && sidebarMode !== 'hidden') savedSidebar.current = sidebarMode
 	})
 	let wasCompact = viewport.compact
 	$effect(() => {
@@ -912,6 +913,8 @@
 	}
 	/** Whether the open pages' tab bar shows (a second tab or a split): the sidebar's button moves into it then. */
 	const pageTabBar = $derived(blocks && (blockTree.tabs.layout.groups.length > 1 || blockTree.tabs.layout.group.tabs.tabs.length > 1))
+	/** Whether a wide window shows the notes list: a hidden sidebar's button leads its header then, else the first bar beside it. */
+	const listHere = $derived(notesShape ? blockTree.listOpen.current : !blocks && !treeOnly && notesOpen !== false)
 	const corners = $derived(cornerGroups(tabs))
 	/** Whether the tab bar shows: a second tab or a split (DocGroups' `hideSingle`). The pane toggles move into it then. */
 	const tabBar = $derived(tabs.layout.groups.length > 1 || tabs.layout.group.tabs.tabs.length > 1)
@@ -2228,7 +2231,7 @@
 					<!-- One page shows no tab bar; a second tab (⌘-click, Open in New Tab, ⌘T) or a split brings it. -->
 					<DocGroups layout={blockTree.tabs.layout} item={pageTab} label="Open pages" hideSingle splitKey={false} canClose={blockTree.tabs.canClose} minWidth={320} onadd={() => blockTree.newTab()} addLabel="New Tab" testid="page-tabs">
 						{#snippet children({ doc, group, active })}
-							<PageGroup id={doc} group={group.id} {active} toggle={!pageTabBar} {tip} onside={!sideOpen && !pageTabBar ? () => (sideOpen = true) : undefined} onadd={newPage} />
+							<PageGroup id={doc} group={group.id} {active} toggle={!pageTabBar && !listHere} {tip} onside={!sideOpen && !pageTabBar ? () => (sideOpen = true) : undefined} onadd={newPage} />
 						{/snippet}
 						{#snippet empty()}
 							{#if notesShape}
@@ -2237,7 +2240,7 @@
 								</EmptyState>
 							{:else}<BlockPage onadd={newPage} />{/if}
 						{/snippet}
-						{#snippet start()}<SidebarToggle />{/snippet}
+						{#snippet start()}{#if !listHere}<SidebarToggle />{/if}{/snippet}
 						{#snippet end()}{#if !sideOpen}{@render sideToggle()}{/if}{/snippet}
 					</DocGroups>
 				</main>
@@ -2383,6 +2386,7 @@
 
 {#snippet notesToggle()}
 	<!-- A list, not the sidebar's icon: with both shut, the two buttons are side by side. -->
+	{#if !listHere}<SidebarToggle />{/if}
 	<!-- No notes list while the folder tree holds the folder's notes, so no button for it. -->
 	{#if !treeOnly}<Button variant="ghost" size="icon-sm" aria-label={commands.labelOf('view.notes')} onclick={() => commands.run('view.notes')} data-testid="notes-toggle" {@attach shellTooltip(tip('view.notes'))}>
 		<ParasolIcon name="lucide:list" class="size-4" />

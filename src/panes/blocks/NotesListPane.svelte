@@ -210,7 +210,7 @@
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 	{:else}
-	<ListHeader title={head.title} count={count === undefined ? undefined : String(count)} sidebarToggle={phone}>
+	<ListHeader title={head.title} count={count === undefined ? undefined : String(count)} sidebarToggle>
 		{#snippet leading()}
 			<HeaderIcon icon={head.icon} label={tag !== null ? 'Tag icon' : custom ? 'Database icon' : 'Folder icon'} onchange={head.set} />
 		{/snippet}
@@ -225,20 +225,16 @@
 	{/if}
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if everything}
-			<ViewHost bind:this={allHost} source={all.source} view={allView} views={all.views} edgeFade={oneBar} rowIn="app" toolbar="compact" lead={sort} settingsButton={options} end={oneBar ? newNote : undefined} readOnly bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" {toaster} />
+			<ViewHost bind:this={allHost} source={all.source} view={allView} views={all.views} edgeFade={oneBar} rowIn="app" toolbar="compact" sidebarToggle={false} lead={sort} settingsButton={options} end={oneBar ? newNote : undefined} readOnly bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder="Find notes" {toaster} />
 		{:else if db && shown}
 			{#key shown}
-				<ViewHost bind:this={host} deleteWords={TRASH_WORDS} source={db.source} loading={!db.loaded} view={folderView!} views={db.views} edgeFade={oneBar} rowIn="app" toolbar="compact" tabs={custom} settingsButton={custom ? undefined : options} lead={sort} end={oneBar ? newNote : undefined} bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder={custom ? 'Search' : 'Find notes'} formulaEditor={dbFormulaEditor} {toaster} />
+				<ViewHost bind:this={host} deleteWords={TRASH_WORDS} source={db.source} loading={!db.loaded} view={folderView!} views={db.views} edgeFade={oneBar} rowIn="app" toolbar="compact" sidebarToggle={false} tabs={custom} settingsButton={custom ? undefined : options} lead={sort} end={oneBar ? newNote : undefined} bind:opened={() => here, () => {}} onopen={open} menu={rowMenu} history="none" paneId="" strayKeys={false} searchPlaceholder={custom ? 'Search' : 'Find notes'} formulaEditor={dbFormulaEditor} {toaster} />
 			{/key}
 		{/if}
 	</div>
 </section>
 
 <style>
-	/* A phone's list with a header of its own (a database such as Tasks): Back to home is in the header, so the view's toolbar doesn't show a second one. */
-	.pw-notes-list[data-phone]:not([data-one-bar]) :global(.dv-toolbar .parasol-sidebar-show) {
-		display: none;
-	}
 	/* A phone's list of notes: Back on a row of its own, then the list's name, large, as a menu. The view's own bar isn't shown: Sort and View Options are in that menu, Search and New on the bar under the list. */
 	.pw-notes-list-top {
 		display: flex;

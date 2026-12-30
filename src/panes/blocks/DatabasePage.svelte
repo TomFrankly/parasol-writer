@@ -115,7 +115,7 @@
 	</div>
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="database-view">
 		{#key id}
-			<ViewHost deleteWords={TRASH_WORDS} source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} bind:opened onopen={rowOpened} menu={rowMenu} stackBelow={peeked ? 100000 : 720} history="none" paneId="pw-db-row" strayKeys={false} formulaEditor={dbFormulaEditor} {toaster} />
+			<ViewHost sidebarToggle={false} deleteWords={TRASH_WORDS} source={db.source} loading={!db.loaded} view={db.views.view} views={db.views} bind:opened onopen={rowOpened} menu={rowMenu} stackBelow={peeked ? 100000 : 720} history="none" paneId="pw-db-row" strayKeys={false} formulaEditor={dbFormulaEditor} {toaster} />
 		{/key}
 	</div>
 </section>

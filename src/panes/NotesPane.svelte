@@ -469,7 +469,7 @@
 {/snippet}
 
 <section class="pw-notes flex h-full min-h-0 min-w-0 flex-1 flex-col" data-layout={look.layout} data-phone={phone || undefined} aria-label="Notes">
-	<ListHeader title={headTitle} count={special || tag || folder ? String(notes.length + shownFiles.length) : undefined} sidebarToggle={phone}>
+	<ListHeader title={headTitle} count={special || tag || folder ? String(notes.length + shownFiles.length) : undefined} sidebarToggle>
 		{#snippet leading()}
 			{#if headIcon}<HeaderIcon icon={headIcon} label={tag ? 'Tag icon' : 'Folder icon'} onchange={special ? undefined : setHeadIcon} />{/if}
 		{/snippet}

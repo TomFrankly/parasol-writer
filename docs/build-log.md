@@ -1547,3 +1547,8 @@ Left out: `kept.ts`, which gives a block the editor can only show an Open in Not
 ### One Notion translation for Writer and Phosphoric (Dec 29)
 
 `notion/block/src/notion-text.ts` and `change.ts` are now the same files, byte for byte, as Phosphoric's (`notion/block/` there, at `c7bcb94`), ahead of a Notion module in the kit. What they do is what Writer's did: the comments no longer name an app, `NoteText` is `PageText`, and `keptOf` is new (what to call a block that can't be edited, and its address), which Writer doesn't use yet. Until they're in the kit, a change to one goes in the other too.
+
+### One button for a hidden sidebar (Dec 29)
+
+- With the sidebar hidden, Show sidebar is first in the notes list's header while the list is open, and first in the page's bar (the tab bar, with tabs) while it's shut. A Notes workspace showed two, one of them in the note's bar, and Markdown Files showed none.
+- A hidden sidebar is never saved, and one that was opens. Only Focus Mode hides it, and what it put away was read once: closed in Focus Mode, then opened first in a window too narrow for the panes, the next wide window had no sidebar and nothing to say why.
