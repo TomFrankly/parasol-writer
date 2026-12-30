@@ -8,7 +8,7 @@ import { fromNotion } from './icons.palette'
 import { everyRow, type Chunk } from './every-row'
 import { layout } from './layout'
 import { rowsOver, type LinkPage, type NoteSet, type RawNote, type Tables, type Where } from './related'
-import type { Rows, SavedSetting, SettingsStore } from './types'
+import { ApiError, type Rows, type SavedSetting, type SettingsStore } from './types'
 
 /** The most rows Notion gives one query. */
 const MOST = 999
@@ -186,5 +186,5 @@ export async function notion(ontheme: (dark: boolean) => void): Promise<{ rows: 
 /** Opens a web address from Notion, which the frame can't do itself. */
 export async function openUrl(url: string): Promise<void> {
 	const done = await openExternalUrl(url)
-	if (done.status === 'error') throw new Error(done.error.message)
+	if (done.status === 'error') throw new ApiError(done.error.code, done.error.message)
 }

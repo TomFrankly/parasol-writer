@@ -5,9 +5,7 @@
   player's address (`blocked`), with what to do about it.
 -->
 <script lang="ts">
-	import { Button } from '@parasolui/ui/button'
-	import { ParasolIcon } from '@parasolui/ui/icon'
-	import { shellTooltip } from '@parasolui/ui/desktop'
+	import EmbedBar from '../../../src/lib/editor/EmbedBar.svelte'
 	import { PLAYER, playerOf, stillOf, type YouTube } from './youtube'
 
 	let { video, caption, near, still, blocked, onopen }: { video: YouTube; caption: string; near: boolean; still: boolean; blocked: boolean; onopen: () => void } = $props()
@@ -15,11 +13,7 @@
 	let noPicture = $state(false)
 </script>
 
-<div class="pw-yt-bar" contenteditable="false">
-	<ParasolIcon name="lucide:play" class="size-4 shrink-0 text-muted-foreground" />
-	<span class="pw-yt-name" {@attach shellTooltip({ text: name, truncated: true })}>{name}</span>
-	<Button variant="ghost" size="sm" onclick={onopen} data-testid="youtube-open">Open on YouTube</Button>
-</div>
+<EmbedBar icon="lucide:play" {name} open="Open on YouTube" {onopen} testid="youtube-open" />
 {#if still || blocked}
 	{#if !noPicture}
 		<!-- button-ok: the picture is the button, edge to edge -->
@@ -37,34 +31,6 @@
 {/if}
 
 <style>
-	/* The block (kept-media.svelte.ts makes it): framed, as wide as the text, as a PDF is. The rim is round the player, never over it. */
-	:global(.pw-yt) {
-		white-space: normal;
-		margin-block: var(--parasol-space-2);
-		overflow: hidden;
-		border: 1px solid var(--border);
-		border-radius: var(--parasol-radius-8);
-	}
-	:global(.pw-yt.ProseMirror-selectednode) {
-		box-shadow: 0 0 0 var(--parasol-space-1) var(--pm-selection);
-	}
-	.pw-yt-bar {
-		display: flex;
-		align-items: center;
-		gap: var(--parasol-space-2);
-		padding: var(--parasol-space-1) var(--parasol-space-1) var(--parasol-space-1) var(--parasol-space-3);
-		border-bottom: 1px solid var(--border-subtle);
-		font-size: var(--parasol-type-label);
-		user-select: none;
-	}
-	.pw-yt-name {
-		flex: 1 1 auto;
-		min-width: 0;
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		color: var(--foreground);
-	}
 	.pw-yt-player,
 	.pw-yt-still {
 		display: block;

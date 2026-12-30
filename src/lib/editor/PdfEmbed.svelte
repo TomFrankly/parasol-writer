@@ -2,18 +2,12 @@
   A PDF in a note (pdf-embeds.ts): its name and Open in Tab over the browser's own PDF viewer.
 -->
 <script lang="ts">
-	import { Button } from '@parasolui/ui/button'
-	import { ParasolIcon } from '@parasolui/ui/icon'
-	import { shellTooltip } from '@parasolui/ui/desktop'
+	import EmbedBar from './EmbedBar.svelte'
 
 	let { name, url, failed, onopen }: { name: string; url: string | null; failed: string | null; onopen: () => void } = $props()
 </script>
 
-<div class="pw-pdf-bar" contenteditable="false">
-	<ParasolIcon name="lucide:file-text" class="size-4 shrink-0 text-muted-foreground" />
-	<span class="pw-pdf-name" {@attach shellTooltip({ text: name, truncated: true })}>{name}</span>
-	<Button variant="ghost" size="sm" onclick={onopen} data-testid="pdf-embed-open" {@attach shellTooltip({ text: 'Open in a tab' })}><ParasolIcon name="lucide:app-window" class="size-4" />Open in Tab</Button>
-</div>
+<EmbedBar icon="lucide:file-text" {name} open="Open in Tab" openIcon="lucide:app-window" tip={{ text: 'Open in a tab' }} {onopen} testid="pdf-embed-open" />
 {#if failed}
 	<div class="pw-pdf-note" data-testid="pdf-embed-failed">Couldn’t open {name}: {failed}</div>
 {:else if url}
@@ -45,23 +39,6 @@
 	/* Selected: a band of the text selection's color round it, as a selected picture has. */
 	:global(.pw-pdf.ProseMirror-selectednode) {
 		box-shadow: 0 0 0 var(--parasol-space-1) var(--pm-selection);
-	}
-	.pw-pdf-bar {
-		display: flex;
-		align-items: center;
-		gap: var(--parasol-space-2);
-		padding: var(--parasol-space-1) var(--parasol-space-1) var(--parasol-space-1) var(--parasol-space-3);
-		border-bottom: 1px solid var(--border-subtle);
-		font-size: var(--parasol-type-label);
-		user-select: none;
-	}
-	.pw-pdf-name {
-		flex: 1 1 auto;
-		min-width: 0;
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		color: var(--foreground);
 	}
 	.pw-pdf-frame,
 	.pw-pdf-note {

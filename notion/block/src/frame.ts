@@ -5,7 +5,10 @@
 const web = (href: string) => /^(https?|mailto):/i.test(href)
 
 export function insideNotion(open: (url: string) => Promise<unknown>, tell: (message: string) => void): void {
-	const go = (url: string): void => void open(url).catch((e: Error) => tell(`The link couldn’t be opened. ${e.message}`))
+	const go = (url: string): void => void open(url).catch((e: Error & { code?: string }) => {
+		// Notion asks first, and Cancel was the answer.
+		if (e.code !== 'user_decline') tell(`The link couldn’t be opened. ${e.message}`)
+	})
 	window.open = (url) => {
 		const href = String(url ?? '')
 		if (web(href)) go(href)

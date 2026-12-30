@@ -9,7 +9,8 @@ import { ELSEWHERE, mergeText } from '../../../src/lib/sync/merge-text'
 import { openingOf } from '../../../src/lib/blocks/opening'
 import type { Cache, KeptText } from './cache'
 import { changeFor } from './change'
-import { answered, holds, readNotion, writeNotion, type Json, type Piece } from './notion-text'
+import { answered, holds, keptOf, readNotion, writeNotion, type Json, type Piece } from './notion-text'
+import { unsigned, type Kept } from './kept'
 import { ApiError, type Bodies } from './types'
 
 type Text = {
@@ -155,6 +156,27 @@ export class NoteTexts {
 			this.#keep(page, t, edited)
 			if (!same || old) this.changed(page)
 		})
+	}
+
+	/** The note a file of Notion's is in. */
+	holding = (source: string): string | null => [...this.#texts].find(([, t]) => t.markdown.includes(unsigned(source)))?.[0] ?? null
+
+	/** The address that opens a file now, or null when it isn't in its note any more. */
+	async fresh(source: string): Promise<string | null> {
+		const page = this.holding(source)
+		if (!page) return null
+		const { doc } = readNotion((await this.bodies.read(page)).markdown)
+		const find = (n: Json): string | null => {
+			const { type, notion } = n as NonNullable<Kept>
+			const at = type && notion ? keptOf(type, notion).source : ''
+			if (at && unsigned(at) === unsigned(source)) return at
+			for (const c of n.content ?? []) {
+				const got = find(c)
+				if (got) return got
+			}
+			return null
+		}
+		return find(doc)
 	}
 
 	/** One thing at a time for each note. */

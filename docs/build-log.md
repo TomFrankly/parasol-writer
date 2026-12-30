@@ -1556,7 +1556,13 @@ Left out: `kept.ts`, which gives a block the editor can only show an Open in Not
 ### YouTube videos in the Notion version (Dec 29)
 
 - A YouTube video in a note from Notion plays in the note, with its caption and Open on YouTube over it. It's drawn from the block as Notion wrote it (`notion/block/src/kept-media.svelte.ts`), so it goes back word for word.
-- Notion lets a block frame only the addresses it asked for as `network.fetch` grants: `www.youtube-nocookie.com` for the player, `i.ytimg.com` for the still. Without them the browser reports it, and the note shows a card that says what to approve.
+- Notion lets a block frame only the addresses it asked for as `network.fetch` grants: `www.youtube-nocookie.com` for the player, `i.ytimg.com` for the still. It also opens a link only when the block has its address, so Open on YouTube needs `www.youtube.com`. Without them the browser reports it, and the note shows a card that says what to approve.
 - Under CRT Mode's glass the player is taken out and a still takes its place.
 - In Notion's frame there's no full screen, and YouTube's own Watch on YouTube can't open a tab, so the block has a button of its own.
 - `src/lib/blocks/more-blocks.ts` is where a version of Writer adds blocks of its own. The web version adds none: it has no YouTube block in any type of workspace.
+
+### PDFs in the Notion version (Dec 29)
+
+- A PDF in a note from Notion is a card with its name (or caption) and Open. Browsers don't run their PDF viewer in Notion's frame. It goes back to Notion word for word.
+- The card is the bar a PDF has in the other versions, now `src/lib/editor/EmbedBar.svelte`, which YouTube videos have too.
+- Notion's addresses for files run out after an hour or so, so Open asks for a new one when the note's has. Without Notion's file storage among the block's addresses, Notion won't open it, and Open opens the note in Notion instead.

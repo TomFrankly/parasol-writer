@@ -99,7 +99,7 @@ test('a dropped PDF is kept in attachments and shown in the note; Open in Tab op
 	await expect(embed).toContainText('Report.pdf')
 	await expect(embed.getByTestId('pdf-embed-frame')).toHaveAttribute('src', /^blob:/)
 	// The viewer starts right under its bar: no blank line between them.
-	expect(await embed.evaluate((el) => el.querySelector('iframe')!.getBoundingClientRect().top - el.querySelector('.pw-pdf-bar')!.getBoundingClientRect().bottom)).toBe(0)
+	expect(await embed.evaluate((el) => el.querySelector('iframe')!.getBoundingClientRect().top - el.querySelector('.pw-embed-bar')!.getBoundingClientRect().bottom)).toBe(0)
 	await expect.poll(() => read(page, 'Doc.md'), { timeout: 5000 }).toContain('![Report.pdf](attachments/Report.pdf)')
 	expect(await read(page, 'attachments/Report.pdf')).toContain('%PDF')
 	await embed.getByTestId('pdf-embed-open').click()

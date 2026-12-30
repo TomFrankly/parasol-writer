@@ -1,5 +1,5 @@
 /**
- * Notion's YouTube videos, playing in the note. The editor has them as it has anything of Notion's it can't
+ * Notion's YouTube videos, playing in the note, and its PDFs, as a card that opens the file. The editor has them as it has anything of Notion's it can't
  * edit: a block kept word for word (notion-text.ts), which is how it goes back. This only draws that block another
  * way, so an edit to the page can't change it.
  */
@@ -7,8 +7,14 @@ import type { Extension } from '@parasolui/editor'
 import { DOMSerializer, type Node } from 'prosemirror-model'
 import type { NodeView } from 'prosemirror-view'
 import { mount, unmount } from 'svelte'
-import { type Kept, videoOf } from './kept-video'
+import { toaster } from '../../../src/toaster'
+import { connection, outside } from './connection'
+import EmbedBar from '../../../src/lib/editor/EmbedBar.svelte'
+import { pdfName } from '../../../src/lib/editor/pdf-embeds.svelte'
+import { type Kept, opens, pdfOf, videoOf } from './kept'
 import { PLAYER, pageOf, type YouTube } from './youtube'
+import { open } from './swaps/vault'
+import type { ApiError } from './types'
 import YouTubeVideo from './YouTubeVideo.svelte'
 
 /** Whether Notion has refused the player: its address isn't approved in this workspace. The browser says so only once one is asked for. */
@@ -16,6 +22,41 @@ let blocked = $state(false)
 document.addEventListener('securitypolicyviolation', (e) => {
 	if (e.effectiveDirective === 'frame-src' && e.blockedURI.startsWith(PLAYER)) blocked = true
 })
+
+const same = (a: Node, b: Node): boolean => a.type === b.type && JSON.stringify(a.attrs.json) === JSON.stringify(b.attrs.json)
+/** The buttons and the player are their own: the editor doesn't take their events. */
+const own = (e: Event): boolean => !(e.type.startsWith('drag') || e.type === 'drop') && (e.target as HTMLElement).closest?.('button, iframe') != null
+
+/**
+ * Opens a file of Notion's in a tab, with a new address when the block's has run out. Notion opens only the addresses
+ * the block was given (notion/src/index.ts), so when it won't, or the file has gone, the note opens in Notion.
+ */
+async function openFile(source: string): Promise<void> {
+	const texts = open.vault?.texts
+	try {
+		const at = opens(source) ? source : ((await texts?.fresh(source)) ?? null)
+		if (outside) return void window.open(at ?? source, '_blank', 'noopener')
+		if (at) {
+			const { openUrl } = await import('./sdk')
+			const no = await openUrl(at).then((): null => null, (e: ApiError) => e)
+			if (!no || no.code === 'user_decline' || no.code === 'pending_navigation') return
+		}
+		const page = texts?.holding(source)
+		if (!page) throw new Error('It isn’t in this note any more.')
+		await (await connection).rows.open(page)
+	} catch (e) {
+		toaster.error(`The file couldn’t be opened. ${(e as Error).message}`)
+	}
+}
+
+function pdfView(node: Node, { source, caption }: { source: string; caption: string }): NodeView {
+	const dom = document.createElement('div')
+	dom.className = 'pw-embed'
+	dom.contentEditable = 'false'
+	dom.dataset.testid = 'pdf-card'
+	const ui = mount(EmbedBar, { target: dom, props: { icon: 'lucide:file-text', name: caption || pdfName(source) || 'PDF', open: 'Open', onopen: () => void openFile(source), testid: 'pdf-card-open' } })
+	return { dom, update: (now) => same(now, node), stopEvent: own, ignoreMutation: () => true, destroy: () => void unmount(ui) }
+}
 
 class VideoView implements NodeView {
 	dom = document.createElement('div')
@@ -30,7 +71,7 @@ class VideoView implements NodeView {
 		private node: Node,
 		{ video, caption }: { video: YouTube; caption: string },
 	) {
-		this.dom.className = 'pw-yt'
+		this.dom.className = 'pw-embed'
 		this.dom.contentEditable = 'false'
 		this.dom.dataset.testid = 'youtube'
 		const view = this
@@ -68,17 +109,9 @@ class VideoView implements NodeView {
 	#look() {
 		this.#still = !!this.dom.closest('[data-crt]')
 	}
-	update(node: Node) {
-		if (node.type !== this.node.type || JSON.stringify(node.attrs.json) !== JSON.stringify(this.node.attrs.json)) return false
-		this.node = node
-		return true
-	}
-	stopEvent(e: Event) {
-		return !(e.type.startsWith('drag') || e.type === 'drop') && (e.target as HTMLElement).closest?.('button, iframe') != null
-	}
-	ignoreMutation() {
-		return true
-	}
+	update = (node: Node) => same(node, this.node)
+	stopEvent = own
+	ignoreMutation = () => true
 	destroy() {
 		this.#seen.disconnect()
 		this.#crt.disconnect()
@@ -92,6 +125,8 @@ export const keptMedia: Extension = {
 		unsupported_block: (node) => {
 			const video = videoOf(node.attrs.json as Kept)
 			if (video) return new VideoView(node, video)
+			const pdf = pdfOf(node.attrs.json as Kept)
+			if (pdf) return pdfView(node, pdf)
 			// Any other, as the editor draws it.
 			return { dom: DOMSerializer.renderSpec(document, node.type.spec.toDOM!(node)).dom as HTMLElement }
 		},
