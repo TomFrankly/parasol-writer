@@ -1565,7 +1565,7 @@ Left out: `kept.ts`, which gives a block the editor can only show an Open in Not
 
 - A PDF in a note from Notion is a card with its name (or caption) and Open. Browsers don't run their PDF viewer in Notion's frame. It goes back to Notion word for word.
 - The card is the bar a PDF has in the other versions, now `src/lib/editor/EmbedBar.svelte`, which YouTube videos have too.
-- Notion's addresses for files run out after an hour or so, so Open asks for a new one when the note's has. Without Notion's file storage among the block's addresses, Notion won't open it, and Open opens the note in Notion instead.
+- Notion's addresses for files run out after an hour or so, so Open asks for a new one when the note's has. Notion's file storage (`prod-files-secure.s3.us-west-2.amazonaws.com`) is one of the block's addresses for this. Where Notion won't open the file, Open opens the note in Notion instead.
 
 ### Notes list: cut chips and joined previews (Dec 29)
 

@@ -55,6 +55,8 @@ worker.customBlock('writer', {
 		{ action: 'network.fetch', resource: 'https://www.youtube-nocookie.com' },
 		{ action: 'network.fetch', resource: 'https://i.ytimg.com' },
 		{ action: 'network.fetch', resource: 'https://www.youtube.com' },
+		// Notion's file storage, so a PDF's Open opens the file. Without it, the note opens in Notion.
+		{ action: 'network.fetch', resource: 'https://prod-files-secure.s3.us-west-2.amazonaws.com' },
 		// Notes' text, and icons and covers: the SDK has no way to read or write it.
 		{ action: 'network.fetch', resource: 'https://api.notion.com' },
 	],

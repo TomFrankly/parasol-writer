@@ -34,8 +34,8 @@ Two things the tests can't see: a setting kept under a new storage key isn't sav
 - `notion-text.ts` and `change.ts` are the same files as [Phosphoric](https://github.com/TomFrankly/phosphoric)'s. A
   change to either goes in both apps.
 - `kept-media.svelte.ts` plays YouTube videos in the note. The block stays one that's kept word for word, and only what
-  is drawn changes. A PDF is a card in the same way. Notion opens only the addresses in `src/index.ts`, and its file storage
-  isn't one of them, so a PDF's Open opens the note in Notion. With the address added there, it opens the file. Under CRT Mode's glass, or when Notion hasn't approved the player's address, it's a card that opens YouTube.
+  is drawn changes. A PDF is a card in the same way. Notion opens only the addresses in `src/index.ts`. Its
+  file storage is one, so a PDF's Open opens the file. Without it, or for files kept in another region, the note opens in Notion. Under CRT Mode's glass, or when Notion hasn't approved the player's address, it's a card that opens YouTube.
 - `every-block.md` is a page of every kind of block, in and under each other, as Notion wrote it. `every-block.test.ts`
   edits, adds, deletes and moves each block of it in turn, and fails if anything else changes. What a block says that the
   editor has no place for (`more` in `notion-text.ts`: a list's letters, a table's width) is put back when it's written.
