@@ -7,6 +7,7 @@ import type { EditorMenuItem, Extension, PageEditorHandle } from '@parasolui/edi
 import { audioEmbeds, audioViews } from '../editor/audio-embeds.svelte'
 import { speller } from '../spelling/speller.svelte'
 import { blockTree } from './block-tree.svelte'
+import { moreBlocks } from './more-blocks'
 import { spelling } from '../spelling/spell-extension'
 
 /** Right-click on one selected word: add it to your dictionary (spell check on, not added yet). */
@@ -20,9 +21,9 @@ export function textItems(text: string): EditorMenuItem[] {
 export const rowEditors = new Map<string, PageEditorHandle>()
 
 /** Audio in a page: the block, its player, and recording into the page; the file is kept in the workspace. */
-export const pageAudio: Extension[] = [audioEmbeds, audioViews({ blob: (src) => blockTree.file(src), save: (file) => blockTree.saveFile(file) })]
+export const pageAudio: Extension[] = [audioEmbeds, audioViews({ blob: (src) => blockTree.file(src), save: (file) => blockTree.saveFile(file) }), ...moreBlocks]
 /** The same for a page as it was (its history): played, not recorded into. */
-export const pageAudioShown: Extension[] = [audioEmbeds, audioViews({ blob: (src) => blockTree.file(src) })]
+export const pageAudioShown: Extension[] = [audioEmbeds, audioViews({ blob: (src) => blockTree.file(src) }), ...moreBlocks]
 
 /** One editor's spell check (each editor gets its own). */
 export const spellCheck = (): Extension => spelling(speller)

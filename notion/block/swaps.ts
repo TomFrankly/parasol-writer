@@ -6,6 +6,7 @@ export const SWAPS: Record<string, string> = {
 	'src/settings-pages.ts': 'settings-pages.ts',
 	'src/plugins/index.ts': 'plugins.ts',
 	'src/panes/WorkspaceSwitcher.svelte': 'WorkspaceMenu.svelte',
+	'src/lib/blocks/more-blocks.ts': 'more-blocks.ts',
 	'src/lib/export/export.ts': 'export.ts',
 	'src/lib/installed-app.ts': 'installed-app.ts',
 	'src/lib/install-hint.ts': 'install-hint.ts',

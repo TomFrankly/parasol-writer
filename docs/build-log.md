@@ -1552,3 +1552,11 @@ Left out: `kept.ts`, which gives a block the editor can only show an Open in Not
 
 - With the sidebar hidden, Show sidebar is first in the notes list's header while the list is open, and first in the page's bar (the tab bar, with tabs) while it's shut. A Notes workspace showed two, one of them in the note's bar, and Markdown Files showed none.
 - A hidden sidebar is never saved, and one that was opens. Only Focus Mode hides it, and what it put away was read once: closed in Focus Mode, then opened first in a window too narrow for the panes, the next wide window had no sidebar and nothing to say why.
+
+### YouTube videos in the Notion version (Dec 29)
+
+- A YouTube video in a note from Notion plays in the note, with its caption and Open on YouTube over it. It's drawn from the block as Notion wrote it (`notion/block/src/kept-media.svelte.ts`), so it goes back word for word.
+- Notion lets a block frame only the addresses it asked for as `network.fetch` grants: `www.youtube-nocookie.com` for the player, `i.ytimg.com` for the still. Without them the browser reports it, and the note shows a card that says what to approve.
+- Under CRT Mode's glass the player is taken out and a still takes its place.
+- In Notion's frame there's no full screen, and YouTube's own Watch on YouTube can't open a tab, so the block has a button of its own.
+- `src/lib/blocks/more-blocks.ts` is where a version of Writer adds blocks of its own. The web version adds none: it has no YouTube block in any type of workspace.

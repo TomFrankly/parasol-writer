@@ -50,7 +50,7 @@ Steps 2 and 4 are for a person: they sign in and handle a token. **Agents: stop 
 
 When you open Writer's page now, you'll see your notes in the list. Make one, and it shows up as a page in your Notes database.
 
-The addresses are `api.notion.com` (your notes' text) and three of Wikimedia's (covers and paper backgrounds). If Notion won't let you approve them, a workspace owner can, in **Settings › Workers › Workspace-approved domains**.
+The addresses are `api.notion.com` (your notes' text), `www.youtube-nocookie.com` and `i.ytimg.com` (YouTube videos in your notes) and three of Wikimedia's (covers and paper backgrounds). If Notion won't let you approve them, a workspace owner can, in **Settings › Workers › Workspace-approved domains**.
 
 ## Your own databases
 

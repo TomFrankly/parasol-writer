@@ -7,7 +7,7 @@ const wait = (ms = 180) => new Promise((r) => setTimeout(r, ms))
 
 const SAMPLES: [string, string | null, string[], string][] = [
 	['Everyday formatting', 'Notes', ['test'], '# A heading\n\nA paragraph with <b>bold</b>, <i>italic</i>, <code>code</code>, <span color="red">red</span>, <span color="blue_bg">highlighted</span> and a [link](https://example.com).\n\n- One\n- Two\n  - Inside two\n\n1. First\n2. Second\n\n- [ ] To do\n- [x] Done\n\n> A quote\n\n```js\nconst a = 1\n\nconst b = 2\n```\n\n---\n\nThe last line.'],
-	['Notion-only blocks', 'Notes', ['test', 'notion'], 'Before.\n\n<callout icon="💡" color="yellow_bg">\nA callout\n</callout>\n\n<toggle>\nA toggle\n\nInside it\n</toggle>\n\nText with <span color="orange">orange</span> and <u>underline</u>.\n\n<p />\n\n| Name | Count |\n| --- | --- |\n| Apples | 3 |\n\n$$\nx^2\n$$\n\nAfter.'],
+	['Notion-only blocks', 'Notes', ['test', 'notion'], 'Before.\n\n<callout icon="💡" color="yellow_bg">\nA callout\n</callout>\n\n<toggle>\nA toggle\n\nInside it\n</toggle>\n\nText with <span color="orange">orange</span> and <u>underline</u>.\n\n<p />\n\n| Name | Count |\n| --- | --- |\n| Apples | 3 |\n\n$$\nx^2\n$$\n\n<video source="https://www.youtube.com/watch?v=aqz-KE-bpKQ" color="blue">\nBig Buck Bunny\n</video>\n\nAfter.'],
 	['Trip plan', 'Projects', ['travel'], 'Pack light.\n\nBook the train.'],
 	['Loose thought', null, [], 'A note in no folder.'],
 ]

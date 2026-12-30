@@ -51,6 +51,9 @@ worker.customBlock('writer', {
 		{ action: 'network.fetch', resource: 'https://commons.wikimedia.org' },
 		{ action: 'network.fetch', resource: 'https://upload.wikimedia.org' },
 		{ action: 'network.fetch', resource: 'https://thumb.wikimedia.org' },
+		// YouTube videos: the player, and the picture shown in its place under CRT Mode's glass.
+		{ action: 'network.fetch', resource: 'https://www.youtube-nocookie.com' },
+		{ action: 'network.fetch', resource: 'https://i.ytimg.com' },
 		// Notes' text, and icons and covers: the SDK has no way to read or write it.
 		{ action: 'network.fetch', resource: 'https://api.notion.com' },
 	],
