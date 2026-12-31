@@ -1585,5 +1585,6 @@ Left out: `kept.ts`, which gives a block the editor can only show an Open in Not
 - **kit change**: `parasol/editor/src/notion/` (`@parasolui/editor/notion`) is the kit's new Notion module, copied from kit main `c2478f9b`, with its guide example, tests and package export. The rest of `parasol/` is still from the commit in `parasol/kit-commit.txt`. It replaces `notion-text.ts` and `change.ts` in the Notion version. Notes there have footnotes, which the kit leaves off, so `note-texts.ts` asks for them.
 - It fixes text the old copy saved wrong: a backslash at the end of bold text or inline code, a tag in bold inline code, `]` in linked inline code, `|` in a table's inline code, `!` before a link, merged table cells, and column widths that drifted.
 - A save Notion refused, whose second try failed too (offline, say), left the note with Notion's newer text but the older `rev`. The next save then deleted what had been added in Notion. The newer text now has a `rev` of its own, so the next save is joined with it (`note-texts.test.ts`).
-- **kit bug**, reported: `openNotionPage` in the kit's guide loses the added block the same way.
+- The first words typed in a page that was empty here replaced the whole page, so text added to it in Notion since was erased. The page is read again before all of it is replaced, and joined if it changed.
+- **kit bug**, reported: `openNotionPage` in the kit's guide has both of these.
 - Only the Notion version reads Notion's text, so Markdown Files, Notes and Block Tree on the web are as they were.

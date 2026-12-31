@@ -201,6 +201,20 @@ export class NoteTexts {
 			let joined = doc !== mine
 			let putBack = false
 			await this.#sendFiles(doc)
+			/** Goes on from the text Notion has now, joined with this one if it changed. Says whether it did. */
+			const takeIn = (markdown: string): boolean => {
+				const changed = steady(markdown) !== steady(t.markdown)
+				if (changed) {
+					const theirs = readNotion(markdown, READ)
+					doc = this.#join(t.doc, doc, theirs.doc)
+					joined = true
+					t.pieces = theirs.pieces
+					// A `rev` of its own: if this save fails now, the next one still knows its page is older than this.
+					this.#next(t, theirs.doc)
+				} else t.pieces = answered(t.pieces, markdown, READ)
+				t.markdown = markdown
+				return changed
+			}
 			for (let tries = 0; ; tries++) {
 				const before = writeNotion(doc, t.pieces)
 				const now = before.map((p) => ({ ...p, text: this.#named(p.text) }))
@@ -214,6 +228,12 @@ export class NoteTexts {
 					break
 				}
 				const whole = change.type === 'replace_content'
+				if (whole) {
+					// It names nothing it replaces, so Notion would put it over whatever was added there since.
+					const there = await this.bodies.read(page)
+					t.cut = there.truncated
+					if (takeIn(there.markdown)) continue
+				}
 				if (whole && t.cut) throw new Error('This note is too long for Notion to send whole, so this change can’t be saved from here.')
 				try {
 					// The same text not found where it was, a second time: all of it is sent.
@@ -235,16 +255,7 @@ export class NoteTexts {
 					const there = await this.bodies.read(page)
 					t.cut = there.truncated
 					if (t.cut && tries) throw e
-					if (steady(there.markdown) === steady(t.markdown)) t.pieces = answered(t.pieces, there.markdown, READ)
-					else {
-						const theirs = readNotion(there.markdown, READ)
-						doc = this.#join(t.doc, doc, theirs.doc)
-						joined = true
-						t.pieces = theirs.pieces
-						// A `rev` of its own: if this save fails now, the next one still knows its page is older than this.
-						this.#next(t, theirs.doc)
-					}
-					t.markdown = there.markdown
+					takeIn(there.markdown)
 				}
 			}
 			this.#next(t, mine)

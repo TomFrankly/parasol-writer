@@ -62,6 +62,16 @@ it('keeps both when the same text changed there and another save was waiting', a
 	expect(said[0]).toContain('changed in Notion in the same place')
 })
 
+const lines = (...words: string[]) => ({ type: 'doc', content: words.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) })
+
+it('keeps what was added in Notion to a page that was empty here', async () => {
+	const { page, texts } = note('')
+	const { rev } = await texts.read('n')
+	page.markdown = 'Typed in Notion'
+	await texts.save('n', lines('Typed here'), rev)
+	expect(page.markdown.split('\n\n').sort()).toEqual(['Typed here', 'Typed in Notion'])
+})
+
 it('goes on saving after one that failed', async () => {
 	const { page, texts } = note()
 	const { doc, rev } = await texts.read('n')
